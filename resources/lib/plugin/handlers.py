@@ -2216,8 +2216,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def art_rail(self) -> list[DirectoryItem]:
         """
         An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
-        each item's picture as thumb and full (full screen), its Q-id as qid, a work's
-        year as label2 and Year.
+        each item's picture as thumb and full (full screen), its Q-id as qid.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -2231,18 +2230,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not fresh and self.again:
             art.PAGES.ask((kind, qid), self.again, found)
         return set_items(
-            (
-                {
-                    "file": plugin_path(f"art_rail/{item}"),
-                    "label": label,
-                    "label2": year,
-                    "Year": year,
-                    "art": {"thumb": art.commons(image, art.TILE)},
-                    "properties": {"qid": item, "full": art.commons(image, art.FULL)},
-                }
-                for item, label, image, year in found or []
-            ),
-            tag_applier=apply_videoinfotag,
+            {
+                "file": plugin_path(f"art_rail/{item}"),
+                "label": label,
+                "label2": year,
+                "art": {"thumb": art.commons(image, art.TILE)},
+                "properties": {"qid": item, "full": art.commons(image, art.FULL)},
+            }
+            for item, label, image, year in found or []
         )
 
     @log.duration
