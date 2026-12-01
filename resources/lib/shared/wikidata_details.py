@@ -91,19 +91,12 @@ BIOS = {
         (("worked_in", 0), ("genre", 1), ("genre", 0), ("known_for", 1)),
     ),
     "album": (
-        ("original_date", "discs", "mood", "theme", "awards"),
+        ("original_date", "mood", "theme", "awards"),
         (("awards", 0), ("theme", 1), ("theme", 0), ("mood", 1)),
     ),
     "song": (
-        ("lyricist", "arranger", "producer", "bpm", "mood", "awards"),
-        (
-            ("awards", 0),
-            ("mood", 1),
-            ("mood", 0),
-            ("producer", 1),
-            ("arranger", 1),
-            ("lyricist", 1),
-        ),
+        ("lyricist", "producer", "mood", "awards"),
+        (("awards", 0), ("mood", 1), ("mood", 0), ("producer", 1), ("lyricist", 1)),
     ),
     "painting": (("depicts", "collection"), (("collection", 0), ("depicts", 1))),
 }
@@ -219,8 +212,8 @@ def fit_band(
 ) -> dict[str, str]:
     """
     A band fitted to its width, cut in drops' turn while it overflows, as
-    wikidata_{column}_{n} of the columns rows draws (the story band's by default). A
-    column takes its chips' width, or its caption's if wider ({column}_caption_wide).
+    wikidata_{column}_{n} of the columns rows draws; wikidata_band_overflow while it
+    still does. A column is its chips' or caption's width ({column}_caption_wide).
 
     :param columns: Each column's chips, as the drops cut them (story_chips').
     :param chip: A chip's width.
@@ -246,16 +239,22 @@ def fit_band(
             break
         columns = columns | {key: columns[key][:keep]}
     fitted = rows(columns)
+    drawn = [max(captions.get(k, 0), chips(row)) for k, row in fitted.items() if row]
+    over = sum(drawn) + gap * (len(drawn) - 1) > width
     wide = {
         f"wikidata_{key}_caption_wide": "true"
         for key, row in fitted.items()
         if row and captions.get(key, 0) > chips(row)
     }
-    return wide | {
-        f"wikidata_{key}_{n}": name
-        for key, row in fitted.items()
-        for n, name in enumerate(row, 1)
-    }
+    return (
+        ({"wikidata_band_overflow": "true"} if over else {})
+        | wide
+        | {
+            f"wikidata_{key}_{n}": name
+            for key, row in fitted.items()
+            for n, name in enumerate(row, 1)
+        }
+    )
 
 
 def bio_band(
@@ -265,10 +264,11 @@ def bio_band(
     width: float,
     gaps: tuple[float, float],
     captions: dict[str, float],
+    scroll: bool = False,
 ) -> dict[str, str]:
     """
     A Biography or About tab's band (BIOS' kind), fitted as the story band is: BIO
-    chips a column at most, the columns drawn as they are.
+    chips a column at most, the columns drawn as they are; scroll cuts none.
 
     :param kind: artist, painter, painting, album or song.
     :param found: The details: each column's labels by its key; none for none.
@@ -276,11 +276,12 @@ def bio_band(
     :param width: The band's width.
     :param gaps: The gap between two columns, and between two chips of a column.
     :param captions: Each drawn column's caption width, by its key; none for none.
+    :param scroll: Whether the band scrolls, so nothing is cut.
     :return: The band's wikidata_{column}_{n} and _caption_wide properties.
     """
     keys, drops = BIOS[kind]
     columns = {key: found.get(key, [])[:BIO] for key in keys}
-    return fit_band(columns, chip, width, gaps, captions, drops, dict)
+    return fit_band(columns, chip, width, gaps, captions, () if scroll else drops, dict)
 
 
 def joined(names: list[str], cut: bool = False) -> str:

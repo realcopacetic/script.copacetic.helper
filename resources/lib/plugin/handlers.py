@@ -28,6 +28,7 @@ from resources.lib.shared.helpers import (
     Rewatch,
     ShowItem,
     TypewriterAnimation,
+    chip_shifts,
     clamp_text,
     fit_height,
     get_infolabels,
@@ -1228,8 +1229,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def metadata(self) -> list[DirectoryItem] | None:
         """
         Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
-        genre_chips, album_format, most_played, wikidata, compilation_artists,
-        name_counts, place_chips, story_*, heading_*, set_suffix, years_present.
+        genre_chips, genre_row, album_format, most_played, wikidata,
+        compilation_artists, name_counts, place_chips, story_*, heading_*, set_suffix,
+        years_present.
 
         :return: List of directory items for Kodi, or None if aborted/failed.
         """
@@ -1257,6 +1259,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             random_pick=("director", "genre") if parse_bool(pick) else pick.split(","),
             genre_aliases=[p.split(":", 1) for p in aliases.split(",") if p],
             genre_chips=to_int(self.params.get("genre_chips")),
+            genre_row=(row := to_int(self.params.get("genre_row"))),
             album_format=parse_bool(self.params.get("album_format")),
             most_played=parse_bool(self.params.get("most_played")),
             compilation_artists=parse_bool(self.params.get("compilation_artists")),
@@ -1265,6 +1268,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         if not guard.alive():
             return
+
+        # genre_row=N with chip_*: each genre chip's start, for a row that slides
+        if row and (chip := self._chip_width("chip_")):
+            props = data["properties"]
+            names = [
+                props[key] for n in range(1, row + 1) if (key := f"genre_{n}") in props
+            ]
+            gap = to_float(self.params.get("chip_gap"))
+            props |= chip_shifts("genre", names, chip, gap)
 
         own_plot, own_tagline = data["Plot"], data["TagLine"]
         enrich_with_tmdb = parse_bool(self.params.get("enrich_with_tmdb"))
@@ -1443,7 +1455,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         film = self.dbtype == "movie"  # a show has no collection
         collection = infolabel(f"{self.target_item}.Set") if film else ""
         columns = wd.story_chips(found, title, year, collection)
-        return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS))
+        drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
+        return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
 
     def _bio(self, kind: str, found: dict[str, Any], line: str = "") -> dict[str, str]:
         """
@@ -1466,14 +1479,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             chip := self._chip_width("story_chip_")
         ):
             gaps, captions = self._band(wd.BIOS[kind][0])
-            properties |= wd.bio_band(kind, found, chip, width, gaps, captions)
+            scroll = parse_bool(self.params.get("story_scroll"))
+            properties |= wd.bio_band(kind, found, chip, width, gaps, captions, scroll)
         return properties
 
     def _about(self) -> dict[str, list[str]]:
         """
         An album's or song's About band columns (wikidata_details.BIOS): a chip a
         library value, an album's original date only where it isn't its release
-        date, discs only past one; with wikidata an album's awards, as kept.
+        date; with wikidata an album's awards, as kept.
 
         :return: Each column's chips.
         """
@@ -1484,8 +1498,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             return text.split(" / ") if text else []
 
         if self.dbtype == "album":
-            labels = get_infolabels(self.target_item, ("OriginalDate", "TotalDiscs"))
-            date, discs = labels.values()
+            date = infolabel(f"{self.target_item}.OriginalDate")
             # Compared as stored (ISO): Kodi localises only a full date, so a year
             # ("1984") is the same as a full release date of that year
             original = self._album.get("originaldate", "")
@@ -1495,13 +1508,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             )
             columns = {
                 "original_date": [date] if original and not same else [],
-                "discs": [discs] if to_int(discs) > 1 else [],
                 "theme": chips("Property(album_theme)"),
             }
         else:
-            roles = ("Lyricist", "Arranger", "Producer")
+            roles = ("Lyricist", "Producer")
             columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
-            columns["bpm"] = chips("BPM")
         columns["mood"] = chips("Mood")
         if parse_bool(self.params.get("wikidata")) and wd.wanted():  # a song's: none
             columns["awards"] = wd.linked(self._wikidata_key).get("awards", [])

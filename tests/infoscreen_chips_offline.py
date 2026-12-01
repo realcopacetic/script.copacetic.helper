@@ -1,7 +1,8 @@
 """
 Offline checks for the info screen's chips on info=metadata (shared/helpers.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
-" +N" fit N characters, else one; an episode takes its show's genres; album_format
+" +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
+chip_shifts gives each chip's start as bits; an episode takes its show's genres; album_format
 gives an album's most common format, lossless by sample rate, lossy by bitrate, an
 .m4a by its bitrate; most_played an album's or artist's most played song, two plays
 or more and no tie, a compilation's with its artist. JSON-RPC rows are hand-written
@@ -74,6 +75,29 @@ class GenreChipsTest(unittest.TestCase):
         )
 
 
+class ChipShiftsTest(unittest.TestCase):
+    """chip_shifts: each chip's start from the first's, as its set bits."""
+
+    def test_starts_as_bits(self):
+        chip = lambda label: 13.2 * len(label) + 24  # meta's advance, 12 each side
+        shifts = helpers.chip_shifts("genre", ["POP", "HIP HOP", "INDIE"], chip, 12)
+        # starts 0, 63.6 + 12 = 76 (64 + 8 + 4), then 76 + 116.4 + 12 = 204
+        # (128 + 64 + 8 + 4): rounded from the unrounded sum
+        self.assertEqual(
+            shifts,
+            {
+                "genre_2_shift_b2": "1",
+                "genre_2_shift_b3": "1",
+                "genre_2_shift_b6": "1",
+                "genre_3_shift_b2": "1",
+                "genre_3_shift_b3": "1",
+                "genre_3_shift_b6": "1",
+                "genre_3_shift_b7": "1",
+            },
+        )
+        self.assertEqual(helpers.chip_shifts("genre", [], chip, 12), {})
+
+
 class AudioFormatTest(unittest.TestCase):
     """audio_format: the codec, then the sample rate or the bitrate."""
 
@@ -142,6 +166,16 @@ class DataHandlerChipsTest(unittest.TestCase):
         properties = self.fetch("movie", "Animation / Comedy", genre_chips=22)
         self.assertEqual(properties["genre_second"], "Comedy")
         self.assertEqual(self.calls, [])  # a movie's genres are its own label
+
+    def test_genre_row(self):
+        genres = "Pop / Hip Hop / Alternative / Electronic"
+        properties = self.fetch("album", genres, genre_row=3)
+        names = {k: v for k, v in properties.items() if k.startswith("genre_")}
+        self.assertEqual(
+            names, {"genre_1": "Pop", "genre_2": "Hip Hop", "genre_3": "Alternative"}
+        )
+        both = self.fetch("album", genres, genre_chips=22, genre_row=10)
+        self.assertEqual((both["genre_first"], both["genre_4"]), ("Pop", "Electronic"))
 
     def test_episode_takes_its_shows(self):
         self.labels["ListItem.TVShowDBID"] = "12"
