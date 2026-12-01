@@ -109,7 +109,7 @@ def parse(path: str) -> Name | None:
     :return: The name's parts; None for a name with no " - ".
     """
     base = re.split(r"[/\\]", path)[-1]
-    base = base.rpartition(".")[0] or base
+    base = (base.rpartition(".")[0] or base).strip()
     qid = given[1].upper() if (given := _QID.search(base)) else ""
     if not (name := _NAME.fullmatch(_QID.sub("", base).strip())):
         return None

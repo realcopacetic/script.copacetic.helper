@@ -74,8 +74,8 @@ _WORKS = """SELECT ?work ?links
   (GROUP_CONCAT(DISTINCT ?year; separator=" ") AS ?years) WHERE {
   VALUES ?artist { wd:%s }
   ?work wdt:P170 ?artist; wikibase:sitelinks ?links .
-  { ?work rdfs:label ?label } UNION { ?work skos:altLabel ?label }
-  FILTER(LANG(?label) IN (%s))
+  OPTIONAL { { ?work rdfs:label ?label } UNION { ?work skos:altLabel ?label }
+    FILTER(LANG(?label) IN (%s)) }  # a work labelled in none still lists, for its id
   OPTIONAL { ?work wdt:P571 ?date BIND(YEAR(?date) AS ?year) }
 } GROUP BY ?work ?links"""
 

@@ -39,7 +39,8 @@ the year may be a range (`(1894-1895)`, `(1894-95)`), and words after a quoted t
 A Wikidata id in square brackets at the end of the name is the match, whatever the
 title, when it is one of the painter's works: for a work the title can't pick out, such
 as one version of a series, `Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The
-artist is still looked up by name; an id that isn't one of their works is ignored.
+artist is still looked up by name, and a title is still needed; an id that isn't one of
+their works is ignored.
 
 The artist is the first painter (occupation *painter*) Wikidata's search finds for the
 name, else, in a second request, for each word searched fuzzily, so a typo such as
