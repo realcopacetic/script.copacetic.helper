@@ -3934,5 +3934,26 @@ class LrclibTest(Base):
         self.assertIsNone(self.cache.get(self.key()))
 
 
+class RandomGenreArtists(unittest.TestCase):
+    """random_genre on artists: a song with no genre comes back as id 0 (M474)."""
+
+    def test_genre_id_0_is_skipped(self):
+        rows = [
+            {"artistid": 1, "songgenres": [{"genreid": 3, "title": "Rock"}]},
+            {"artistid": 2, "songgenres": [{"genreid": 0, "title": ""}]},
+        ]
+        genres = {"result": {"genres": [{"genreid": 3, "label": "Rock"}]}}
+        picked = []
+        patch(
+            self,
+            (handlers, "library_rows", lambda *a: rows),
+            (handlers, "json_call", lambda *a, **k: genres),
+            (handlers.PluginHandlers, "_random_music", lambda s, *a: picked.append(a)),
+        )
+        params = {"info": "random_genre", "type": "artist", "min_items": "1"}
+        handlers.PluginHandlers(params).random_genre()
+        self.assertEqual(picked[0][2], "Rock")
+
+
 if __name__ == "__main__":
     unittest.main()
