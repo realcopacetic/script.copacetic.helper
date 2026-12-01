@@ -82,13 +82,21 @@ ARTIST_BIO = {
     "awards": ("P166", BIO),
     "influences": ("P737", BIO),
 }
-# The Biography tabs' bands by kind: their columns as drawn, then their cuts in turn
-# while one overflows, as the story band's (the last column first, then the chips)
+# The Biography and About tabs' bands by kind: their columns as drawn, then their cuts
+# in turn while one overflows, as the story band's (the last column first, then chips)
 BIOS = {
     "artist": (("awards", "influences"), (("influences", 0), ("awards", 1))),
     "painter": (
         ("known_for", "genre", "worked_in"),
         (("worked_in", 0), ("genre", 1), ("genre", 0), ("known_for", 1)),
+    ),
+    "album": (
+        ("original_date", "discs", "mood", "theme", "awards"),
+        (("awards", 0), ("theme", 1), ("theme", 0), ("mood", 1)),
+    ),
+    "song": (
+        ("lyricist", "arranger", "producer", "bpm", "mood", "awards"),
+        (("awards", 0), ("mood", 1), ("mood", 0), ("producer", 1), ("arranger", 1)),
     ),
 }
 
@@ -251,10 +259,10 @@ def bio_band(
     captions: dict[str, float],
 ) -> dict[str, str]:
     """
-    A Biography tab's band (BIOS' kind), fitted as the story band is: BIO chips a
-    column at most, the columns drawn as they are.
+    A Biography or About tab's band (BIOS' kind), fitted as the story band is: BIO
+    chips a column at most, the columns drawn as they are.
 
-    :param kind: artist or painter.
+    :param kind: artist, painter, album or song.
     :param found: The details: each column's labels by its key; none for none.
     :param chip: A chip's width.
     :param width: The band's width.
@@ -432,17 +440,19 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
 
 def _album(ask: Callable, group: str) -> dict[str, Any]:
     """
-    An album's details by its release group: its producers, and the films and shows
-    it was made for (its P9899, and items whose P406 names it) as [type, id kind, id].
+    An album's details by its release group: its producers, its awards (its About
+    band's), and the films and shows it was made for (its P9899, and items whose
+    P406 names it) as [type, id kind, id].
     """
     if not (found := _item(ask, "P436", group)):
         return {}
     qid, claims = found
-    producers = claims.get("P162", [])
+    producers, awards = claims.get("P162", []), claims.get("P166", [])[:BIO]
     films = _once(claims.get("P9899", []), ask(wikidata.having, "P406", qid))
     linked = ask(wikidata.items, [*producers, *films])
     return {
         "producer": [*filter(None, (linked[q]["label"] for q in producers))],
+        "awards": _labelled(ask(wikidata.labels, awards), awards),
         "films": [
             [*VIDEO_IDS[prop], value]
             for q in films
