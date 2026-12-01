@@ -188,6 +188,13 @@ ACCEPTED = {  # (rule, file, message start): why it stands
     # whole messages, every window that reads it named: a new one shows the finding
     (
         "media-window-info",
+        "Timers.xml",
+        MEDIA_MESSAGE.format(
+            info="Container.NumAllItems with no id", where="Timers.xml"
+        ),
+    ): "level_switch_focus tests Window.IsMedia first: never Home, search or a modal",
+    (
+        "media-window-info",
         "art.xml",
         MEDIA_MESSAGE.format(
             info="Container.CurrentItem with no id in expression"
