@@ -105,6 +105,7 @@ BIOS = {
             ("lyricist", 1),
         ),
     ),
+    "painting": (("depicts", "collection"), (("collection", 0), ("depicts", 1))),
 }
 
 
@@ -269,7 +270,7 @@ def bio_band(
     A Biography or About tab's band (BIOS' kind), fitted as the story band is: BIO
     chips a column at most, the columns drawn as they are.
 
-    :param kind: artist, painter, album or song.
+    :param kind: artist, painter, painting, album or song.
     :param found: The details: each column's labels by its key; none for none.
     :param chip: A chip's width.
     :param width: The band's width.
