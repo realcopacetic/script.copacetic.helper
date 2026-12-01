@@ -1683,7 +1683,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     zip(("picture_width", "picture_height"), edges)
                 )
             # picture_aspect: its width over its height in thousandths as Kodi draws
-            # it, a quarter turn ("Left Top" … "Right Bottom") swapping its edges
+            # it: EXIF 5-8, the quarter turns ("Left …" / "Right …"), swap its edges
             if parse_bool(self.params.get("picture_aspect")):
                 width, height = map(to_int, edges)
                 if pb.picture["PictureOrientation"].startswith(("Left", "Right")):
