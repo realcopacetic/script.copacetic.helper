@@ -237,7 +237,9 @@ class ArtDetailsTest(unittest.TestCase):
 
     def test_parse(self):
         name = art.parse(f"{FOLDER}{next(iter(NAMES))}")
-        self.assertEqual(name, ("Edvard Munch", "Madonna", (1894, 1895)))
+        self.assertEqual(name, ("Edvard Munch", "Madonna", (1894, 1895), ""))
+        given = art.parse("Edvard Munch - 'Madonna' (1894) [Q18890420].jpg")
+        self.assertEqual(given, ("Edvard Munch", "Madonna", (1894, 1894), "Q18890420"))
         hokusai = art.parse([n for n in NAMES if "Hokusai" in n][0])
         self.assertEqual(hokusai.title, "Behind the Great Wave at Kanagawa")
         self.assertEqual(
@@ -379,6 +381,10 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(len(self.asked), asked)  # from the cache
         MTIMES[path] = 200  # the file changed
         self.assertIsNone(art.verdict(path))
+
+    def test_a_given_qid_is_the_match(self):
+        path = f"{FOLDER}Franz Marc - 'Not a Title of His' [Q2358487].jpg"
+        self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q2358487")
 
     def test_a_miss_is_kept(self):
         path = f"{FOLDER}Natalia Goncharova - Los Gatos (1913).jpg"

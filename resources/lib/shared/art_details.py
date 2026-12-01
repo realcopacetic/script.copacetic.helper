@@ -84,6 +84,7 @@ _ROMAN = {
 }
 _NAME = re.compile(r"(?P<artist>.+?)\s+[-–—]\s+(?P<title>.+)")
 _YEARS = re.compile(r"\((\d{3,4})(?:\s*[-–]\s*(\d{2,4}))?\)")
+_QID = re.compile(r"\s*\[(Q\d+)\]")  # a Wikidata id the user gives: the match
 _QUOTE = r"['‘’\"“”]"
 _FROM = re.compile(rf"(.*?{_QUOTE})\s+from\s.*", re.I)  # 'Title' from Cycle '…'
 _QUOTES = re.compile(rf"(?<!\w){_QUOTE}|{_QUOTE}(?!\w)")  # not an apostrophe
@@ -91,23 +92,26 @@ _USER = re.compile(r"^([a-z][a-z0-9+.-]*://)[^/@]*@", re.I)  # smb://user:pass@
 
 
 class Name(NamedTuple):
-    """What a file's name says: the artist, the title and its year or years."""
+    """What a file's name says: the artist, the title, its years and a given Q-id."""
 
     artist: str
     title: str
     years: tuple[int, int] | None
+    qid: str = ""
 
 
 def parse(path: str) -> Name | None:
     """
-    A file's "Artist - Title (Year)": quotes optional, a year range allowed, words
-    after a quoted title's "from" (a cycle or series) dropped.
+    A file's "Artist - Title (Year) [Q-id]": quotes optional, a year range allowed,
+    words after a quoted title's "from" (a cycle or series) dropped.
 
     :param path: The picture's path or file name.
     :return: The name's parts; None for a name with no " - ".
     """
     base = re.split(r"[/\\]", path)[-1]
-    if not (name := _NAME.fullmatch((base.rpartition(".")[0] or base).strip())):
+    base = base.rpartition(".")[0] or base
+    qid = ids[-1] if (ids := _QID.findall(base)) else ""
+    if not (name := _NAME.fullmatch(_QID.sub("", base).strip())):
         return None
     title, years = name["title"], None
     if found := [*_YEARS.finditer(title)]:
@@ -117,7 +121,7 @@ def parse(path: str) -> Name | None:
         years, title = (int(first), last), title[: found[-1].start()]
     if cut := _FROM.fullmatch(title.strip()):
         title = cut[1]
-    return Name(_unquote(name["artist"]), _unquote(title), years)
+    return Name(_unquote(name["artist"]), _unquote(title), years, qid)
 
 
 def _unquote(text: str) -> str:
@@ -320,7 +324,8 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     try:
         if not (artist := ask(wikidata.works, name.artist, live)):
             return {}  # no such painter
-        if not (best := match(name, artist["works"])):
+        # A Q-id in the name is the match, whatever the titles say
+        if not (best := (name.qid, 1.0) if name.qid else match(name, artist["works"])):
             return {}
         qid, score = best
         work = ask(wikidata.painting, qid)
