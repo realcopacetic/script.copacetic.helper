@@ -29,6 +29,7 @@ PROPS = (
     "slideshow_title_a",
     "slideshow_clearlogo_b",
     "slideshow_title_b",
+    "slideshow_empty",
 )
 
 
@@ -126,6 +127,7 @@ class Slideshow:
             if changed:  # a new source with nothing to show (e.g. path set to None)
                 self.clear()
                 self.shown = None
+            window_property("slideshow_empty", value="true")  # the splash needn't wait
             return
         item = self.art.pop(random.randrange(len(self.art)))
         self.seen.add(item["fanart"])
@@ -351,6 +353,7 @@ class Slideshow:
         :param slide: Slide dict from _process().
         """
         self.slot = "a" if self.slot == "b" else "b"
+        window_property("slideshow_empty")
         for key in ("fanart", "blur", "darken", "clearlogo", "title"):
             window_property(f"slideshow_{key}", value=slide[key])
         for key in ("clearlogo", "title"):

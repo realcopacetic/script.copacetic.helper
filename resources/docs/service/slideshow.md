@@ -37,12 +37,14 @@ have no visible effect.
 | `slideshow_clearlogo_a`, `slideshow_clearlogo_b` | As `slideshow_clearlogo`, in alternating slots | Each slide writes one slot and leaves the other holding the slide before. |
 | `slideshow_title_a`, `slideshow_title_b` | As `slideshow_title`, in alternating slots | As above. |
 | `slideshow_slot` | `a` or `b`: the slot the current slide wrote | Written last, after the slot. |
+| `slideshow_empty` | `true` when the last fetch found nothing to show | Cleared by the next published slide. A splash can stop waiting for a first slide when it's set. |
 
-All of them are written together for each slide. If the source returns nothing, no new
-slide is published and the last slide stays, unless the source itself just changed (a new
-source or path, the other schedule taking over, or a path set to None): then every
-property above is cleared, so the old slide doesn't stay on screen. The service's first
-fetch counts as a change too, so a source that answers nothing then shows no slide.
+All of them but `slideshow_empty` are written together for each slide. If the source
+returns nothing, `slideshow_empty` is set, no new slide is published and the last slide
+stays, unless the source itself just changed (a new source or path, the other schedule
+taking over, or a path set to None): then every other property above is cleared, so the
+old slide doesn't stay on screen. The service's first fetch counts as a change too, so a
+source that answers nothing then shows no slide.
 
 If a slide fails (its fanart can't be opened, or the blur gives nothing), nothing is
 published for it and the service tries another fetched item a second later, one item a
