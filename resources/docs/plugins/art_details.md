@@ -101,6 +101,7 @@ the helper's contact User-Agent; no key is needed.
 | `summary_lines` | lines | none | Cut `art_summary` to fit this many lines, at a sentence where one ends in them, else with `...` |
 | `summary_width` | pixels | — | The summary's width |
 | `summary_font` | a font in your `Font.xml` | — | The summary's font |
+| `story_bio` | `true` | — | With `story_width` and `story_chip_font`: the painting's band (`wikidata_depicts_*`, `wikidata_collection_1`), fitted as [`art_artist`](#infoart_artist)'s Biography band, in the same `story_*` params (captions `story_caption_depicts`, `story_caption_collection`) |
 
 ## The item
 
@@ -121,6 +122,7 @@ yet, an unmarked folder, the setting off) it carries none.
 | `art_chip1` … `art_chip4` | Medium, genre, collection and dimensions, empty ones left out (with `chip_row`, those that fit) |
 | `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids |
 | `art_enwiki` | The English Wikipedia article's title |
+| `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |
 
 ### Mark state
 

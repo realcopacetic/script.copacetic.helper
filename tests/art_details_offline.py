@@ -6,7 +6,7 @@ left empty (title similarity, a label's words all in the title, the year, ties t
 the most sitelinks, the threshold); a match's fields; the per-file verdict (kept by
 path and mtime, a miss kept too, none kept when Wikidata isn't asked or refuses, a
 429 holding the queue); the marked folders; the serve's properties and Home
-properties; chips fitted to a row. The artist page (art_artist, art_rail and the
+properties; chips fitted to a row; the About tab's band (story_bio). The artist page (art_artist, art_rail and the
 art_artist action): its fields, kept answers served and stale ones asked aside, the
 setting tested before each request, its Biography line and band (story_bio, a stale
 page marked pending), the rails, and the Back history, each press's
@@ -712,6 +712,42 @@ class ArtDetailsTest(unittest.TestCase):
         # two lines of 70 characters: the first sentence, not a cut second
         first = FIXTURE["summaries"]["The Starry Night"].partition(". ")[0]
         self.assertEqual(props["art_summary"], f"{first}.")
+
+    def test_the_about_band(self):
+        # story_bio: two chips of Depicts, then the collection (a private one's
+        # words), fitted as a Biography band; none of it without story_bio
+        art.mark(FOLDER, True)
+        starry = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
+        bedroom = f"{FOLDER}Vincent Van Gogh - The Bedroom (1888).jpg"
+        for path in (starry, bedroom):
+            art.look_up(path, ALIVE)
+        band = (
+            "&story_chip_font=meta&story_chip_gap=15&story_chip_padding=12"
+            "&story_gap=60&story_width={}"
+        )
+        bio = "&story_bio=true" + band
+        served = lambda path, params: {
+            k: v
+            for k, v in self.serve(path, params).items()
+            if k.startswith("wikidata_")
+        }
+        ten_wide = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
+        with mock.patch.object(handlers, "skin_metric", lambda name: ten_wide):
+            self.assertEqual(served(starry, band.format(1480)), {})  # not asked
+            depicts = {"wikidata_depicts_1": "star", "wikidata_depicts_2": "Moon"}
+            self.assertEqual(
+                served(starry, bio.format(1480)),
+                depicts | {"wikidata_collection_1": "Museum of Modern Art"},
+            )
+            # 10 a character and 24: 64 + 15 + 64 + 60 + 224 = 427; Collection goes
+            # first, then Depicts' second chip
+            self.assertIn("wikidata_collection_1", served(starry, bio.format(427)))
+            self.assertEqual(served(starry, bio.format(426)), depicts)
+            self.assertEqual(
+                served(starry, bio.format(142)), {"wikidata_depicts_1": "star"}
+            )
+            private = served(bedroom, bio.format(1480))
+        self.assertEqual(private["wikidata_collection_1"], "Private collection")
 
     # Artist page
 

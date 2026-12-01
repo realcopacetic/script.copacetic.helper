@@ -1451,7 +1451,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         line as Based on is), and a Biography or About tab's band
         (wikidata_details.bio_band) fitted as the story band is, in its params.
 
-        :param kind: artist, painter, album or song, as wikidata_details.BIOS names.
+        :param kind: artist, painter, painting, album or song (wikidata_details.BIOS).
         :param found: The details: the line's and each column's labels by key.
         :param line: The line's key: members or member_of; "" for none (About).
         :return: The properties; none without story_bio.
@@ -1460,7 +1460,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         if not parse_bool(self.params.get("story_bio")):
             return {}
-        names = wd.joined(found.get(line, []), found.get(f"{line}_cut", False))
+        names = line and wd.joined(found.get(line, []), found.get(f"{line}_cut", False))
         properties = {f"wikidata_{line}": self._one_line(names)} if names else {}
         if (width := to_float(self.params.get("story_width"))) and (
             chip := self._chip_width("story_chip_")
@@ -2174,7 +2174,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         elif art.is_picture(path) and art.covers(folders, path):
             if (found := art.verdict(path)) is None and self.again:
                 art.ASIDES.ask(path, self.again)  # the network never holds a serve
-            item["properties"] = self._art_properties(found or {})
+            properties = self._art_properties(found or {})
+            if found:  # its About tab's band (story_bio), as a Biography tab's
+                held = properties["art_collection"]
+                band = {
+                    "depicts": found["depicts"],
+                    "collection": [held] if held else [],
+                }
+                properties |= self._bio("painting", band)
+            item["properties"] = properties
         return set_items([item])
 
     def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
