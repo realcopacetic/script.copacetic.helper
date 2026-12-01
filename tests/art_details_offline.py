@@ -713,6 +713,20 @@ class ArtDetailsTest(unittest.TestCase):
         first = FIXTURE["summaries"]["The Starry Night"].partition(". ")[0]
         self.assertEqual(props["art_summary"], f"{first}.")
 
+    def test_served_summary_cut_to_one_line(self):
+        # Exhibition's line: the first sentence where it fits, else words and "..."
+        art.mark(FOLDER, True)
+        metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
+        params = "&summary_font=description_l&summary_width={}&summary_lines=1"
+        path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
+        art.look_up(path, ALIVE)
+        with mock.patch.object(handlers, "skin_metric", lambda name: metric):
+            line = lambda width: self.serve(path, params.format(width))["art_summary"]
+            first = FIXTURE["summaries"]["The Starry Night"].partition(". ")[0]
+            self.assertEqual(line(1050), f"{first}.")  # 103 of 105 characters
+            cut = "The Starry Night is an oil-on-canvas painting by the..."  # 55 of 60
+            self.assertEqual(line(600), cut)
+
     def test_the_about_band(self):
         # story_bio: two chips of Depicts, then the collection (a private one's
         # words), fitted as a Biography band; none of it without story_bio
