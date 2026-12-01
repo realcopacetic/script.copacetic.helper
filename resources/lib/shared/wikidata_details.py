@@ -96,7 +96,14 @@ BIOS = {
     ),
     "song": (
         ("lyricist", "arranger", "producer", "bpm", "mood", "awards"),
-        (("awards", 0), ("mood", 1), ("mood", 0), ("producer", 1), ("arranger", 1)),
+        (
+            ("awards", 0),
+            ("mood", 1),
+            ("mood", 0),
+            ("producer", 1),
+            ("arranger", 1),
+            ("lyricist", 1),
+        ),
     ),
 }
 

@@ -686,6 +686,7 @@ class ServeTest(WikidataCase):
         for target, name, value in (
             (cache, "Thread", thread),
             (handlers, "infolabel", lambda label: self.labels.get(label, "")),
+            (helpers, "infolabel", lambda label: self.labels.get(label, "")),
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
@@ -819,8 +820,21 @@ class ServeTest(WikidataCase):
             {"wikidata_created_by": "Jane Doe / John Roe"},
         )
         self.assertEqual(self.asked, [])
-        # TMDb names the show's creators: theirs alone
-        self.assertEqual(self.served("season", None, writers=["Will Smith"]), {})
+        # TMDb names the show's creators: theirs alone, nothing read or asked
+        ApiCacheHandler().clear("wikidata:%")
+        with mock.patch.object(handlers, "library_details") as details:
+            self.assertEqual(self.served("season", asker, writers=["Will Smith"]), {})
+        details.assert_not_called()
+        self.assertEqual(list(wd.ASIDES.queue), [])
+        wd.details(("tvshow", "920", ""), ALIVE)
+        # a favourite's season (a helper item) has only Property(tvshowid)
+        self.labels["ListItem.TvShowDBID"] = ""
+        self.labels["ListItem.Property(tvshowid)"] = "7"
+        self.assertIn("wikidata_created_by", self.served("season", asker))
+        self.labels["ListItem.Property(tvshowid)"] = ""  # no show: none asked for
+        with mock.patch.object(handlers, "library_details") as details:
+            self.assertEqual(self.served("season", asker), {})
+        details.assert_not_called()
         self.labels["ListItem.TvShowDBID"] = "8"  # a show with no TMDb or IMDb id
         self.assertEqual(self.served("season", asker), {})
         # the creators alone: a season has no Based on of its own
@@ -1086,19 +1100,19 @@ class ServeTest(WikidataCase):
             "wikidata": "true",
         } | params
         plugin = handlers.PluginHandlers(params, again=None)
-        group = {"musicbrainzreleasegroupid": "rg-940"}
+        album = {"musicbrainzreleasegroupid": "rg-940"} | self.dates
         with (
             mock.patch.object(handlers, "skin_metric", lambda name: TenWide),
-            mock.patch.object(handlers, "library_details", lambda *a: group),
+            mock.patch.object(handlers, "library_details", lambda *a: album),
         ):
             return plugin._bio(dbtype, plugin._about())
 
     def test_the_about_band(self):
         self.entities |= AWARDED
         wd.details(("album", "rg-940"), ALIVE)
+        self.dates = {"originaldate": "1984-10-16", "releasedate": "2026-12-01"}
         self.labels |= {
             "ListItem.OriginalDate": "16/10/1984",
-            "ListItem.ReleaseDate": "01/12/2026",
             "ListItem.TotalDiscs": "2",
             "ListItem.Mood": "Late-night / Moody / Dark",
             "ListItem.Property(album_theme)": "Night driving",
@@ -1120,14 +1134,30 @@ class ServeTest(WikidataCase):
             fitted.keys(), album.keys() - {"wikidata_awards_1", "wikidata_awards_2"}
         )
         self.assertNotIn("wikidata_awards_1", self.about("album", wikidata=""))
+        self.setting = False  # the helper's Wikidata setting off: no awards either
+        self.assertNotIn("wikidata_awards_1", self.about("album"))
+        self.setting = True
         self.assertEqual(self.about("album", story_bio=""), {})  # opt-in
-        # the original date only where it isn't the release date; discs past one
-        self.labels |= {
-            "ListItem.ReleaseDate": "16/10/1984",
-            "ListItem.TotalDiscs": "1",
-        }
-        self.assertNotIn("wikidata_original_date_1", self.about("album"))
+        self.labels["ListItem.TotalDiscs"] = "1"  # discs past one
         self.assertNotIn("wikidata_discs_1", self.about("album"))
+
+    def test_the_original_date(self):
+        # shown where it isn't the release date, as precisely as both are stored
+        self.labels["ListItem.OriginalDate"] = "1984"  # Kodi localises a full date
+        for original, released, shown in (
+            ("1984", "1984-10-16", False),  # a year: Picard's originalyear
+            ("1984-10", "1984-10-16", False),
+            ("1984-10-16", "1984", False),
+            ("1984-10-16", "1984-10-16", False),
+            ("1984", "2011-05-02", True),  # a reissue
+            ("1984-10-16", "1984-10-17", True),
+            ("1984", "", True),  # no release date: the original is the only date
+            ("", "1984-10-16", False),
+        ):
+            self.dates = {"originaldate": original, "releasedate": released}
+            about = self.about("album")
+            self.assertIs("wikidata_original_date_1" in about, shown, original)
+        self.assertEqual(about, {})  # none: no chip
         # a song's: its roles, BPM and mood; no Wikidata look-up, so no awards
         self.labels |= {
             "ListItem.Property(Role.Lyricist)": "Kevin Parker",
@@ -1391,6 +1421,28 @@ class BandTest(unittest.TestCase):
             fitted, {"wikidata_awards_1": "award", "wikidata_awards_2": "prize"}
         )
         self.assertEqual(wd.bio_band("artist", {}, chip, 1480, (60, 15), {}), {})
+
+    def test_the_song_band_cuts_a_lyricist_last(self):
+        # two long lyricists (2 x 524 + 15) beside an arranger 144, a producer 124
+        # and BPM 54, columns 60 apart: 1565, past 1480 once every other cut is made
+        chip = lambda name: 10 * len(name) + 24
+        found = {
+            "lyricist": ["x" * 50, "y" * 50],
+            "arranger": ["Quincy Jones"],
+            "producer": ["Rick Rubin"],
+            "bpm": ["118"],
+        }
+        fitted = wd.bio_band("song", found, chip, 1480, (60, 15), {})
+        self.assertEqual(
+            fitted.keys(),
+            {
+                "wikidata_lyricist_1",
+                "wikidata_arranger_1",
+                "wikidata_producer_1",
+                "wikidata_bpm_1",
+            },
+        )
+        self.assertEqual(len(wd.bio_band("song", found, chip, 1565, (60, 15), {})), 5)
 
     def test_joined(self):
         self.assertEqual(wd.joined([]), "")
