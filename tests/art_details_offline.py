@@ -383,8 +383,16 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertIsNone(art.verdict(path))
 
     def test_a_given_qid_is_the_match(self):
-        path = f"{FOLDER}Franz Marc - 'Not a Title of His' [Q2358487].jpg"
-        self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q2358487")
+        path = f"{FOLDER}Franz Marc - 'Not a Title of His' [q2358487].jpg"
+        found = art.look_up(path, ALIVE)
+        self.assertEqual(found["qid"], "Q2358487")
+        self.assertIn("painting Q2358487", self.asked)  # the given work was asked
+
+    def test_a_given_qid_not_the_painters_is_ignored(self):
+        for qid in ("Q45585", "Q999999999"):  # another painter's work; no such item
+            with self.subTest(qid=qid):
+                path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [{qid}].jpg"
+                self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q2358487")
 
     def test_a_miss_is_kept(self):
         path = f"{FOLDER}Natalia Goncharova - Los Gatos (1913).jpg"

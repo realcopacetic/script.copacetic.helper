@@ -36,9 +36,10 @@ same params without the `plugin://…?` prefix. Pass `folder` and `path` last, w
 The file name is read as `Artist - Title (Year)`: quotes around the title are optional,
 the year may be a range (`(1894-1895)`, `(1894-95)`), and words after a quoted title's
 `from` are dropped (`'Behind the Great Wave at Kanagawa' from Cycle '36 Views…'`).
-A Wikidata id in square brackets is taken as the match, whatever the title, for a
-work the title can't pick out, such as one version of a series:
-`Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The artist is still looked up by name.
+A Wikidata id in square brackets at the end of the name is the match, whatever the
+title, when it is one of the painter's works: for a work the title can't pick out, such
+as one version of a series, `Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The
+artist is still looked up by name; an id that isn't one of their works is ignored.
 
 The artist is the first painter (occupation *painter*) Wikidata's search finds for the
 name, else, in a second request, for each word searched fuzzily, so a typo such as
