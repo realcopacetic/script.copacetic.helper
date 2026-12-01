@@ -240,6 +240,9 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(name, ("Edvard Munch", "Madonna", (1894, 1895), ""))
         given = art.parse("Edvard Munch - 'Madonna' (1894) [Q18890420].jpg")
         self.assertEqual(given, ("Edvard Munch", "Madonna", (1894, 1894), "Q18890420"))
+        self.assertEqual(art.parse("Munch - Madonna [Q7] .jpg").qid, "Q7")
+        for name in ("Munch - Madonna [Q7] (1894).jpg", "Munch - Madonna [Q07].jpg"):
+            self.assertEqual(art.parse(name).qid, "")  # not at the end; a leading 0
         hokusai = art.parse([n for n in NAMES if "Hokusai" in n][0])
         self.assertEqual(hokusai.title, "Behind the Great Wave at Kanagawa")
         self.assertEqual(
