@@ -332,12 +332,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         again: Asker | None = None,
         query: str = "",
         cursors: dict[str, str] | None = None,
+        window: int = 0,
     ) -> None:
         self.params = params
         self.superseded = superseded  # a served list's: its guards test it first
         self.again = again  # a served list's re-serve, for an answer that lands later
         self.query = query  # the raw query params came from: a service has no argv
         self.cursors = cursors or {}  # a served arrival's mark: its property's value
+        self.window = window  # a served list's dialog, as its ring named it; 0: none
 
         self.label = params.get("label", "")
         self.dbtype = params.get("type", "").lower()
@@ -449,10 +451,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     @cached_property
     def _info_window(self) -> int:
         """
-        The dialog a dialog serve belongs to (an info dialog, PVR info or the music
-        OSD), read once: the topmost dialog when it is one, else the one a menu,
-        Select or busy dialog covers, else 9999 (it has closed).
+        The dialog a dialog serve belongs to, read once: served, the one its ring named;
+        else the topmost of _SERVE_DIALOGS, else the one a menu, Select or busy dialog
+        covers, else 9999 (it has closed).
         """
+        if self.window:
+            return self.window
         if (top := topmost_window_id()) in _SERVE_DIALOGS:
             return top
         active = (wid for wid in _SERVE_DIALOGS if condition(f"Window.IsActive({wid})"))
@@ -2212,7 +2216,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def art_rail(self) -> list[DirectoryItem]:
         """
         An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
-        each item's picture as thumb and full (full screen), its Q-id as qid.
+        each item's picture as thumb and full (full screen), its Q-id as qid, a work's
+        year as label2 and Year.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -2226,14 +2231,18 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not fresh and self.again:
             art.PAGES.ask((kind, qid), self.again, found)
         return set_items(
-            {
-                "file": plugin_path(f"art_rail/{item}"),
-                "label": label,
-                "label2": year,
-                "art": {"thumb": art.commons(image, art.TILE)},
-                "properties": {"qid": item, "full": art.commons(image, art.FULL)},
-            }
-            for item, label, image, year in found or []
+            (
+                {
+                    "file": plugin_path(f"art_rail/{item}"),
+                    "label": label,
+                    "label2": year,
+                    "Year": year,
+                    "art": {"thumb": art.commons(image, art.TILE)},
+                    "properties": {"qid": item, "full": art.commons(image, art.FULL)},
+                }
+                for item, label, image, year in found or []
+            ),
+            tag_applier=apply_videoinfotag,
         )
 
     @log.duration

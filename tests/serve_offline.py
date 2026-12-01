@@ -216,11 +216,12 @@ class ServeTest(unittest.TestCase):
     def test_probe_is_handled_and_bound_with_current(self) -> None:
         server = _server(f"{serve.PLUGIN}{PARAMS}")
         self._run(server, SETTLE)
-        params, superseded, again, cursors = server._handle.call_args.args
+        params, superseded, again, cursors, window = server._handle.call_args.args
         self.assertEqual(params, f"{serve.PLUGIN}{PARAMS}")
         self.assertFalse(superseded())
         self.assertEqual(again, serve.Again(server, 9010, CURSOR, 10025))
         self.assertEqual(cursors, {"artwork_cursor_primary": CURSOR})
+        self.assertEqual(window, 0)  # the active window's ring names no dialog
         server._bind.assert_called_once_with(
             10025,
             9010,
@@ -483,7 +484,7 @@ class ServeTest(unittest.TestCase):
         server = _server()
         settle = SETTLE._replace(lists=_lists(9000, 9300))
 
-        def handle(params, superseded, again, cursors):
+        def handle(params, superseded, again, cursors, window):
             if params.endswith("stop"):  # 9300's guard stops; 9000's late art lands
                 labels["Control.GetLabel(6900)"] = "info=metadata&art=late"
                 return None
@@ -502,7 +503,7 @@ class ServeTest(unittest.TestCase):
     def test_a_net_serve_goes_on_past_a_list_whose_handler_stopped(self) -> None:
         server = _server()
         settle = SETTLE._replace(lists=_lists(9300, 9301))
-        handle = lambda params, superseded, again, cursors: (
+        handle = lambda params, superseded, again, cursors, window: (
             None if params.endswith("stop") else []
         )
         labels = self._net_world(server, handle)
@@ -517,7 +518,9 @@ class ServeTest(unittest.TestCase):
     def test_a_bind_clears_the_net_quiet(self) -> None:
         server = _server()
         settle = SETTLE._replace(lists=_lists(9000))
-        labels = self._net_world(server, lambda params, superseded, again, cursors: [])
+        labels = self._net_world(
+            server, lambda params, superseded, again, cursors, window: []
+        )
         show = lambda item: lambda: labels.update(
             {"Control.GetLabel(6900)": f"info=metadata&item={item}"}
         )
@@ -586,7 +589,7 @@ class ServeTest(unittest.TestCase):
         server = _server()
         marks = []  # the mark after the handler: moved, then back
 
-        def handle(params, superseded, again, cursors):
+        def handle(params, superseded, again, cursors, window):
             marks.extend(("m2", CURSOR))
             return None
 
@@ -617,6 +620,21 @@ class ServeTest(unittest.TestCase):
             patch.object(serve, "topmost_window_id", return_value=12003),
         ):
             self._run(server, request)
+
+    def test_a_dialogs_ring_hands_its_dialog_to_the_handler(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        self._dialog(server, serve.Request(BAR, "moved_item", "m1", windows=INFO))
+        self.assertEqual(server._handle.call_args.args[4], 12003)
+
+    def test_a_served_dialog_serve_reads_the_dialog_its_ring_named(self) -> None:
+        params = {"info": "artwork", "dialog": "true"}
+        with patch.object(handlers, "topmost_window_id") as topmost:
+            served = handlers.PluginHandlers(params, window=11192)
+            self.assertEqual(served.window_id, 11192)  # a skin's own dialog
+            topmost.assert_not_called()
+            topmost.return_value = 10120
+            self.assertEqual(handlers.PluginHandlers(params).window_id, 10120)
 
     def test_a_dialogs_ring_again_serves_only_what_has_changed(self) -> None:
         self.props["moved_item"] = "m1"
@@ -679,7 +697,7 @@ class ServeTest(unittest.TestCase):
         arrival = SETTLE._replace(lists=_lists(9000, 9010))
         late = iter([True])
 
-        def handle(params, superseded, again, cursors) -> list:
+        def handle(params, superseded, again, cursors, window) -> list:
             if again.list_id == 9000 and next(late, False):
                 again()  # TMDb's answer lands while 9000 is being served
             return []
@@ -705,7 +723,7 @@ class ServeTest(unittest.TestCase):
         server.lines = {10025: 9020}
         again = arrival._replace(lists=BAR, again=True)  # 9010's again, in flight
 
-        def handle(params, superseded, again_, cursors) -> list:
+        def handle(params, superseded, again_, cursors, window) -> list:
             server.again(9000, CURSOR, 10025)  # 9000's answer lands meanwhile
             return []
 
@@ -720,7 +738,7 @@ class ServeTest(unittest.TestCase):
         server = _server()
         arrival = SETTLE._replace(lists=_lists(9000, 9010))
 
-        def handle(params, superseded, again, cursors) -> list:
+        def handle(params, superseded, again, cursors, window) -> list:
             if again.list_id == 9000:
                 again.server.again(9010, again.value, again.window_id)
             return []
