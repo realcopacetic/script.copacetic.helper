@@ -5,7 +5,7 @@ from collections import Counter
 from functools import cache, lru_cache
 from operator import itemgetter
 from pathlib import PurePosixPath
-from typing import Callable, Iterable, Iterator
+from typing import Callable, Collection, Iterable, Iterator
 
 from xbmc import getLocalizedString
 from xbmcgui import ListItem
@@ -491,6 +491,40 @@ def artist_names(parent: str, album_artists: bool = False) -> dict[str, str]:
         parent=parent,
     )["result"].get("artists", [])
     return {fold(row["artist"]): row["artist"] for row in rows}
+
+
+def library_artist_ids(
+    names: Collection[str], mbids: dict[str, str], parent: str
+) -> dict[str, int]:
+    """
+    Library artists of any role by name: the one tagged with the name's MusicBrainz
+    id (mbids), else the only one of exactly that name not tagged with another.
+
+    :param names: The names.
+    :param mbids: MusicBrainz ids by name, where known.
+    :param parent: Caller name for logging.
+    :return: {name: artistid} for each name the library holds just once so.
+    """
+    rows = json_call(
+        "AudioLibrary.GetArtists",
+        properties=["musicbrainzartistid"],
+        query_filter={"field": "artist", "operator": "is", "value": [*names]},
+        params={"albumartistsonly": False, "allroles": True},
+        parent=parent,
+    )["result"].get("artists", [])
+    found = {}
+    for name in names:
+        mbid = mbids.get(name, "")
+        tagged = [row for row in rows if mbid and mbid in row["musicbrainzartistid"]]
+        # "is" ignores case: the name exactly, and no other artist's id
+        named = [
+            row
+            for row in rows
+            if row["artist"] == name and not (mbid and any(row["musicbrainzartistid"]))
+        ]
+        if len(match := tagged or named) == 1:
+            found[name] = match[0]["artistid"]
+    return found
 
 
 def artist_places(parent: str) -> list[int]:

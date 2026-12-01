@@ -6,7 +6,9 @@ TMDb, IMDb and MusicBrainz ids, never by a query; labels in English, else
 multilingual, else any language; Based on from written works only, cut to its line
 (based_on_*); the Plot tab's story band (story_*): places, period, subjects,
 universe and collection chosen, deduplicated and fitted; an artist's Biography line
-and band (story_bio: members or memberships by type, awards, influences); an album's
+and band (story_bio: members or memberships by type, awards, influences); a band
+chip's library artist or set (story_info: an influence by its MusicBrainz id, else
+any artist by its exact name; a film's own set); an album's
 or song's About band (story_bio: library values, an album's awards); the heading's
 lines (heading_*); a collection's short name (set_suffix); Music by; a show's
 creators where TMDb names none, a season's by its show's ids; an artist's labels
@@ -680,6 +682,7 @@ class ServeTest(WikidataCase):
     def setUp(self):
         super().setUp()
         self.labels, self.started = {}, []
+        self.artists, self.artist_calls = [], []
         thread = lambda target, daemon: mock.Mock(
             start=lambda: self.started.append(target)
         )
@@ -700,6 +703,11 @@ class ServeTest(WikidataCase):
     def rpc(self, request):
         request = json.loads(request)
         method = request["method"]
+        if method == "AudioLibrary.GetArtists":  # by name, as Kodi's "is": any case
+            self.artist_calls.append(request["params"])
+            names = {name.casefold() for name in request["params"]["filter"]["value"]}
+            rows = [row for row in self.artists if row["artist"].casefold() in names]
+            return json.dumps({"result": {"artists": rows}})
         if method == "AudioLibrary.GetArtistDetails":
             details = {"artistid": 3, "artist": "Daft Punk"}
             details["musicbrainzartistid"] = [DAFT_PUNK]
@@ -1074,6 +1082,104 @@ class ServeTest(WikidataCase):
                 self.bio("Person")["wikidata_member_of"],
                 "Club 0, Club 1, Club 2, Club 3, Club 4, Club 5",
             )
+
+    def band_info(self, dbtype, band):
+        """story_info's destinations for a band's chips, as the metadata serve finds
+        them."""
+        params = {"info": "metadata", "target": "item", "type": dbtype, "id": "4"}
+        plugin = handlers.PluginHandlers(params | {"wikidata": "true"}, again=None)
+        return plugin._band_info(band)
+
+    def test_story_info_artists(self):
+        # an artist's influences: their MusicBrainz ids, kept with its details
+        self.entities |= {
+            "Q917": item("Q917", "Singer", P434=["m-917"], P737=["Q921", "Q923"]),
+            "Q921": item("Q921", "Stevie Wonder", P434=["m-921"]),
+            "Q923": item("Q923", "Prince"),
+        }
+        found = wd.details(("artist", "m-917"), ALIVE)
+        self.assertEqual(self.asked[-1], "labels|claims Q921|Q923")
+        self.assertEqual(found["influence_mbids"], {"Stevie Wonder": "m-921"})
+        band = {
+            "wikidata_influences_1": "Stevie Wonder",
+            "wikidata_influences_2": "Prince",
+            "wikidata_influences_caption_wide": "true",
+            "wikidata_awards_1": "Grammy Award",  # not an artist's column: nothing
+        }
+        self.artists = [
+            {
+                "artistid": 21,
+                "artist": "Stevie Wonder",
+                "musicbrainzartistid": ["m-921"],
+            },
+            {"artistid": 22, "artist": "Stevie Wonder", "musicbrainzartistid": [""]},
+            {"artistid": 30, "artist": "PRINCE", "musicbrainzartistid": [""]},
+            {"artistid": 31, "artist": "Prince", "musicbrainzartistid": [""]},
+        ]
+        identity = mock.patch.object(
+            handlers, "artist_identity", lambda *a: ("", "m-917")
+        )
+        with identity:
+            # its own id first, then the name exactly
+            self.assertEqual(
+                self.band_info("artist", band),
+                {
+                    "wikidata_influences_1_dbtype": "artist",
+                    "wikidata_influences_1_dbid": "21",
+                    "wikidata_influences_2_dbtype": "artist",
+                    "wikidata_influences_2_dbid": "31",
+                },
+            )
+            (call,) = self.artist_calls
+            self.assertEqual(
+                sorted(call["filter"]["value"]), ["Prince", "Stevie Wonder"]
+            )
+            # any role: a song's lyricist may have no songs of their own
+            self.assertEqual(
+                (call["allroles"], call["albumartistsonly"], call["properties"]),
+                (True, False, ["musicbrainzartistid"]),
+            )
+            # an untagged one of the name stands in for its id; one tagged with
+            # another's never does; two of the name are none
+            self.artists[0]["musicbrainzartistid"] = ["m-999"]
+            self.artists.append(
+                {"artistid": 32, "artist": "Prince", "musicbrainzartistid": [""]}
+            )
+            self.assertEqual(
+                self.band_info("artist", band),
+                {
+                    "wikidata_influences_1_dbtype": "artist",
+                    "wikidata_influences_1_dbid": "22",
+                },
+            )
+            del self.artists[1]
+            self.assertEqual(self.band_info("artist", band), {})
+        # a song's lyricists and producers: by name alone (no Wikidata look-up)
+        self.artists = [
+            {"artistid": 40, "artist": "Kevin Parker", "musicbrainzartistid": [""]}
+        ]
+        song = {"wikidata_lyricist_1": "Kevin Parker", "wikidata_producer_1": "Nobody"}
+        self.assertEqual(
+            self.band_info("song", song),
+            {"wikidata_lyricist_1_dbtype": "artist", "wikidata_lyricist_1_dbid": "40"},
+        )
+        # no artist's chip: nothing asked
+        self.artist_calls.clear()
+        self.assertEqual(self.band_info("album", {"wikidata_mood_1": "Moody"}), {})
+        self.assertEqual(self.artist_calls, [])
+
+    def test_story_info_set(self):
+        # a film's Part of: its own set, while it has one
+        band = {"wikidata_part_of_1": "Dune Collection"}
+        self.labels["ListItem.SetId"] = "12"
+        self.assertEqual(
+            self.band_info("movie", band),
+            {"wikidata_part_of_1_dbtype": "set", "wikidata_part_of_1_dbid": "12"},
+        )
+        self.assertEqual(self.band_info("movie", {"wikidata_set_in_1": "Arrakis"}), {})
+        self.labels["ListItem.SetId"] = ""
+        self.assertEqual(self.band_info("movie", band), {})
+        self.assertEqual(self.artist_calls, [])
 
     def test_the_biography_band_is_opt_in(self):
         # wikidata=true and the story band's params without story_bio: nothing new
@@ -1459,7 +1565,8 @@ class BandTest(unittest.TestCase):
 
 
 class HeadingTest(unittest.TestCase):
-    """heading_lines, set_name and artist_years on the metadata serve."""
+    """heading_lines, set_name, artist_years and story_info's gate on the metadata
+    serve."""
 
     def setUp(self):
         self.labels = {}
@@ -1482,6 +1589,16 @@ class HeadingTest(unittest.TestCase):
         handler._guard = lambda: mock.Mock(alive=lambda: True)
         handler._apply_truncated_label = lambda *args, **kwargs: None
         return handler.metadata()[0]["properties"]
+
+    def test_story_info_is_opt_in(self):
+        found = {"wikidata_part_of_1_dbid": "12"}
+        with mock.patch.object(
+            handlers.PluginHandlers, "_band_info", lambda self, properties: found
+        ):
+            self.assertIn(
+                "wikidata_part_of_1_dbid", self.served("movie", story_info="true")
+            )
+            self.assertNotIn("wikidata_part_of_1_dbid", self.served("movie"))
 
     def test_heading_lines(self):
         # 10 a character: the tagline, else the title, in two lines at most

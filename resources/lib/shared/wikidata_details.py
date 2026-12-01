@@ -100,6 +100,7 @@ BIOS = {
     ),
     "painting": (("depicts", "collection"), (("collection", 0), ("depicts", 1))),
 }
+ARTISTS = ("lyricist", "producer", "influences")  # the band columns naming artists
 
 
 class Unanswered(Exception):
@@ -409,8 +410,8 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
 def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
     """
     An artist's details: its labels and instruments (NAMES named, an instrument
-    capitalised), where it formed or was born, and its Biography line's and band's
-    labels (ARTIST_BIO: members, memberships, awards, influences).
+    capitalised), where it formed or was born, its Biography line's and band's labels
+    (ARTIST_BIO), and its influences' MusicBrainz ids by label.
     """
     if not (found := _item(ask, "P434", mbid)):
         return {}
@@ -431,6 +432,7 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
         ],
     )
     shown = [*filter(None, map(names.get, signed[:NAMES]))]  # an unlabelled one counts
+    influences = ask(wikidata.items, bio["influences"])  # for their MusicBrainz ids
     instruments = [n[:1].upper() + n[1:] for q in played[:NAMES] if (n := names[q])]
     return {
         "labels": shown,
@@ -439,6 +441,12 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
         "instruments": instruments,
         "instruments_more": len(played) - len(instruments),
         **{key: _labelled(names, qids) for key, qids in bio.items()},
+        # a library artist's match (story_info): each labelled influence's
+        "influence_mbids": {
+            names[q]: mbids[0]
+            for q in bio["influences"]
+            if names[q] and (mbids := influences[q]["claims"].get("P434"))
+        },
         # more than were asked: a line of them reads as cut short (joined)
         **{
             f"{key}_cut": len(claims.get(prop, [])) > asked
