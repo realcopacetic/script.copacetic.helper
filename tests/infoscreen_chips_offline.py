@@ -2,7 +2,8 @@
 Offline checks for the info screen's chips on info=metadata (shared/helpers.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
 " +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
-chip_shifts gives each chip's start as bits; an episode takes its show's genres; album_format
+chip_shifts gives each chip's start as bits, genre_paths each one's listing in the item's
+library (a day's cached ids, matched in any case); an episode takes its show's genres; album_format
 gives an album's most common format, lossless by sample rate, lossy by bitrate, an
 .m4a by its bitrate; most_played an album's or artist's most played song, two plays
 or more and no tie, a compilation's with its artist. JSON-RPC rows are hand-written
@@ -30,10 +31,12 @@ vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patch
     VideoStreamDetail=None,
 )
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
+sys.modules["xbmcvfs"].mkdirs = lambda path: Path(path).mkdir(exist_ok=True) or 1
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402,F401
 from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
 
 class GenreChipsTest(unittest.TestCase):
@@ -96,6 +99,107 @@ class ChipShiftsTest(unittest.TestCase):
             },
         )
         self.assertEqual(helpers.chip_shifts("genre", [], chip, 12), {})
+
+
+class GenrePathsTest(unittest.TestCase):
+    """genre_paths: each genre's listing in the item's library, by its genre id."""
+
+    GENRES = {
+        "VideoLibrary.GetGenres": [
+            {"genreid": 3, "label": "Science Fiction"},
+            {"genreid": 5, "label": "Drama"},
+        ],
+        "AudioLibrary.GetGenres": [{"genreid": 9, "label": "Hip Hop"}],
+    }
+
+    def setUp(self):
+        self.calls, self.failing = [], False
+        ApiCacheHandler().clear("library:genres:%")
+
+        def rpc(request):
+            request = json.loads(request)
+            self.calls.append(request)
+            if self.failing:
+                return json.dumps({"error": {"code": -32602}})
+            genres = self.GENRES.get(request["method"])
+            return json.dumps({"result": {"genres": genres} if genres else {}})
+
+        patcher = mock.patch.object(sys.modules["xbmc"], "executeJSONRPC", rpc)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_by_library(self):
+        names = ["Science Fiction", "drama", "Western"]  # "is" ignores case: so do ids
+        self.assertEqual(
+            helpers.genre_paths("movie", names),
+            {
+                "genre_1_path": "videodb://movies/genres/3/",
+                "genre_2_path": "videodb://movies/genres/5/",
+            },
+        )
+        (call,) = self.calls
+        self.assertEqual(call["params"], {"type": "movie"})
+        # a show's, season's or episode's: TV shows'; a set's: movies'
+        for dbtype, root in (
+            ("episode", "tvshows"),
+            ("season", "tvshows"),
+            ("set", "movies"),
+            ("musicvideo", "musicvideos"),
+        ):
+            paths = helpers.genre_paths(dbtype, ["Drama"])
+            self.assertEqual(paths, {"genre_1_path": f"videodb://{root}/genres/5/"})
+        self.assertEqual(self.calls[-1]["params"], {"type": "musicvideo"})
+        # music's, any of its types
+        for dbtype in ("album", "artist", "song"):
+            paths = helpers.genre_paths(dbtype, ["Pop", "Hip Hop"])
+            self.assertEqual(paths, {"genre_2_path": "musicdb://genres/9/"})
+        self.assertEqual(
+            (self.calls[-1]["method"], self.calls[-1]["params"]),
+            ("AudioLibrary.GetGenres", {}),
+        )
+
+    def test_cached_and_none(self):
+        helpers.genre_paths("movie", ["Drama"])
+        helpers.genre_paths("movie", ["Science Fiction"])
+        self.assertEqual(len(self.calls), 1)  # a day's ids: one read
+        self.assertEqual(helpers.genre_paths("channel", ["News"]), {})  # no library
+        self.assertEqual(len(self.calls), 1)
+        self.failing = True  # a first read that failed: no paths, asked again later
+        self.assertEqual(helpers.genre_paths("tvshow", ["Drama"]), {})
+
+    def test_served_with_genre_row(self):
+        labels = {"ListItem.Genre": "Drama / Science Fiction"}
+        for target, name, value in (
+            (handlers, "infolabel", lambda label: labels.get(label, "")),
+            (handlers, "set_items", lambda items, **kwargs: items),
+            (handlers, "skin_metric", lambda name: None),  # no chip_font: no shifts
+            (helpers, "infolabel", lambda label: labels.get(label, "")),
+            (
+                helpers,
+                "get_infolabels",
+                lambda target, keys: {k: labels.get(f"{target}.{k}", "") for k in keys},
+            ),
+        ):
+            patcher = mock.patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        handler = object.__new__(handlers.PluginHandlers)
+        handler.item, handler.dbid, handler.dialog = False, "7", False
+        handler.dbtype, handler.target_item, handler.again = "movie", "ListItem", None
+        handler._guard = lambda: mock.Mock(alive=lambda: True)
+        handler._apply_truncated_label = lambda *args, **kwargs: None
+
+        def served(**params):
+            handler.params = params
+            properties = handler.metadata()[0]["properties"]
+            return {k: v for k, v in properties.items() if k.endswith("_path")}
+
+        self.assertEqual(
+            served(genre_row="1", genre_paths="true"),
+            {"genre_1_path": "videodb://movies/genres/5/"},  # the row's genres alone
+        )
+        self.assertEqual(served(genre_row="2"), {})  # opt-in
+        self.assertEqual(served(genre_paths="true"), {})  # a row's
 
 
 class AudioFormatTest(unittest.TestCase):

@@ -31,6 +31,7 @@ from resources.lib.shared.helpers import (
     chip_shifts,
     clamp_text,
     fit_height,
+    genre_paths,
     get_infolabels,
     gui_scale,
     hours_minutes,
@@ -72,6 +73,7 @@ from resources.lib.plugin.music import (
     deezer_match,
     details_item,
     dial_item,
+    library_artist_ids,
     library_item,
     library_rows,
     mix_cards,
@@ -132,6 +134,8 @@ from resources.lib.shared.utilities import (
 if TYPE_CHECKING:
     from resources.lib.apis.cache import Asker
 
+# A band chip's property, wikidata_{column}_{n}: its column
+BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
 # The playing song's identity for target=player, by labels a plugin URL carries
 # intact (a path or title can hold "&key=" or a "|", which cut it): its id, and its
 # queue position and length for songs outside the library
@@ -1229,7 +1233,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def metadata(self) -> list[DirectoryItem] | None:
         """
         Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
-        genre_chips, genre_row, album_format, most_played, wikidata,
+        genre_chips, genre_row, genre_paths, album_format, most_played, wikidata,
         compilation_artists, name_counts, place_chips, story_*, heading_*, set_suffix,
         years_present.
 
@@ -1269,14 +1273,18 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not guard.alive():
             return
 
-        # genre_row=N with chip_*: each genre chip's start, for a row that slides
-        if row and (chip := self._chip_width("chip_")):
+        if row:
             props = data["properties"]
             names = [
                 props[key] for n in range(1, row + 1) if (key := f"genre_{n}") in props
             ]
-            gap = to_float(self.params.get("chip_gap"))
-            props |= chip_shifts("genre", names, chip, gap)
+            # genre_row=N with chip_*: each genre chip's start, for a row that slides
+            if chip := self._chip_width("chip_"):
+                gap = to_float(self.params.get("chip_gap"))
+                props |= chip_shifts("genre", names, chip, gap)
+            # genre_paths: each one's listing in the item's library, for a chip to open
+            if parse_bool(self.params.get("genre_paths")):
+                props |= genre_paths(self.dbtype, names)
 
         own_plot, own_tagline = data["Plot"], data["TagLine"]
         enrich_with_tmdb = parse_bool(self.params.get("enrich_with_tmdb"))
@@ -1337,6 +1345,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         about = self.dbtype in ("album", "song")  # the About tab's band, opt-in
         if about and parse_bool(self.params.get("story_bio")):
             data["properties"] |= self._bio(self.dbtype, self._about())
+        if parse_bool(self.params.get("story_info")):
+            data["properties"] |= self._band_info(data["properties"])
         # The tagline, else the title, else the label: an artist has no title
         heading = data["TagLine"] or data["Title"] or data["label"]
         data["properties"] |= self._heading_lines(heading)
@@ -1517,6 +1527,40 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if parse_bool(self.params.get("wikidata")) and wd.wanted():  # a song's: none
             columns["awards"] = wd.linked(self._wikidata_key).get("awards", [])
         return columns
+
+    def _band_info(self, properties: dict[str, str]) -> dict[str, str]:
+        """
+        story_info: the library item a band chip names, beside it as {chip}_dbtype and
+        {chip}_dbid: an artist column's artist (wikidata_details.ARTISTS), Part of's set.
+
+        :param properties: The served properties, the band's chips among them.
+        :return: The properties; none for a chip the library doesn't hold.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        named = {
+            key: name
+            for key, name in properties.items()
+            if (chip := BAND_CHIP.fullmatch(key)) and chip[1] in wd.ARTISTS
+        }
+        found = {}
+        if named:
+            # an influence's MusicBrainz id, as kept (wikidata_details._artist)
+            mbids = wd.linked(self._wikidata_key).get("influence_mbids", {})
+            ids = library_artist_ids({*named.values()}, mbids, "metadata")
+            found = {
+                key: ("artist", ids[name]) for key, name in named.items() if name in ids
+            }
+        # a film's collection: its own set, so in the library while it has an id
+        if "wikidata_part_of_1" in properties and (
+            set_id := infolabel(f"{self.target_item}.SetId")
+        ):
+            found["wikidata_part_of_1"] = ("set", set_id)
+        return {
+            f"{key}_{field}": str(value)
+            for key, item in found.items()
+            for field, value in zip(("dbtype", "dbid"), item)
+        }
 
     def _band(
         self, columns: tuple[str, ...]

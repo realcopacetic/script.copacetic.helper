@@ -19,6 +19,7 @@ from typing import Any, Callable, Collection, Iterable, Mapping, NamedTuple
 from xbmc import Monitor
 from xbmcgui import Window
 
+from resources.lib.apis.cache import DAY, cached
 from resources.lib.shared.geometry import (
     PlacementOpts,
     align_y,
@@ -54,6 +55,18 @@ LOSSLESS_EXTENSIONS = frozenset(
 M4A_LOSSLESS_KBPS = 320
 VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"  # MusicBrainz's artist id
 COMPILATION_NAMES = 2  # a compilation's track artists named, the rest counted (+N)
+# Each type's genre listing: its library's VideoLibrary.GetGenres type, "" for music's
+GENRE_LIBRARIES = {
+    "movie": "movie",
+    "set": "movie",
+    "tvshow": "tvshow",
+    "season": "tvshow",
+    "episode": "tvshow",
+    "musicvideo": "musicvideo",
+    "album": "",
+    "artist": "",
+    "song": "",
+}
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
 _CLAMP_VERSION = "5"
@@ -553,6 +566,44 @@ def chip_shifts(
         for bit in range(start.bit_length())
         if start >> bit & 1
     }
+
+
+def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
+    """
+    Each genre's listing in the item's library, as genre_{n}_path, for those it holds:
+    videodb://movies/genres/{id}/ (tvshows, musicvideos), musicdb://genres/{id}/.
+
+    :param dbtype: The item's type; one GENRE_LIBRARIES lacks has none.
+    :param names: The genres, in order (genre_1 …).
+    :return: The properties.
+    """
+    if (kind := GENRE_LIBRARIES.get(dbtype)) is None:
+        return {}
+    ids = library_genres(kind)
+    root = f"videodb://{kind}s/genres" if kind else "musicdb://genres"
+    return {
+        f"genre_{n}_path": f"{root}/{ids[key]}/"
+        for n, name in enumerate(names, 1)
+        if (key := name.casefold()) in ids
+    }
+
+
+def library_genres(kind: str) -> dict[str, int]:
+    """
+    A library's genre ids by name in lower case, cached a day: VideoLibrary.GetGenres
+    of a type, or AudioLibrary.GetGenres for "" (music).
+
+    :param kind: movie, tvshow or musicvideo; "" for music.
+    :return: The ids; {} for none, or a first read that failed.
+    """
+
+    def fetch() -> dict[str, int]:
+        method = "VideoLibrary.GetGenres" if kind else "AudioLibrary.GetGenres"
+        params = {"type": kind} if kind else None
+        rows = json_call(method, params=params, parent="genre_paths")["result"]
+        return {row["label"].casefold(): row["genreid"] for row in rows["genres"]}
+
+    return cached(f"library:genres:{kind or 'music'}", fetch, (DAY, DAY)) or {}
 
 
 def audio_format(path: str, samplerate: int, bitrate: int) -> tuple | None:
