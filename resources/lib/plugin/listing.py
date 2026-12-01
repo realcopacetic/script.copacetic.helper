@@ -4,11 +4,14 @@ import sys
 from urllib.parse import urlencode
 
 from xbmc import getLocalizedString
-from xbmcgui import ListItem
+from xbmcgui import ListItem, getCurrentWindowId
 
 from resources.lib.shared.utilities import ADDON, set_plugincontent
 
 _OPENED_FROM = {"video": "video", "audio": "music"}  # Kodi's content_type=, a group
+# The window a root with no content_type= opened in: Add-on info's Open runs the
+# helper in Videos (Kodi picks video before audio), so it lists the video group alone
+_WINDOWS = {10025: "video", 10502: "music"}
 _RANDOM = {"limit": "20"}  # the rails' default length
 # Per group, Kodi's string and icon, then (add-on string, the rail's icon, its path's
 # params) per Home rail the helper lists with no input; no stamps, so paths stay live
@@ -62,13 +65,17 @@ class PluginListing(object):
     ) -> list[tuple[str, ListItem, bool]]:
         """
         The root's group folders, or one group's on its Home rails' paths: group=, else
-        the one Kodi opened the add-on from. Only an opened folder runs its listing.
+        the one Kodi opened it from (or in). Only an opened folder runs its listing.
 
         :param group: A GROUPS key; None for the root.
         :param content_type: Kodi's content_type= (video, audio) from an add-on list.
         :return: (url, ListItem, True) per folder; none for an unknown group.
         """
-        if (group := group or _OPENED_FROM.get(content_type)) is None:
+        if (
+            group := group
+            or _OPENED_FROM.get(content_type)
+            or _WINDOWS.get(getCurrentWindowId())
+        ) is None:
             category = ADDON.getAddonInfo("name")
             items = [
                 self._make_item(getLocalizedString(label), icon, {"group": key})

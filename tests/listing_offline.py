@@ -1,8 +1,9 @@
 """
 Offline checks for the add-on's own directory (plugin/listing.py): the root's two
-group folders and each group's folders, all plain folders (no info tag, content
-files), on the Home rails' paths with no stamps, every one a listing handler that
-needs no input; a path with no randomise= takes Copacetic's live seed.
+group folders (one, opened in Videos or Music) and each group's folders, all plain
+folders (no info tag, content files), on the Home rails' paths with no stamps, every
+one a listing handler that needs no input; a path with no randomise= takes
+Copacetic's live seed.
 Run from the helper root: python tests/listing_offline.py
 """
 
@@ -108,10 +109,14 @@ class Directory(unittest.TestCase):
     """PluginListing.build: the folders each level lists, and what it reads."""
 
     def build(
-        self, group: str | None = None, content_type: str | None = None
+        self,
+        group: str | None = None,
+        content_type: str | None = None,
+        window: int = 10000,
     ) -> tuple[list, mock.Mock, ...]:
         with (
             mock.patch.object(sys, "argv", [BASE, "1", ""]),
+            mock.patch.object(listing, "getCurrentWindowId", return_value=window),
             mock.patch.object(listing, "ListItem") as list_item,
             mock.patch.object(listing, "getLocalizedString", KODI.get),
             mock.patch.object(listing, "set_plugincontent") as content,
@@ -163,6 +168,17 @@ class Directory(unittest.TestCase):
             self.assertEqual(self.folders(items, list_item), folders)
         items, list_item, _ = self.build(content_type="executable")
         self.assertEqual([*self.folders(items, list_item)], ["Videos", "Music"])
+
+    def test_opened_in_a_window_its_own_group(self):
+        # Add-on info's Open: Videos on the bare root, with no content_type=
+        for window, folders in ((10025, VIDEO), (10502, MUSIC)):
+            items, list_item, _ = self.build(window=window)
+            self.assertEqual(self.folders(items, list_item), folders)
+        # an add-on list's content_type= and a group= both outrank the window
+        items, list_item, _ = self.build(content_type="audio", window=10025)
+        self.assertEqual(self.folders(items, list_item), MUSIC)
+        items, list_item, _ = self.build("music", window=10025)
+        self.assertEqual(self.folders(items, list_item), MUSIC)
 
     def test_art_an_icon_alone_the_rails_or_the_groups(self):
         # no thumb: Copacetic's art cell falls back to ListItem.ActualIcon's glyph

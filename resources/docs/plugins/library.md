@@ -760,8 +760,10 @@ example `icons/SpinnerGap.png` for Continue watching).
 The add-on provides `video audio`, so it is listed under both Video and Music
 add-ons, and Kodi opens each in its own window with `?content_type=video` or
 `?content_type=audio`: the root then lists that group's folders directly. Opened
-without one (the Add-ons window's Open, which takes the Videos window), it lists both
-groups. Daily mixes is not offered: a card plays only from the skin's rail.
+without one, the root lists the group of the window it opens in: the Add-ons window's
+Open takes the Videos window (Kodi picks video before audio), so it lists the video
+folders. Anywhere else (a widget picker, Home) it lists both groups. Daily mixes is not
+offered: a card plays only from the skin's rail.
 
 A plugin path with an `info=` or a `group=` the add-on does not know returns an empty
 list.
