@@ -1318,7 +1318,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             data["properties"]["tagline"] = data["TagLine"]
         if parse_bool(self.params.get("wikidata")):
             data["properties"] |= self._wikidata(data["Title"], data["Writers"], counts)
-        if self.dbtype in ("album", "song"):  # story_bio: the About tab's band
+        about = self.dbtype in ("album", "song")  # the About tab's band, opt-in
+        if about and parse_bool(self.params.get("story_bio")):
             data["properties"] |= self._bio(self.dbtype, self._about())
         # The tagline, else the title, else the label: an artist has no title
         heading = data["TagLine"] or data["Title"] or data["label"]
@@ -1373,6 +1374,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         from resources.lib.shared import wikidata_details as wd
 
+        if self.dbtype == "season" and writers:  # TMDb's creators: nothing to ask
+            return {}
         if not (wd.wanted() and (key := self._wikidata_key)):
             return {}
         found, fresh = wd.kept(key)
@@ -1477,12 +1480,17 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             return text.split(" / ") if text else []
 
         if self.dbtype == "album":
-            date, released, discs = (
-                infolabel(f"{self.target_item}.{label}")
-                for label in ("OriginalDate", "ReleaseDate", "TotalDiscs")
+            labels = get_infolabels(self.target_item, ("OriginalDate", "TotalDiscs"))
+            date, discs = labels.values()
+            # Compared as stored (ISO): Kodi localises only a full date, so a year
+            # ("1984") is the same as a full release date of that year
+            original = self._album.get("originaldate", "")
+            released = self._album.get("releasedate", "")
+            same = released and (
+                released.startswith(original) or original.startswith(released)
             )
             columns = {
-                "original_date": [date] if date and date != released else [],
+                "original_date": [date] if original and not same else [],
                 "discs": [discs] if to_int(discs) > 1 else [],
                 "theme": chips("Property(album_theme)"),
             }
@@ -1491,7 +1499,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
             columns["bpm"] = chips("BPM")
         columns["mood"] = chips("Mood")
-        if parse_bool(self.params.get("wikidata")):  # a song has no key: none
+        if parse_bool(self.params.get("wikidata")) and wd.wanted():  # a song's: none
             columns["awards"] = wd.linked(self._wikidata_key).get("awards", [])
         return columns
 
@@ -1579,18 +1587,28 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         elif self.dbtype == "season":  # its show's: a season has no Wikidata entry
             from resources.lib.shared.wikidata_details import video_key
 
-            show_id = to_int(infolabel(f"{self.target_item}.TvShowDBID"))
+            # a favourite's season (a helper item) has only Property(tvshowid)
+            show_id = to_int(
+                infolabel(f"{self.target_item}.TvShowDBID")
+                or infolabel(f"{self.target_item}.Property(tvshowid)")
+            )
+            if not show_id:  # no library show to ask for
+                return None
             show = library_details("tvshow", show_id, ["uniqueid"], "metadata")
             return video_key("tvshow", (show or {}).get("uniqueid", {}))
         elif self.dbtype == "artist":
             ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
         elif self.dbtype == "album":
-            properties = ["musicbrainzreleasegroupid"]
-            album = library_details("album", to_int(self.dbid), properties, "metadata")
-            ids = [(album or {}).get("musicbrainzreleasegroupid", "")]
+            ids = [self._album.get("musicbrainzreleasegroupid", "")]
         else:
             return None
         return (self.dbtype, *ids) if any(ids) else None
+
+    @cached_property
+    def _album(self) -> dict[str, Any]:
+        """An album's release group and its dates as stored (ISO); {} for none."""
+        properties = ["musicbrainzreleasegroupid", "originaldate", "releasedate"]
+        return library_details("album", to_int(self.dbid), properties, "metadata") or {}
 
     @log.duration
     def progressbar(self) -> list[DirectoryItem] | None:
