@@ -1360,9 +1360,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
     def _wikidata(self, title: str, writers: list[str], counts: bool) -> dict[str, str]:
         """
-        Wikidata details of a film, show, artist or album as wikidata_* properties,
-        while the wikidata setting is on: kept ones only, a missing or stale answer
-        asked aside for a served call (wikidata_pending), whose news serves it again.
+        A film's, show's (a season: its show's), artist's or album's Wikidata details
+        as wikidata_* properties, while the setting is on: kept ones only, a missing or
+        stale one asked aside for a served call (wikidata_pending), served on its news.
 
         :param title: The item's title, for the story band's wording.
         :param writers: The item's writers: a show's creators, TMDb's.
@@ -1530,7 +1530,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def _wikidata_key(self) -> tuple[str, ...] | None:
         """
         The item's details key (wikidata_details.kept) by its ids: a film's or show's
-        TMDb and IMDb ids, an artist's MusicBrainz id, an album's release group.
+        TMDb and IMDb ids (a season's show's), an artist's MusicBrainz id, an album's
+        release group.
 
         :return: The key; None for another type or an item with no id.
         """
@@ -1539,6 +1540,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 infolabel(f"{self.target_item}.UniqueID({name})")
                 for name in ("tmdb", "imdb")
             ]
+        elif self.dbtype == "season":  # its show's: a season has no Wikidata entry
+            from resources.lib.shared.wikidata_details import video_key
+
+            show_id = to_int(infolabel(f"{self.target_item}.TvShowDBID"))
+            show = library_details("tvshow", show_id, ["uniqueid"], "metadata")
+            return video_key("tvshow", (show or {}).get("uniqueid", {}))
         elif self.dbtype == "artist":
             ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
         elif self.dbtype == "album":
