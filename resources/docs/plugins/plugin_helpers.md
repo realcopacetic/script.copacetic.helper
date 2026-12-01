@@ -168,7 +168,9 @@ a dialog is open on top of it. `dialog=true` (and `target=item`, which implies i
 means the path belongs to an info dialog (`movieinformation`, `songinformation`,
 `musicinformation`, `addoninformation`, `pvrguideinfo`, `pvrrecordinginfo`) or the
 music OSD (`musicosd`): it uses that dialog instead, the topmost dialog when it is
-one of these, else the one a context menu, Select or busy dialog covers. With none of
+one of these, else the one a context menu, Select or busy dialog covers. A
+[served](../service/serve.md) list's path uses the dialog its ring names (`window=`)
+instead, so a custom dialog of your own serves alike. With none of
 them up (its close outran the path, or another dialog replaced it, such as Play's
 resume menu or Refresh's prompts) the path stops, never reading another window's
 controls. Every path takes its window once. `artwork`, `metadata`, `progressbar`,

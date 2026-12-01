@@ -104,7 +104,7 @@ MEDIA_MESSAGE = (
 )
 JUMPBARLESS = ", ".join(  # the non-media windows reaching both accepted hits below
     ("DialogAddonInfo.xml", "DialogMusicInfo.xml", "DialogVideoInfo.xml", "Home.xml")
-    + ("MusicOSD.xml", "custom_search.xml")
+    + ("MusicOSD.xml", "custom_artist.xml", "custom_search.xml")
 )
 DISPATCH = (  # unknown-param, at a call whose include name is a $PARAM
     "a dispatch passes what any of its targets reads; Kodi ignores a param the"

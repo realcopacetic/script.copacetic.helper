@@ -1013,6 +1013,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(
             (dido["label"], dido["label2"]), ("Dido Building Carthage", "1815")
         )
+        self.assertEqual(dido["Year"], "1815")  # ListItem.Year, as a library item's
         self.assertEqual(
             dido["properties"],
             {

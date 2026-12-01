@@ -247,7 +247,7 @@ until they are asked again.
 - `influenced`: those whose *influenced by* names the artist, by sitelinks.
 
 Up to 30 items, each labelled with its English name (a work may have none; an artist
-always has one), `label2` a
+always has one), `label2` and `ListItem.Year` a
 work's earliest inception year, its picture 1280 pixels wide as `thumb`, and:
 
 | Property | Value |

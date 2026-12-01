@@ -466,7 +466,13 @@ class Server:
                 superseded = (lambda: self.stopped) if line else stale
                 started = time.perf_counter()
                 items = (
-                    self._handle(params, superseded, again, request.cursors)
+                    self._handle(
+                        params,
+                        superseded,
+                        again,
+                        request.cursors,
+                        window_id if request.windows else 0,
+                    )
                     if params != NONE
                     else []
                 )
@@ -672,6 +678,7 @@ class Server:
         superseded: Callable[[], bool],
         again: Again,
         cursors: dict[str, str] | None = None,
+        window: int = 0,
     ) -> list[tuple] | None:
         """
         Run the handler a probe names, through plugin/main.py's dispatch; an error
@@ -681,6 +688,7 @@ class Server:
         :param superseded: Whether a newer arrival has come, the guard's first test.
         :param again: Serves the list again for this arrival (TMDb's late answer).
         :param cursors: The arrival's mark by name (Request.cursors).
+        :param window: The dialog its ring named, for a dialog serve; 0 for none.
         :return: Its items, none for an unknown info; None if its guard stopped it.
         """
         # Here, not at the top: the service loads without the plugin stack
@@ -690,7 +698,7 @@ class Server:
         query = params.removeprefix(PLUGIN)
         try:
             parsed = parse_plugin_argv(["", "", query], raw=ART_URLS)
-            handler = info_handler(parsed, superseded, again, query, cursors)
+            handler = info_handler(parsed, superseded, again, query, cursors, window)
             return handler() if handler else []
         except Exception:
             log.exception(f"Server → handler for {query}")
