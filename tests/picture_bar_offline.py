@@ -3,7 +3,8 @@ Offline checks for a picture's bar on info=progressbar (shared/helpers.py
 ProgressBarManager.calculate with resolution_span): the long edge against the span,
 capped at 100; no resolution, no bar; without the param, the usual rules; the served
 item carries the picture's resolution and size, and with picture_name_chars its edges
-apart and its file's name cut to the line's characters. Run from the helper root:
+apart and its file's name cut to the line's characters, with picture_aspect its
+width over its height in thousandths as drawn. Run from the helper root:
 python tests/picture_bar_offline.py
 """
 
@@ -164,6 +165,34 @@ class PictureBarTest(unittest.TestCase):
         )
         # without the params: none of them (resolution_span alone, as before)
         self.assertEqual(line("", ""), {})
+
+    def aspect(self, resolution, orientation="", flag="true"):
+        self.labels |= {
+            "PictureResolution": resolution,
+            "PictureOrientation": orientation,
+        }
+        props = self.serve(resolution_span="3840", picture_aspect=flag)["properties"]
+        return props.get("picture_aspect")
+
+    def test_picture_aspect(self):
+        # width over height in thousandths, rounded
+        self.assertEqual(self.aspect("2000 x 1333"), "1500")
+        self.assertEqual(self.aspect("493 x 599"), "823")
+        self.assertEqual(self.aspect("1080 x 1080", "Top Left"), "1000")
+        self.assertIn("Container(58).ListItem.PictureOrientation", self.reads)
+
+    def test_picture_aspect_quarter_turn(self):
+        # EXIF 5-8 are drawn turned: the edges swap; 1-4 (flips, half turn) don't
+        for turned in ("Left Top", "Right Top", "Right Bottom", "Left Bottom"):
+            self.assertEqual(self.aspect("4032 x 3024", turned), "750")
+        for upright in ("Top Left", "Top Right", "Bottom Right", "Bottom Left"):
+            self.assertEqual(self.aspect("4032 x 3024", upright), "1333")
+
+    def test_picture_aspect_none(self):
+        # a file Kodi can't read, an edge of 0, or the param off: no property
+        self.assertIsNone(self.aspect(""))
+        self.assertIsNone(self.aspect("0 x 0"))
+        self.assertIsNone(self.aspect("2000 x 1333", flag=""))
 
 
 class CentreTest(unittest.TestCase):
