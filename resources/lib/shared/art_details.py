@@ -84,7 +84,7 @@ _ROMAN = {
 }
 _NAME = re.compile(r"(?P<artist>.+?)\s+[-–—]\s+(?P<title>.+)")
 _YEARS = re.compile(r"\((\d{3,4})(?:\s*[-–]\s*(\d{2,4}))?\)")
-_QID = re.compile(r"\s*\[(Q\d+)\]")  # a Wikidata id the user gives: the match
+_QID = re.compile(r"\s*\[([Qq][1-9][0-9]*)\]$")  # a Wikidata id ending the name
 _QUOTE = r"['‘’\"“”]"
 _FROM = re.compile(rf"(.*?{_QUOTE})\s+from\s.*", re.I)  # 'Title' from Cycle '…'
 _QUOTES = re.compile(rf"(?<!\w){_QUOTE}|{_QUOTE}(?!\w)")  # not an apostrophe
@@ -110,7 +110,7 @@ def parse(path: str) -> Name | None:
     """
     base = re.split(r"[/\\]", path)[-1]
     base = base.rpartition(".")[0] or base
-    qid = ids[-1] if (ids := _QID.findall(base)) else ""
+    qid = given[1].upper() if (given := _QID.search(base)) else ""
     if not (name := _NAME.fullmatch(_QID.sub("", base).strip())):
         return None
     title, years = name["title"], None
@@ -324,8 +324,11 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     try:
         if not (artist := ask(wikidata.works, name.artist, live)):
             return {}  # no such painter
-        # A Q-id in the name is the match, whatever the titles say
-        if not (best := (name.qid, 1.0) if name.qid else match(name, artist["works"])):
+        # A Q-id in the name is the match when it is one of the painter's works
+        works = artist["works"]
+        if name.qid in {work[0] for work in works}:
+            best = name.qid, 1.0
+        elif not (best := match(name, works)):
             return {}
         qid, score = best
         work = ask(wikidata.painting, qid)
@@ -362,7 +365,7 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
         """0 the title holds the words, 1 the artist, 2 the details, 3 the name."""
         details = [fields.get(key) or "" for key in ("title", "artist", "collection")]
         details += [*fields.get("depicts", []), movement(fields.get("artist_qid", ""))]
-        tiers = (details[:1], details[1:2], details, [file_label(path)])
+        tiers = (details[:1], details[1:2], details, [_QID.sub("", file_label(path))])
         for tier, texts in enumerate(tiers):
             texts = [*map(fold, texts)]
             if all(any(term in text for text in texts) for term in terms):
