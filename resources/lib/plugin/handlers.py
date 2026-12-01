@@ -1318,6 +1318,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             data["properties"]["tagline"] = data["TagLine"]
         if parse_bool(self.params.get("wikidata")):
             data["properties"] |= self._wikidata(data["Title"], data["Writers"], counts)
+        if self.dbtype in ("album", "song"):  # story_bio: the About tab's band
+            data["properties"] |= self._bio(self.dbtype, self._about())
         # The tagline, else the title, else the label: an artist has no title
         heading = data["TagLine"] or data["Title"] or data["label"]
         data["properties"] |= self._heading_lines(heading)
@@ -1371,7 +1373,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         from resources.lib.shared import wikidata_details as wd
 
-        if not (wd.wanted() and (key := self._wikidata_key())):
+        if not (wd.wanted() and (key := self._wikidata_key)):
             return {}
         found, fresh = wd.kept(key)
         properties = wd.properties(self.dbtype, found, counts)
@@ -1436,15 +1438,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         columns = wd.story_chips(found, title, year, collection)
         return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS))
 
-    def _bio(self, kind: str, found: dict[str, Any], line: str) -> dict[str, str]:
+    def _bio(self, kind: str, found: dict[str, Any], line: str = "") -> dict[str, str]:
         """
         With story_bio, a Biography tab's line, wikidata_{line} (its names cut to one
-        line as Based on is), and its band (wikidata_details.bio_band) fitted as the
-        story band is, in the story band's params.
+        line as Based on is), and a Biography or About tab's band
+        (wikidata_details.bio_band) fitted as the story band is, in its params.
 
-        :param kind: artist or painter, as wikidata_details.BIOS names the bands.
+        :param kind: artist, painter, album or song, as wikidata_details.BIOS names.
         :param found: The details: the line's and each column's labels by key.
-        :param line: The line's key: members or member_of.
+        :param line: The line's key: members or member_of; "" for none (About).
         :return: The properties; none without story_bio.
         """
         from resources.lib.shared import wikidata_details as wd
@@ -1459,6 +1461,39 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             gaps, captions = self._band(wd.BIOS[kind][0])
             properties |= wd.bio_band(kind, found, chip, width, gaps, captions)
         return properties
+
+    def _about(self) -> dict[str, list[str]]:
+        """
+        An album's or song's About band columns (wikidata_details.BIOS): a chip a
+        library value, an album's original date only where it isn't its release
+        date, discs only past one; with wikidata an album's awards, as kept.
+
+        :return: Each column's chips.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        def chips(label: str) -> list[str]:
+            text = infolabel(f"{self.target_item}.{label}")
+            return text.split(" / ") if text else []
+
+        if self.dbtype == "album":
+            date, released, discs = (
+                infolabel(f"{self.target_item}.{label}")
+                for label in ("OriginalDate", "ReleaseDate", "TotalDiscs")
+            )
+            columns = {
+                "original_date": [date] if date and date != released else [],
+                "discs": [discs] if to_int(discs) > 1 else [],
+                "theme": chips("Property(album_theme)"),
+            }
+        else:
+            roles = ("Lyricist", "Arranger", "Producer")
+            columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
+            columns["bpm"] = chips("BPM")
+        columns["mood"] = chips("Mood")
+        if parse_bool(self.params.get("wikidata")):  # a song has no key: none
+            columns["awards"] = wd.linked(self._wikidata_key).get("awards", [])
+        return columns
 
     def _band(
         self, columns: tuple[str, ...]
@@ -1527,6 +1562,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             metric.getlength(chip.upper() if upper else chip) + padding, widest
         )
 
+    @cached_property
     def _wikidata_key(self) -> tuple[str, ...] | None:
         """
         The item's details key (wikidata_details.kept) by its ids: a film's or show's

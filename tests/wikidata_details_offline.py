@@ -6,10 +6,12 @@ TMDb, IMDb and MusicBrainz ids, never by a query; labels in English, else
 multilingual, else any language; Based on from written works only, cut to its line
 (based_on_*); the Plot tab's story band (story_*): places, period, subjects,
 universe and collection chosen, deduplicated and fitted; an artist's Biography line
-and band (story_bio: members or memberships by type, awards, influences); the heading's lines
-(heading_*); a collection's short name (set_suffix); Music by; a show's creators
-where TMDb names none, a season's by its show's ids; an artist's labels (+N), place and instruments, and its years
-active (years_present); an album's producers; a compilation's track artists from the
+and band (story_bio: members or memberships by type, awards, influences); an album's
+or song's About band (story_bio: library values, an album's awards); the heading's
+lines (heading_*); a collection's short name (set_suffix); Music by; a show's
+creators where TMDb names none, a season's by its show's ids; an artist's labels
+(+N), place and instruments, and its years active (years_present); an album's
+producers and awards; a compilation's track artists from the
 library; a served item's details kept, missing ones asked aside; a call with none of
 those params given nothing of them; the soundtrack id link both ways and the
 composer tie-break, and the title matching alone with the setting off or Wikidata
@@ -112,6 +114,13 @@ CREATED = {
     "Q920": item("Q920", "Show", P4983=["920"], P170=["Q921", "Q922"], P840=["Q84"]),
     "Q921": item("Q921", "Jane Doe"),
     "Q922": item("Q922", "John Roe"),
+}
+# An album with three awards, BIO of them asked
+AWARDED = {
+    "Q940": item("Q940", "Album", P436=["rg-940"], P166=["Q941", "Q942", "Q943"]),
+    "Q941": item("Q941", "Grammy Award"),
+    "Q942": item("Q942", "Mercury Prize"),
+    "Q943": item("Q943", "Polaris Prize"),
 }
 # Oppenheimer's story, as the 26 Nov coverage fetch found it (wdstory)
 OPPENHEIMER = {
@@ -504,6 +513,14 @@ class DetailsTest(WikidataCase):
         )
         found = wd.details(("album", "80aa8257-7bc5-39c0-87e1-95941e4c746c"), ALIVE)
         self.assertIn(["movie", "tmdb", "1443"], found["films"])  # its own P9899
+        self.assertEqual(found["awards"], [])  # none: no labels asked
+        self.assertFalse(any(ask.startswith("labels ") for ask in self.asked))
+
+    def test_album_awards(self):
+        self.entities |= AWARDED
+        found = wd.details(("album", "rg-940"), ALIVE)
+        self.assertEqual(found["awards"], ["Grammy Award", "Mercury Prize"])
+        self.assertEqual(self.asked[-1], "labels Q941|Q942")  # BIO asked
 
     def test_unanswered_keeps_nothing(self):
         self.refuse = HttpError(503)
@@ -1052,6 +1069,82 @@ class ServeTest(WikidataCase):
             self.assertEqual(self.bio(story_bio="", story_width="1480"), {})
             served = self.served("artist", None)
         self.assertEqual(served.keys(), {"wikidata_labels", "wikidata_place"})
+
+    def about(self, dbtype, width="1480", **params):
+        """An album's or song's About band, as its metadata serve fits it."""
+        params = {
+            "info": "metadata",
+            "target": "item",
+            "type": dbtype,
+            "id": "4",
+            "story_bio": "true",
+            "story_chip_font": "meta",
+            "story_chip_gap": "15",
+            "story_chip_padding": "12",
+            "story_gap": "60",
+            "story_width": width,
+            "wikidata": "true",
+        } | params
+        plugin = handlers.PluginHandlers(params, again=None)
+        group = {"musicbrainzreleasegroupid": "rg-940"}
+        with (
+            mock.patch.object(handlers, "skin_metric", lambda name: TenWide),
+            mock.patch.object(handlers, "library_details", lambda *a: group),
+        ):
+            return plugin._bio(dbtype, plugin._about())
+
+    def test_the_about_band(self):
+        self.entities |= AWARDED
+        wd.details(("album", "rg-940"), ALIVE)
+        self.labels |= {
+            "ListItem.OriginalDate": "16/10/1984",
+            "ListItem.ReleaseDate": "01/12/2026",
+            "ListItem.TotalDiscs": "2",
+            "ListItem.Mood": "Late-night / Moody / Dark",
+            "ListItem.Property(album_theme)": "Night driving",
+        }
+        # an album's: a chip a value, BIO a column; 124 + 34 + 213 + 154 + 313 and
+        # four gaps of 60 is 1078
+        album = {
+            "wikidata_original_date_1": "16/10/1984",
+            "wikidata_discs_1": "2",
+            "wikidata_mood_1": "Late-night",
+            "wikidata_mood_2": "Moody",
+            "wikidata_theme_1": "Night driving",
+            "wikidata_awards_1": "Grammy Award",
+            "wikidata_awards_2": "Mercury Prize",
+        }
+        self.assertEqual(self.about("album", "1078"), album)
+        fitted = self.about("album", "1077")  # the last column goes first
+        self.assertEqual(
+            fitted.keys(), album.keys() - {"wikidata_awards_1", "wikidata_awards_2"}
+        )
+        self.assertNotIn("wikidata_awards_1", self.about("album", wikidata=""))
+        self.assertEqual(self.about("album", story_bio=""), {})  # opt-in
+        # the original date only where it isn't the release date; discs past one
+        self.labels |= {
+            "ListItem.ReleaseDate": "16/10/1984",
+            "ListItem.TotalDiscs": "1",
+        }
+        self.assertNotIn("wikidata_original_date_1", self.about("album"))
+        self.assertNotIn("wikidata_discs_1", self.about("album"))
+        # a song's: its roles, BPM and mood; no Wikidata look-up, so no awards
+        self.labels |= {
+            "ListItem.Property(Role.Lyricist)": "Kevin Parker",
+            "ListItem.Property(Role.Producer)": "Gaspard Augé / Xavier de Rosnay",
+            "ListItem.BPM": "118",
+            "ListItem.Mood": "Euphoric",
+        }
+        self.assertEqual(
+            self.about("song"),
+            {
+                "wikidata_lyricist_1": "Kevin Parker",
+                "wikidata_producer_1": "Gaspard Augé",
+                "wikidata_producer_2": "Xavier de Rosnay",
+                "wikidata_bpm_1": "118",
+                "wikidata_mood_1": "Euphoric",
+            },
+        )
 
     def test_the_chip_width(self):
         params = {"info": "metadata", "target": "item", "type": "movie", "id": "4"}
