@@ -1682,6 +1682,16 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 item["properties"] |= dict(
                     zip(("picture_width", "picture_height"), edges)
                 )
+            # picture_aspect: its width over its height in thousandths as Kodi draws
+            # it, a quarter turn ("Left Top" … "Right Bottom") swapping its edges
+            if parse_bool(self.params.get("picture_aspect")):
+                width, height = map(to_int, edges)
+                if pb.picture["PictureOrientation"].startswith(("Left", "Right")):
+                    width, height = height, width
+                if width and height:
+                    item["properties"]["picture_aspect"] = str(
+                        round(1000 * width / height)
+                    )
             # picture_name_chars=N: its file's name cut with "…" to the characters of
             # N its edges and size leave (a monospace line's)
             if room := to_int(self.params.get("picture_name_chars")):
