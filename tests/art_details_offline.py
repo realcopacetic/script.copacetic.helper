@@ -6,12 +6,12 @@ left empty (title similarity, a label's words all in the title, the year, ties t
 the most sitelinks, the threshold); a match's fields; the per-file verdict (kept by
 path and mtime, a miss kept too, none kept when Wikidata isn't asked or refuses, a
 429 holding the queue); the marked folders; the serve's properties and Home
-properties; chips fitted to a row; the About tab's band (story_bio). The artist page (art_artist, art_rail and the
-art_artist action): its fields, kept answers served and stale ones asked aside, the
-setting tested before each request, its Biography line and band (story_bio, a stale
-page marked pending), the rails, and the Back history, each press's
-step taken by the service in turn, so quick presses all land. The search
-(art_search): kept verdicts in marked folders, ranked, with no request.
+properties; chips fitted to a row; the About tab's band (story_bio). The artist page
+(art_artist, art_rail and the art_artist action): its fields, kept answers served
+and stale ones asked aside, the setting tested before each request, its Biography
+line and band (story_bio, a stale page marked pending), the rails, and the Back
+history, each press's step taken by the service in turn, so quick presses all land.
+The search (art_search): kept verdicts in marked folders, ranked, with no request.
 
 Network calls are replaced by answers in the query service's and Wikipedia's shapes,
 built from tests/fixtures/wikidata_works.json and wikidata_artist.json (hand-written:
