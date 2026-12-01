@@ -248,7 +248,9 @@ until they are asked again.
 
 Up to 30 items, each labelled with its English name (a work may have none; an artist
 always has one), `label2` a
-work's earliest inception year, its picture 1280 pixels wide as `thumb`, and:
+work's earliest inception year, its picture 1280 pixels wide as `thumb`, a path of the
+artist's own (`art_rail/<artist>/<item>`, so a list doesn't follow its selected item
+into another artist's rail), and:
 
 | Property | Value |
 |---|---|
