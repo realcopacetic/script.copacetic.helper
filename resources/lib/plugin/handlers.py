@@ -2732,8 +2732,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 row["genreid"]: row["label"]
                 for row in listed.get("result", {}).get("genres", [])
             }  # songgenres titles swap commas for hyphens: the rule needs the label
+            # On MySQL an artist's untagged song comes back as genre id 0 (a NULL)
             sizes = Counter(
-                labels[genre["genreid"]] for row in rows for genre in row["songgenres"]
+                labels[genre["genreid"]]
+                for row in rows
+                for genre in row["songgenres"]
+                if genre["genreid"] in labels
             )
         genres = seeded_sort(
             (genre for genre, size in sizes.items() if size >= least),
