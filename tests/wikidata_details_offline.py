@@ -8,7 +8,7 @@ multilingual, else any language; Based on from written works only, cut to its li
 universe and collection chosen, deduplicated and fitted; an artist's Biography line
 and band (story_bio: members or memberships by type, awards, influences); the heading's lines
 (heading_*); a collection's short name (set_suffix); Music by; a show's creators
-where TMDb names none; an artist's labels (+N), place and instruments, and its years
+where TMDb names none, a season's by its show's ids; an artist's labels (+N), place and instruments, and its years
 active (years_present); an album's producers; a compilation's track artists from the
 library; a served item's details kept, missing ones asked aside; a call with none of
 those params given nothing of them; the soundtrack id link both ways and the
@@ -686,6 +686,10 @@ class ServeTest(WikidataCase):
             details = {"artistid": 3, "artist": "Daft Punk"}
             details["musicbrainzartistid"] = [DAFT_PUNK]
             return json.dumps({"result": {"artistdetails": details}})
+        if method == "VideoLibrary.GetTVShowDetails":  # Show 920 is library show 7
+            show = request["params"]["tvshowid"] == 7
+            details = {"uniqueid": {"tmdb": "920"} if show else {}}
+            return json.dumps({"result": {"tvshowdetails": details}})
         group = "baf438d5-47ce-399c-9389-40a5d5f14632"
         details = {"albumid": 4, "label": "Dune", "musicbrainzreleasegroupid": group}
         return json.dumps({"result": {"albumdetails": details}})
@@ -782,6 +786,29 @@ class ServeTest(WikidataCase):
         # TMDb names the creators: theirs alone
         served = self.served("tvshow", None, writers=["Will Smith"])
         self.assertNotIn("wikidata_created_by", served)
+
+    def test_a_season_has_its_shows_creators(self):
+        self.entities |= CREATED
+        self.labels["ListItem.TvShowDBID"] = "7"  # Show 920's library id
+        asker = mock.Mock(current=lambda: True)
+        # the show's details not kept: asked aside by the show's key
+        self.assertEqual(self.served("season", asker), {"wikidata_pending": "true"})
+        self.assertEqual(list(wd.ASIDES.queue), [("tvshow", "920", "")])
+        wd.ASIDES._drain()
+        self.asked.clear()
+        # kept (by the season's or the show's serve): read, nothing asked
+        self.assertEqual(
+            self.served("season", asker),
+            {"wikidata_created_by": "Jane Doe / John Roe"},
+        )
+        self.assertEqual(self.asked, [])
+        # TMDb names the show's creators: theirs alone
+        self.assertEqual(self.served("season", None, writers=["Will Smith"]), {})
+        self.labels["ListItem.TvShowDBID"] = "8"  # a show with no TMDb or IMDb id
+        self.assertEqual(self.served("season", asker), {})
+        # the creators alone: a season has no Based on of its own
+        wd.details(SLOW_HORSES, ALIVE)
+        self.assertEqual(wd.properties("season", wd.kept(SLOW_HORSES)[0]), {})
 
     def test_based_on_fits_its_line(self):
         wd.details(SLOW_HORSES, ALIVE)

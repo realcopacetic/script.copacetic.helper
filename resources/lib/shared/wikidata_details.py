@@ -115,7 +115,7 @@ def properties(
     """
     The details as an item's wikidata_* properties, an empty one left out.
 
-    :param kind: movie, tvshow, artist or album.
+    :param kind: movie, tvshow, season (its show's creators alone), artist or album.
     :param found: The kept details; None or {} for none.
     :param counts: Whether an artist's labels and instruments count the rest (+N).
     :return: The properties.
@@ -134,6 +134,8 @@ def properties(
         }
     elif kind == "album":
         values = {"producer": " / ".join(found["producer"])}
+    elif kind == "season":  # Created by, as its show's
+        values = {"created_by": " / ".join(found.get("created_by", []))}
     else:
         source = found["source"]
         values = {
