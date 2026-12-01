@@ -1113,23 +1113,21 @@ class ServeTest(WikidataCase):
         self.dates = {"originaldate": "1984-10-16", "releasedate": "2026-12-01"}
         self.labels |= {
             "ListItem.OriginalDate": "16/10/1984",
-            "ListItem.TotalDiscs": "2",
             "ListItem.Mood": "Late-night / Moody / Dark",
             "ListItem.Property(album_theme)": "Night driving",
         }
-        # an album's: a chip a value, BIO a column; 124 + 34 + 213 + 154 + 313 and
-        # four gaps of 60 is 1078
+        # an album's: a chip a value, BIO a column; 124 + 213 + 154 + 313 and
+        # three gaps of 60 is 984 (no Discs column since Ash, 1 Dec)
         album = {
             "wikidata_original_date_1": "16/10/1984",
-            "wikidata_discs_1": "2",
             "wikidata_mood_1": "Late-night",
             "wikidata_mood_2": "Moody",
             "wikidata_theme_1": "Night driving",
             "wikidata_awards_1": "Grammy Award",
             "wikidata_awards_2": "Mercury Prize",
         }
-        self.assertEqual(self.about("album", "1078"), album)
-        fitted = self.about("album", "1077")  # the last column goes first
+        self.assertEqual(self.about("album", "984"), album)
+        fitted = self.about("album", "983")  # the last column goes first
         self.assertEqual(
             fitted.keys(), album.keys() - {"wikidata_awards_1", "wikidata_awards_2"}
         )
@@ -1138,8 +1136,9 @@ class ServeTest(WikidataCase):
         self.assertNotIn("wikidata_awards_1", self.about("album"))
         self.setting = True
         self.assertEqual(self.about("album", story_bio=""), {})  # opt-in
-        self.labels["ListItem.TotalDiscs"] = "1"  # discs past one
-        self.assertNotIn("wikidata_discs_1", self.about("album"))
+        # story_scroll: nothing cut however narrow, and flagged
+        scrolled = self.about("album", "100", story_scroll="true")
+        self.assertEqual(scrolled, album | {"wikidata_band_overflow": "true"})
 
     def test_the_original_date(self):
         # shown where it isn't the release date, as precisely as both are stored
@@ -1158,7 +1157,8 @@ class ServeTest(WikidataCase):
             about = self.about("album")
             self.assertIs("wikidata_original_date_1" in about, shown, original)
         self.assertEqual(about, {})  # none: no chip
-        # a song's: its roles, BPM and mood; no Wikidata look-up, so no awards
+        # a song's: its lyricists, producers and mood (no BPM or arranger since
+        # Ash, 1 Dec); no Wikidata look-up, so no awards
         self.labels |= {
             "ListItem.Property(Role.Lyricist)": "Kevin Parker",
             "ListItem.Property(Role.Producer)": "Gaspard Augé / Xavier de Rosnay",
@@ -1171,7 +1171,6 @@ class ServeTest(WikidataCase):
                 "wikidata_lyricist_1": "Kevin Parker",
                 "wikidata_producer_1": "Gaspard Augé",
                 "wikidata_producer_2": "Xavier de Rosnay",
-                "wikidata_bpm_1": "118",
                 "wikidata_mood_1": "Euphoric",
             },
         )
@@ -1375,11 +1374,16 @@ class BandTest(unittest.TestCase):
                 "wikidata_set_in_2": "World War II",
             },
         )
-        # the first place stays, however narrow; part_of is never dropped
+        # the first place stays, however narrow, flagged as still overflowing;
+        # part_of is never dropped
         self.assertEqual(
-            self.fit(10, **band), {"wikidata_set_in_1": "University of Cambridge"}
+            self.fit(10, **band),
+            {
+                "wikidata_band_overflow": "true",
+                "wikidata_set_in_1": "University of Cambridge",
+            },
         )
-        self.assertEqual(self.fit(10, part_of=["Set"]), {"wikidata_part_of_1": "Set"})
+        self.assertEqual(self.fit(10, part_of=["Set"])["wikidata_part_of_1"], "Set")
         self.assertEqual(self.fit(1480), {})
 
     def test_the_biography_drop_order(self):
@@ -1406,8 +1410,17 @@ class BandTest(unittest.TestCase):
             fitted = bio(width)
             self.assertNotIn(name, fitted, width)
             self.assertEqual(len(fitted), left, width)
-        self.assertEqual(bio(10), {"wikidata_known_for_1": "works"})  # never none
+        # never none, and flagged while it still overflows
+        self.assertEqual(
+            bio(10),
+            {"wikidata_band_overflow": "true", "wikidata_known_for_1": "works"},
+        )
         self.assertTrue(all("+" not in chip for chip in bio(full).values()))
+        # a band that scrolls cuts nothing and says it overflows
+        scrolled = wd.bio_band("painter", found, chip, 10, (60, 15), {}, scroll=True)
+        self.assertEqual(len(scrolled), 7)  # six chips and the flag
+        self.assertEqual(scrolled["wikidata_band_overflow"], "true")
+        self.assertNotIn("wikidata_band_overflow", bio(full))
         # a caption wider than its column's chips counts: Genre's 300 drops Worked in
         captioned = bio(full, {"genre": 300})
         self.assertNotIn("wikidata_worked_in_1", captioned)
@@ -1423,8 +1436,9 @@ class BandTest(unittest.TestCase):
         self.assertEqual(wd.bio_band("artist", {}, chip, 1480, (60, 15), {}), {})
 
     def test_the_song_band_cuts_a_lyricist_last(self):
-        # two long lyricists (2 x 524 + 15) beside an arranger 144, a producer 124
-        # and BPM 54, columns 60 apart: 1565, past 1480 once every other cut is made
+        # two long lyricists (2 x 524 + 15) beside a producer 124, columns 60
+        # apart: 1247, past 1200 once every other cut is made. No arranger or BPM
+        # column (Ash, 1 Dec)
         chip = lambda name: 10 * len(name) + 24
         found = {
             "lyricist": ["x" * 50, "y" * 50],
@@ -1432,17 +1446,9 @@ class BandTest(unittest.TestCase):
             "producer": ["Rick Rubin"],
             "bpm": ["118"],
         }
-        fitted = wd.bio_band("song", found, chip, 1480, (60, 15), {})
-        self.assertEqual(
-            fitted.keys(),
-            {
-                "wikidata_lyricist_1",
-                "wikidata_arranger_1",
-                "wikidata_producer_1",
-                "wikidata_bpm_1",
-            },
-        )
-        self.assertEqual(len(wd.bio_band("song", found, chip, 1565, (60, 15), {})), 5)
+        fitted = wd.bio_band("song", found, chip, 1200, (60, 15), {})
+        self.assertEqual(fitted.keys(), {"wikidata_lyricist_1", "wikidata_producer_1"})
+        self.assertEqual(len(wd.bio_band("song", found, chip, 1247, (60, 15), {})), 3)
 
     def test_joined(self):
         self.assertEqual(wd.joined([]), "")

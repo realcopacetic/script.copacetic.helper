@@ -10,6 +10,7 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta
 from functools import cached_property
+from itertools import accumulate
 from operator import itemgetter
 from pathlib import Path
 from threading import Lock
@@ -265,6 +266,7 @@ class DataHandler:
         random_pick: Collection[str] = (),
         genre_aliases: Iterable[tuple[str, str]] = (),
         genre_chips: int = 0,
+        genre_row: int = 0,
         album_format: bool = False,
         most_played: bool = False,
         compilation_artists: bool = False,
@@ -276,6 +278,7 @@ class DataHandler:
         :param random_pick: Fields ("director", "genre") to publish one random pick of.
         :param genre_aliases: (substring, name) pairs renaming the picked genre.
         :param genre_chips: Characters two genre chips may hold (genre_chip_names).
+        :param genre_row: Genres to name one by one (genre_1 …), as a row of chips.
         :param album_format: An album's most common audio format (audio_format).
         :param most_played: An album's or artist's most played song (_most_played).
         :param compilation_artists: A compilation's main track artists (its own).
@@ -287,8 +290,13 @@ class DataHandler:
         pick_genre, pick_director = "genre" in random_pick, "director" in random_pick
         # dbid: whose metadata
         properties = self._albumartist() | self._set_years() | {"dbid": self.dbid}
-        if genre_chips:
-            properties |= genre_chip_names(self._genres(genres), genre_chips)
+        if genre_chips or genre_row:
+            names = self._genres(genres)
+            if genre_chips:
+                properties |= genre_chip_names(names, genre_chips)
+            properties |= {
+                f"genre_{n}": name for n, name in enumerate(names[:genre_row], 1)
+            }
         if album_format and self.dbtype == "album":
             properties |= self._album_format()
         if most_played and self.dbtype in ("album", "artist"):
@@ -523,6 +531,28 @@ def genre_chip_names(genres: list[str], budget: int) -> dict[str, str]:
                 "genre_more": str(more or ""),
             }
     return {"genre_first": first, "genre_more": str(len(rest) or "")}
+
+
+def chip_shifts(
+    key: str, labels: list[str], chip: Callable[[str], float], gap: float
+) -> dict[str, str]:
+    """
+    Each chip's start in a row, from the first's, as {key}_{n}_shift_b{bit} for its
+    set bits, so a skin can slide the row by powers of two to any chip's start.
+
+    :param key: The row's property prefix, e.g. "genre".
+    :param labels: The chips' labels, in order.
+    :param chip: A chip's width.
+    :param gap: The gap between two chips.
+    :return: The properties.
+    """
+    starts = accumulate((chip(label) + gap for label in labels), initial=0)
+    return {
+        f"{key}_{n}_shift_b{bit}": "1"
+        for n, start in zip(range(1, len(labels) + 1), map(round, starts))
+        for bit in range(start.bit_length())
+        if start >> bit & 1
+    }
 
 
 def audio_format(path: str, samplerate: int, bitrate: int) -> tuple | None:
