@@ -996,6 +996,8 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(
             (dido["label"], dido["label2"]), ("Dido Building Carthage", "1815")
         )
+        # the artist's own path: a list never follows it into another artist's rail
+        self.assertTrue(dido["file"].endswith(f"/art_rail/{TURNER}/Q910201"))
         self.assertEqual(
             dido["properties"],
             {

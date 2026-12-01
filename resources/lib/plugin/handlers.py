@@ -2216,7 +2216,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def art_rail(self) -> list[DirectoryItem]:
         """
         An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
-        each item's picture as thumb and full (full screen), its Q-id as qid.
+        each item's picture as thumb and full (full screen), its Q-id as qid; a path of
+        the artist's, so a list doesn't follow its selection into another's rail.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -2231,7 +2232,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             art.PAGES.ask((kind, qid), self.again, found)
         return set_items(
             {
-                "file": plugin_path(f"art_rail/{item}"),
+                "file": plugin_path(f"art_rail/{qid}/{item}"),
                 "label": label,
                 "label2": year,
                 "art": {"thumb": art.commons(image, art.TILE)},
