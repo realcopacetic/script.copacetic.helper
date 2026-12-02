@@ -975,6 +975,7 @@ class TmdbTest(Base):
         with (
             mock.patch("resources.lib.apis.tmdb.context.infolabel", label),
             mock.patch.object(handlers, "getLocalizedString", "#{}".format),
+            mock.patch.object(handlers, "getLanguage", lambda code: "en"),
         ):
             empty = {"show_status": ""}  # what doesn't apply is left out
             self.assertEqual(news(handler, 7), empty)  # nothing cached: no request
@@ -2982,7 +2983,9 @@ class ProgressbarTest(unittest.TestCase):
             (handlers, "set_items", lambda items, **kwargs: items),
             (handlers, "getCurrentWindowId", lambda: 10025),
             (handlers, "getLocalizedString", "#{}".format),
+            (handlers, "getLanguage", lambda code: self.language),
         )
+        self.language = "en"  # Kodi's GUI language, ISO 639-1
         self.handler = object.__new__(handlers.PluginHandlers)
         self.handler.params = {"target_id": "4010"}
         self.handler.target_item = "Container(50).ListItem"
@@ -3400,6 +3403,20 @@ class ProgressbarTest(unittest.TestCase):
         del cached["item"]["properties"]["tmdb_next_air_season"]  # the date alone
         self.assertEqual(self.prop("next_air", **season | {"Season": "3"}), "")
         self.assertNotEqual(self.prop("next_air", **show), "")
+
+    def test_air_dates_short_months(self):
+        props = {}
+        self.handler._get_tmdb_item = lambda **kwargs: ({"properties": props}, False)
+        show = {"DBType": "tvshow", "DBID": "7", "Property(WatchedEpisodes)": "9"}
+        show["Property(UnwatchedEpisodes)"] = "0"
+        # French: three letters, not Kodi's janv., juill. or déc.; the day unpadded
+        self.language = "fr"
+        for month, short in ((1, "jan"), (7, "jul"), (8, "aoû"), (12, "déc")):
+            day = date(date.today().year + 1, month, 8)
+            props["tmdb_next_air_date"] = day.isoformat()
+            self.assertEqual(self.prop("next_air", **show), f"8 {short}")
+        self.language = "it"  # any other: Kodi's own (51-62)
+        self.assertEqual(self.prop("next_air", **show), "8 #62")
 
     def test_follow_tmdb_is_opt_in_and_masked(self):
         asks, followed = [], [False]
