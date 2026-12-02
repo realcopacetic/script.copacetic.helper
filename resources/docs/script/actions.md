@@ -272,7 +272,8 @@ rail to Pictures: the context menu's **Save to Pictures** and **Save to…** run
 picture comes from Wikimedia Commons, 3840 pixels wide (a narrower picture whole), as
 a JPEG: one Commons serves in another format (a PNG or TIFF smaller than that) is
 converted. The work's title, first inception year and picture are the rail's, its
-artist's English name the page's, as kept; one not kept is asked of Wikidata.
+artist's English name the page's, as kept whatever their age; only one not kept at
+all is asked of Wikidata.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -309,12 +310,15 @@ failure, or a second press saving the same work, leaves no torn file: the one th
 finds the file there drops its part and says **Already in your pictures**.
 
 Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
-serve would, and its verdict kept by
-its path (with no user name or password, as the slideshow names it) and modification
-time, so opening it asks nothing. A busy Wikidata queue skips that: the first serve
-looks it up instead. As for any picture, the verdict is read only while the folder,
-or one above it, is marked (**Look up art details**): mark the **Save artworks to**
-folder once, and each artist's folder in it follows.
+serve would, and its verdict kept by its path (with no user name or password, as the
+slideshow names it) and modification time, so opening it asks nothing. First the
+artist's name, as the file gives it, is kept as found: the rail's artist, so the
+search the look-up starts with never finds a namesake, or nobody for an artist who
+isn't listed as a painter, and the id in brackets is the match. A name typed over
+in **Save to…** is searched as any file's. A busy Wikidata queue skips the look-up:
+the first serve does it instead. As for any picture, the verdict is read only while
+the folder, or one above it, is marked (**Look up art details**): mark the **Save
+artworks to** folder once, and each artist's folder in it follows.
 
 ---
 
