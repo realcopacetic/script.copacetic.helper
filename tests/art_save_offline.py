@@ -173,13 +173,25 @@ class ArtSaveTest(unittest.TestCase):
         for title in (
             "A View of the Grand Canal " * 20,  # cut at a word
             "富嶽三十六景" * 40,  # no spaces, three bytes a character
+            "Edo " + "富嶽三十六景" * 40,  # one space early: not cut back to "Edo"
         ):
             with self.subTest(title=title[:12]):
                 name = art.save_name("J. M. W. Turner", title, "1815", DIDO)
                 self.assertLessEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
                 parsed = art.parse(f"{name}.jpg")
-                self.assertTrue(title.startswith(parsed.title) and parsed.title)
+                self.assertTrue(title.startswith(parsed.title))
+                self.assertGreater(len(parsed.title.encode()), 150)
                 self.assertEqual((parsed.years, parsed.qid), ((1815, 1815), DIDO))
+
+    def test_a_255_byte_name_saves(self):
+        # the longest name a folder takes, its part file beside it named by a token
+        long = "富嶽三十六景" * 40
+        name = art.save_name("J. M. W. Turner", long, "1815", DIDO)
+        self.assertGreater(len(f"{name}.jpg".encode()), 250)
+        path = art.save_path(str(self.root), name)
+        self.assertTrue(art.save("https://example.org/x.jpg", path))
+        self.assertEqual(self.saved(), [f"{name}.jpg"])
+        self.assertEqual(self.parts(), [])
 
     def test_save_to_pictures(self):
         actions.art_save(path=RAIL_PATH)
@@ -272,7 +284,7 @@ class ArtSaveTest(unittest.TestCase):
         actions.art_save(path=RAIL_PATH)
         self.assertEqual(self.fetched, [])  # nothing fetched
         self.assertEqual(path.read_bytes(), b"Ash's own")  # nor overwritten
-        self.assertEqual(self.toasts, [self.toast(32242)])  # no Saving…
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
 
     def test_a_second_press(self):
         # another save takes the path while this one downloads: its part is dropped
@@ -295,7 +307,7 @@ class ArtSaveTest(unittest.TestCase):
         ), mock.patch.object(actions.log, "exception") as logged:
             actions.art_save(path=RAIL_PATH)
         self.assertEqual((self.fetched, self.saved()), ([], []))
-        self.assertEqual(self.toasts, [self.toast(32243)])
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32243)])
         self.assertIn(DIDO, logged.call_args[0][0])
 
     def test_folder_asked_once(self):
