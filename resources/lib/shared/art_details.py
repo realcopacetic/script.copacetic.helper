@@ -739,16 +739,18 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
 
 def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     """
-    A work on an artist's gallery rail as it saves: kept answers while fresh, else
-    asked; the artist's English name as Wikidata gives it.
+    A work on an artist's gallery rail as it saves: the kept answers, whatever their
+    age (the page showed them), asked only when none is kept.
 
     :param artist: The artist's Q-id.
     :param qid: The work's Q-id.
     :return: Artist, title, year ("" for none) and the picture SAVE wide; None for none.
     """
-    page, rail = wikidata.artist(artist) or {}, wikidata.rail("gallery", artist) or []
-    found = next((row for row in rail if row[0] == qid), None)
-    if not (found and (name := next(iter(page.get("name", [])), ""))):
+    page, rail = (wikidata.kept(kind, artist)[0] for kind in ("painter", "gallery"))
+    page = wikidata.artist(artist) if page is None else page
+    rail = wikidata.rail("gallery", artist) if rail is None else rail
+    found = next((row for row in rail or [] if row[0] == qid), None)
+    if not (found and (name := next(iter((page or {}).get("name", [])), ""))):
         return None
     _, title, image, year = found
     return name, title, year, commons(image, SAVE)
@@ -802,3 +804,19 @@ def save(url: str, path: str) -> bool:
         xbmcvfs.delete(part)  # its own part only: a torn file never takes the path
         raise
     return True
+
+
+def keep_saved(path: str, artist: str, name: str, live: Callable[[], bool]) -> None:
+    """
+    A saved work's details kept at once: the name's painter search answered with the
+    rail's artist, so its Q-id is the match, then the file looked up as a serve would.
+
+    :param path: The saved file's path, without user details.
+    :param artist: The artist's Q-id.
+    :param name: Its English name, as the file was named from it.
+    :param live: Tested before each request.
+    """
+    # A name typed over in Save to… may be another artist's: that one is searched
+    if (found := parse(path)) and found.artist == save_artist(name):
+        wikidata.known_painter(found.artist, artist, name)
+    look_up(path, live)

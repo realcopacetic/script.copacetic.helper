@@ -262,10 +262,13 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         return
     dialog.notification(ADDON.getLocalizedString(32241), title)
     # Kept by the path as the slideshow names it (no user details), as its serve reads
-    art.look_up(
-        art.without_user(saved),
-        lambda: ADDON.getSettingBool("wikidata") and not busy(NEXT_CALL),
-    )
+    if ADDON.getSettingBool("wikidata"):
+        art.keep_saved(
+            art.without_user(saved),
+            artist,
+            name,
+            lambda: ADDON.getSettingBool("wikidata") and not busy(NEXT_CALL),
+        )
 
 
 @action

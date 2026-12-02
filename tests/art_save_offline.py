@@ -184,11 +184,9 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.toasts, [self.toast(32245), self.toast(32241)])
         self.assertEqual(self.parts(), [])
         self.assertEqual(self.browsed, [])  # the setting's folder: no dialog
-        # the page's answers were kept: only the file's look-up asks, its Q-id the match
-        self.assertEqual(
-            self.asked,
-            ["search J. M. W. Turner", f"works {TURNER}", f"painting {DIDO}"],
-        )
+        # the page's answers were kept, and the name's search is the rail's artist:
+        # only the file's look-up asks, its Q-id the match
+        self.assertEqual(self.asked, [f"works {TURNER}", f"painting {DIDO}"])
         found = art.verdict(str(path))
         self.assertEqual(
             (found["qid"], found["title"], found["artist"], found["year"]),
@@ -196,6 +194,35 @@ class ArtSaveTest(unittest.TestCase):
         )
         os.utime(path, (1, 1))  # changed since: no verdict, as for any file
         self.assertIsNone(art.verdict(str(path)))
+
+    def test_a_namesake_never_matches(self):
+        # the search would find another J. M. W. Turner, not a painter of Dido's
+        other = {"qid": "Q1", "label": "J. M. W. Turner", "works": []}
+        with mock.patch.dict(base.FIXTURE["artists"], {"J. M. W. Turner": other}):
+            actions.art_save(path=RAIL_PATH)
+        path = f"{self.root}/J. M. W. Turner/{NAME}.jpg"
+        self.assertEqual(art.verdict(path)["qid"], DIDO)
+        self.assertNotIn("search J. M. W. Turner", self.asked)
+
+    def test_a_name_typed_over_is_searched(self):
+        # Save to… under another artist's name: no answer kept for that name
+        self.browse, self.typed = f"{self.root}/", "Claude Monet - 'Dido' [Q910201]"
+        actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertEqual(self.asked[0], "search Claude Monet")
+
+    def test_kept_answers_whatever_their_age(self):
+        cache = base.ApiCacheHandler()
+        for kind in ("painter", "gallery"):  # stale: kept, but past their 30 days
+            key = f"wikidata:{kind}:{TURNER}"
+            cache.put(key, cache.get(key)[0], -1)
+        found = art.gallery_work(TURNER, DIDO)
+        self.assertEqual(
+            found[:3], ("J. M. W. Turner", "Dido Building Carthage", "1815")
+        )
+        self.assertEqual(self.asked, [])  # none asked again
+        cache.clear("wikidata:%")  # none kept: asked
+        self.assertEqual(art.gallery_work(TURNER, DIDO), found)
+        self.assertEqual(self.asked, [f"artist {TURNER}", f"gallery {TURNER}"])
 
     def test_no_look_up_with_the_setting_off(self):
         with mock.patch.object(

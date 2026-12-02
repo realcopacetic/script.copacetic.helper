@@ -262,6 +262,19 @@ def _painter(key: str, search: str) -> dict[str, str] | None:
     return cached(key, fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
 
 
+def known_painter(artist: str, qid: str, label: str) -> None:
+    """
+    Keep a name's painter search answered with a painter known already (a saved
+    work's artist, from its rail), so works finds it, never a namesake or none.
+
+    :param artist: The name, as a file gives it.
+    :param qid: The painter's Q-id.
+    :param label: Its English label.
+    """
+    key = f"wikidata:artist:{fold(artist)}"
+    ApiCacheHandler().put(key, {"qid": qid, "label": label}, TTL_HIT)
+
+
 def _works(qid: str) -> list[list] | None:
     """
     A painter's works; cached and queued.
