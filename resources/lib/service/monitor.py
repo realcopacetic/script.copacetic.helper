@@ -370,11 +370,11 @@ class Monitor(xbmc.Monitor):
                 self._video_update()
             return
         if method in LIBRARY_ENDS:
-            ApiCacheHandler().clear(f"{GENRE_IDS}:%")  # genre_paths reads them afresh
             # A scan's or clean's updates carry transaction, a watched toggle's too
             # (VideoDatabase.cpp SetPlayCount): catch them all up once it ends
             if self.player_monitor and method.startswith("VideoLibrary."):
                 self._video_update()
+            ApiCacheHandler().clear(f"{GENRE_IDS}:%")  # genre_paths reads them afresh
             return
         shuffle = method == "Player.OnPropertyChanged"
         if not (shuffle or method in PLAYLIST_EDITS) or not self.player_monitor:

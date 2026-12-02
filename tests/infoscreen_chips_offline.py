@@ -3,7 +3,7 @@ Offline checks for the info screen's chips on info=metadata (shared/helpers.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
 " +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
 chip_shifts gives each chip's start as bits, genre_paths each one's listing in the item's
-library (ids cached a day or to a scan's end, matched in any case); an episode takes its
+library (ids kept an hour or to a scan's end, matched in any case); an episode takes its
 show's genres; album_format gives an album's most common format, lossless by sample
 rate, lossy by bitrate, an .m4a by its bitrate; most_played an album's or artist's most
 played song, two plays or more and no tie, a compilation's with its artist. JSON-RPC
@@ -14,6 +14,7 @@ python tests/infoscreen_chips_offline.py
 import json
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -161,12 +162,16 @@ class GenrePathsTest(unittest.TestCase):
     def test_cached_and_none(self):
         helpers.genre_paths("movie", ["Drama"])
         helpers.genre_paths("movie", ["Science Fiction"])
-        self.assertEqual(len(self.calls), 1)  # a day's ids: one read
+        self.assertEqual(len(self.calls), 1)  # an hour's ids: one read
         self.assertEqual(helpers.genre_paths("channel", ["News"]), {})  # no library
         self.assertEqual(len(self.calls), 1)
         ApiCacheHandler().clear(f"{helpers.GENRE_IDS}:%")  # a scan's end (monitor.py)
         helpers.genre_paths("movie", ["Drama"])
         self.assertEqual(len(self.calls), 2)  # read afresh
+        later = time.time() + helpers.GENRE_IDS_TTL + 1  # another device's scan
+        with mock.patch("time.time", return_value=later):
+            helpers.genre_paths("movie", ["Drama"])
+        self.assertEqual(len(self.calls), 3)  # an hour on: read afresh
         self.failing = True  # a first read that failed: no paths, asked again later
         self.assertEqual(helpers.genre_paths("tvshow", ["Drama"]), {})
 
