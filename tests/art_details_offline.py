@@ -1075,12 +1075,14 @@ class ArtDetailsTest(unittest.TestCase):
                 "qid": "Q910201",
                 "full": "https://commons.wikimedia.org/wiki/Special:FilePath/"
                 "Dido%20building%20Carthage.jpg?width=1920",
+                "creator": TURNER,  # a work: the context menu's save items show
             },
         )
         self.assertEqual(untitled["label"], "")  # no English label: art only
         art._ask(("similar", TURNER), ALIVE)
         art._ask(("influenced", TURNER), ALIVE)
         self.assertEqual([i["label"] for i in self.rail("similar")], ["John Constable"])
+        self.assertNotIn("creator", self.rail("similar")[0]["properties"])  # an artist
         self.assertEqual(self.rail("influenced"), [])  # none: an empty rail
         self.assertEqual(self.rail("works"), [])  # not a rail: nothing asked
         self.assertEqual(

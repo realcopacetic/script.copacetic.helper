@@ -209,6 +209,15 @@ python tests/picture_bar_offline.py
 # from tests/fixtures)
 python tests/art_details_offline.py
 
+# Saving an artwork (the art_save action, shared/art_details.py's saving,
+# http.get_bytes): the file name made safe and read back by parse, its Q-id included;
+# Save to Pictures into the artist's folder (the folder asked once), Save to… into a
+# folder and name picked; a file already there not fetched; a PNG converted to JPEG; a
+# failure toasted and logged, no file left; the file's verdict kept at once by path
+# and mtime, read under a marked folder; the context items on works only (Wikidata
+# as art_details_offline stubs it, Commons and Kodi's dialogs stubbed)
+python tests/art_save_offline.py
+
 # Wikidata details (apis/wikidata.py having/items/labels, shared/wikidata_details.py,
 # metadata's wikidata=true and compilation_artists=true, the soundtracks listing): items
 # by TMDb, IMDb and MusicBrainz ids with no query; labels English, then multilingual,

@@ -213,6 +213,55 @@ def art_artist(prop: str, qid: str = "", ring: str = "", **kwargs: str) -> None:
 
 
 @action
+def art_save(path: str, choose: str = "", **kwargs: str) -> None:
+    """
+    Save a work on an artist's gallery rail to Pictures, from Commons: to its artist's
+    folder in the art_save_folder setting (asked once), or with choose to a folder and
+    name the user picks. Then its art details are kept for the file.
+
+    :param path: The rail item's path, as art_rail gives it: …/<artist>/<work>.
+    :param choose: "true" asks for the folder and the name.
+    """
+    from resources.lib.apis.wikidata import NEXT_CALL
+    from resources.lib.shared import art_details as art
+
+    artist, qid = path.split("/")[-2:]
+    dialog, title = xbmcgui.Dialog(), ""
+    try:
+        if not (work := art.gallery_work(artist, qid)):
+            raise LookupError(f"no answer for {qid} on {artist}'s gallery")
+        name, title, year, url = work
+        file_name = art.save_name(name, title, year, qid)
+        root = ADDON.getSettingString("art_save_folder")
+        if choose == "true":
+            # Kodi's browser returns the folder it started in on a cancel, so from the
+            # setting's folder a cancel goes on to the keyboard, whose cancel ends it
+            heading = ADDON.getLocalizedString(32852)
+            if not (directory := dialog.browse(3, heading, "pictures", defaultt=root)):
+                return
+            heading = ADDON.getLocalizedString(32244)
+            if not (file_name := art.safe(dialog.input(heading, file_name))):
+                return
+        else:
+            if not root:
+                root = dialog.browse(3, ADDON.getLocalizedString(32050), "pictures")
+                if not root:
+                    return
+                ADDON.setSettingString("art_save_folder", root)
+            directory = art.folder(root) + art.save_artist(name)
+        if not (saved := art.save(url, directory, file_name)):
+            dialog.notification(ADDON.getLocalizedString(32242), title)
+            return
+    except Exception:
+        log.exception(f"art_save: {qid} on {artist}'s gallery not saved")
+        dialog.notification(ADDON.getLocalizedString(32243), title)
+        return
+    dialog.notification(ADDON.getLocalizedString(32241), title)
+    # Kept by the path as the slideshow names it (no user details), as its serve reads
+    art.look_up(art.without_user(saved), lambda: not busy(NEXT_CALL))
+
+
+@action
 def bake_profiles(**kwargs: str) -> None:
     """Bake the login screen's profile blurs again, as the Profiles window closes."""
     from resources.lib.art.splash import bake_profiles as bake

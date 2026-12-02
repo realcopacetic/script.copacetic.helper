@@ -4,9 +4,11 @@
 Art details: a picture file named "Artist - 'Title' (Year)" matched to its painting
 on Wikidata, on demand, in folders the user marks (subfolders follow). Each file's
 verdict, a match or a miss, is kept by path and mtime until it is refreshed. Then
-its artist's page: the artist's details and biography, and three rails.
+its artist's page: the artist's details and biography, and three rails; and a work
+on its gallery rail saved to Pictures, named so it matches.
 """
 
+import io
 import json
 import posixpath
 import re
@@ -20,7 +22,7 @@ from typing import Any, Callable, NamedTuple
 import xbmcvfs
 from xbmc import getLocalizedString, getSupportedMedia
 
-from resources.lib.apis import wikidata
+from resources.lib.apis import http, wikidata
 from resources.lib.apis.cache import DAY, Asides, while_live
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
@@ -687,3 +689,96 @@ def fit_chips(
             used = wider
             kept.append(label)
     return kept
+
+
+"""Saving"""
+
+
+SAVE = 3840  # the width a work is saved at, a 4K screen's; a narrower one comes whole
+# Characters a file name can't hold on Windows or an SMB share: left out, a tab or
+# line break a space, a slash or bar a hyphen
+_UNSAFE = str.maketrans(
+    dict.fromkeys(map(chr, range(32)))
+    | dict.fromkeys('<>:"?*')
+    | dict.fromkeys("\t\n\r", " ")
+    | dict.fromkeys("/\\|", "-")
+)
+
+
+def safe(text: str) -> str:
+    """
+    Text as a file or folder name holds it: unsafe characters out, one space between
+    words, no dot or space at its end (Windows drops them).
+    """
+    return " ".join(text.translate(_UNSAFE).split()).rstrip(". ")
+
+
+def save_artist(name: str) -> str:
+    """
+    An artist's name as a saved file's and its folder's: safe, with no quote mark
+    parse would drop, nor a dash between spaces, which ends the name in parse.
+    """
+    return _unquote(re.sub(r"\s+([-–—])\s+", r"\1", safe(name)))
+
+
+def save_name(artist: str, title: str, year: str, qid: str) -> str:
+    """
+    A work's file name, without extension, as parse reads it back: "Artist - 'Title'
+    (Year) [Q-id]", made safe, with no quote mark parse would drop.
+
+    :param artist: The artist's name.
+    :param title: The work's title.
+    :param year: Its first inception year; "" for none, and no "(Year)".
+    :param qid: Its Wikidata id.
+    :return: The name.
+    """
+    title = _unquote(safe(title))
+    return f"{save_artist(artist)} - '{title}'{f' ({year})' if year else ''} [{qid}]"
+
+
+def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
+    """
+    A work on an artist's gallery rail as it saves: kept answers while fresh, else
+    asked; the artist's English name as Wikidata gives it.
+
+    :param artist: The artist's Q-id.
+    :param qid: The work's Q-id.
+    :return: Artist, title, year ("" for none) and the picture SAVE wide; None for none.
+    """
+    page, rail = wikidata.artist(artist) or {}, wikidata.rail("gallery", artist) or []
+    found = next((row for row in rail if row[0] == qid), None)
+    if not (found and (name := next(iter(page.get("name", [])), ""))):
+        return None
+    _, title, image, year = found
+    return name, title, year, commons(image, SAVE)
+
+
+def save(url: str, directory: str, name: str) -> str | None:
+    """
+    Fetch a picture and write it to a folder as name.jpg, made if missing: a JPEG,
+    one in another format (Commons serves a narrower picture whole) converted.
+
+    :param url: The picture's URL.
+    :param directory: The folder's path.
+    :param name: The file's name, without extension.
+    :return: The file's path; None when a file was already there (nothing fetched).
+    """
+    directory = folder(directory)
+    if xbmcvfs.exists(path := f"{directory}{name}.jpg"):
+        return None
+    body = http.get_bytes(url)
+    if not body.startswith(b"\xff\xd8\xff"):  # not a JPEG: a PNG or TIFF original
+        from PIL import Image
+
+        converted = io.BytesIO()
+        Image.open(io.BytesIO(body)).convert("RGB").save(converted, "JPEG", quality=95)
+        body = converted.getvalue()
+    xbmcvfs.mkdirs(directory)
+    try:
+        with xbmcvfs.File(path, "wb") as file:
+            if not file.write(body):
+                raise OSError(f"not written: {path}")
+    except BaseException:
+        xbmcvfs.delete(path)  # a torn file would read as already saved
+        raise
+    return path

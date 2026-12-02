@@ -60,6 +60,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`art_artist`](#art_artist) | Moves the skin's artist page to another artist, or back to the one before |
 | [`art_details_folder`](#art_details_folder) | Marks a folder for art details look-ups on Wikidata, or unmarks it |
 | [`art_details_refresh`](#art_details_refresh) | Looks one picture up on Wikidata again |
+| [`art_save`](#art_save) | Saves a work on an artist page's gallery rail to Pictures, from Wikimedia Commons |
 | [`bake_profiles`](#bake_profiles) | Blurs each profile's picture again for a login screen and the splash after it |
 | [`chapter_focus`](#chapter_focus) | Sets `player_chapter_focus` to one chapter's tick, for a `ranges` control |
 | [`check_clashes`](#check_clashes) | Switches off the add-ons the user chose to for clashing with the skin's features, and asks about new ones |
@@ -146,6 +147,8 @@ the action named. In any other skin they are hidden.
 | Refresh cached data | Library films, sets, TV shows, seasons, episodes, music videos, artists, albums and songs | [`refresh_cached`](#refresh_cached) |
 | Look up art details | Folders in Pictures, not inside an archive, that aren't marked, nor inside a marked one (`art_details_unmarked`, below), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) with `mark=true` |
 | Stop looking up art details | Folders in Pictures that are marked (`art_details_marked`), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) |
+| Save to Pictures | Works with an English title on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below) | [`art_save`](#art_save) |
+| Save to… | The same works | [`art_save`](#art_save) with `choose=true` |
 
 On [speed dial](../plugins/speed_dial.md) items, Shuffle, Start mix and Unpin come
 from the item's own context rows instead, at the top of the menu.
@@ -174,6 +177,12 @@ type and its path to the action.
 **Look up art details** and **Stop looking up art details** need your skin to serve
 [`art_details`](../plugins/art_details.md) for the focused folder, which publishes its
 state (`art_details_marked`, `art_details_unmarked`); until it has, neither shows.
+
+**Save to Pictures** and **Save to…** show on the items of
+[`info=art_rail`](../plugins/art_details.md#infoart_rail) with `kind=gallery`, whose
+`creator` property holds the artist's Wikidata id; a work with no English label has
+no title to save under, and the artists on the other rails have no `creator`. They
+pass the item's path, which names the artist and the work.
 
 ---
 
@@ -252,6 +261,53 @@ parser hands over whole:
 <onclick>SetProperty(art_details_refresh,$ESCINFO[ListItem.FileNameAndPath],home)</onclick>
 <onclick>RunScript(script.copacetic.helper,action=art_details_refresh,prop=art_details_refresh)</onclick>
 ```
+
+---
+
+## art_save
+
+Saves a work on an [artist page](../plugins/art_details.md#the-artist-page)'s gallery
+rail to Pictures: the context menu's **Save to Pictures** and **Save to…** run it. The
+picture comes from Wikimedia Commons, 3840 pixels wide (a narrower picture whole), as
+a JPEG: one Commons serves in another format (a PNG or TIFF smaller than that) is
+converted. The work's title, first inception year and picture are the rail's, its
+artist's English name the page's, as kept; one not kept is asked of Wikidata.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `path` | an `art_rail` item's path | required | The work: the path ends in its artist's and its own Wikidata ids |
+| `choose` | `true`, anything else | — | `true` asks for the folder and the file's name (**Save to…**) |
+
+- **Save to Pictures** saves into the artist's folder under the **Save artworks to**
+  setting (`art_save_folder`), made if missing:
+  `<folder>/<Artist>/<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
+  ` (<Year>)` for a work with no year. While the setting is empty, Kodi's folder
+  browser asks for it (writable sources: your picture sources and local drives) and
+  the choice is kept; a cancel saves nothing.
+- **Save to…** opens the folder browser at that folder, then the keyboard with that
+  file name, and saves into the folder chosen as it is, no artist folder, `.jpg`
+  added. The setting stays as it is. A name cleared to nothing saves nothing; so does
+  Cancel at the keyboard. Kodi's browser hands back the folder it opened at when
+  cancelled, so Cancel there goes on to the keyboard.
+
+The name is the one [art details](../plugins/art_details.md#the-match) reads: the id in
+brackets makes the work the match. Characters a file name can't hold on Windows or a
+network share are left out (`< > : " ? *`, control characters) or become a hyphen
+(`/`, `\`, `|`); a quote mark that would be read as quoting the title, and a dash
+between spaces in the artist's name, are left out too, so the name reads back as
+written. A name ending in a dot or space loses it.
+
+A file already at that path is left as it is and nothing is fetched: the toast says
+**Already in your pictures**. Otherwise **Saved to Pictures**, or, should anything
+fail, **Couldn't save the picture** and the error with its traceback in Kodi's log;
+a file part-written is deleted. Each toast's line is the work's title.
+
+Once saved, the file is looked up at once, as a serve would, and its verdict kept by
+its path (with no user name or password, as the slideshow names it) and modification
+time, so opening it asks nothing. A busy Wikidata queue skips that: the first serve
+looks it up instead. As for any picture, the verdict is read only while the folder,
+or one above it, is marked (**Look up art details**): mark the **Save artworks to**
+folder once, and each artist's folder in it follows.
 
 ---
 

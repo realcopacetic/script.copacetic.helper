@@ -310,6 +310,12 @@ msgctxt "#32049"
 msgid "Clear Wikidata data"
 msgstr "Borrar datos de Wikidata"
 
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32050"
+msgid "Save artworks to"
+msgstr "Guardar obras en"
+
 
 
 
@@ -461,6 +467,12 @@ msgstr "Artista, año, técnica, colección, tamaño y un resumen de las pintura
 msgctxt "#32149"
 msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown."
 msgstr "Olvida todas las respuestas guardadas de Wikidata (pinturas encontradas o no), para que cada imagen se vuelva a buscar la próxima vez que se muestre."
+
+#. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
+#: /resources/settings.xml
+msgctxt "#32150"
+msgid "The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
+msgstr "La carpeta en la que Guardar en Imágenes guarda una obra desde su menú contextual en la página de un artista: las obras de cada artista en una carpeta propia, con el nombre que leen los detalles de arte, Artista - 'Título' (Año) [id de Wikidata]. Vacía: se pregunta la primera vez que guardas. Márcala, o una carpeta superior, con Buscar detalles de arte para que las obras guardadas muestren sus detalles."
 
 
 
@@ -694,6 +706,30 @@ msgstr "Ahora no"
 msgctxt "#32240"
 msgid "Delete all processed artwork and forget every saved web service answer? Each is made or fetched again when next needed."
 msgstr "¿Eliminar todas las ilustraciones procesadas y olvidar todas las respuestas guardadas de los servicios web? Cada una se vuelve a crear u obtener la próxima vez que se necesite."
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32241"
+msgid "Saved to Pictures"
+msgstr "Guardado en Imágenes"
+
+#. A toast's heading (one line, cut if long): keep it short. The file is already saved; its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32242"
+msgid "Already in your pictures"
+msgstr "Ya está en tus imágenes"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32243"
+msgid "Couldn't save the picture"
+msgstr "No se pudo guardar la imagen"
+
+#. The keyboard's heading, over the file name to save an artwork under.
+#: /resources/lib/script/actions.py
+msgctxt "#32244"
+msgid "File name"
+msgstr "Nombre del archivo"
 
 
 
@@ -1138,6 +1174,19 @@ msgstr "Colección privada"
 msgctxt "#32850"
 msgid "Stop rewatch"
 msgstr "Dejar de volver a ver"
+
+#. A context menu item: keep it short. For an artwork on an artist page: saves it into the folder set in "Save artworks to" (#32050). "Pictures" is Kodi's Pictures.
+#: /addon.xml
+msgctxt "#32851"
+msgid "Save to Pictures"
+msgstr "Guardar en Imágenes"
+
+#. A context menu item: keep it short. As "Save to Pictures" (#32851), asking for the folder and the file name.
+#: /addon.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32852"
+msgid "Save to…"
+msgstr "Guardar en…"
 
 
 

@@ -96,6 +96,23 @@
 					<default>true</default>
 					<control type="toggle" />
 				</setting>
+				<setting id="art_save_folder" type="path" label="32050" help="32150" parent="wikidata">
+					<level>0</level>
+					<default />
+					<constraints>
+						<allowempty>true</allowempty>
+						<writable>true</writable>
+						<sources>
+							<source>pictures</source>
+						</sources>
+					</constraints>
+					<dependencies>
+						<dependency type="enable" setting="wikidata">true</dependency>
+					</dependencies>
+					<control type="button" format="path">
+						<heading>32050</heading>
+					</control>
+				</setting>
 			</group>
 		</category>
 		<category id="debug" label="32001" help="">
