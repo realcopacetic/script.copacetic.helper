@@ -52,8 +52,10 @@ WRITTEN = {
     "Q8274": "manga",
 }
 # Kept details' cache kind, its version raised when a look-up gains a value, so
-# details kept without it are asked again (2: filming places, awards, N260)
+# details kept without it are asked again (2: filming places, awards, N260); those
+# under an older kind (OLDER) are read meanwhile as stale
 DETAILS = "details:2"
+OLDER = ("details",)
 NAMES = 2  # an artist's labels and instruments named, the rest counted (+N)
 LOOKED = 6  # periods and subjects labelled, Wikidata's first: some don't show
 PLACES, SUBJECTS = 2, 3  # chips at most
@@ -546,12 +548,17 @@ def _key(key: tuple[str, ...]) -> str:
 
 def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
     """
-    An item's details as kept, whatever their age, and whether they're fresh.
+    An item's details as kept, whatever their age, and whether they're fresh: an
+    older helper's (OLDER) are stale, shown until the look-up keeps new ones.
 
     :param key: (movie or tvshow, TMDb id, IMDb id), (artist, MBID) or (album, MBID).
     :return: (details, fresh); (None, False) for none kept.
     """
-    return ApiCacheHandler().get(_key(key)) or (None, False)
+    cache = ApiCacheHandler()
+    if found := cache.get(_key(key)):
+        return found
+    older = (cache.get(f"wikidata:{kind}:{':'.join(key)}") for kind in OLDER)
+    return next(((row[0], False) for row in older if row), (None, False))
 
 
 def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
