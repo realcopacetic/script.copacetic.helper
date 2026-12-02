@@ -17,7 +17,10 @@ arrival once its serve stopped short, only for the arrival that asked, as a hand
 late answer asks, once per list and arrival; one asked while the worker is busy cuts
 nothing and is served once it is free, unless the serve has yet to reach it, and none
 is lost as the worker frees; one refused while a newer ring has the list or the window
-is owed to its arrival's next ring, as is one its arrival rings again for first); a
+is owed to its arrival's next ring, as is one its arrival rings again for first, one a
+newer ring names by the time the worker frees, and one for a list a repeat or the net
+has yet to reach; one whose serve a ring cuts, or replaces before it is taken, is asked
+again; the net's serve makes its window the one rung last); a
 window keeps one arrival whatever its mark, a dialog one per mark (video info's item
 and its rails): the item's late answer is served while a rail has focus, a list both
 name is the newer's, the net serves each, newest first, a family turns through the
@@ -914,6 +917,112 @@ class ServeTest(unittest.TestCase):
         self._dialog(server, ITEM._replace(value="m2"))
         self.assertEqual(server._handle.call_count, 4)
         self.assertEqual((server.asked, server.owed), ({}, {}))
+
+    def _late_word_cut(self, server: serve.Server, cut: Callable) -> None:
+        """The item's late word rung while a rail has focus, a ring cutting its serve."""
+        self._dialog(server, ITEM)
+        self._dialog(server, RAIL)
+        server.again(9030, "m1", 12003)  # the worker free: rung at once
+        again = server.request
+        self.assertEqual(again, ITEM._replace(lists=ITEM_WORD, again=True))
+
+        def handle(params, superseded, again_, cursors, window) -> list:
+            if again_.list_id == 9030 and server.request is again:
+                cut()  # a ring lands as its handler runs
+            return []
+
+        server._handle.side_effect = handle
+        server.rung.clear()
+        self._dialog(server, again)
+        server._handle.reset_mock()
+
+    def test_a_late_answer_whose_serve_a_rail_move_cuts_is_served_after(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        moved = RAIL._replace(value="3200/4/7/v")
+
+        def move() -> None:
+            self.props["artwork_cursor_primary"] = moved.value
+            server._ring(moved)
+
+        self._late_word_cut(server, move)
+        self.assertEqual(server.asked, {(12003, "moved_item"): {9030}})
+        server.rung.clear()
+        self._dialog(server, moved)  # the move's serve, then the word once free
+        self.assertEqual(server.request, ITEM._replace(lists=ITEM_WORD, again=True))
+        server._ring(ITEM._replace())  # Up before the worker takes it: asked again
+        self.assertEqual(server.asked, {(12003, "moved_item"): {9030}})
+        server.rung.clear()
+        server._handle.reset_mock()
+        self._dialog(server, server.request)  # the tabs' ring owes it, so serves it
+        handled = [c.args[2].list_id for c in server._handle.call_args_list]
+        self.assertEqual(handled, [9300, 9030, 9010])
+        self.assertEqual((server.asked, server.owed), ({}, {}))
+
+    def test_a_late_answer_whose_serve_the_tabs_cut_is_served_by_them(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        self._late_word_cut(server, lambda: server._ring(ITEM._replace()))
+        server.rung.clear()
+        self._dialog(server, server.request)  # Up: the tabs' ring
+        handled = [c.args[2].list_id for c in server._handle.call_args_list]
+        self.assertEqual(handled, [9300, 9030, 9010])
+        self.assertEqual((server.asked, server.owed), ({}, {}))
+
+    def test_a_late_answer_a_newer_ring_took_since_it_was_asked_is_owed(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        server._ring = Mock()
+        _kept(server, 12003, ITEM)
+        server.request = server.finished[(12003, "moved_item")] = ITEM
+        server.busy = True
+        server.again(9300, "m1", 12003)  # the item's floor, as the rail rings
+        server.again(9030, "m1", 12003)
+        _kept(server, 12003, RAIL)  # served first: it names 9300
+        server.request = RAIL
+        server._idle()
+        server._ring.assert_called_once_with(ITEM._replace(lists=ITEM_WORD, again=True))
+        self.assertEqual(server.owed, {(12003, 9300): "m1"})
+
+    def test_a_late_answer_for_a_list_a_repeat_has_yet_to_reach_is_owed(self) -> None:
+        server = _server()
+        arrival = SETTLE._replace(lists=_lists(9000, 9010))
+        self._run(server, arrival)  # both bound for this arrival
+        server._handle.reset_mock()
+        answers = server._answers
+
+        def answers_(request, window_id, list_id, params, line) -> bool:
+            if list_id == 9000:  # 9010's answer lands as the repeat reads 9000
+                server.again(9010, CURSOR, 10025)
+            return answers(request, window_id, list_id, params, line)
+
+        server._answers = answers_
+        self._run(server, arrival._replace())  # the same arrival rung again
+        handled = [c.args[2].list_id for c in server._handle.call_args_list]
+        self.assertEqual(handled, [9010])  # it reads 9010 again: owed, not held
+        self.assertEqual((server.asked, server.owed), ({}, {}))
+
+    def test_the_nets_serve_makes_its_window_current(self) -> None:
+        self.props.update(moved_picture="p1", art_artist_moved="a1")
+        server = _server()
+        lists = _lists(9000, 9360)
+        picture = serve.Request(lists, "moved_picture", "p1", windows=(10139,))
+        artist = serve.Request(lists, "art_artist_moved", "a1", windows=(11192,))
+        for window_id, request in ((10139, picture), (11192, artist)):
+            with (
+                patch.object(serve, "getCurrentWindowDialogId", return_value=window_id),
+                patch.object(serve, "topmost_window_id", return_value=window_id),
+            ):
+                self._run(server, request)
+        again = serve.Again(server, 9000, "p1", 10139)
+        self.assertFalse(again.current())  # the artist page over picture info
+        with (  # it closed with no ring back: the net serves picture info
+            patch.object(serve, "getCurrentWindowDialogId", return_value=10139),
+            patch.object(serve, "topmost_window_id", return_value=10139),
+        ):
+            self._run(server, picture, net=True)
+        self.assertEqual(server.window, 10139)
+        self.assertTrue(again.current())
 
     def test_a_window_keeps_one_arrival_whatever_its_mark(self) -> None:
         self.props["artwork_cursor_secondary"] = "3100/2/5/v"

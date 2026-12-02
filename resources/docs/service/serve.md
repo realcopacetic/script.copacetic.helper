@@ -105,15 +105,18 @@ info dialog closing back to its window). Bare, `serve` is [the net](#the-net).
 
 ### Two rings in one dialog
 
-A window keeps one arrival: its newest ring, whatever its mark, since its probes follow
-one focus. A dialog's rings (`window=`) are kept one per mark, so a dialog can serve
+A window's own rings (no `window=`) keep one arrival per window: its newest ring,
+whatever its mark, since its probes follow one focus. A dialog's rings (`window=`) are
+kept one per mark, so a dialog can serve
 two things at once: an info dialog's own item, rung under one mark when it opens, and
 its rails, whose settle rings under another. Both stand: a late answer for the item's
 lists is served while a rail has focus, and [the net](#the-net) serves both. A list
 both rings name (a floor, a bar on a probe of each) is the newer ring's; ringing the
 item again (its tabs taking focus back) takes it back. Give each such ring's probes
 reads that stand whatever has focus in the dialog (the dialog's own `ListItem`, a
-`Container(<id>)`), and a mark of their own.
+`Container(<id>)`), and a mark of their own. The rails' probes may read empty, `none`
+or a reset row while no rail has focus: their arrival still stands, so the net or a late
+answer serves what they read then.
 
 ### An item comes to rest
 
@@ -324,8 +327,10 @@ during an artwork call's art reads, is waited out and the list read again.
   carrying the slide (`Art(slide)`), its blur and band, the arrival's `current` and the
   artwork list's `Property(identity)`, so picture and blur change together. A slide
   binds once its background is made, or, with `slide_check=open` in the probe's params,
-  once Python opens it (a skin that draws no blur). The turn stops at the next ring or
-  once the slide probe reads other than the params a slide was made with, and holds
+  once Python opens it (a skin that draws no blur). The turn stops at the next ring that
+  names its list or is served in another window, or once another arrival answers that
+  list, or once the slide probe
+  reads other than the params a slide was made with, and holds
   while another window is on top; a ring that finds the list still holding its answer
   (the same arrival rung again) turns the family again if its turn had ended. No
   FadeLabel register is needed.
