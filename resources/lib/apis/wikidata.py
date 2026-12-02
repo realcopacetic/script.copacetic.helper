@@ -262,19 +262,6 @@ def _painter(key: str, search: str) -> dict[str, str] | None:
     return cached(key, fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
 
 
-def known_painter(artist: str, qid: str, label: str) -> None:
-    """
-    Keep a name's painter search answered with a painter known already (a saved
-    work's artist, from its rail), so works finds it, never a namesake or none.
-
-    :param artist: The name, as a file gives it.
-    :param qid: The painter's Q-id.
-    :param label: Its English label.
-    """
-    key = f"wikidata:artist:{fold(artist)}"
-    ApiCacheHandler().put(key, {"qid": qid, "label": label}, TTL_HIT)
-
-
 def _works(qid: str) -> list[list] | None:
     """
     A painter's works; cached and queued.
@@ -303,8 +290,8 @@ def forget(
 ) -> None:
     """
     Mark a look-up's answers stale, so the next one asks again: an artist's
-    searches and its painter's works, a painting, an article's summary, and the
-    matched painter's page, its biography and its rails.
+    searches and its painter's works, a painting and its item (a given Q-id's), an
+    article's summary, and the matched painter's label, page, biography and rails.
 
     :param artist: The artist's name, as a file gives it.
     :param qid: The painting's Q-id.
@@ -320,9 +307,13 @@ def forget(
     cache.expire(
         *searches,
         *(f"wikidata:works:{searched}" for searched in found),
-        *([f"wikidata:painting:{qid}"] if qid else []),
+        *([f"wikidata:painting:{qid}", f"wikidata:{ITEMS}:{qid}"] if qid else []),
         *(f"wikidata:summary:{fold(title)}" for title in articles),
-        *(f"wikidata:{kind}:{painter}" for kind in ("painter", *RAILS) if painter),
+        *(
+            f"wikidata:{kind}:{painter}"
+            for kind in ("painter", "labels", *RAILS)
+            if painter
+        ),
     )
 
 

@@ -236,7 +236,8 @@ run this action.
 ## art_details_refresh
 
 Looks one picture up on Wikidata again: its kept verdict is dropped and the answers it
-came from (the artist's works, the painting, its summary) are asked afresh; its
+came from (the artist's works, the painting, its summary; for an id in brackets, the
+work's item and its creator's label) are asked afresh; its
 [artist page](../plugins/art_details.md#the-artist-page) is marked stale, for its next
 serve to ask again. Then, if you pass one, your served ring, so the focused item is
 served again. A press while the Wikidata queue is busy (a `429`'s hold over 3 seconds,
@@ -316,12 +317,12 @@ file there drops its part and says **Already in your pictures**.
 
 Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
 serve would, and its verdict kept by its path (with no user name or password, as the
-slideshow names it) and modification time, so opening it asks nothing. First the
-artist's name, as the file gives it, is kept as found: the rail's artist, so the
-search the look-up starts with never finds a namesake, or nobody for an artist who
-isn't listed as a painter, and the id in brackets is the match. A name typed over
-in **Save to…** is searched as any file's. A busy Wikidata queue skips the look-up:
-the first serve does it instead. As for any picture, the verdict is read only while
+slideshow names it) and modification time, so opening it asks nothing. The id in
+brackets is the match, read by id with no artist search
+([the match](../plugins/art_details.md#the-match)), so a namesake, or an artist
+Wikidata doesn't list as a painter, can't come between, here or on another device; a
+name typed over in **Save to…** that keeps the id matches the same work. A busy
+Wikidata queue skips the look-up: the first serve does it instead. As for any picture, the verdict is read only while
 the folder, or one above it, is marked (**Look up art details**): mark the **Save
 artworks to** folder once, and each artist's folder in it follows.
 

@@ -194,7 +194,9 @@ python tests/picture_bar_offline.py
 # art_details_folder and _refresh actions): the file name's parse; the 25 Nov filename
 # test's 16 files matched or left empty (similarity, a label's words in the title, the
 # year, ties to sitelinks, the threshold), and the review's short labels in long titles
-# left empty; a match's fields (unknown and unlabelled values, a bare canvas); the
+# left empty; a given Q-id the match by id, with no artist search (a namesake, a
+# sculptor, a refresh), one naming no work ignored; a match's fields (unknown and
+# unlabelled values, a bare canvas); the
 # verdict kept by path and mtime, a miss kept, none kept unanswered, a 429 holding the
 # queue, a refresh's exact delete; nothing sent with the setting off or the folder
 # unmarked; plugin calls cache-only; pictures only; marked folders, archives refused,
