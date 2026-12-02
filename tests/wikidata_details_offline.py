@@ -1461,6 +1461,10 @@ class ServeTest(WikidataCase):
         for entry in ({"properties": {"tmdb_original_language": "en"}}, None, {}):
             served = self.metadata("movie", (entry, False), original_language="true")
             self.assertNotIn("wikidata_original_language_1", served)
+        # TMDb's own cn, Cantonese, which Kodi can't name (review)
+        cantonese = {"properties": {"tmdb_original_language": "cn"}}
+        served = self.metadata("movie", (cantonese, False), original_language="true")
+        self.assertEqual(served["wikidata_original_language_1"], "Cantonese")
         # TMDb's field, kept on a film's and a show's entry
         from resources.lib.apis.tmdb import fields, transform
 
