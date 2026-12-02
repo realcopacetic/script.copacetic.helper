@@ -297,7 +297,8 @@ brackets makes the work the match. Characters a file name can't hold on Windows 
 network share are left out (`< > : " ? *`, control characters) or become a hyphen
 (`/`, `\`, `|`); a quote mark that would be read as quoting the title, and a dash
 between spaces in the artist's name, are left out too, so the name reads back as
-written. A name ending in a dot or space loses it.
+written. A name ending in a dot or space loses it. A title too long for a 255-byte
+file name (the most most file systems and shares take) is cut at a word.
 
 The folder is made first; if it still isn't there (a share offline or read-only),
 nothing is fetched. A file already at that path is left as it is and nothing is

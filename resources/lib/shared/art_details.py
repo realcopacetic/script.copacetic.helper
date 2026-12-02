@@ -696,6 +696,7 @@ def fit_chips(
 
 
 SAVE = 3840  # the width a work is saved at, a 4K screen's; a narrower one comes whole
+NAME_BYTES = 255  # the longest file name most file systems and shares take, in UTF-8
 # Characters a file name can't hold on Windows or an SMB share: left out, a tab or
 # line break a space, a slash or bar a hyphen
 _UNSAFE = str.maketrans(
@@ -725,7 +726,8 @@ def save_artist(name: str) -> str:
 def save_name(artist: str, title: str, year: str, qid: str) -> str:
     """
     A work's file name, without extension, as parse reads it back: "Artist - 'Title'
-    (Year) [Q-id]", made safe, with no quote mark parse would drop.
+    (Year) [Q-id]", made safe, with no quote mark parse would drop; a title too long
+    for NAME_BYTES with ".jpg" cut at a word.
 
     :param artist: The artist's name.
     :param title: The work's title.
@@ -733,8 +735,12 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     :param qid: Its Wikidata id.
     :return: The name.
     """
-    title = _unquote(safe(title))
-    return f"{save_artist(artist)} - '{title}'{f' ({year})' if year else ''} [{qid}]"
+    artist, year = save_artist(artist), f" ({year})" if year else ""
+    room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
+    if len((title := safe(title)).encode()) > room:
+        cut = title.encode()[:room].decode(errors="ignore")  # no half character
+        title = cut.rpartition(" ")[0] or cut  # at a word, where it has spaces
+    return f"{artist} - '{_unquote(safe(title))}'{year} [{qid}]"
 
 
 def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
