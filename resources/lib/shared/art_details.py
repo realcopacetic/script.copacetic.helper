@@ -360,7 +360,9 @@ def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
     if not (creators := item["claims"].get("P170")):
         return None
     labels, artist = ask(wikidata.labels, creators), fold(name.artist)
-    if not (found := [qid for qid in creators if fold(labels[qid]) == artist]):
+    if not artist or not (
+        found := [qid for qid in creators if fold(labels[qid]) == artist]
+    ):
         return None
     # Its label, not the file's spelling: the same name, Wikidata's case and accents
     return item.get("merged", name.qid), {"qid": found[0], "label": labels[found[0]]}
@@ -432,13 +434,13 @@ def forget(path: str) -> None:
     db, name = ApiCacheHandler(), parse(path)
     row = db.get(_key(path))
     found = row and row[0] and row[0]["fields"] or {}
-    artist = name.artist if name else ""
+    artist, given = (name.artist, name.qid) if name else ("", "")
+    matched = found.get("qid") or given  # a miss's given id too
     wikidata.forget(
-        artist,
-        found.get("qid") or (name.qid if name else ""),  # a miss's given id too
-        found.get("enwiki", ""),
-        found.get("artist_qid", ""),
+        artist, matched, found.get("enwiki", ""), found.get("artist_qid", "")
     )
+    if given and given != matched:  # a merged id: its own item is the row _given read
+        db.expire(f"wikidata:{wikidata.ITEMS}:{given}")
     db.drop(_key(path))  # exactly: a path's % or _ would match other files
 
 
