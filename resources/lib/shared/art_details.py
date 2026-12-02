@@ -669,21 +669,31 @@ def _labels(found: dict[str, Any], kind: str) -> list[str]:
 
 
 def fit_chips(
-    labels: list[str], width: Callable[[str], float], row: float, gap: float
+    labels: list[str],
+    width: Callable[[str], float],
+    row: float,
+    gap: float,
+    cut: Callable[[str, float], str] = lambda label, room: "",
 ) -> list[str]:
     """
     The chips a row holds, from the first: as a grouplist lays them out, a row too
-    wide drops chips from the end.
+    wide drops chips from the end. The first that doesn't fit is cut to the room
+    left where cut can, and the rest drop.
 
     :param labels: The chips' labels, empty ones left out.
     :param width: A chip's drawn width for its label.
     :param row: The row's width.
     :param gap: The grouplist's itemgap.
+    :param cut: A label cut to a chip of a width; "" where it isn't cut.
     :return: The labels that fit.
     """
     used, kept = -gap, []
     for label in labels:
-        if (used := used + gap + width(label)) > row:
+        room = row - used - gap
+        if width(label) > room:
+            if short := cut(label, room):
+                kept.append(short)
             break
         kept.append(label)
+        used += gap + width(label)
     return kept

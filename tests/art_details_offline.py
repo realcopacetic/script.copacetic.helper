@@ -692,6 +692,62 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(fit(373), ["a", "b"])  # c fits after a, but not after b
         self.assertEqual(fit(99), [])
 
+    def test_a_chip_cut_to_the_room_left(self):
+        # The first chip that doesn't fit is cut to the room left, the rest drop
+        widths = {"a": 100, "b": 200, "c": 50}
+        rooms = []
+
+        def cut(label, room):
+            rooms.append((label, room))
+            return "b…" if label == "b" and room >= 80 else ""
+
+        fit = lambda labels, row: art.fit_chips(labels, widths.get, row, 12, cut)
+        self.assertEqual(fit(["a", "b", "c"], 374), ["a", "b", "c"])  # none cut
+        self.assertEqual(rooms, [])
+        self.assertEqual(fit(["a", "b", "c"], 311), ["a", "b…"])  # c drops
+        self.assertEqual(fit(["a", "b", "c"], 191), ["a"])  # 79 left: no cut fits
+        self.assertEqual(rooms, [("b", 199), ("b", 79)])
+        self.assertEqual(fit(["b", "a", "c"], 150), ["b…"])  # first: the whole row
+        self.assertEqual(fit(["a", "c", "b"], 260), ["a", "c", "b…"])  # last
+        rooms.clear()
+        self.assertEqual(fit(["a", "b", "c"], 373), ["a", "b"])  # c: cut declines
+        self.assertEqual(rooms, [("c", 49)])
+        self.assertEqual(art.fit_chips(["a", "b"], widths.get, 311, 12), ["a"])
+
+    def test_served_museum_cut_to_the_room_left(self):
+        # Only the collection is cut, at a word, else a letter, with "…"; never to a
+        # bare "…". Chips: 13, 13, 20 and 14 characters, 10 a character, 24 padding
+        art.mark(FOLDER, True)
+        metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
+        params = (
+            "&chip_font=meta&chip_row={0}&chip_gap=12&chip_padding=12&chip_max={0}"
+            "&chip_upper=true"
+        )
+        path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
+        art.look_up(path, ALIVE)
+        with mock.patch.object(handlers, "skin_metric", lambda name: metric):
+            chips = lambda row: [
+                value
+                for key, value in self.serve(path, params.format(row)).items()
+                if key.startswith("art_chip")
+            ]
+            medium, genre = "Oil on canvas", "landscape art"
+            full = [medium, genre, "Museum of Modern Art", "73.7 × 92.1 cm"]
+            self.assertEqual(chips(732), full)  # 154 + 154 + 224 + 164 and gaps
+            self.assertEqual(chips(731), full[:3])  # the dimensions drop, uncut
+            self.assertEqual(chips(500), [medium, genre, "Museum of…"])  # 144 for text
+            self.assertEqual(chips(400), [medium, genre, "Mus…"])  # 44: a letter cut
+            self.assertEqual(chips(365), [medium, genre])  # 9 for text: not even "…"
+            self.assertEqual(chips(372), [medium, genre])  # 16: "…" but no letter
+            self.assertEqual(chips(300), [medium])  # the genre isn't cut: it drops
+        # Measured in Kodi's capitals (20 wide, the rest 10), served as written: 150
+        # for text holds "MUSEUM…" (130), not "MUSEUM OF…" (180)
+        wide = SimpleNamespace(
+            getlength=lambda text: sum(20 if c.isupper() else 10 for c in text)
+        )
+        with mock.patch.object(handlers, "skin_metric", lambda name: wide):
+            self.assertEqual(chips(736)[2], "Museum…")  # 264 + 274 + gaps: 174 left
+
     def test_served_chips_and_summary_fitted(self):
         art.mark(FOLDER, True)
         metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
@@ -704,11 +760,13 @@ class ArtDetailsTest(unittest.TestCase):
         art.look_up(path, ALIVE)
         with mock.patch.object(handlers, "skin_metric", lambda name: metric):
             props = self.serve(path, params)
-        # 130 + 24 twice and a gap: 320; the collection's 224 would end at 556
+        # 130 + 24 twice and a gap: 320; the collection's 224 would end at 556, so
+        # it is cut to the 168 left
         self.assertEqual(
-            (props["art_chip1"], props["art_chip2"]), ("Oil on canvas", "landscape art")
+            [props[f"art_chip{n}"] for n in (1, 2, 3)],
+            ["Oil on canvas", "landscape art", "Museum of…"],
         )
-        self.assertNotIn("art_chip3", props)
+        self.assertNotIn("art_chip4", props)
         # two lines of 70 characters: the first sentence, not a cut second
         first = FIXTURE["summaries"]["The Starry Night"].partition(". ")[0]
         self.assertEqual(props["art_summary"], f"{first}.")
