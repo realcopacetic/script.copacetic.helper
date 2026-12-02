@@ -1037,6 +1037,15 @@ class ArtDetailsTest(unittest.TestCase):
         )
         self.assertEqual(art.verdict(path)["qid"], "Q900500")
 
+    def test_refresh_of_a_merged_id_asks_its_old_item_again(self):
+        art.mark(FOLDER, True)
+        path = f"{FOLDER}Edvard Munch - 'The Kiss by the Window' [Q900599].jpg"
+        art.look_up(path, ALIVE)
+        self.asked = []
+        actions.art_details_refresh(path)  # the old id's item, not only the new one's
+        self.assertIn("entities Q900599", self.asked)
+        self.assertEqual(art.verdict(path)["qid"], "Q900500")
+
     def test_refresh_marks_the_artist_page_stale(self):
         art.mark(FOLDER, True)
         path = f"{FOLDER}Franz Marc - 'Tiger' (1912).jpg"
