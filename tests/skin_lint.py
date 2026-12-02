@@ -121,7 +121,7 @@ ACCEPTED = {  # (rule, file, message start): why it stands
     **{
         ("duplicate-id", "infoscreen.xml", f"id {cid}:"): "the Plot band's chips, in"
         " grp_story_column's two layouts, one shown by its caption_wide (N259)"
-        for cid in range(4701, 4722)
+        for cid in range(4701, 4724)
     },
     ("duplicate-id", "visualisation.xml", "id 2:"): "the full-screen visualiser and"
     " the Waveform floor, one shown by visualisation_waveform; CONTROL_VIS lookups"

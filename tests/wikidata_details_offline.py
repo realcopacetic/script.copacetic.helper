@@ -5,7 +5,7 @@ compilation_artists=true; the soundtracks listing's second pass): items found by
 TMDb, IMDb and MusicBrainz ids, never by a query; labels in English, else
 multilingual, else any language; Based on from written works only, cut to its line
 (based_on_*); the Plot tab's story band (story_*): places, period, subjects,
-universe and collection chosen, deduplicated and fitted; an artist's Biography line
+universe, collection and filming locations chosen, deduplicated and fitted; an artist's Biography line
 and band (story_bio: members or memberships by type, awards, influences); a band
 chip's library artist or set (story_info: an influence by its MusicBrainz id, else
 any artist by its exact name; a film's own set); an album's
@@ -482,6 +482,15 @@ class DetailsTest(WikidataCase):
         )
         found = wd.details(("tvshow", "932", ""), ALIVE)
         self.assertEqual(found["universe"], "World of Ice and Fire")
+
+    def test_filming_locations(self):
+        # P915, PLACES of them, by label in the story's request (N260)
+        self.entities |= {
+            "Q933": item("Q933", "Filmed", P4947=["933"], P915=["Q84", "Q90", "Q64"]),
+        }
+        found = wd.details(("movie", "933", ""), ALIVE)
+        self.assertEqual(found["filmed_in"], ["London", "Paris"])
+        self.assertEqual(self.asked[-1], "labels Q84|Q90")
 
     def test_artist_instruments(self):
         # Wikidata's labels are lower case: capitalised; NAMES named, the rest counted
@@ -1423,15 +1432,42 @@ class BandTest(unittest.TestCase):
         both = self.chips(collection="Set", places=["London"], about=["spies"])
         self.assertEqual(both["part_of"], [])
         self.assertEqual(self.chips()["part_of"], [])
+        # a filming location counts as a chip (N260)
+        filmed = self.chips(collection="Set", places=["London"], filmed_in=["Leeds"])
+        self.assertEqual(filmed["part_of"], [])
         # kept before the band: nothing of it
         self.assertEqual(
             self.chips(),
-            {"places": [], "period": [], "about": [], "universe": [], "part_of": []},
+            {
+                "places": [],
+                "period": [],
+                "about": [],
+                "universe": [],
+                "filmed_in": [],
+                "part_of": [],
+            },
         )
+
+    def test_filmed_in(self):
+        # where it was filmed (P915, N260), none a place it's set in
+        filmed = ["London", "Bristol"]
+        self.assertEqual(self.chips(filmed_in=filmed)["filmed_in"], filmed)
+        columns = self.chips(places=["London"], filmed_in=filmed)
+        self.assertEqual(columns["filmed_in"], ["Bristol"])
+        # drawn after Part of, and cut first while the band overflows
+        self.assertEqual(wd.COLUMNS[-1], "filmed_in")
+        self.assertEqual(wd.DROPS[0], ("filmed_in", 0))
+        band = {"places": ["Rome"], "filmed_in": ["Bristol"]}
+        self.assertEqual(
+            self.fit(1480, **band),
+            {"wikidata_set_in_1": "Rome", "wikidata_filmed_in_1": "Bristol"},
+        )
+        self.assertEqual(self.fit(100, **band), {"wikidata_set_in_1": "Rome"})
 
     def fit(self, width, captions=None, **columns):
         chip = lambda name: 10 * len(name) + 24
-        empty = dict.fromkeys(("places", "period", "about", "universe", "part_of"), [])
+        keys = ("places", "period", "about", "universe", "part_of", "filmed_in")
+        empty = dict.fromkeys(keys, [])
         return wd.fit_band(empty | columns, chip, width, (60, 15), captions or {})
 
     def test_a_caption_wider_than_its_chips(self):

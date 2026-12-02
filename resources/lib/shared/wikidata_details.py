@@ -3,8 +3,8 @@
 """
 Wikidata details for library films, TV shows, artists and albums, found by their
 TMDb, IMDb and MusicBrainz ids alone (no id, no look-up): a film's composers, the
-written work it is based on, where and when it is set, what it is about and its
-universe; a show's creators; an artist's labels, place, instruments, members,
+written work it is based on, where and when it is set, what it is about, its
+universe and where it was filmed; a show's creators; an artist's labels, place, instruments, members,
 memberships, awards and influences; an album's producers; the soundtrack albums and
 films they link. Kept per item. Also the story band's and the Biography bands' fitting.
 """
@@ -63,9 +63,11 @@ TIMES = (
 NEAR = 5  # a year or decade this close to the release year is its own time: not shown
 # Words a universe's name is matched without (Despicable Me universe, … Collection)
 GENERIC = frozenset({"universe", "collection", "franchise", "series"})
-COLUMNS = ("set_in", "about", "universe", "part_of")  # the story band's, as drawn
+# The story band's columns, as drawn
+COLUMNS = ("set_in", "about", "universe", "part_of", "filmed_in")
 # The story band's cuts, in turn, while it overflows: a column to so many chips
 DROPS = (
+    ("filmed_in", 0),
     ("universe", 0),
     ("about", 2),
     ("about", 1),
@@ -162,8 +164,8 @@ def story_chips(
 ) -> dict[str, list[str]]:
     """
     A film's or show's story band by column, before fitting: places, period (a named
-    one, else the finest time), about, universe, and part_of (its collection) for a
-    band of one chip at most. Nothing repeats the title (or a universe, collection).
+    one, else the finest time), about, universe, filmed_in (none a place it's set in),
+    part_of (its collection) for a band of one chip at most. Nothing repeats the title.
 
     :param found: The kept details; {} for none (kept before the band: none of it).
     :param title: The item's title.
@@ -182,11 +184,14 @@ def story_chips(
         if _time(s)[0] < 0 and not _overlaps(_words(s), titled)
     ]
     repeats = _overlaps(_words(universe, GENERIC), others)
+    places = found.get("places", [])
     columns = {
-        "places": found.get("places", []),
+        "places": places,
         "period": [period] if period else [],
         "about": about[:SUBJECTS],
         "universe": [universe] if universe and not repeats else [],
+        # details kept before filming locations were looked up have none
+        "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
     }
     one = sum(map(len, columns.values())) < 2
     return columns | {"part_of": [collection] if collection and one else []}
@@ -199,6 +204,7 @@ def _rows(columns: dict[str, list[str]]) -> dict[str, list[str]]:
         "about": columns["about"],
         "universe": columns["universe"],
         "part_of": columns["part_of"],
+        "filmed_in": columns["filmed_in"],
     }
 
 
@@ -359,7 +365,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     """
     A film's or show's details: composers (names and MusicBrainz ids), creators, its
     first written source, where and when it's set, what about, its universe (else
-    franchise), and its soundtracks' release groups (P406's, and those naming it).
+    franchise), where it was filmed, and its soundtracks' release groups.
     """
     found = (tmdb and _item(ask, TMDB[kind], tmdb)) or (
         imdb and _item(ask, "P345", imdb)
@@ -368,7 +374,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         return {}
     qid, claims = found
     composers, sources = claims.get("P86", []), claims.get("P144", [])
-    places = claims.get("P840", [])[:PLACES]
+    places, filmed = (claims.get(p, [])[:PLACES] for p in ("P840", "P915"))
     periods, subjects = (claims.get(p, [])[:LOOKED] for p in ("P2408", "P921"))
     universes = (claims.get("P1434") or claims.get("P8345", []))[:1]
     creators = claims.get("P170", []) if kind == "tvshow" else []  # only shows serve
@@ -383,7 +389,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         None,
     )
     authors = source["claims"].get("P50", []) if source else []
-    story = [*universes, *places, *periods, *subjects]  # by label alone
+    story = [*universes, *places, *periods, *subjects, *filmed]  # by label alone
     names = ask(wikidata.labels, [*authors, *creators, *story])
     return {
         "music_by": [*filter(None, (linked[q]["label"] for q in composers))],
@@ -401,6 +407,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         "periods": _labelled(names, periods),
         "about": _labelled(names, subjects),
         "universe": next(iter(_labelled(names, universes)), ""),
+        "filmed_in": _labelled(names, filmed),
         "soundtracks": [
             group for q in albums for group in linked[q]["claims"].get("P436", [])
         ],

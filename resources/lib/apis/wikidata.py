@@ -180,7 +180,7 @@ BATCH = 50  # the most ids wbgetentities answers in one request
 # external ids that lead back to the library
 CLAIMS = frozenset(
     "P19 P31 P50 P86 P136 P144 P162 P166 P170 P264 P345 P406 P434 P436 P463 P527 "
-    "P737 P740 P840 P921 P1303 P1434 P2408 P4947 P4983 P7937 P8345 P9899".split()
+    "P737 P740 P840 P915 P921 P1303 P1434 P2408 P4947 P4983 P7937 P8345 P9899".split()
 )
 YEARS = 35  # the most a similar painter's birth year is from the artist's
 PAINTINGS = 5  # the fewest paintings a similar painter has on Wikidata
