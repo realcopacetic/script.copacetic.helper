@@ -84,6 +84,7 @@ BIO_KEYS = (
     "wikidata_influences_",
 )
 DUNE = ("movie", "438631", "")  # Dune (2021) by its TMDb id
+DUNE_ITEM = "Q60834962"
 SLOW_HORSES = ("tvshow", "95480", "tt5875444")
 
 
@@ -534,6 +535,17 @@ class DetailsTest(WikidataCase):
             found["awards"], ["Grammy Award", "Mercury Prize", "Polaris Prize"]
         )
         self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")  # LOOKED asked
+
+    def test_kept_before_the_new_values(self):
+        # details and items kept by an older helper (no P915, two awards) are under
+        # older keys: never read, so the look-up asks again (N260 review)
+        cache = ApiCacheHandler()
+        cache.put("wikidata:details:movie:438631:", {"music_by": ["Old"]}, 3600)
+        self.assertEqual(wd.kept(DUNE), (None, False))
+        stale = {"label": "Dune", "claims": {}}
+        cache.put(f"wikidata:items:{DUNE_ITEM}", stale, 3600)
+        self.assertEqual(wd.details(DUNE, ALIVE)["music_by"], ["Hans Zimmer"])
+        self.assertIn(f"labels|claims {DUNE_ITEM}", self.asked)
 
     def test_film_awards(self):
         # a film's or show's (N260), LOOKED in the story's labels request
