@@ -633,17 +633,29 @@ matches a value. If no item matches, nothing happens — focus does not move eit
 | `select_container` | container id | none | Container whose selection moves first |
 | `select_property` | list item property name | none | Property to compare on each item |
 | `select_value` | text | none | Value that identifies the item |
+| `from` | control id | none | The control focused when the call was made: if focus has left it by the time the script runs, nothing moves |
 | `timeout` | milliseconds | `500` | How long to keep trying |
 
 The three `select_` parameters work only together. Focus already on `target` ends the
 call without another `SetFocus`, so a select that focuses it (`select_container` is
 `target`) runs the control's focus actions once.
 
+A script starts a moment after the key press (an interpreter start). Pass
+`from=$INFO[System.CurrentControlId]`, which Kodi fills in at the press, so that a key
+pressed meanwhile (Back, another direction, the same key again) isn't undone.
+
 Example from Copacetic: select a menu item by its `runtime_id`, then focus its
 widget list:
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=focus,target=3200,select_container=3000,select_property=runtime_id,select_value=3ad35bab-f50e-5752-be73-c515e4f6b555)</onclick>
+```
+
+Left from a widget list onto its own row of a switcher list (3299), unless focus has
+moved on meanwhile:
+
+```xml
+<onleft>RunScript(script.copacetic.helper,action=focus,target=3299,select_container=3299,select_property=runtime_id,select_value=e5694a4a-f591-5dd8-8a1e-65b6c4909091,from=$INFO[System.CurrentControlId])</onleft>
 ```
 
 ---
