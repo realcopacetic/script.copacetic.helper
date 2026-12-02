@@ -731,6 +731,12 @@ msgctxt "#32244"
 msgid "File name"
 msgstr "Nazwa pliku"
 
+#. A toast's heading, shown for a second as an artwork's download starts: keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32245"
+msgid "Saving…"
+msgstr "Zapisywanie…"
+
 
 
 

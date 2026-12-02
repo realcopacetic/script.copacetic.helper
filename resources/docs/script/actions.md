@@ -297,10 +297,15 @@ network share are left out (`< > : " ? *`, control characters) or become a hyphe
 between spaces in the artist's name, are left out too, so the name reads back as
 written. A name ending in a dot or space loses it.
 
-A file already at that path is left as it is and nothing is fetched: the toast says
-**Already in your pictures**. Otherwise **Saved to Pictures**, or, should anything
-fail, **Couldn't save the picture** and the error with its traceback in Kodi's log;
-a file part-written is deleted. Each toast's line is the work's title.
+The folder is made first; if it still isn't there (a share offline or read-only),
+nothing is fetched. A file already at that path is left as it is and nothing is
+fetched: the toast says **Already in your pictures**. Otherwise **Saving…** shows for
+a second as the download starts, then **Saved to Pictures**, or, should anything fail,
+**Couldn't save the picture** and the error with its traceback in Kodi's log. Each
+toast's line is the work's title. The picture is written to a part file of its own
+(`<name>.jpg.<random>.part`) and renamed in only while the path is still free, so a
+failure, or a second press saving the same work, leaves no torn file: the one that
+finds the file there drops its part and says **Already in your pictures**.
 
 Once saved, the file is looked up at once, as a serve would, and its verdict kept by
 its path (with no user name or password, as the slideshow names it) and modification

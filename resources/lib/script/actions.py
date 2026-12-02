@@ -249,7 +249,11 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
                     return
                 ADDON.setSettingString("art_save_folder", root)
             directory = art.folder(root) + art.save_artist(name)
-        if not (saved := art.save(url, directory, file_name)):
+        if not (saved := art.save_path(directory, file_name)):
+            dialog.notification(ADDON.getLocalizedString(32242), title)
+            return
+        dialog.notification(ADDON.getLocalizedString(32245), title, time=1000)
+        if not art.save(url, saved):
             dialog.notification(ADDON.getLocalizedString(32242), title)
             return
     except Exception:

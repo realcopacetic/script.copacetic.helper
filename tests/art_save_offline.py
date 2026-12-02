@@ -82,7 +82,7 @@ class ArtSaveTest(unittest.TestCase):
         self.fetched, self.toasts, self.browsed = [], [], []
         self.browse, self.typed, self.body = "", None, JPEG
         dialog = SimpleNamespace(
-            notification=lambda heading, message: self.toasts.append(
+            notification=lambda heading, message, time=5000: self.toasts.append(
                 (heading, message)
             ),
             browse=self.browse_folder,
@@ -102,6 +102,7 @@ class ArtSaveTest(unittest.TestCase):
             (art.http, "get_bytes", self.get_bytes),
             (art.xbmcvfs, "File", File),
             (art.xbmcvfs, "Stat", stat),
+            (art.xbmcvfs, "rename", lambda old, new: os.rename(old, new) or True),
             (actions.xbmcgui, "Dialog", lambda: dialog),
             (actions.ADDON, "getSettingString", self.settings.get),
             (actions.ADDON, "setSettingString", self.settings.__setitem__),
@@ -134,6 +135,14 @@ class ArtSaveTest(unittest.TestCase):
 
     def string(self, string_id):
         return actions.ADDON.getLocalizedString(string_id)
+
+    def toast(self, string_id):
+        """A toast of the string's, Dido's title under it."""
+        return self.string(string_id), "Dido Building Carthage"
+
+    def parts(self):
+        """Part files left anywhere under the root."""
+        return [*self.root.rglob("*.part")]
 
     def test_name_reads_back(self):
         for (artist, title, year, qid), expected in (
@@ -172,7 +181,8 @@ class ArtSaveTest(unittest.TestCase):
                 "Dido%20building%20Carthage.jpg?width=3840"
             ],
         )
-        self.assertEqual(self.toasts, [(self.string(32241), "Dido Building Carthage")])
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32241)])
+        self.assertEqual(self.parts(), [])
         self.assertEqual(self.browsed, [])  # the setting's folder: no dialog
         # the page's answers were kept: only the file's look-up asks, its Q-id the match
         self.assertEqual(
@@ -201,9 +211,9 @@ class ArtSaveTest(unittest.TestCase):
 
     def test_kept_by_the_path_without_user_details(self):
         saved = "smb://ash:pw@nas/Art/J. M. W. Turner/x.jpg"
-        with mock.patch.object(art, "save", return_value=saved), mock.patch.object(
-            art, "look_up"
-        ) as look_up:
+        with mock.patch.object(art, "save_path", return_value=saved), mock.patch.object(
+            art, "save", return_value=True
+        ), mock.patch.object(art, "look_up") as look_up:
             actions.art_save(path=RAIL_PATH)
         self.assertEqual(look_up.call_args[0][0], "smb://nas/Art/J. M. W. Turner/x.jpg")
 
@@ -215,7 +225,31 @@ class ArtSaveTest(unittest.TestCase):
         actions.art_save(path=RAIL_PATH)
         self.assertEqual(self.fetched, [])  # nothing fetched
         self.assertEqual(path.read_bytes(), b"Ash's own")  # nor overwritten
-        self.assertEqual(self.toasts, [(self.string(32242), "Dido Building Carthage")])
+        self.assertEqual(self.toasts, [self.toast(32242)])  # no Saving…
+
+    def test_a_second_press(self):
+        # another save takes the path while this one downloads: its part is dropped
+        path = self.root / "J. M. W. Turner" / f"{NAME}.jpg"
+
+        def meanwhile(url, timeout=30):
+            path.write_bytes(b"the first press's")
+            return JPEG
+
+        with mock.patch.object(art.http, "get_bytes", meanwhile):
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual(path.read_bytes(), b"the first press's")
+        self.assertEqual(self.parts(), [])
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
+
+    def test_folder_missing(self):
+        # a share offline or read-only: the folder isn't made, nothing is fetched
+        with mock.patch.object(
+            art.xbmcvfs, "mkdirs", lambda path: False
+        ), mock.patch.object(actions.log, "exception") as logged:
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual((self.fetched, self.saved()), ([], []))
+        self.assertEqual(self.toasts, [self.toast(32243)])
+        self.assertIn(DIDO, logged.call_args[0][0])
 
     def test_folder_asked_once(self):
         self.settings["art_save_folder"] = ""
@@ -265,7 +299,7 @@ class ArtSaveTest(unittest.TestCase):
         with mock.patch.object(actions.log, "exception") as logged:
             actions.art_save(path=RAIL_PATH)
         self.assertEqual(self.saved(), [])
-        self.assertEqual(self.toasts, [(self.string(32243), "Dido Building Carthage")])
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32243)])
         self.assertIn(DIDO, logged.call_args[0][0])
         # a work the kept rail doesn't hold: no title to show, nothing fetched
         self.toasts, self.fetched, self.body = [], [], JPEG
@@ -279,8 +313,8 @@ class ArtSaveTest(unittest.TestCase):
             actions.log, "exception"
         ):
             actions.art_save(path=RAIL_PATH)
-        self.assertEqual(self.saved(), [])
-        self.assertEqual(self.toasts[0][0], self.string(32243))
+        self.assertEqual((self.saved(), self.parts()), ([], []))
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32243)])
 
 
 class ContextItemsTest(unittest.TestCase):
