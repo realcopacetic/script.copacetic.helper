@@ -15,6 +15,7 @@ Run from the helper root: python tests/service_offline.py
 """
 
 import json
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -762,6 +763,11 @@ class PlayedVersion(unittest.TestCase):
         self.assertEqual(
             cache.return_value.clear.call_args_list, [call("library:genres:%")] * 5
         )
+        with patch.object(monitor, "ApiCacheHandler") as cache:
+            cache.return_value.clear.side_effect = sqlite3.OperationalError("locked")
+            with self.assertRaises(sqlite3.OperationalError):
+                service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
+        self.assertEqual(service._video_update.call_count, 3)  # caught up first
 
     def test_a_video_update_drops_the_items_kept_tmdb_id(self):
         from resources.lib.apis.tmdb import context

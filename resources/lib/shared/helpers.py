@@ -19,7 +19,7 @@ from typing import Any, Callable, Collection, Iterable, Mapping, NamedTuple
 from xbmc import Monitor
 from xbmcgui import Window
 
-from resources.lib.apis.cache import DAY, cached
+from resources.lib.apis.cache import cached
 from resources.lib.shared.geometry import (
     PlacementOpts,
     align_y,
@@ -68,6 +68,9 @@ GENRE_LIBRARIES = {
     "song": "",
 }
 GENRE_IDS = "library:genres"  # library_genres' cache keys: a scan's end drops them
+# Seconds they stay fresh: a scan on another device sharing the library, or a one-item
+# refresh, announces nothing here
+GENRE_IDS_TTL = 3600
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
 _CLAMP_VERSION = "5"
@@ -591,8 +594,8 @@ def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
 
 def library_genres(kind: str) -> dict[str, int]:
     """
-    A library's genre ids by name in lower case, cached a day or to a library scan's or
-    clean's end: VideoLibrary.GetGenres of a type, or AudioLibrary.GetGenres for "".
+    A library's genre ids by name in lower case, cached an hour or to a library scan's
+    or clean's end: VideoLibrary.GetGenres of a type, or AudioLibrary.GetGenres for "".
 
     :param kind: movie, tvshow or musicvideo; "" for music.
     :return: The ids; {} for none, or a first read that failed.
@@ -604,7 +607,8 @@ def library_genres(kind: str) -> dict[str, int]:
         rows = json_call(method, params=params, parent="genre_paths")["result"]
         return {row["label"].casefold(): row["genreid"] for row in rows["genres"]}
 
-    return cached(f"{GENRE_IDS}:{kind or 'music'}", fetch, (DAY, DAY)) or {}
+    ttl = (GENRE_IDS_TTL, GENRE_IDS_TTL)
+    return cached(f"{GENRE_IDS}:{kind or 'music'}", fetch, ttl) or {}
 
 
 def audio_format(path: str, samplerate: int, bitrate: int) -> tuple | None:
