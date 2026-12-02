@@ -534,7 +534,7 @@ class DetailsTest(WikidataCase):
         self.assertEqual(
             found["awards"], ["Grammy Award", "Mercury Prize", "Polaris Prize"]
         )
-        self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")  # LOOKED asked
+        self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")  # AWARDS asked
 
     def test_kept_before_the_new_values(self):
         # details and items kept by an older helper (no P915, two awards) are under
@@ -548,7 +548,7 @@ class DetailsTest(WikidataCase):
         self.assertIn(f"labels|claims {DUNE_ITEM}", self.asked)
 
     def test_film_awards(self):
-        # a film's or show's (N260), LOOKED in the story's labels request
+        # a film's or show's (N260), AWARDS in the story's labels request
         self.entities |= AWARDED | {
             "Q934": item("Q934", "Awarded", P4947=["934"], P166=["Q941", "Q942"]),
         }
@@ -582,6 +582,27 @@ class DetailsTest(WikidataCase):
             ],
         )
         self.assertEqual(wd.award_families([]), [])
+        # a plural family item and its categories are one family, the first name
+        # kept (review)
+        self.assertEqual(
+            wd.award_families(
+                ["Academy Awards", "Academy Award for Best Picture", "Golden Globes"]
+            ),
+            ["Academy Awards", "Golden Globes"],
+        )
+
+    def test_awards_past_one_familys_categories(self):
+        # AWARDS labelled, so a second family behind six of one is reached (review)
+        grammys = [f"Q95{n}" for n in range(7)]
+        self.entities |= {
+            "Q935": item("Q935", "Album", P436=["rg-935"], P166=[*grammys, "Q942"]),
+            **{q: item(q, f"Grammy Award for Category {q}") for q in grammys},
+            **AWARDED,
+        }
+        found = wd.details(("album", "rg-935"), ALIVE)
+        self.assertEqual(
+            wd.award_families(found["awards"]), ["Grammy Award", "Mercury Prize"]
+        )
 
     def test_unanswered_keeps_nothing(self):
         self.refuse = HttpError(503)
@@ -1042,7 +1063,7 @@ class ServeTest(WikidataCase):
         }
 
     def test_the_biography_look_up(self):
-        # no request of its own: the members and the first LOOKED awards ride the
+        # no request of its own: the members and the first AWARDS awards ride the
         # labels request, so their families have room to merge
         self.daft_punk_bio()
         found = wd.details(("artist", DAFT_PUNK), ALIVE)
