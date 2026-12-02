@@ -814,10 +814,11 @@ def play_trailer(trailer: str, **kwargs: str) -> None:
         return
     # A plugin trailer whose add-on isn't enabled: Kodi would offer to install it
     # over the view (CPluginDirectory::StartScript). Only a press may ask that
+    url = urlsplit(trailer)
     if (
-        trailer.startswith("plugin://")
+        url.scheme == "plugin"
         and not parse_bool(kwargs.get("fullscreen"))
-        and not condition(f"System.AddonIsEnabled({urlsplit(trailer).netloc})")
+        and not condition(f"System.AddonIsEnabled({url.netloc})")
     ):
         return
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
