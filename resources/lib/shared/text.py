@@ -253,14 +253,33 @@ def row_width(texts: str, fixed: float = 0.0) -> float | None:
     :return: The width in skin px; None for a font Font.xml doesn't name.
     """
     width = fixed
+    screen = (infolabel("System.ScreenWidth"), infolabel("System.ScreenHeight"))
     for entry in texts.split(","):
         label_id, font, extra, *upper = entry.split(":")
         if not (text := plain_text(infolabel(f"Control.GetLabel({label_id})"))):
             continue
-        if not (metric := skin_metric(font)):
+        if not (metric := _row_metric(skin_font(font), *screen)):
             return None
         width += metric.getlength(text.upper() if upper else text) + to_float(extra)
     return width
+
+
+@lru_cache(maxsize=16)
+def _row_metric(
+    spec: tuple[str, int] | None, screen_w: str, screen_h: str
+) -> KodiMetric | None:
+    """
+    row_width's metric for a font, kept with its advances while the font's file and
+    size (one Font.xml version) and the screen's size are the same.
+
+    :param spec: skin_font's answer; None for an unknown font.
+    :param screen_w: System.ScreenWidth.
+    :param screen_h: System.ScreenHeight.
+    :return: Its KodiMetric; None for an unknown font or an unreadable file.
+    """
+    if spec is None or not (face := load_font(spec[0])):
+        return None
+    return KodiMetric(face, spec[1], to_int(screen_w) / 1920, to_int(screen_h) / 1080)
 
 
 def plain_text(text: str) -> str:
