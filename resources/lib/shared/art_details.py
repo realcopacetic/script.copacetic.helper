@@ -17,6 +17,7 @@ from difflib import SequenceMatcher
 from functools import cache, partial
 from operator import itemgetter
 from pathlib import Path
+from secrets import token_hex
 from typing import Any, Callable, NamedTuple
 
 import xbmcvfs
@@ -753,19 +754,33 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     return name, title, year, commons(image, SAVE)
 
 
-def save(url: str, directory: str, name: str) -> str | None:
+def save_path(directory: str, name: str) -> str | None:
     """
-    Fetch a picture and write it to a folder as name.jpg, made if missing: a JPEG,
-    one in another format (Commons serves a narrower picture whole) converted.
+    Where a work saves, its folder made first, so a share offline or read-only fails
+    before anything is fetched.
 
-    :param url: The picture's URL.
     :param directory: The folder's path.
     :param name: The file's name, without extension.
-    :return: The file's path; None when a file was already there (nothing fetched).
+    :return: The file's path; None when a file is already there.
+    :raises OSError: When the folder isn't there after making it.
     """
     directory = folder(directory)
-    if xbmcvfs.exists(path := f"{directory}{name}.jpg"):
-        return None
+    xbmcvfs.mkdirs(directory)
+    if not xbmcvfs.exists(directory):  # a trailing separator: a folder's test
+        raise OSError(f"no folder: {directory}")
+    return None if xbmcvfs.exists(path := f"{directory}{name}.jpg") else path
+
+
+def save(url: str, path: str) -> bool:
+    """
+    Fetch a picture and write it as a JPEG (one in another format converted: Commons
+    serves a narrower picture whole), through a part file of this save's own, renamed
+    in only while the path is free.
+
+    :param url: The picture's URL.
+    :param path: The file to save, from save_path.
+    :return: False when a file took the path meanwhile (another press's save).
+    """
     body = http.get_bytes(url)
     if not body.startswith(b"\xff\xd8\xff"):  # not a JPEG: a PNG or TIFF original
         from PIL import Image
@@ -773,12 +788,17 @@ def save(url: str, directory: str, name: str) -> str | None:
         converted = io.BytesIO()
         Image.open(io.BytesIO(body)).convert("RGB").save(converted, "JPEG", quality=95)
         body = converted.getvalue()
-    xbmcvfs.mkdirs(directory)
+    part = f"{path}.{token_hex(4)}.part"
     try:
-        with xbmcvfs.File(path, "wb") as file:
+        with xbmcvfs.File(part, "wb") as file:
             if not file.write(body):
-                raise OSError(f"not written: {path}")
+                raise OSError(f"not written: {part}")
+        if xbmcvfs.exists(path):
+            xbmcvfs.delete(part)
+            return False
+        if not xbmcvfs.rename(part, path):
+            raise OSError(f"not renamed: {part}")
     except BaseException:
-        xbmcvfs.delete(path)  # a torn file would read as already saved
+        xbmcvfs.delete(part)  # its own part only: a torn file never takes the path
         raise
-    return path
+    return True
