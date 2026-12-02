@@ -635,7 +635,9 @@ matches a value. If no item matches, nothing happens — focus does not move eit
 | `select_value` | text | none | Value that identifies the item |
 | `timeout` | milliseconds | `500` | How long to keep trying |
 
-The three `select_` parameters work only together.
+The three `select_` parameters work only together. Focus already on `target` ends the
+call without another `SetFocus`, so a select that focuses it (`select_container` is
+`target`) runs the control's focus actions once.
 
 Example from Copacetic: select a menu item by its `runtime_id`, then focus its
 widget list:

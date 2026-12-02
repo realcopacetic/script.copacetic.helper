@@ -896,14 +896,15 @@ def focus(target: str, **kwargs: str) -> None:
         if position is None:
             log.debug(f"focus → no item with {prop}={value} in {container}")
             return
-        log.execute(f"SetFocus({container},{position},absolute)")
+        # Waited for, so the check below sees a select that focused the target
+        log.execute(f"SetFocus({container},{position},absolute)", wait=True)
     monitor = xbmc.Monitor()
     remaining = max(to_int(kwargs.get("timeout", "500"), 500) // 20, 1)
     while remaining:
+        if condition(f"Control.HasFocus({target})"):
+            return
         log.execute(f"SetFocus({target})")
         if monitor.waitForAbort(0.02):
-            return
-        if condition(f"Control.HasFocus({target})"):
             return
         remaining -= 1
 
