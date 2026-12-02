@@ -103,6 +103,18 @@ quote, which Kodi's builtin parser acts on:
 With no `lists`, the ring serves the window's last request again under its own mark (an
 info dialog closing back to its window). Bare, `serve` is [the net](#the-net).
 
+### Two rings in one dialog
+
+A window keeps one arrival: its newest ring, whatever its mark, since its probes follow
+one focus. A dialog's rings (`window=`) are kept one per mark, so a dialog can serve
+two things at once: an info dialog's own item, rung under one mark when it opens, and
+its rails, whose settle rings under another. Both stand: a late answer for the item's
+lists is served while a rail has focus, and [the net](#the-net) serves both. A list
+both rings name (a floor, a bar on a probe of each) is the newer ring's; ringing the
+item again (its tabs taking focus back) takes it back. Give each such ring's probes
+reads that stand whatever has focus in the dialog (the dialog's own `ListItem`, a
+`Container(<id>)`), and a mark of their own.
+
 ### An item comes to rest
 
 Put the ring on a hidden button in the container's focused layout with a `Focus`
@@ -172,8 +184,9 @@ helper writes a new token to its mark and adds it.
 
 A probe is read once, at its list's turn. When what it would say changes with no
 arrival (art Kodi fills late, a rail landing after the backstop, a setting changed at
-rest), ring `serve` bare: the service serves the window on top's last request again,
-for the lists whose probe no longer reads as their `Property(params)`. It is let be
+rest), ring `serve` bare: the service serves the window on top's last request again
+(a dialog's, each mark's, newest first), for the lists whose probe no longer reads as
+their `Property(params)`. It is let be
 while a serve is waiting or in hand, and for a list whose handler stopped on that same
 text; a net ring that binds nothing lets that window's net be until its next ring, or
 until one of its probes reads differently. Let a skin timer watch for it:
@@ -197,8 +210,9 @@ Python runs until a probe has changed.
 
 **The rule.** A list that is in no ring of a window (another region's, say, while its
 rail has no focus) must have its probe read empty or `none` there, or guard its term
-with the same condition: the net only serves lists of the window's last ring, so any
-other probe that names a handler would ring for ever. Put the group outside anything
+with the same condition: the net only serves lists of the window's last ring (a
+dialog's last ring of each mark), so any other probe that names a handler would ring
+for ever. Put the group outside anything
 that hides while the window rests: a hidden group stops updating its children's
 visibility.
 
@@ -238,11 +252,13 @@ during an artwork call's art reads, is waited out and the list read again.
 
 - **A late answer.** A served [metadata](../plugins/metadata.md) or artwork call reads
   TMDb from the cache only and fetches on a thread of its own; when the answer lands,
-  that list is served again for the same arrival, if it is still the window's last.
-  So does music info's popularity word when Deezer answers. A serve still running
-  reaches the list itself if it hasn't yet, or serves it again once it ends; one that
-  lands while another ring has the window is served by its arrival's next ring. The
-  line follows, as its label can change. A served [progress bar](../plugins/progressbar.md)
+  that list is served again for the same arrival, if no newer ring has the list or the
+  window (in a dialog, a ring under another mark that names other lists leaves it be:
+  [two rings in one dialog](#two-rings-in-one-dialog)). So does music info's
+  popularity word when Deezer answers. A serve still running reaches the list itself
+  if it hasn't yet; anything else waits until the serve in hand ends, never cutting it.
+  One that lands while another ring has the list or the window is served by its
+  arrival's next ring. The line follows, as its label can change. A served [progress bar](../plugins/progressbar.md)
   of a show or season with `follow_tmdb=true` asks nothing itself, but follows a fetch
   the metadata serve asked for the same show (with art or not): it carries
   `tmdb_pending` meanwhile and is served again when that fetch ends, news or not, so
