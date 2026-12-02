@@ -90,9 +90,11 @@ list is served again when the verdict lands, as long as that arrival is still th
 window's last; meanwhile the item has no `art_*` properties. A plugin call reads kept
 verdicts only and starts no look-up.
 
-Every request waits its turn, a second apart. The Wikidata query service limits clients
-hard when it is busy: a `429` holds every Wikidata request for its `Retry-After`. A
-look-up waits a busy queue out, a second at a time while its list is still wanted, and
+Every request waits its turn, a second apart, in its host's queue: the Wikidata query
+service's, the wiki's API's (an id in brackets) or Wikipedia's (the summary). The query
+service limits clients hard when it is busy: a `429` holds that host's requests for its
+`Retry-After`, while the info screens' [Wikidata details](metadata.md), asked of the
+wiki's API, go on. A look-up waits a busy queue out, a second at a time while its list is still wanted, and
 asks once more after a short `429`; one stopped, or refused, keeps no verdict, so the
 next visit asks again. A [refresh](../script/actions.md#art_details_refresh) waits for
 nothing: pressed while the queue is busy, it leaves the verdict as it is. Requests carry
