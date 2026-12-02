@@ -1075,6 +1075,7 @@ class ArtDetailsTest(unittest.TestCase):
                 "qid": "Q910201",
                 "full": "https://commons.wikimedia.org/wiki/Special:FilePath/"
                 "Dido%20building%20Carthage.jpg?width=1920",
+                "hide_add_remove_favourite": "true",  # a helper path: no favourite
                 "creator": TURNER,  # a work: the context menu's save items show
             },
         )

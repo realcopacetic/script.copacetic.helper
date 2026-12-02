@@ -2414,7 +2414,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
         each item's picture as thumb and full (full screen), its Q-id as qid, a work's
-        artist as creator; a path of the artist's, so a list keeps to its own rail.
+        artist as creator, no Add to favourites; a path of the artist's, per rail.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -2435,7 +2435,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "label": label,
                 "label2": year,
                 "art": {"thumb": art.commons(image, art.TILE)},
-                "properties": {"qid": item, "full": art.commons(image, art.FULL)}
+                # Kodi's Add to favourites would keep a helper path that opens nothing
+                "properties": {
+                    "qid": item,
+                    "full": art.commons(image, art.FULL),
+                    "hide_add_remove_favourite": "true",
+                }
                 | creator,
             }
             for item, label, image, year in found or []

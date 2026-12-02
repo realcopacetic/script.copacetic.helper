@@ -259,6 +259,7 @@ into another artist's rail), and:
 | `qid` | The work's or artist's Wikidata id |
 | `full` | The picture 1920 pixels wide, for `ShowPicture` |
 | `creator` | On a work (`gallery`): its artist's Wikidata id, which the context menu's **Save to Pictures** and **Save to…** test ([`art_save`](../script/actions.md#art_save)) |
+| `hide_add_remove_favourite` | `true`: Kodi leaves out its **Add to favourites**, which would keep a helper path that opens nothing |
 
 `ShowPicture` takes the URL as a path: Kodi asks the server for its type, then loads
 it as any picture, in a slideshow of one that replaces the one running. The slideshow
