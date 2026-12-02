@@ -55,6 +55,7 @@ from resources.lib.shared.utilities import (
     clear_playlists,
     condition,
     container_position,
+    home,
     infolabel,
     json_call,
     library_details,
@@ -172,7 +173,7 @@ def art_details_refresh(
     from resources.lib.apis.wikidata import NEXT_CALL
     from resources.lib.shared import art_details as art
 
-    path = path or xbmcgui.Window(10000).getProperty(prop)
+    path = path or home().getProperty(prop)
     if not (art.wanted(path) and art.is_picture(path)):  # off, unmarked, not a picture
         return
     # A busy queue: nothing changes, as each press runs a script of its own that
@@ -1324,10 +1325,9 @@ def stop_rewatch(id: str = "", **kwargs: str) -> None:
     """
     from resources.lib.shared import helpers  # this action only
 
-    home = xbmcgui.Window(10000)
-    if id != home.getProperty("rewatch"):  # only the item the last bar served
+    if id != home().getProperty("rewatch"):  # only the item the last bar served
         return
-    helpers.stop_rewatch(to_int(home.getProperty("rewatch_show")))
+    helpers.stop_rewatch(to_int(home().getProperty("rewatch_show")))
     window_property("rewatch")  # the menu item hides at once
     window_property("rewatch_show")
     json_call(
@@ -1546,9 +1546,8 @@ def search_backspace(**kwargs: str) -> None:
 
     :param ring: A served ring to send once it is written (serve.md), with no is.
     """
-    home = xbmcgui.Window(10000)
     keys = None
-    while (logged := home.getProperty("search_log")) != keys:
+    while (logged := home().getProperty("search_log")) != keys:
         keys = logged
         query = reduce(_key, keys, "")
         log.execute(f'SetProperty(search_query,"{query}",home)', wait=True)

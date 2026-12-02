@@ -4,11 +4,9 @@ import re
 import time
 from urllib.parse import quote
 
-from xbmcgui import Window
-
 from resources.lib.plugin.registry import LOG_TAG
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import json_call, window_property
+from resources.lib.shared.utilities import home, json_call, window_property
 
 # Library folders a favourite can open, by their ids: a show or season under
 # titles, in progress or one filter node (genres/3, years/2010 …); an artist
@@ -208,7 +206,7 @@ def library_key(path: str) -> str:
     """
     start = time.perf_counter()
     prop = f"favourite:{path}"
-    if cached := Window(10000).getProperty(prop):
+    if cached := home().getProperty(prop):
         key = "" if cached == "none" else cached
     else:
         if (key := _target_key(favourite_target(path))) is not None:

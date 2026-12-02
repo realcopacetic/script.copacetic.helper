@@ -32,6 +32,7 @@ from resources.lib.shared.utilities import (
     ADDONDATA,
     clamp,
     condition,
+    home,
     infolabel,
     json_call,
     library_details,
@@ -767,8 +768,7 @@ def step_artist(prop: str, qid: str = "", ring: str = "") -> None:
     :param qid: The artist to show; none for the one before.
     :param ring: A served ring to send once it is set (serve.md), with no is.
     """
-    home = Window(10000)
-    shown, trail = home.getProperty(prop), home.getProperty(f"{prop}_back").split()
+    shown, trail = home().getProperty(prop), home().getProperty(f"{prop}_back").split()
     if qid == shown or not (qid or trail):
         return
     if qid and shown:  # a first artist, set this way, has none before it
@@ -1247,7 +1247,7 @@ class TypewriterAnimation:
 
         :param target_id: Text control id to hide.
         """
-        Window(10000).setProperty(f"typewriter_current_{target_id}", "scroll")
+        home().setProperty(f"typewriter_current_{target_id}", "scroll")
         log.execute(f"Control.SetHidden({target_id})")
 
     @staticmethod
@@ -1259,7 +1259,7 @@ class TypewriterAnimation:
         :param target_id: Text control id.
         :return: True once retired.
         """
-        lease = Window(10000).getProperty(f"typewriter_current_{target_id}")
+        lease = home().getProperty(f"typewriter_current_{target_id}")
         return lease != TypewriterAnimation.leases.get(int(target_id))
 
     def claim(self) -> str:
@@ -1271,7 +1271,7 @@ class TypewriterAnimation:
         """
         token = str(time.time_ns())
         with TypewriterAnimation.lease_lock:
-            Window(10000).setProperty(f"typewriter_current_{self.control_id}", token)
+            home().setProperty(f"typewriter_current_{self.control_id}", token)
             TypewriterAnimation.leases[self.control_id] = token
         return token
 
@@ -1309,16 +1309,15 @@ class TypewriterAnimation:
         # Ownership lease. Isolated typewriter instances share prop
         owner_key = f"typewriter_current_{control_id}"
         my_token = token or self.claim()
-        home = Window(10000)
 
         def _superseded() -> bool:
-            return home.getProperty(owner_key) != my_token
+            return home().getProperty(owner_key) != my_token
 
         def _retire() -> None:
             """A run that stops with the lease still its own hands it back: no line."""
             with TypewriterAnimation.lease_lock:  # a claim can't land in between
                 if not _superseded():
-                    home.setProperty(owner_key, "scroll")
+                    home().setProperty(owner_key, "scroll")
 
         if start_delay > 0:
             if monitor.waitForAbort(start_delay):

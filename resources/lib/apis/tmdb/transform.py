@@ -4,8 +4,6 @@ from copy import deepcopy
 from datetime import date
 from typing import Any, Mapping
 
-from xbmcgui import Window
-
 from resources.lib.apis.cache import DAY, Asides, Asker, cached, failure_ttl
 from resources.lib.apis.http import HttpError
 from resources.lib.apis.tmdb.client import (
@@ -24,7 +22,7 @@ from resources.lib.apis.tmdb.fields import (
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
-from resources.lib.shared.utilities import plugin_path, window_property
+from resources.lib.shared.utilities import home, plugin_path, window_property
 
 EPISODE_KEYS = ("file", "art", "properties", "Trailer")  # show-level, fit an episode
 TTL_HIT, TTL_MISSING = 7 * DAY, DAY
@@ -155,7 +153,7 @@ def tmdb_lookup(
     if cache_kind == "tvshow":
         cache.put(f"{key}|asked", date.today().isoformat(), DAY)
     if exc:
-        if exc.status in (401, 403) and not Window(10000).getProperty(TOKEN_REFUSED):
+        if exc.status in (401, 403) and not home().getProperty(TOKEN_REFUSED):
             window_property(TOKEN_REFUSED, exc.status)  # the failure the user can fix
             log.warning(f"tmdb_to_canonical → TMDb refused the token ({exc.status})")
         # Both stale: the art entry first, as a cache-only read (with multiart off an

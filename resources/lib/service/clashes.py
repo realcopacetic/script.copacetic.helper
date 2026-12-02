@@ -13,6 +13,7 @@ from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
     condition,
+    home,
     infolabel,
     json_call,
 )
@@ -168,7 +169,7 @@ def _current(token: str, skin: str) -> bool:
     return (
         xbmc.getSkinDir() == skin
         and condition(ACTIVE)
-        and xbmcgui.Window(10000).getProperty(ASKING) == token
+        and home().getProperty(ASKING) == token
     )
 
 
@@ -220,22 +221,22 @@ def check() -> None:
     In a skin using the helper, once Home settles, ask about each add-on not asked
     about yet; the service applies the answers. One check runs at a time.
     """
-    home = xbmcgui.Window(10000)
-    if not condition(ACTIVE) or home.getProperty(ASKING):
+    window = home()
+    if not condition(ACTIVE) or window.getProperty(ASKING):
         # The running one asks about those unasked once Home settles; one that needs
         # asking about after its questions open waits for the next check
         return
     # A token, so a check outlived by a helper restart stops and leaves the new guard
     token, skin = uuid4().hex, xbmc.getSkinDir()
-    home.setProperty(ASKING, token)
+    window.setProperty(ASKING, token)
     try:
         if not _unasked(_load()["answers"]) or not _settled(token, skin):
             return
         # Read again after the wait: a reset may land meanwhile
         _ask(_unasked(_load()["answers"]), token, skin)
     finally:
-        if home.getProperty(ASKING) == token:
-            home.clearProperty(ASKING)
+        if window.getProperty(ASKING) == token:
+            window.clearProperty(ASKING)
 
 
 def restore(forget: bool = False) -> None:

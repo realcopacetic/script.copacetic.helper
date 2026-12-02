@@ -1453,7 +1453,10 @@ class TypewriterTest(unittest.TestCase):
 
     def test_retired_is_any_lease_but_its_runs(self) -> None:
         home = _Home()
-        with patch.object(helpers, "Window", return_value=home):
+        with (
+            patch.object(helpers, "Window", return_value=home),
+            patch.object(helpers, "home", return_value=home),
+        ):
             line = helpers.TypewriterAnimation(control_id=4020, window_id=10025)
             token = line.claim()
             self.assertFalse(serve.Server._retired(f"{serve.PLUGIN}{TYPED}"))
@@ -1471,6 +1474,7 @@ class TypewriterTest(unittest.TestCase):
         took = lambda: home.setProperty("typewriter_current_4020", "t2") or False
         with (
             patch.object(helpers, "Window", side_effect=lambda i: windows[i]),
+            patch.object(helpers, "home", return_value=home),
             patch.object(helpers, "Monitor", return_value=monitor),
             patch.object(helpers, "topmost_window_id", return_value=10025),
         ):
@@ -1553,6 +1557,7 @@ class TypewriterTest(unittest.TestCase):
         with (
             patch.object(helpers.TypewriterAnimation, "lease_lock", lock),
             patch.object(helpers, "Window", side_effect=lambda i: windows[i]),
+            patch.object(helpers, "home", return_value=home),
             patch.object(helpers, "Monitor", return_value=monitor),
         ):
             line = helpers.TypewriterAnimation(control_id=4020, window_id=10025)

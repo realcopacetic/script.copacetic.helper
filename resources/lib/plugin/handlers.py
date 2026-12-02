@@ -119,6 +119,7 @@ from resources.lib.shared.utilities import (
     file_label,
     focused_control_id,
     fold,
+    home,
     infolabel,
     json_call,
     library_details,
@@ -3658,9 +3659,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         :return: List of directory items for Kodi, or None if none.
         """
-        home = Window(10000)
-        lines = json.loads(home.getProperty(LINES) or "[]")
-        long = set(json.loads(home.getProperty(LONG) or "[]"))
+        lines = json.loads(home().getProperty(LINES) or "[]")
+        long = set(json.loads(home().getProperty(LONG) or "[]"))
         return (
             set_items(
                 {
@@ -3690,7 +3690,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         if self.dbtype == "song":
             return self._song_lyrics()
-        rows = self._lyric_rows(Window(10000).getProperty(PLAIN))
+        rows = self._lyric_rows(home().getProperty(PLAIN))
         return set_items(rows) or None
 
     def _song_lyrics(self) -> list[DirectoryItem]:
