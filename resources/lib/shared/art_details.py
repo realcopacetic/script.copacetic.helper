@@ -325,13 +325,12 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
         return {}
     ask = partial(answer, live)
     try:
-        if not (artist := ask(wikidata.works, name.artist, live)):
-            return {}  # no such painter
-        # A Q-id in the name is the match when it is one of the painter's works
-        works = artist["works"]
-        if name.qid in {work[0] for work in works}:
+        # A Q-id in the name naming a work with a creator is the match: no search
+        if name.qid and (artist := _creator(name.qid, ask)):
             best = name.qid, 1.0
-        elif not (best := match(name, works)):
+        elif not (artist := ask(wikidata.works, name.artist, live)):
+            return {}  # no such painter
+        elif not (best := match(name, artist["works"])):
             return {}
         qid, score = best
         work = ask(wikidata.painting, qid)
@@ -341,6 +340,23 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
         return None
     log.debug(f"art_details → {qid} at {score} for {path}")
     return fields(name, artist, qid, work, text)
+
+
+def _creator(qid: str, ask: Callable) -> dict[str, str] | None:
+    """
+    A work's creator (P170) by its Q-id, from the wiki's API: by id, so a namesake or
+    an artist not listed as a painter can't come between.
+
+    :param qid: The work's Q-id, as a file names it.
+    :param ask: answer, bound to the look-up's live test.
+    :return: The creator's qid and label, as works gives them; None for no work.
+    """
+    if not (creators := ask(wikidata.items, [qid])[qid]["claims"].get("P170")):
+        return None
+    return {
+        "qid": creators[0],
+        "label": ask(wikidata.labels, creators[:1])[creators[0]],
+    }
 
 
 def search(query: str, limit: int) -> list[tuple[str, dict]]:
@@ -412,7 +428,7 @@ def forget(path: str) -> None:
     artist = name.artist if name else ""
     wikidata.forget(
         artist,
-        found.get("qid", ""),
+        found.get("qid") or (name.qid if name else ""),  # a miss's given id too
         found.get("enwiki", ""),
         found.get("artist_qid", ""),
     )
@@ -812,19 +828,3 @@ def save(url: str, path: str) -> bool:
         xbmcvfs.delete(part)  # its own part only: a torn file never takes the path
         raise
     return True
-
-
-def keep_saved(path: str, artist: str, name: str, live: Callable[[], bool]) -> None:
-    """
-    A saved work's details kept at once: the name's painter search answered with the
-    rail's artist, so its Q-id is the match, then the file looked up as a serve would.
-
-    :param path: The saved file's path, without user details.
-    :param artist: The artist's Q-id.
-    :param name: Its English name, as the file was named from it.
-    :param live: Tested before each request.
-    """
-    # A name typed over in Save to… may be another artist's: that one is searched
-    if (found := parse(path)) and found.artist == save_artist(name):
-        wikidata.known_painter(found.artist, artist, name)
-    look_up(path, live)

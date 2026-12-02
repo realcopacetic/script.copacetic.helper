@@ -37,14 +37,18 @@ The file name is read as `Artist - Title (Year)`: quotes around the title are op
 the year may be a range (`(1894-1895)`, `(1894-95)`), and words after a quoted title's
 `from` are dropped (`'Behind the Great Wave at Kanagawa' from Cycle '36 Views…'`).
 A Wikidata id in square brackets at the end of the name is the match, whatever the
-title, when it is one of the painter's works: for a work the title can't pick out, such
-as one version of a series, `Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The
-artist is still looked up by name, and a title is still needed; an id that isn't one of
-their works is ignored.
+title and artist, when it names a work with a creator (*creator*, P170): for a work the
+title can't pick out, such as one version of a series,
+`Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The work and its creator are read by
+id from the wiki's API (two short requests, kept 30 days), with no artist search, so a
+namesake the search would find first, or an artist Wikidata doesn't list as a painter,
+can't come between; the artist shown is the creator's label. The name must still read
+as `Artist - Title`. An id that names no work with a creator (no such item, or an item
+that isn't a work) is ignored, and the name is matched as below.
 
-The artist is the first painter (occupation *painter*) Wikidata's search finds for the
-name, else, in a second request, for each word searched fuzzily, so a typo such as
-`Kandinksy` still finds Wassily Kandinsky. Its works come in a request of their own,
+Otherwise the artist is the first painter (occupation *painter*) Wikidata's search
+finds for the name, else, in a second request, for each word searched fuzzily, so a
+typo such as `Kandinksy` still finds Wassily Kandinsky. Its works come in a request of their own,
 kept by the painter's id, so two spellings of one name share them. Each work is
 scored against the title, on its labels and aliases in English, German, French,
 Spanish, Italian, Russian, Japanese, Dutch and Norwegian, accents, case, punctuation

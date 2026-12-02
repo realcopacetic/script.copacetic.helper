@@ -169,6 +169,29 @@ def rows(names, fixture):
     ]
 
 
+# wbgetentities' items, by Q-id: (label, creator's Q-id or None). Q9005xx are
+# placeholders: a namesake's work, a sculptor's, and an item that is no work
+ENTITIES = {
+    "Q2358487": ("Tiger", "Q44054"),
+    "Q44054": ("Franz Marc", None),
+    "Q45585": ("The Starry Night", "Q5582"),
+    "Q5582": ("Vincent van Gogh", None),
+    "Q900500": ("The Kiss by the Window", "Q900501"),
+    "Q900501": ("Edvard Munch", None),  # a namesake: the search finds Q41406
+    "Q900502": ("The Thinker", "Q900503"),
+    "Q900503": ("Auguste Rodin", None),  # a sculptor: no painter search finds him
+    "Q5": ("human", None),
+}
+
+
+def entity(qid):
+    """An item as wbgetentities gives it: its English label, and a creator (P170)."""
+    label, creator = ENTITIES[qid]
+    snak = {"datavalue": {"value": {"id": creator}}}
+    claims = {"P170": [{"rank": "normal", "mainsnak": snak}]} if creator else {}
+    return {"labels": {"en": {"value": label}}, "claims": claims}
+
+
 # A rail's query, by what only it asks
 RAIL_QUERIES = {"?notable": "gallery", "wdt:P135 ?movement": "similar"}
 
@@ -201,6 +224,10 @@ class ArtDetailsTest(unittest.TestCase):
     def answer(self, url, params=None, headers=None, timeout=5, body=None):
         if self.refuse:
             raise self.refuse
+        if url == wikidata.API:
+            self.asked.append(f"entities {params['ids']}")
+            ids = [qid for qid in params["ids"].split("|") if qid in ENTITIES]
+            return {"entities": {qid: entity(qid) for qid in ids}}
         if url == wikidata.SPARQL:
             query = params["query"]
             if qid := re.search(r"VALUES \?work \{ wd:(Q\d+) \}", query):
@@ -391,11 +418,13 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["qid"], "Q2358487")
         self.assertIn("painting Q2358487", self.asked)  # the given work was asked
 
-    def test_a_given_qid_not_the_painters_is_ignored(self):
-        for qid in ("Q45585", "Q999999999"):  # another painter's work; no such item
-            with self.subTest(qid=qid):
-                path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [{qid}].jpg"
-                self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q2358487")
+    def test_a_given_qid_is_the_match_whoever_the_name_says(self):
+        # the id names a work: it is the match, its own creator the artist
+        path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [Q45585].jpg"
+        found = art.look_up(path, ALIVE)
+        self.assertEqual((found["qid"], found["artist_qid"]), ("Q45585", "Q5582"))
+        path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [Q999999999].jpg"  # no item
+        self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q2358487")
 
     def test_a_miss_is_kept(self):
         path = f"{FOLDER}Natalia Goncharova - Los Gatos (1913).jpg"
@@ -903,6 +932,45 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(fields["nationality"], "Russian")  # no start: the first
         self.assertEqual(fields["life"], "–1944")  # the death year alone
         self.assertEqual((fields["born"], fields["died"]), ("", "13 December 1944"))
+
+    def test_a_given_id_is_the_match(self):
+        # the work's creator by id: no painter search, whoever the name finds first
+        namesake = f"{FOLDER}Edvard Munch - 'The Kiss by the Window' [Q900500].jpg"
+        found = art.look_up(namesake, ALIVE)
+        self.assertEqual((found["qid"], found["artist_qid"]), ("Q900500", "Q900501"))
+        self.assertEqual(found["artist"], "Edvard Munch")
+        self.assertEqual(
+            self.asked,
+            ["entities Q900500", "entities Q900501", "painting Q900500"],
+        )
+        # a creator Wikidata doesn't list as a painter: found by id all the same
+        sculptor = f"{FOLDER}Auguste Rodin - 'The Thinker' (1904) [Q900502].jpg"
+        found = art.look_up(sculptor, ALIVE)
+        self.assertEqual((found["qid"], found["artist"]), ("Q900502", "Auguste Rodin"))
+        self.assertNotIn("search Auguste Rodin", self.asked)
+        # the namesake's ordinary file: the name's search, as before, nothing kept
+        ordinary = f"{FOLDER}Edvard Munch - 'Madonna' (1894-1895).jpg"
+        found = art.look_up(ordinary, ALIVE)
+        self.assertEqual((found["qid"], found["artist_qid"]), ("Q1989780", "Q41406"))
+        self.assertIn("search Edvard Munch", self.asked)
+
+    def test_an_id_naming_no_work_is_ignored(self):
+        for given in ("Q5", "Q4"):  # an item with no creator; no item at all
+            with self.subTest(given=given):
+                path = f"{FOLDER}Edvard Munch - 'Madonna' (1894-1895) [{given}].jpg"
+                self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q1989780")
+
+    def test_refresh_keeps_a_given_id_the_match(self):
+        art.mark(FOLDER, True)
+        path = f"{FOLDER}Edvard Munch - 'The Kiss by the Window' [Q900500].jpg"
+        art.look_up(path, ALIVE)
+        self.asked = []
+        actions.art_details_refresh(path)  # Look up again: asked afresh, by id
+        self.assertEqual(
+            self.asked,
+            ["entities Q900500", "entities Q900501", "painting Q900500"],
+        )
+        self.assertEqual(art.verdict(path)["qid"], "Q900500")
 
     def test_refresh_marks_the_artist_page_stale(self):
         art.mark(FOLDER, True)
