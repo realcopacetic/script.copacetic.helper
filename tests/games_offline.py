@@ -352,7 +352,8 @@ class GamesSource(unittest.TestCase):
             patch.object(browse, "_browse_level", return_value=(path, "IAGL")),
             patch.object(browse, "Dialog") as dialog,
         ):
-            dialog.return_value.select.side_effect = [4, source]  # Add-ons, source
+            # Add-ons (below Media sources in menu mode), then the source
+            dialog.return_value.select.side_effect = [4 + (mode == "menu"), source]
             return browse.browse_content({"mode": mode})
 
     def test_a_plugin_picked_under_a_source_opens_in_its_window(self):

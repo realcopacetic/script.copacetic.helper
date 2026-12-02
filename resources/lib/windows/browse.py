@@ -1,5 +1,6 @@
 # author: realcopacetic
 
+import re
 import xml.etree.ElementTree as ETree
 from functools import cache
 
@@ -40,6 +41,7 @@ def _get_strings() -> dict[str, str]:
         "video_library": xbmc.getLocalizedString(14236),  # Video library
         "music_library": xbmc.getLocalizedString(14237),  # Music library
         "pictures": xbmc.getLocalizedString(1),  # Pictures
+        "media_sources": xbmc.getLocalizedString(20094),  # Media sources
         "none": xbmc.getLocalizedString(231),  # None
         "video_playlists": xbmc.getLocalizedString(20012),  # Video playlists
         "music_playlists": xbmc.getLocalizedString(20011),  # Music playlists
@@ -57,7 +59,7 @@ def _get_strings() -> dict[str, str]:
         "finding_playlists": _L(32812),  # Finding playlists…
         "no_playlists_found": _L(32813),  # No playlists found
         "no_favourites_found": _L(32814),  # No favourites found
-        "no_sources_found": _L(32806),  # No picture sources found
+        "no_sources_found": _L(32806),  # No sources found
         "cannot_list": _L(32807),  # Can't open this folder
         "getting_directory": _L(32815),  # Getting directory listing…
         "enter_path": _L(32816),  # Enter content path
@@ -81,6 +83,7 @@ def _get_top_level() -> list[tuple[str, str | None]]:
         (s["video_library"], "library://video/"),
         (s["music_library"], "library://music/"),
         (s["pictures"], None),
+        (s["media_sources"], None),
         (s["video_playlists"], None),
         (s["music_playlists"], None),
         (s["addons"], None),
@@ -101,6 +104,20 @@ def _get_menu_extra() -> list[tuple[str, str | None]]:
         (s["settings"], None),
         (s["favourites"], None),
         (s["kodi_commands"], None),
+    ]
+
+
+@cache
+def _get_source_media() -> list[tuple[str, str]]:
+    """
+    Build and cache the media whose sources a menu item can open a folder of.
+
+    :return: List of (label, media) tuples; media is Files.GetSources' name.
+    """
+    return [
+        (xbmc.getLocalizedString(3), "video"),  # Videos
+        (xbmc.getLocalizedString(2), "music"),  # Music
+        (xbmc.getLocalizedString(1), "pictures"),  # Pictures
     ]
 
 
@@ -386,21 +403,8 @@ _FOLDER_PLAYLISTS = (
     ".rss",
 )
 
-# Known URL scheme prefixes for real paths (vs action/command strings).
-_PATH_SCHEMES = (
-    "library://",
-    "videodb://",
-    "musicdb://",
-    "plugin://",
-    "special://",
-    "addons://",
-    "nfs://",
-    "smb://",
-    "http://",
-    "https://",
-    "ftp://",
-    "upnp://",
-)
+# A real path (vs an action string): a URL scheme, a local path or a Windows drive.
+_PATH_RE = re.compile(r"[a-z][a-z0-9+.-]*://|/|[a-z]:[\\/]", re.IGNORECASE)
 
 # A standalone game in addons://sources/game, a file: Kodi plays it, nothing lists it.
 _GAME_SCHEME = "game://"
@@ -579,13 +583,13 @@ def _build_library_path(item_type: str, item_id: int) -> str | None:
 
 def _is_action_string(path: str) -> bool:
     """
-    Return True if path is an action/command string rather than a real path.
-    Action strings don't start with any known URL scheme.
+    Return True if path is an action/command string rather than a real path:
+    no URL scheme or local root, or a standalone game or script, which Kodi runs.
 
     :param path: String to test.
     :return: True if this looks like a Kodi action, not a browsable path.
     """
-    return not any(path.startswith(scheme) for scheme in _PATH_SCHEMES)
+    return not _PATH_RE.match(path) or path.startswith((_GAME_SCHEME, _SCRIPT_SCHEME))
 
 
 def _fetch_raw(path: str, limit: int | None = None) -> list[dict] | None:
@@ -680,7 +684,7 @@ def _item_type(path: str, depth: int = 0) -> str:
 
 
 def _build_result(
-    path: str, label: str, mode: str, addon_type: str | None = None
+    path: str, label: str, mode: str, origin: tuple[str, dict] | None = None
 ) -> dict[str, str]:
     """
     Build the final return dict for a selected path.
@@ -690,7 +694,7 @@ def _build_result(
     :param path: Selected path or action string.
     :param label: Display label for the result.
     :param mode: "widget" or "menu".
-    :param addon_type: Type of the add-on source it was picked under, if any.
+    :param origin: (type, icon map) of what it was picked under or opened in, if any.
     :return: Result dict.
     """
 
@@ -715,10 +719,10 @@ def _build_result(
         }
 
     content_type, icons = _derive_type(path), _TYPE_ICON
-    # A plugin path has no type of its own: it takes its add-on source's, whose
-    # window Kodi lists it in, and that source's add-on icon
-    if content_type == "unknown" and addon_type:
-        content_type, icons = addon_type, _ADDON_ICON
+    # A path with no type of its own (a plugin, a folder) takes its origin's: an add-on
+    # source's (the window Kodi lists it in, its add-on icon) or a media source's
+    if content_type == "unknown" and origin:
+        content_type, icons = origin
     icon = _PLAYLIST_ICON.get(path) or icons.get(content_type, "DefaultFolder.png")
     window = _TYPE_WINDOW.get(content_type, "Videos")
     result = {
@@ -729,12 +733,14 @@ def _build_result(
     }
 
     if mode == "menu":
+        # Kodi's SplitParams reads \" as a quote, so D:\Films\ must close: escape both
+        quoted = path.replace("\\", "\\\\").replace('"', '\\"')
         result.update(
             {
                 "type": content_type,
                 "window": window,
-                "action": 'ActivateWindow(%s,"%s",return)' % (window, path),
-                "update": 'Container.Update("%s")' % path,
+                "action": 'ActivateWindow(%s,"%s",return)' % (window, quoted),
+                "update": 'Container.Update("%s")' % quoted,
             }
         )
 
@@ -970,13 +976,13 @@ def _browse_playlists(media: str, heading: str) -> tuple[str, str] | None:
 
 def _browse_addons(
     heading: str, mode: str = "widget"
-) -> tuple[tuple[str, str] | None, str | None]:
+) -> tuple[tuple[str, str] | None, tuple[str, dict] | None]:
     """
     Show the add-on type picker, then browse the chosen source.
 
     :param heading: Dialog heading.
     :param mode: "widget" (default) or "menu".
-    :return: ``((path, label) or None, the source's content type or None)``.
+    :return: ``((path, label) or None, (source's type, add-on icons) or None)``.
     """
     s = _get_strings()
     addon_sources = _get_addon_sources()
@@ -993,20 +999,21 @@ def _browse_addons(
 
         if result is _BACK_SENTINEL:
             continue
-        return result, _derive_type(path)
+        return result, (_derive_type(path), _ADDON_ICON)
 
 
-def _browse_picture_sources(heading: str) -> tuple[str, str] | None:
+def _browse_sources(media: str, heading: str) -> tuple[str, str] | None:
     """
-    Show the profile's picture sources, then browse the chosen one.
-    JSON-RPC can't list ``sources://pictures/`` (``RemoteAccessAllowed``).
+    Show the profile's sources of one media, then browse the chosen one's folders.
+    JSON-RPC lists only ``sources://video/`` itself (``RemoteAccessAllowed``).
 
+    :param media: ``video``, ``music`` or ``pictures``.
     :param heading: Dialog heading.
     :return: ``(path, label)``, or None.
     """
     s = _get_strings()
     result = json_call(
-        "Files.GetSources", params={"media": "pictures"}, parent="browse_content"
+        "Files.GetSources", params={"media": media}, parent="browse_content"
     )
     sources = result.get("result", {}).get("sources") or []
     if not sources:
@@ -1029,19 +1036,57 @@ def _browse_picture_sources(heading: str) -> tuple[str, str] | None:
         return result  # (path, label) or None
 
 
-def _custom_path() -> tuple[str, str] | None:
+def _choose_media(heading: str, more: bool) -> str | None:
     """
-    Open a keyboard dialog and return (path, "") or None.
-    Label is empty — the user typed a raw path with no associated name.
+    Ask for Videos, Music or Pictures; ``more`` marks them as leading on.
+
+    :param heading: Dialog heading.
+    :param more: Add the ``  >`` of a row that opens another list.
+    :return: ``video``, ``music`` or ``pictures``, or None on cancel or "..".
+    """
+    s = _get_strings()
+    media = _get_source_media()
+    arrow = "  >" if more else ""
+    idx = Dialog().select(heading, [s["back"]] + [label + arrow for label, _ in media])
+    return media[idx - 1][1] if idx > 0 else None
+
+
+def _browse_media_sources(
+    heading: str,
+) -> tuple[tuple[str, str] | None, tuple[str, dict] | None]:
+    """
+    Pick Videos, Music or Pictures, then a folder in one of its sources (menu mode).
+    ".." or cancel in a source's list goes back to the media.
+
+    :param heading: Dialog heading.
+    :return: ``((path, label) or None, (media, type icons) or None)``.
+    """
+    while media := _choose_media(heading, more=True):
+        if result := _browse_sources(media, heading):
+            return result, (media, _TYPE_ICON)
+    return None, None
+
+
+def _custom_path(
+    mode: str,
+) -> tuple[tuple[str, str] | None, tuple[str, dict] | None]:
+    """
+    Ask for a raw path (no label). In menu mode a path with no type of its own (a
+    folder, a plugin) asks which window opens it, headed by the path.
+
+    :param mode: "widget" or "menu".
+    :return: ``((path, "") or None, (media, type icons) or None)``.
     """
     s = _get_strings()
     kb = xbmc.Keyboard("", s["enter_path"])
     kb.doModal()
-    if kb.isConfirmed():
-        text = kb.getText().strip()
-        if text:
-            return text, ""
-    return None
+    path = kb.getText().strip() if kb.isConfirmed() else ""
+    if not path:
+        return None, None
+    if mode == "widget" or _is_action_string(path) or _derive_type(path) != "unknown":
+        return (path, ""), None
+    media = _choose_media(path, more=False)
+    return ((path, ""), (media, _TYPE_ICON)) if media else (None, None)
 
 
 # ---------------------------------------------------------------------------
@@ -1061,10 +1106,15 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     s = _get_strings()
     heading = cfg.get("heading", s["select_content"])
     mode = cfg.get("mode", "widget")
-    pictures = mode == "widget" and cfg.get("pictures", False)
+    menu = mode == "menu"
     clear = [(s["none"], None)] if cfg.get("clearable") else []
-    top = [src for src in _get_top_level() if pictures or src[0] != s["pictures"]]
-    sources = clear + top + (_get_menu_extra() if mode == "menu" else [])
+    # Pictures is a widget's opt-in; Media sources (every media) is the menu's
+    hidden = {
+        s["pictures"]: menu or not cfg.get("pictures", False),
+        s["media_sources"]: not menu,
+    }
+    top = [src for src in _get_top_level() if not hidden.get(src[0])]
+    sources = clear + top + (_get_menu_extra() if menu else [])
     labels = [
         label + ("" if label in (s["none"], s["custom_path"]) else "  >")
         for label, _ in sources
@@ -1080,18 +1130,21 @@ def browse_content(cfg) -> dict[str, str] | str | None:
             return ""
 
         label, path = sources[idx]
-        addon_type = None
+        origin = None
 
         if label == s["video_playlists"]:
             result = _browse_playlists("video", heading)
         elif label == s["music_playlists"]:
             result = _browse_playlists("music", heading)
         elif label == s["pictures"]:
-            result = _browse_picture_sources(heading)
+            result = _browse_sources("pictures", heading)
+            origin = ("pictures", _TYPE_ICON)
+        elif label == s["media_sources"]:
+            result, origin = _browse_media_sources(heading)
         elif label == s["addons"]:
-            result, addon_type = _browse_addons(heading, mode)
+            result, origin = _browse_addons(heading, mode)
         elif label == s["custom_path"]:
-            result = _custom_path()
+            result, origin = _custom_path(mode)
         elif label == s["common"]:
             result = _browse_static_list(_get_common_shortcuts(), heading)
         elif label == s["settings"]:
@@ -1117,7 +1170,7 @@ def browse_content(cfg) -> dict[str, str] | str | None:
             return built
 
         path, label = result
-        built = _build_result(path, label, mode, addon_type)
+        built = _build_result(path, label, mode, origin)
         if "item_type" in cfg.get("sibling_fields", {}):
             built["item_type"] = _item_type(path, cfg.get("depth", 0))
         return built

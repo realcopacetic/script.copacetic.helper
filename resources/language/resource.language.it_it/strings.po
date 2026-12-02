@@ -867,8 +867,8 @@ msgstr "Sfoglia…"
 #. A toast in the content browser (one line, cut if long): keep it short.
 #: /resources/lib/windows/browse.py
 msgctxt "#32806"
-msgid "No picture sources found"
-msgstr "Nessuna sorgente immagini trovata"
+msgid "No sources found"
+msgstr "Nessuna sorgente trovata"
 
 #. A toast in the content browser (one line, cut if long): keep it short.
 #: /resources/lib/windows/browse.py
