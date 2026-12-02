@@ -50,8 +50,10 @@ again; a dialog serve reads its dialog, never the window under it. A probe namin
 row_texts tokens its bind and, once the list holds it, measures the labels it names
 (fixed px, each text's own px, capitals) as the window's row_short, then row_fit: the
 list's latest bind only (an older measure never writes over a newer, a superseded
-wait stops at once), fitting on a wait out, an error or an unknown font; the same item
-served again keeps its token; a late answer bound into the window measures it again.
+wait stops at once; of one bind's measures the last to read wins), fitting on a wait
+out, an error or an unknown font; the same item served again by the net keeps its
+token (and its measure if the new one fails), an again's takes a new one; a late
+answer bound into the window measures it again.
 Run from the helper root: python tests/serve_offline.py
 """
 
@@ -131,8 +133,12 @@ def _server(*probes: str) -> serve.Server:
     server._bind = Mock()
     server.probes = list(probes or (PARAMS,))
     server.bound = {}  # list → the properties its bind reads back
-    server._bind.side_effect = lambda w, i, items, current, item, echo="", params="": (
-        server.bound.update({i: {"current": current, "item": item, "params": params}})
+    server._bind.side_effect = (
+        lambda w, i, items, current, item, echo="", params="", again=False: (
+            server.bound.update(
+                {i: {"current": current, "item": item, "params": params}}
+            )
+        )
     )
     return server
 
@@ -235,6 +241,7 @@ class ServeTest(unittest.TestCase):
             "54/3/12/",
             "",
             f"{serve.PLUGIN}{PARAMS}",
+            again=False,
         )
         self.assertEqual(server.finished, SETTLE)
 
@@ -250,7 +257,7 @@ class ServeTest(unittest.TestCase):
         self._run(server, SETTLE)
         server._handle.assert_not_called()
         server._bind.assert_called_once_with(
-            10025, 9010, [], CURSOR, "54/3/12/", "", serve.NONE
+            10025, 9010, [], CURSOR, "54/3/12/", "", serve.NONE, again=False
         )
 
     def test_unmounted_probe_binds_nothing(self) -> None:
@@ -457,7 +464,7 @@ class ServeTest(unittest.TestCase):
         """
         labels = {}
 
-        def bind(window_id, list_id, items, current, item, echo="", params=""):
+        def bind(window_id, list_id, items, current, item, echo="", params="", **_):
             server.binds_seen.append((list_id, params))
             prop = f"Container({list_id}).ListItemAbsolute(0).Property"
             labels.update({f"{prop}(params)": params, f"{prop}(current)": current})
@@ -960,7 +967,7 @@ class ServeTest(unittest.TestCase):
             ],
         )
         server._bind.assert_called_once_with(
-            13001, 9370, server._handle.return_value, "m1", "", "", PARAMS
+            13001, 9370, server._handle.return_value, "m1", "", "", PARAMS, again=False
         )
         self.assertEqual(server.last, {13001: move})
 
@@ -1132,7 +1139,7 @@ class FitTest(unittest.TestCase):
     TEXTS = "row_texts=6912:meta:10:upper,6913:meta:130,6914:font:50"
 
     def setUp(self) -> None:
-        for kept in (serve._BINDS, serve._FITS, serve._FIT_KEYS):
+        for kept in (serve._BINDS, serve._FITS, serve._FIT_KEYS, serve._WRITTEN):
             kept.clear()
         # no second label: no 130; 20 + "2H LEFT" 71 + 10 + "New" 30 + 50 = 181
         self.labels = {6912: "2h left", 6913: "", 6914: "New"}
@@ -1172,13 +1179,15 @@ class FitTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def bind(self, list_id=9010, width="181", item="54/3/12/", fit=True) -> dict:
+    def bind(
+        self, list_id=9010, width="181", item="54/3/12/", fit=True, again=False
+    ) -> dict:
         """One bind, as _serve makes it; its first item's properties."""
         listitem = Mock()
         params = f"info=progressbar&row_fixed=20&row_width={width}&{self.TEXTS}"
         params = params if fit else PARAMS
         serve.Server._bind(
-            10025, list_id, [("x", listitem, False)], "c", item, "", params
+            10025, list_id, [("x", listitem, False)], "c", item, "", params, again
         )
         return {c.args[0]: c.args[1] for c in listitem.setProperty.call_args_list}
 
@@ -1266,6 +1275,62 @@ class FitTest(unittest.TestCase):
         props = self.bind(fit=False)
         self.assertEqual(list(props), ["bind"])
         self.assertEqual(self.threads, [])
+
+    def measured(self, **bind) -> dict:
+        """A bind that lands and is measured; its first item's properties."""
+        props = self.bind(**bind)
+        self.held[bind.get("list_id", 9010)] = props["bind"]
+        self.run_threads()
+        return props
+
+    def test_a_late_answer_for_the_same_item_is_measured_afresh(self) -> None:
+        self.labels[6912] = ""  # TMDb's wait: the labels hidden, nothing to measure
+        first = self.measured()
+        self.assertEqual(self.writes[-2][2], "")
+        self.labels[6912] = "Special next 12x01 today"  # TMDb's answer, an again
+        again = self.bind(again=True)  # same probe, arrival and item
+        self.assertNotEqual(again["row_fit"], first["row_fit"])  # waits to be measured
+        self.held[9010] = again["bind"]
+        self.run_threads()
+        self.assertEqual(
+            self.writes[-2:],
+            [(10025, "row_short", "true"), (10025, "row_fit", again["row_fit"])],
+        )
+
+    def test_a_kept_token_that_fails_keeps_its_measure(self) -> None:
+        self.labels[6914] = "New episodes"  # 20 + 71 + 10 + 120 + 50 = 271
+        first = self.measured()
+        self.assertEqual(self.writes[-2][2], "true")
+        self.writes.clear()
+        with patch.object(serve, "FIT_WAIT", 0):  # the net's re-serve, covered
+            kept = self.bind()
+            self.run_threads()
+        self.assertEqual(kept["row_fit"], first["row_fit"])
+        self.assertEqual(self.writes, [])  # not written fitting over "true"
+
+    def test_measures_of_one_bind_write_in_the_order_they_read(self) -> None:
+        props = self.bind()
+        self.held[9010] = props["bind"]
+        word = self.bind(list_id=9030, fit=False)
+        self.held[9030] = word["bind"]
+        serve._refit(10025, 9030)  # the pill's late word, measured aside
+        own, refit = self.threads
+        self.threads.clear()
+        measure = serve.row_width
+
+        def slow(*args):  # the row's own measure reads, then the refit reads anew
+            width = measure(*args)
+            if self.labels[6914] == "New":
+                self.labels[6914] = "Your #1 album"
+                refit[0](*refit[1])  # numbered later: writes "true"
+            return width
+
+        with patch.object(serve, "row_width", slow):
+            own[0](*own[1])  # finishes last, read first: writes nothing
+        self.assertEqual(
+            self.writes,
+            [(10025, "row_short", "true"), (10025, "row_fit", props["row_fit"])],
+        )
 
 
 class GuardTest(unittest.TestCase):
@@ -2126,7 +2191,7 @@ class MusicOsdTest(unittest.TestCase):
     def test_the_osd_closing_after_a_bind_binds_nothing_more(self) -> None:
         server = _server()
         bind = server._bind.side_effect
-        server._bind.side_effect = lambda *a: bind(*a) or self.close()
+        server._bind.side_effect = lambda *a, **k: bind(*a, **k) or self.close()
         self._run(server, self.SETTLE)
         self.assertEqual(
             [c.args[:2] for c in server._bind.call_args_list], [(10120, 9100)]

@@ -206,13 +206,16 @@ _FITS: dict[int, _Fit] = {}
 _FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
 # A run's own tokens: a counter, after a prefix no earlier run of the service shares
 _RUN, _BIND_IDS = secrets.token_hex(3), count(1)
+# Measures numbered as they read the labels; a list's last written (bind, number)
+_MEASURES = count(1)
+_WRITTEN: dict[tuple[int, int], tuple[str, int]] = {}
 
 
 def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
     """
-    A row's fit: once land's list holds its bind, the row's labels measured against
-    row_width, as the window's row_short and the row_fit measured, if fit is still
-    its list's latest. A wait out or an error writes it fitting with fail_open.
+    A row's fit: once its list and land's hold their binds, its labels measured as the
+    window's row_short and row_fit, if its bind is the list's latest and no measure
+    of it read later wrote first. A wait out or an error writes it fitting, fail_open.
 
     :param fit: The row, as its bind asked it.
     :param land: The list and bind to wait for: the row's, or a late answer's (_refit).
@@ -221,15 +224,22 @@ def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
     key = (fit.window_id, fit.list_id)
     latest = lambda: _BINDS.get(key) == fit.bind
     short = "" if fail_open else None  # None: nothing written
+    measure = 0  # its number once it reads the labels: a later read is fresher
     try:
-        bound = f"Container({land[0]}).ListItemAbsolute(0).Property(bind)"
+        held = {fit.list_id: fit.bind, land[0]: land[1]}  # its own bind lands too
+        reads = {
+            f"Container({i}).ListItemAbsolute(0).Property(bind)": t
+            for i, t in held.items()
+        }
         until = time.monotonic() + FIT_WAIT
-        while infolabel(bound) != land[1]:
+        while any(infolabel(read) != token for read, token in reads.items()):
             if not latest() or _BINDS.get((fit.window_id, land[0])) != land[1]:
                 return  # bound again: that bind measures its own
             if time.monotonic() > until:
                 return  # covered (a menu reads instead), or left
             time.sleep(FIT_POLL)
+        with _FIT_LOCK:
+            measure = next(_MEASURES)
         fields = fit.fields
         width = row_width(fields["row_texts"], to_float(fields.get("row_fixed")))
         room = to_float(fields.get("row_width"), math.inf)
@@ -238,8 +248,12 @@ def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
     except Exception:
         log.exception(f"Server → {fit.list_id} row fit")
     finally:
-        with _FIT_LOCK:  # the latest only: an older thread never writes over a newer
-            if short is not None and latest():
+        # The latest bind only, and of its measures the last to read: an older thread
+        # never writes over a newer (a failure's 0 never over a measure)
+        with _FIT_LOCK:
+            bind, last = _WRITTEN.get(key, ("", 0))
+            if short is not None and latest() and (bind != fit.bind or measure >= last):
+                _WRITTEN[key] = (fit.bind, measure)
                 window = Window(fit.window_id)
                 window.setProperty("row_short", short)
                 window.setProperty("row_fit", fit.token)  # last: row_short is its now
@@ -574,6 +588,7 @@ class Server:
                         item,
                         request.echo,
                         params,
+                        again=request.again,
                     )
                     if request.again:  # a late answer can change a measured row
                         _refit(window_id, list_id)
@@ -925,6 +940,7 @@ class Server:
         item: str,
         echo: str = "",
         params: str = "",
+        again: bool = False,
     ) -> None:
         """
         Replace the list's items in one bind; the first names the arrival it answers,
@@ -937,6 +953,7 @@ class Server:
         :param item: The item served, list/position/dbid/ (or empty), Property(item).
         :param echo: The ring's echo, as Property(echo); empty for none.
         :param params: The probe's text, as Property(params), for the skin's net.
+        :param again: A late answer's bind (an again): its row is measured afresh.
         """
         listitems = []
         for url, listitem, _ in items:
@@ -948,12 +965,13 @@ class Server:
         )
         # Tokens before Kodi has the item: bind names this bind, for a fit to see it land;
         # row_fit the measure the skin compares, kept over a re-serve of the same item
+        # whose text can't have changed (the net's): an again's is a late answer's
         key, fit = (window_id, list_id), None
         with _FIT_LOCK:
             bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"
             if "row_texts=" in params:
                 same = (params, current, item)
-                kept = _FIT_KEYS.get(key)
+                kept = None if again else _FIT_KEYS.get(key)
                 token = kept[3] if kept and kept[:3] == same else bind
                 _FIT_KEYS[key] = (*same, token)
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
@@ -963,5 +981,7 @@ class Server:
         # A new Window each bind: a kept one's ControlList rebinds all it was ever given
         window = Window(window_id)
         window.getControl(list_id).addItems(listitems)
-        if fit:  # aside: the bind lands on Kodi's next frame
-            Thread(target=_fit, args=(fit, (list_id, bind)), daemon=True).start()
+        if fit:  # aside: the bind lands on Kodi's next frame; a kept token keeps its
+            # last measure if this one fails, a new one is written fitting
+            args = (fit, (list_id, bind), fit.token == bind)
+            Thread(target=_fit, args=args, daemon=True).start()

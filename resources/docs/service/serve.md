@@ -244,7 +244,7 @@ and says on the window whether the row fits. Any handler's probe can carry it; t
 
 | Read | Value |
 |---|---|
-| `Container(id).ListItem.Property(row_fit)` | A token naming this item's measure, set before Kodi has it. A re-serve of the same item (same probe text, `is` and item: a song heard, the net) keeps the last one, so a row already measured doesn't wait again; it is measured again all the same |
+| `Container(id).ListItem.Property(row_fit)` | A token naming this item's measure, set before Kodi has it. The net's re-serve of the same item (same probe text, `is` and item), whose text can't have changed, keeps the last one, so a row already measured doesn't wait again (it is measured again all the same, and keeps its measure if that fails); a late answer's (an again: TMDb's, a song heard) always takes a new one, as its text can |
 | `Window.Property(row_fit)` | The token last measured in this window: equal to the item's once its row is measured |
 | `Window.Property(row_short)` | `true` when that row is wider than `row_width`, else empty; written before `row_fit` |
 
@@ -261,7 +261,9 @@ measure so it never shows the full row first:
 
 What the skin drops on a short row is its own choice. Only the list's latest bind
 writes: a measure that ends after a newer bind into the same list writes nothing, and
-a wait stops as soon as one comes. A row that can't be measured is written as fitting
+a wait stops as soon as one comes; of one bind's measures, the one that read last
+wins. Measure what the row would show whole: a label the skin shortens on
+`row_short` must not be the one it names, or the next measure finds it fitting. A row that can't be measured is written as fitting
 (`row_short` empty), so a skin that waits for it never waits for ever: the bind not
 seen within 3 s (a menu or a dialog opened over the window, as Python's reads take
 the topmost dialog's), or an error. A late answer bound into the same window (an
