@@ -536,6 +536,15 @@ class ServiceReload(unittest.TestCase):
         self.assertEqual(home.getProperty("scan_version_video"), "")
         self.assertEqual(home.getProperty("scan_version_music"), "")
 
+    def test_a_start_clears_the_scan_versions(self):
+        home = sys.modules["xbmcgui"].Window()
+        for name in ("scan_version_video", "scan_version_music"):
+            home.setProperty(name, "7")
+            self.addCleanup(window_property, name)
+        monitor.Monitor()  # a profile load restarts the service and reloads the skin
+        self.assertEqual(home.getProperty("scan_version_video"), "")
+        self.assertEqual(home.getProperty("scan_version_music"), "")
+
     def test_fullscreen_video_gets_no_cover(self):
         self.service.player_monitor = Mock()
         with patch.object(monitor, "condition", lambda text: True):
