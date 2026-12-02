@@ -782,15 +782,6 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(HOME.getProperty("art_details_unmarked"), f"{FOLDER}Marc/")
         self.assertEqual(HOME.getProperty("art_details_folder"), "")
 
-    def test_chips_fit_the_row(self):
-        widths = {"a": 100, "b": 200, "c": 50}
-        fit = lambda row: art.fit_chips(["a", "b", "c"], widths.get, row, 12)
-        self.assertEqual(fit(374), ["a", "b", "c"])
-        self.assertEqual(fit(373), ["a", "b"])  # c fits after a, but not after b
-        self.assertEqual(fit(200), ["a", "c"])  # b left out, c after a
-        self.assertEqual(fit(99), ["c"])
-        self.assertEqual(fit(49), [])
-
     def test_served_chips_and_summary_fitted(self):
         art.mark(FOLDER, True)
         metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))

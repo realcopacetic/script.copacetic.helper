@@ -30,6 +30,7 @@ from resources.lib.shared.helpers import (
     TypewriterAnimation,
     chip_shifts,
     clamp_text,
+    fit_chips,
     fit_height,
     genre_paths,
     get_infolabels,
@@ -2322,8 +2323,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param found: The file's fields; {} for none.
         :return: The item's properties.
         """
-        from resources.lib.shared.art_details import fit_chips
-
         if not found:
             return {}
         fields = found | {
