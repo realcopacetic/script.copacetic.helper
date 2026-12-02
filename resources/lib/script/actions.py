@@ -5,7 +5,7 @@ import random
 import time
 from collections.abc import Iterable
 from functools import reduce
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import xbmc
 import xbmcaddon
@@ -811,6 +811,14 @@ def play_trailer(trailer: str, **kwargs: str) -> None:
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
     """
     if not trailer:
+        return
+    # A plugin trailer whose add-on isn't enabled: Kodi would offer to install it
+    # over the view (CPluginDirectory::StartScript). Only a press may ask that
+    if (
+        trailer.startswith("plugin://")
+        and not parse_bool(kwargs.get("fullscreen"))
+        and not condition(f"System.AddonIsEnabled({urlsplit(trailer).netloc})")
+    ):
         return
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     if ("playing", trailer, item, window) == tuple(
