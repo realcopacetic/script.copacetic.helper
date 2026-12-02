@@ -156,6 +156,8 @@ _MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}  # name f
 # TMDb's show status as _show_news's show_status: no more episodes, or more to come
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
 _LABEL = "popularity_label"  # the handler's name: its item's path, its calls' parent
+SHOW_PARTS = ("season", "episode")  # their Wikidata details and story band: the show's
+STORIES = ("movie", "tvshow", *SHOW_PARTS)  # the types with a story band
 
 
 _INFO_OPEN = " | ".join(f"Window.IsVisible({wid})" for wid in INFO_DIALOGS)
@@ -1291,7 +1293,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         tmdb_art = enrich_with_tmdb and parse_bool(self.params.get("tmdb_art"))
         # original_language=true: the story band's (wikidata's), from TMDb's entry
         wants_language = (
-            self.dbtype in ("movie", "tvshow")
+            self.dbtype in STORIES
             and parse_bool(self.params.get("original_language"))
             and parse_bool(self.params.get("wikidata"))
             and ADDON.getSettingBool("wikidata")
@@ -1339,22 +1341,26 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         # A season's show entry, asked aside when missing or stale: its creators, and
         # with enrich_with_tmdb its season bars' airing renewed (11A, 12A's follow)
         creators = parse_bool(self.params.get("show_creators"))
-        if self.dbtype == "season" and (creators or enrich_with_tmdb):
+        if self.dbtype == "season" and (creators or enrich_with_tmdb or wants_language):
             show, asked = self._get_tmdb_item(
                 append_artwork=False, aside=self.again, show=True
             )
+            tmdb_found, tmdb_read = show, True  # its original language: the show's
             if creators:  # Kodi keeps no writers for a season: its show's, alone
                 data["Writers"] = data["Writers"] or (show or {}).get("Writers", [])
-                if asked:  # its creators re-served: masked as a show's (tmdb_pending)
-                    data["properties"]["tmdb_pending"] = "true"
+            # its creators or language re-served: masked as a show's (tmdb_pending)
+            if asked and (creators or wants_language):
+                data["properties"]["tmdb_pending"] = "true"
         # Omega's library keeps no show tagline (Kodi 22 scrapes one): TMDb's, if any
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
             data["properties"]["tagline"] = data["TagLine"]
         language = ""
         if wants_language:
-            if not tmdb_read:  # a film's entry, asked aside: its landing masked
+            if not tmdb_read:  # a film's or episode's show's, asked aside: masked
                 tmdb_found, asked = self._get_tmdb_item(
-                    append_artwork=False, aside=self.again
+                    append_artwork=False,
+                    aside=self.again,
+                    show=self.dbtype in SHOW_PARTS,
                 )
                 if asked:
                     data["properties"]["tmdb_pending"] = "true"
@@ -1412,9 +1418,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         self, title: str, writers: list[str], counts: bool, language: str = ""
     ) -> dict[str, str]:
         """
-        A film's, show's (a season: its show's), artist's or album's Wikidata details
-        as wikidata_* properties, while the setting is on: kept ones only, a missing or
-        stale one asked aside for a served call (wikidata_pending), served on its news.
+        A film's, show's (a season's or episode's: its show's), artist's or album's
+        Wikidata details as wikidata_* properties, while the setting is on: kept ones
+        only, a missing or stale one asked aside for a served call (wikidata_pending).
 
         :param title: The item's title, for the story band's wording.
         :param writers: The item's writers: a show's creators, TMDb's.
@@ -1424,7 +1430,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         from resources.lib.shared import wikidata_details as wd
 
-        if self.dbtype == "season" and writers:  # TMDb's creators: nothing to ask
+        # story_width=: the story band's chips, fitted in the skin's chip font
+        width = to_float(self.params.get("story_width"))
+        chip = self.dbtype in STORIES and width and self._chip_width("story_chip_")
+        # a season TMDb names creators for: nothing to ask but its show's band
+        if self.dbtype == "season" and writers and not chip:
             return {}
         if not (wd.wanted() and (key := self._wikidata_key)):
             return {}
@@ -1434,12 +1444,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             properties.pop("wikidata_created_by", None)
         if based := properties.get("wikidata_based_on"):
             properties["wikidata_based_on"] = self._one_line(based)
-        # story_width=: the story band's chips, fitted in the skin's chip font
-        if (
-            self.dbtype in ("movie", "tvshow")
-            and (width := to_float(self.params.get("story_width")))
-            and (chip := self._chip_width("story_chip_"))
-        ):
+        if chip:
             properties |= self._story(found or {}, title, chip, width, language)
         if self.dbtype == "artist":
             kind = infolabel(f"{self.target_item}.Property(artist_type)")
@@ -1476,7 +1481,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         A film's or show's story band (wikidata_details.story_chips) fitted to the
         width: story_gap between columns, story_chip_gap between chips, a column at
-        least as wide as its story_caption_{column} in story_caption_font.
+        least as wide as its story_caption_{column} in story_caption_font. A season's
+        or episode's is its show's, by the show's title and year.
 
         :param found: The kept details; {} for none.
         :param title: The item's title.
@@ -1487,7 +1493,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         from resources.lib.shared import wikidata_details as wd
 
-        year = to_int(infolabel(f"{self.target_item}.Year"))
+        if self.dbtype in SHOW_PARTS:
+            title, year = self._show.get("title", ""), self._show.get("year", 0)
+        else:
+            year = to_int(infolabel(f"{self.target_item}.Year"))
         film = self.dbtype == "movie"  # a show has no collection
         collection = infolabel(f"{self.target_item}.Set") if film else ""
         columns = wd.story_chips(found, title, year, collection, language)
@@ -1670,8 +1679,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def _wikidata_key(self) -> tuple[str, ...] | None:
         """
         The item's details key (wikidata_details.kept) by its ids: a film's or show's
-        TMDb and IMDb ids (a season's show's), an artist's MusicBrainz id, an album's
-        release group.
+        TMDb and IMDb ids (a season's or episode's show's), an artist's MusicBrainz
+        id, an album's release group.
 
         :return: The key; None for another type or an item with no id.
         """
@@ -1680,18 +1689,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 infolabel(f"{self.target_item}.UniqueID({name})")
                 for name in ("tmdb", "imdb")
             ]
-        elif self.dbtype == "season":  # its show's: a season has no Wikidata entry
+        elif self.dbtype in SHOW_PARTS:  # its show's: it has no Wikidata entry
             from resources.lib.shared.wikidata_details import video_key
 
-            # a favourite's season (a helper item) has only Property(tvshowid)
-            show_id = to_int(
-                infolabel(f"{self.target_item}.TvShowDBID")
-                or infolabel(f"{self.target_item}.Property(tvshowid)")
-            )
-            if not show_id:  # no library show to ask for
-                return None
-            show = library_details("tvshow", show_id, ["uniqueid"], "metadata")
-            return video_key("tvshow", (show or {}).get("uniqueid", {}))
+            return video_key("tvshow", self._show.get("uniqueid", {}))
         elif self.dbtype == "artist":
             ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
         elif self.dbtype == "album":
@@ -1699,6 +1700,22 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         else:
             return None
         return (self.dbtype, *ids) if any(ids) else None
+
+    @cached_property
+    def _show(self) -> dict[str, Any]:
+        """
+        A season's or episode's library show: its ids, title and year, for its
+        Wikidata details and story band; {} with no library show.
+        """
+        # a favourite's season (a helper item) has only Property(tvshowid)
+        show_id = to_int(
+            infolabel(f"{self.target_item}.TvShowDBID")
+            or infolabel(f"{self.target_item}.Property(tvshowid)")
+        )
+        if not show_id:  # no library show to ask for
+            return {}
+        fields = ["uniqueid", "title", "year"]
+        return library_details("tvshow", show_id, fields, "metadata") or {}
 
     @cached_property
     def _album(self) -> dict[str, Any]:

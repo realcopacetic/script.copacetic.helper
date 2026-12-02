@@ -762,6 +762,7 @@ class ServeTest(WikidataCase):
         if method == "VideoLibrary.GetTVShowDetails":  # Show 920 is library show 7
             show = request["params"]["tvshowid"] == 7
             details = {"uniqueid": {"tmdb": "920"} if show else {}}
+            details |= {"title": "Show", "year": 2016} if show else {}
             return json.dumps({"result": {"tvshowdetails": details}})
         group = "baf438d5-47ce-399c-9389-40a5d5f14632"
         details = {"albumid": 4, "label": "Dune", "musicbrainzreleasegroupid": group}
@@ -1419,7 +1420,8 @@ class ServeTest(WikidataCase):
         served = self.metadata("movie", (korean, True), original_language="true")
         self.assertEqual(served["wikidata_original_language_1"], "Korean")
         self.assertEqual(served["tmdb_pending"], "true")
-        self.assertEqual(self.tmdb_reads, [{"append_artwork": False, "aside": None}])
+        read = {"append_artwork": False, "aside": None, "show": False}
+        self.assertEqual(self.tmdb_reads, [read])
         served = self.metadata("movie", (korean, False), original_language="true")
         self.assertNotIn("tmdb_pending", served)
         # English, TMDb off, an entry kept before this: no chip
@@ -1459,6 +1461,45 @@ class ServeTest(WikidataCase):
         columns = wd.story_chips({"places": ["Seoul"]}, "Film", 0, "Set", "Korean")
         self.assertEqual(columns["original_language"], ["Korean"])
         self.assertEqual(columns["part_of"], [])
+
+    def test_a_seasons_and_episodes_band_is_its_shows(self):
+        # N260: a season's or episode's Plot band is its show's, by the show's ids,
+        # title and year; nothing else of the show's details
+        self.entities |= CREATED
+        wd.details(("tvshow", "920", ""), ALIVE)
+        band = {"story_chip_font": "meta", "story_width": "1480"}
+        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+            self.labels["ListItem.UniqueID(tmdb)"] = "920"
+            show = self.served("tvshow", None, title="Show", **band)
+            self.labels["ListItem.UniqueID(tmdb)"] = ""
+            self.labels["ListItem.TvShowDBID"] = "7"  # Show 920's library id
+            self.assertEqual(show["wikidata_set_in_1"], "London")
+            # TMDb names the show's creators: the band still, read by its show's ids
+            season = self.served("season", None, writers=["Will Smith"], **band)
+            self.assertEqual(season, {"wikidata_set_in_1": "London"})
+            episode = self.served("episode", None, title="Pilot", **band)
+            self.assertEqual(episode, {"wikidata_set_in_1": "London"})
+            self.assertEqual(self.served("episode", None), {})  # no band: nothing
+        # the show's title and year, not the season's or episode's
+        plugin = handlers.PluginHandlers(
+            {"info": "metadata", "target": "item", "type": "episode", "id": "4"},
+            again=None,
+        )
+        self.assertEqual(plugin._show["title"], "Show")
+        self.assertEqual(plugin._show["year"], 2016)
+        # its original language is the show's entry's (show=True)
+        self.labels["ListItem.TvShowDBID"] = "7"
+        korean = {"properties": {"tmdb_original_language": "ko"}}
+        served = self.metadata("episode", (korean, True), original_language="true")
+        self.assertEqual(served["wikidata_original_language_1"], "Korean")
+        self.assertEqual(served["tmdb_pending"], "true")
+        read = {"append_artwork": False, "aside": None, "show": True}
+        self.assertEqual(self.tmdb_reads, [read])
+        served = self.metadata(
+            "season", (korean, False), show_creators="true", original_language="true"
+        )
+        self.assertEqual(served["wikidata_original_language_1"], "Korean")
+        self.assertEqual(len(self.tmdb_reads), 1)  # the show's, read once
 
 
 class BandTest(unittest.TestCase):

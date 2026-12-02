@@ -139,14 +139,15 @@ def properties(
     kind: str, found: dict[str, Any] | None, counts: bool = True
 ) -> dict[str, str]:
     """
-    The details as an item's wikidata_* properties, an empty one left out.
+    The details as an item's wikidata_* properties, an empty one left out; none for
+    an episode, which shows its show's story band alone.
 
-    :param kind: movie, tvshow, season (its show's creators alone), artist or album.
+    :param kind: movie, tvshow, season (its show's creators), episode, artist or album.
     :param found: The kept details; None or {} for none.
     :param counts: Whether an artist's labels and instruments count the rest (+N).
     :return: The properties.
     """
-    if not found:
+    if not found or kind == "episode":
         return {}
     if kind == "artist":
         values = {
