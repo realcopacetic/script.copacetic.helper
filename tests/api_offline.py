@@ -985,7 +985,7 @@ class TmdbTest(Base):
             last["tmdb_last_air_date"] = "2024-01-01"
             self.assertLessEqual(last.items(), item["properties"].items())
             self.tick(8 * DAY)  # stale, still served
-            when = f"{day:%d} #{50 + day.month}"  # Kodi's short month: 51 is Jan
+            when = f"{day.day} #{50 + day.month}"  # Kodi's short month: 51 is Jan
             shown = empty | {
                 "next_air": when,
                 "next_air_episode": "3x01",
@@ -3356,7 +3356,7 @@ class ProgressbarTest(unittest.TestCase):
         for days, shown, today in ((23, True, ""), (0, True, "true"), (-1, False, "")):
             day = date.today() + timedelta(days=days)
             cached["item"]["properties"]["tmdb_next_air_date"] = day.isoformat()
-            expected = f"{day:%d} #{50 + day.month}" if shown else ""  # Kodi's %b
+            expected = f"{day.day} #{50 + day.month}" if shown else ""  # %-d, Kodi's %b
             properties = self.prop_all(**show)
             self.assertEqual(properties["next_air"], expected)
             self.assertEqual(properties["next_air_today"], today)  # 5A: AIRS TODAY
@@ -3573,12 +3573,16 @@ class ProgressbarTest(unittest.TestCase):
         properties = self.prop_all(**show)
         day = date.today()
         self.assertEqual(properties["new_episode"], "3x02")
-        self.assertEqual(properties["new_episode_aired"], f"{day:%d} #{50 + day.month}")
+        self.assertEqual(
+            properties["new_episode_aired"], f"{day.day} #{50 + day.month}"
+        )
         self.assertEqual(properties["new_episode_today"], "true")  # 5A: AIRED TODAY
         day -= timedelta(days=5)
         props["tmdb_last_air_date"] = day.isoformat()  # 2A: AIRED 21 Nov → 3x02
         properties = self.prop_all(**show)
-        self.assertEqual(properties["new_episode_aired"], f"{day:%d} #{50 + day.month}")
+        self.assertEqual(
+            properties["new_episode_aired"], f"{day.day} #{50 + day.month}"
+        )
         self.assertEqual(properties["new_episode_today"], "")
         props["tmdb_last_air_date"] = date.today().isoformat()
         props |= {"tmdb_last_air_season": "2", "tmdb_last_air_episode": "12"}

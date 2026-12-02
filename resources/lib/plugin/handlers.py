@@ -2250,14 +2250,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
     def _air_day(self, day: date) -> str:
         """
-        An air date in date_format (strftime, default "%d %b"), its %b Kodi's own
-        short month (51-62), in its language as its dates' "mmm" is, not the C locale's.
+        An air date in date_format (strftime, default "%-d %b"): its %b Kodi's own
+        short month (51-62), in its language as its dates' "mmm" is, not the C locale's;
+        its %-d the day with no zero pad, written here as Windows' strftime has no %-d.
 
         :param day: The date.
-        :return: E.g. "25 Nov".
+        :return: E.g. "4 Nov".
         """
         month = getLocalizedString(50 + day.month)
-        fmt = self.params.get("date_format", "%d %b")
+        fmt = self.params.get("date_format", "%-d %b").replace("%-d", str(day.day))
         # Joined outside strftime, which on Windows encodes its format by locale codec
         return month.join(day.strftime(part) for part in fmt.split("%b"))
 
