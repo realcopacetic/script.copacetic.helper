@@ -164,24 +164,27 @@ def art_details_refresh(
     """
     Look one picture up on Wikidata again, its kept verdict and the answers it came
     from asked afresh; then the skin's ring, if it passes one, serves it again.
-    Nothing while Wikidata's queue is busy.
+    Nothing while any of Wikidata's queues is busy.
 
     :param path: The picture's path, as the art_details serve was passed it.
     :param prop: A Home property holding the path, read as written (no decode).
     :param ring: A served ring to send once it is found (serve.md), with no is.
     """
-    from resources.lib.apis.wikidata import NEXT_CALL
+    from resources.lib.apis import wikidata
     from resources.lib.shared import art_details as art
 
     path = path or home().getProperty(prop)
     if not (art.wanted(path) and art.is_picture(path)):  # off, unmarked, not a picture
         return
     # A busy queue: nothing changes, as each press runs a script of its own that
-    # would only give up; the look-up gives up too if the queue turns busy meanwhile
-    if busy(NEXT_CALL):
+    # would only give up; the look-up gives up too if one turns busy meanwhile
+    if any(map(busy, wikidata.queues())):
         return
     art.forget(path)
-    art.look_up(path, lambda: art.wanted(path) and not busy(NEXT_CALL))
+    art.look_up(
+        path,
+        lambda: art.wanted(path) and not any(map(busy, wikidata.queues())),
+    )
     if ring:
         from resources.lib.service.serve import ring as send
 
@@ -223,7 +226,7 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     :param path: The rail item's path, as art_rail gives it: …/<artist>/<work>.
     :param choose: "true" asks for the folder and the name.
     """
-    from resources.lib.apis.wikidata import NEXT_CALL
+    from resources.lib.apis import wikidata
     from resources.lib.shared import art_details as art
 
     artist, qid = path.split("/")[-2:]
@@ -267,7 +270,8 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     if ADDON.getSettingBool("wikidata"):
         art.look_up(
             art.without_user(saved),
-            lambda: ADDON.getSettingBool("wikidata") and not busy(NEXT_CALL),
+            lambda: ADDON.getSettingBool("wikidata")
+            and not any(map(busy, wikidata.queues())),
         )
 
 
