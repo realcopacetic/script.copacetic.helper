@@ -1,0 +1,325 @@
+"""
+Offline checks for saving an artwork (the art_save action, shared/art_details.py's
+saving, http.get_bytes): the file name, made safe, read back by parse with its Q-id;
+Save to Pictures into the artist's folder under the art_save_folder setting, asked
+once when empty, and Save to… into a folder and name the user picks; a file already
+there not fetched again; a picture Commons serves whole as a PNG converted to JPEG; a
+failure toasted and logged with its traceback, leaving no file; the saved file's art
+details kept at once, by its path and mtime, read by the serve under a marked folder
+(the artist's folder follows its parent's mark); the context items on works only.
+
+Wikidata answers come from art_details_offline's fixtures and stubs, with J. M. W.
+Turner's works added; Commons and Kodi's dialogs are stubbed. Run from the helper
+root:
+python tests/art_save_offline.py
+"""
+
+import importlib.util
+import io
+import os
+import tempfile
+import unittest
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import art_details_offline as base  # its Kodi stubs and Wikidata answers
+
+from resources.lib.apis import http  # noqa: E402
+from resources.lib.apis.http import HttpError  # noqa: E402
+from resources.lib.script import actions  # noqa: E402
+from resources.lib.shared import art_details as art  # noqa: E402
+
+TURNER, DIDO = base.TURNER, "Q910201"
+RAIL_PATH = f"plugin://script.copacetic.helper/art_rail/{TURNER}/{DIDO}"
+NAME = f"J. M. W. Turner - 'Dido Building Carthage' (1815) [{DIDO}]"
+JPEG = b"\xff\xd8\xff\xe0 a JPEG's bytes"
+UNSAFE = '<>:"/\\|?*'
+# Turner as the works search finds him, and Dido's own fields
+WORKS = {
+    "qid": TURNER,
+    "label": "J. M. W. Turner",
+    "works": [[DIDO, 12, [1815], ["Dido Building Carthage"]]],
+}
+DIDO_ROWS = [["title", "Dido Building Carthage"], ["inception", "1815-01-01T00:00:00Z"]]
+
+
+class File:
+    """xbmcvfs.File on the local disk: write answers True, as Kodi's."""
+
+    def __init__(self, path, mode):
+        self.file = open(path, mode)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.file.close()
+
+    def write(self, data):
+        self.file.write(data)
+        return True
+
+
+def stat(path):
+    """xbmcvfs.Stat on the local disk: a file's mtime, 0 for none."""
+    return SimpleNamespace(
+        st_mtime=lambda: os.stat(path).st_mtime if os.path.exists(path) else 0
+    )
+
+
+class ArtSaveTest(unittest.TestCase):
+    """Wikidata answers as in art_details_offline; each Commons fetch in self.fetched."""
+
+    answer, exists = base.ArtDetailsTest.answer, base.ArtDetailsTest.exists
+
+    def setUp(self):
+        base.ArtDetailsTest.setUp(self)
+        self.root = Path(tempfile.mkdtemp())
+        self.settings = {"art_save_folder": f"{self.root}/"}
+        self.fetched, self.toasts, self.browsed = [], [], []
+        self.browse, self.typed, self.body = "", None, JPEG
+        dialog = SimpleNamespace(
+            notification=lambda heading, message: self.toasts.append(
+                (heading, message)
+            ),
+            browse=self.browse_folder,
+            input=lambda heading, defaultt="": (
+                defaultt if self.typed is None else self.typed
+            ),
+        )
+        for target, name, value in (
+            (base.FIXTURE["artists"], "J. M. W. Turner", WORKS),
+            (base.PAINTERS, TURNER, WORKS),
+            (base.FIXTURE["paintings"], DIDO, DIDO_ROWS),
+        ):
+            patcher = mock.patch.dict(target, {name: value})
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for target, name, value in (
+            (art.http, "get_bytes", self.get_bytes),
+            (art.xbmcvfs, "File", File),
+            (art.xbmcvfs, "Stat", stat),
+            (actions.xbmcgui, "Dialog", lambda: dialog),
+            (actions.ADDON, "getSettingString", self.settings.get),
+            (actions.ADDON, "setSettingString", self.settings.__setitem__),
+        ):
+            patcher = mock.patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        # The page is open: its rail and artist are kept, as the serve keeps them
+        base.wikidata.artist(TURNER)
+        base.wikidata.rail("gallery", TURNER)
+        self.asked = []
+
+    def get_bytes(self, url, timeout=30):
+        self.fetched.append(url)
+        if isinstance(self.body, Exception):
+            raise self.body
+        return self.body
+
+    def browse_folder(self, type, heading, shares, defaultt=""):
+        """Kodi's browser: its pick, else (a cancel) the folder it started in."""
+        self.browsed.append((type, heading, shares, defaultt))
+        return self.browse or defaultt
+
+    def saved(self, directory=None):
+        """The pictures saved under the root, as paths relative to it."""
+        return sorted(
+            str(p.relative_to(directory or self.root))
+            for p in (directory or self.root).rglob("*.jpg")
+        )
+
+    def string(self, string_id):
+        return actions.ADDON.getLocalizedString(string_id)
+
+    def test_name_reads_back(self):
+        for (artist, title, year, qid), expected in (
+            (("J. M. W. Turner", "Dido Building Carthage", "1815", DIDO), None),
+            (("Edgar Degas", "L'Absinthe", "1876", "Q1"), None),  # an apostrophe stays
+            (("Hokusai", "Fine Wind, Clear Morning", "", "Q2"), None),  # no year
+            (
+                ("René Magritte", 'Ceci: "The Treachery" of Images?', "1929", "Q3"),
+                "Ceci The Treachery of Images",
+            ),
+            (("A <B> | C*", "Day/Night\\Dusk\tII.", "1900", "Q4"), "Day-Night-Dusk II"),
+        ):
+            with self.subTest(title=title):
+                name = art.save_name(artist, title, year, qid)
+                self.assertFalse(set(name) & set(UNSAFE))
+                parsed = art.parse(f"/pictures/{art.save_artist(artist)}/{name}.jpg")
+                self.assertEqual(parsed.artist, art.save_artist(artist))
+                self.assertEqual(parsed.title, expected or title)
+                self.assertEqual(parsed.years, (int(year),) * 2 if year else None)
+                self.assertEqual(parsed.qid, qid)
+        self.assertEqual(
+            art.save_name("J. M. W. Turner", "Dido Building Carthage", "1815", DIDO),
+            NAME,
+        )
+        self.assertEqual(art.safe("Brueghel the Elder."), "Brueghel the Elder")
+
+    def test_save_to_pictures(self):
+        actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
+        path = self.root / "J. M. W. Turner" / f"{NAME}.jpg"
+        self.assertEqual(path.read_bytes(), JPEG)
+        self.assertEqual(
+            self.fetched,
+            [
+                "https://commons.wikimedia.org/wiki/Special:FilePath/"
+                "Dido%20building%20Carthage.jpg?width=3840"
+            ],
+        )
+        self.assertEqual(self.toasts, [(self.string(32241), "Dido Building Carthage")])
+        self.assertEqual(self.browsed, [])  # the setting's folder: no dialog
+        # the page's answers were kept: only the file's look-up asks, its Q-id the match
+        self.assertEqual(
+            self.asked,
+            ["search J. M. W. Turner", f"works {TURNER}", f"painting {DIDO}"],
+        )
+        found = art.verdict(str(path))
+        self.assertEqual(
+            (found["qid"], found["title"], found["artist"], found["year"]),
+            (DIDO, "Dido Building Carthage", "J. M. W. Turner", "1815"),
+        )
+        os.utime(path, (1, 1))  # changed since: no verdict, as for any file
+        self.assertIsNone(art.verdict(str(path)))
+
+    def test_read_under_a_marked_folder(self):
+        actions.art_save(path=RAIL_PATH)
+        path = f"{self.root}/J. M. W. Turner/{NAME}.jpg"
+        plugin = base.handlers.PluginHandlers(
+            {"info": "art_details"}, query=f"info=art_details&path={path}"
+        )
+        serve = lambda: plugin.art_details()[0]["properties"]
+        self.assertEqual(serve(), {})  # kept, but its folder isn't marked: not read
+        art.mark(f"{self.root}/", True)  # the root: the artist's folder follows
+        self.assertEqual(serve()["art_qid"], DIDO)
+        self.assertEqual(self.asked[-1], f"painting {DIDO}")  # the serve asked nothing
+
+    def test_kept_by_the_path_without_user_details(self):
+        saved = "smb://ash:pw@nas/Art/J. M. W. Turner/x.jpg"
+        with mock.patch.object(art, "save", return_value=saved), mock.patch.object(
+            art, "look_up"
+        ) as look_up:
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual(look_up.call_args[0][0], "smb://nas/Art/J. M. W. Turner/x.jpg")
+
+    def test_already_there(self):
+        actions.art_save(path=RAIL_PATH)
+        path = self.root / "J. M. W. Turner" / f"{NAME}.jpg"
+        path.write_bytes(b"Ash's own")
+        self.fetched, self.toasts = [], []
+        actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.fetched, [])  # nothing fetched
+        self.assertEqual(path.read_bytes(), b"Ash's own")  # nor overwritten
+        self.assertEqual(self.toasts, [(self.string(32242), "Dido Building Carthage")])
+
+    def test_folder_asked_once(self):
+        self.settings["art_save_folder"] = ""
+        actions.art_save(path=RAIL_PATH)  # cancelled: Kodi gives back its start, ""
+        self.assertEqual((self.saved(), self.fetched, self.toasts), ([], [], []))
+        self.assertEqual(self.settings["art_save_folder"], "")
+        self.browse = f"{self.root}/"
+        actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.browsed[-1], (3, self.string(32050), "pictures", ""))
+        self.assertEqual(self.settings["art_save_folder"], f"{self.root}/")
+        self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
+        actions.art_save(path=RAIL_PATH)
+        self.assertEqual(len(self.browsed), 2)  # kept: not asked again
+
+    def test_save_to(self):
+        elsewhere = Path(tempfile.mkdtemp())
+        self.browse, self.typed = f"{elsewhere}/", "Dido: Carthage?"
+        actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertEqual(
+            self.browsed, [(3, self.string(32852), "pictures", f"{self.root}/")]
+        )
+        self.assertEqual(self.saved(elsewhere), ["Dido Carthage.jpg"])  # no subfolder
+        self.assertEqual(self.settings["art_save_folder"], f"{self.root}/")
+        self.typed = None  # the name as offered
+        actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertEqual(self.saved(elsewhere), ["Dido Carthage.jpg", f"{NAME}.jpg"])
+        self.typed, self.fetched = "", []  # a name cleared: nothing
+        actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertEqual(self.fetched, [])
+        self.assertEqual(len(self.saved(elsewhere)), 2)
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+    def test_png_converted(self):
+        from PIL import Image
+
+        png = io.BytesIO()
+        Image.new("RGBA", (4, 3), (200, 10, 10, 128)).save(png, "PNG")
+        self.body = png.getvalue()
+        actions.art_save(path=RAIL_PATH)
+        path = self.root / "J. M. W. Turner" / f"{NAME}.jpg"
+        self.assertTrue(path.read_bytes().startswith(b"\xff\xd8\xff"))
+        with Image.open(path) as picture:
+            self.assertEqual(picture.size, (4, 3))
+
+    def test_failure(self):
+        self.body = HttpError(503)
+        with mock.patch.object(actions.log, "exception") as logged:
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.saved(), [])
+        self.assertEqual(self.toasts, [(self.string(32243), "Dido Building Carthage")])
+        self.assertIn(DIDO, logged.call_args[0][0])
+        # a work the kept rail doesn't hold: no title to show, nothing fetched
+        self.toasts, self.fetched, self.body = [], [], JPEG
+        with mock.patch.object(actions.log, "exception"):
+            actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}Q1")
+        self.assertEqual((self.toasts, self.fetched), ([(self.string(32243), "")], []))
+
+    def test_torn_file_removed(self):
+        broken = type("Broken", (File,), {"write": lambda self, data: False})
+        with mock.patch.object(art.xbmcvfs, "File", broken), mock.patch.object(
+            actions.log, "exception"
+        ):
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.saved(), [])
+        self.assertEqual(self.toasts[0][0], self.string(32243))
+
+
+class ContextItemsTest(unittest.TestCase):
+    def test_works_only(self):
+        addon = ET.parse(base.HELPER / "addon.xml").getroot()
+        items = {
+            item.get("args"): item
+            for item in addon.iter("item")
+            if item.get("args").startswith("action=art_save")
+        }
+        self.assertEqual(set(items), {"action=art_save", "action=art_save,choose=true"})
+        for item in items.values():
+            self.assertIn("ListItem.Property(creator)", item.findtext("visible"))
+        self.assertEqual(
+            [items[a].findtext("label") for a in sorted(items)], ["32851", "32852"]
+        )
+
+
+class GetBytesTest(unittest.TestCase):
+    def test_user_agent_and_limit(self):
+        requests = []
+
+        def urlopen(request, timeout):
+            requests.append(request)
+            response = io.BytesIO(JPEG)
+            response.status = 200
+            return response
+
+        with mock.patch.object(urllib.request, "urlopen", urlopen):
+            self.assertEqual(
+                http.get_bytes("https://example.org/x.jpg?width=3840"), JPEG
+            )
+            self.assertRegex(
+                requests[0].get_header("User-agent"), r"^script\.copacetic\.helper/"
+            )
+            with mock.patch.object(http, "MAX_FILE", len(JPEG) - 1):
+                with self.assertRaises(HttpError):
+                    http.get_bytes("https://example.org/x.jpg")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

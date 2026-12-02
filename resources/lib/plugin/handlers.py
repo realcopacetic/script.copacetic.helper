@@ -2413,8 +2413,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def art_rail(self) -> list[DirectoryItem]:
         """
         An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
-        each item's picture as thumb and full (full screen), its Q-id as qid; a path of
-        the artist's, so a list doesn't follow its selection into another's rail.
+        each item's picture as thumb and full (full screen), its Q-id as qid, a work's
+        artist as creator; a path of the artist's, so a list keeps to its own rail.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -2427,13 +2427,16 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         found, fresh = art.page(kind, qid)
         if not fresh and self.again:
             art.PAGES.ask((kind, qid), self.again, found)
+        # A work's artist, which the context menu's save items test
+        creator = {"creator": qid} if kind == "gallery" else {}
         return set_items(
             {
                 "file": plugin_path(f"art_rail/{qid}/{item}"),
                 "label": label,
                 "label2": year,
                 "art": {"thumb": art.commons(image, art.TILE)},
-                "properties": {"qid": item, "full": art.commons(image, art.FULL)},
+                "properties": {"qid": item, "full": art.commons(image, art.FULL)}
+                | creator,
             }
             for item, label, image, year in found or []
         )
