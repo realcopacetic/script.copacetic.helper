@@ -93,12 +93,14 @@ LISTED = 6  # an artist's members or memberships labelled for its Biography line
 # An award category's family, its name up to that word before " for ": Primetime
 # Emmy Award for Outstanding Drama Series is a Primetime Emmy Award
 FAMILY = re.compile(r"(.+?\b(?:awards?|prize)) for ", re.IGNORECASE)
+# Awards labelled, Wikidata's first: one family's categories often lead, so BIO
+# families are reached where they exist (labels kept one by one, 50 a request)
+AWARDS = 24
 # A Biography line's and band's statements on an artist's item, and the labels asked
-# (awards: LOOKED, so BIO families are left once categories of one family merge)
 ARTIST_BIO = {
     "members": ("P527", LISTED),
     "member_of": ("P463", LISTED),
-    "awards": ("P166", LOOKED),
+    "awards": ("P166", AWARDS),
     "influences": ("P737", BIO),
 }
 # The Biography and About tabs' bands by kind: their columns as drawn, then their cuts
@@ -232,8 +234,8 @@ def _rows(columns: dict[str, list[str]]) -> dict[str, list[str]]:
 
 def award_families(awards: list[str]) -> list[str]:
     """
-    Awards by family (FAMILY), each once, in Wikidata's order: Grammy Award for Best
-    Rock Album and for Album of the Year are one Grammy Award. Never counted (I574).
+    Awards by family (FAMILY), each once (case and a plural aside: Academy Awards is
+    an Academy Award), in Wikidata's order, the first name kept. Never counted (I574).
 
     :param awards: The awards' labels.
     :return: Their families' names.
@@ -241,7 +243,7 @@ def award_families(awards: list[str]) -> list[str]:
     families = {}
     for award in awards:
         name = match[1] if (match := FAMILY.match(award)) else award
-        families.setdefault(name.casefold(), name)
+        families.setdefault(name.casefold().removesuffix("s"), name)
     return [*families.values()]
 
 
@@ -413,9 +415,8 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     qid, claims = found
     composers, sources = claims.get("P86", []), claims.get("P144", [])
     places, filmed = (claims.get(p, [])[:PLACES] for p in ("P840", "P915"))
-    periods, subjects, awards = (
-        claims.get(p, [])[:LOOKED] for p in ("P2408", "P921", "P166")
-    )
+    periods, subjects = (claims.get(p, [])[:LOOKED] for p in ("P2408", "P921"))
+    awards = claims.get("P166", [])[:AWARDS]
     universes = (claims.get("P1434") or claims.get("P8345", []))[:1]
     creators = claims.get("P170", []) if kind == "tvshow" else []  # only shows serve
     albums = _once(claims.get("P406", []), ask(wikidata.having, "P9899", qid))
@@ -506,13 +507,13 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
 def _album(ask: Callable, group: str) -> dict[str, Any]:
     """
     An album's details by its release group: its producers, its awards (its About
-    band's, LOOKED), and the films and shows it was made for (its P9899, and items
+    band's, AWARDS), and the films and shows it was made for (its P9899, and items
     whose P406 names it) as [type, id kind, id].
     """
     if not (found := _item(ask, "P436", group)):
         return {}
     qid, claims = found
-    producers, awards = claims.get("P162", []), claims.get("P166", [])[:LOOKED]
+    producers, awards = claims.get("P162", []), claims.get("P166", [])[:AWARDS]
     films = _once(claims.get("P9899", []), ask(wikidata.having, "P406", qid))
     linked = ask(wikidata.items, [*producers, *films])
     return {
