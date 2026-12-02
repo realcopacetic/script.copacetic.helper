@@ -5,15 +5,17 @@ compilation_artists=true; the soundtracks listing's second pass): items found by
 TMDb, IMDb and MusicBrainz ids, never by a query; labels in English, else
 multilingual, else any language; Based on from written works only, cut to its line
 (based_on_*); the Plot tab's story band (story_*): places, period, subjects,
-universe, collection and filming locations chosen, deduplicated and fitted; an artist's Biography line
-and band (story_bio: members or memberships by type, awards, influences); a band
-chip's library artist or set (story_info: an influence by its MusicBrainz id, else
-any artist by its exact name; a film's own set); an album's
-or song's About band (story_bio: library values, an album's awards); the heading's
-lines (heading_*); a collection's short name (set_suffix); Music by; a show's
-creators where TMDb names none, a season's by its show's ids; an artist's labels
-(+N), place and instruments, and its years active (years_present); an album's
-producers and awards; a compilation's track artists from the
+universe, collection, filming locations, awards by family and TMDb's original
+language chosen, deduplicated and fitted, a season's and an episode's its show's;
+an artist's Biography line and band (story_bio: members or memberships by type,
+awards, influences); a band chip's library artist or set (story_info: an influence
+by its MusicBrainz id, else any artist by its exact name; a film's own set); an
+album's or song's About band (story_bio: library values, an album's awards); the
+heading's lines (heading_*); a collection's short name (set_suffix); Music by; a
+show's creators where TMDb names none, a season's by its show's ids; an artist's
+labels (+N), place and instruments, and its years active (years_present); an
+album's producers and awards; details and items kept by an older helper asked
+again; a compilation's track artists from the
 library; a served item's details kept, missing ones asked aside; a call with none of
 those params given nothing of them; the soundtrack id link both ways and the
 composer tie-break, and the title matching alone with the setting off or Wikidata
