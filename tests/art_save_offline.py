@@ -31,6 +31,7 @@ from resources.lib.apis import http  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.shared import art_details as art  # noqa: E402
+from resources.lib.shared.utilities import fold  # noqa: E402
 
 TURNER, DIDO = base.TURNER, "Q910201"
 RAIL_PATH = f"plugin://script.copacetic.helper/art_rail/{TURNER}/{DIDO}"
@@ -94,8 +95,8 @@ class ArtSaveTest(unittest.TestCase):
             (base.FIXTURE["artists"], "J. M. W. Turner", WORKS),
             (base.PAINTERS, TURNER, WORKS),
             (base.FIXTURE["paintings"], DIDO, DIDO_ROWS),
-            (base.ENTITIES, DIDO, ("Dido Building Carthage", TURNER)),
-            (base.ENTITIES, TURNER, ("J. M. W. Turner", None)),
+            (base.ENTITIES, DIDO, ("Dido Building Carthage", (TURNER,))),
+            (base.ENTITIES, TURNER, ("J. M. W. Turner", ())),
         ):
             patcher = mock.patch.dict(target, {name: value})
             patcher.start()
@@ -170,6 +171,12 @@ class ArtSaveTest(unittest.TestCase):
             NAME,
         )
         self.assertEqual(art.safe("Brueghel the Elder."), "Brueghel the Elder")
+        # a saved file's artist folds as its label: the look-up's [Q-id] test holds
+        for label in ('Master of the "Small" Passion: Circle / Workshop?', "A - B."):
+            with self.subTest(label=label):
+                name = art.save_name(label, "Title", "", "Q1")
+                parsed = art.parse(f"{name}.jpg")
+                self.assertEqual(fold(parsed.artist), fold(label))
 
     def test_long_titles_fit(self):
         for title in (
@@ -233,12 +240,14 @@ class ArtSaveTest(unittest.TestCase):
         # and nothing is kept for the name: the search answers as ever
         self.assertIsNone(base.ApiCacheHandler().get("wikidata:artist:jmwturner"))
 
-    def test_a_name_typed_over_still_matches_by_its_id(self):
+    def test_a_name_typed_over_is_searched(self):
+        # Save to… under another artist's name: the id isn't that artist's work
         self.browse, self.typed = f"{self.root}/", "Claude Monet - 'Dido' [Q910201]"
         actions.art_save(path=RAIL_PATH, choose="true")
-        found = art.verdict(f"{self.root}/Claude Monet - 'Dido' [Q910201].jpg")
-        self.assertEqual((found["qid"], found["artist"]), (DIDO, "J. M. W. Turner"))
-        self.assertNotIn("search Claude Monet", self.asked)
+        self.assertIn("search Claude Monet", self.asked)
+        self.assertEqual(
+            art.verdict(f"{self.root}/Claude Monet - 'Dido' [Q910201].jpg"), {}
+        )
 
     def test_kept_answers_whatever_their_age(self):
         cache = base.ApiCacheHandler()

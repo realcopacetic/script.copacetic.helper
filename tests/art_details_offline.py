@@ -169,27 +169,47 @@ def rows(names, fixture):
     ]
 
 
-# wbgetentities' items, by Q-id: (label, creator's Q-id or None). Q9005xx are
-# placeholders: a namesake's work, a sculptor's, and an item that is no work
+# wbgetentities' items, by Q-id: (label, its creators' Q-ids), the label English
+# unless given by language. Q9005xx are placeholders: a namesake's work, a
+# sculptor's, a work of two hands, an anonymous one, a woodcut whose artist has a
+# Japanese label only, and an item that is no work
 ENTITIES = {
-    "Q2358487": ("Tiger", "Q44054"),
-    "Q44054": ("Franz Marc", None),
-    "Q45585": ("The Starry Night", "Q5582"),
-    "Q5582": ("Vincent van Gogh", None),
-    "Q900500": ("The Kiss by the Window", "Q900501"),
-    "Q900501": ("Edvard Munch", None),  # a namesake: the search finds Q41406
-    "Q900502": ("The Thinker", "Q900503"),
-    "Q900503": ("Auguste Rodin", None),  # a sculptor: no painter search finds him
-    "Q5": ("human", None),
+    "Q2358487": ("Tiger", ("Q44054",)),
+    "Q44054": ("Franz Marc", ()),
+    "Q45585": ("The Starry Night", ("Q5582",)),
+    "Q5582": ("Vincent van Gogh", ()),
+    "Q900500": ("The Kiss by the Window", ("Q900501",)),
+    "Q900501": ("Edvard Munch", ()),  # a namesake: the search finds Q41406
+    "Q900502": ("The Thinker", ("Q900503",)),
+    "Q900503": ("Auguste Rodin", ()),  # a sculptor: no painter search finds him
+    "Q900504": ("Feast of the Gods", ("Q900505", "Q900506")),
+    "Q900505": ("Giovanni Bellini", ()),
+    "Q900506": ("Titian", ()),
+    "Q900507": ("Portrait of a Lady", ("Q4233718",)),
+    "Q4233718": ("anonymous", ()),
+    "Q900508": ("Sudden Shower", ("Q900509",)),
+    "Q900509": ({"ja": "歌川広重"}, ()),
+    "Q5": ("human", ()),
 }
+REDIRECTS = {"Q900599": "Q900500"}  # a merged item's old id → the one it went into
 
 
 def entity(qid):
-    """An item as wbgetentities gives it: its English label, and a creator (P170)."""
-    label, creator = ENTITIES[qid]
-    snak = {"datavalue": {"value": {"id": creator}}}
-    claims = {"P170": [{"rank": "normal", "mainsnak": snak}]} if creator else {}
-    return {"labels": {"en": {"value": label}}, "claims": claims}
+    """An item as wbgetentities gives it: labels, creators (P170), a redirect's info."""
+    target = REDIRECTS.get(qid, qid)
+    label, creators = ENTITIES[target]
+    labels = {lang: {"value": text} for lang, text in dict(en=label).items()}
+    if isinstance(label, dict):
+        labels = {lang: {"value": text} for lang, text in label.items()}
+    snaks = [{"datavalue": {"value": {"id": creator}}} for creator in creators]
+    claims = [{"rank": "normal", "mainsnak": snak} for snak in snaks]
+    # Keyed by the id asked, with redirects (Wikibase ResultBuilder.addEntityRevision)
+    redirect = {"redirects": {"from": qid, "to": target}} if target != qid else {}
+    return (
+        {"id": target, "labels": labels}
+        | redirect
+        | {"claims": {"P170": claims} if claims else {}}
+    )
 
 
 # A rail's query, by what only it asks
@@ -226,7 +246,11 @@ class ArtDetailsTest(unittest.TestCase):
             raise self.refuse
         if url == wikidata.API:
             self.asked.append(f"entities {params['ids']}")
-            ids = [qid for qid in params["ids"].split("|") if qid in ENTITIES]
+            ids = [
+                qid
+                for qid in params["ids"].split("|")
+                if REDIRECTS.get(qid, qid) in ENTITIES
+            ]
             return {"entities": {qid: entity(qid) for qid in ids}}
         if url == wikidata.SPARQL:
             query = params["query"]
@@ -418,13 +442,54 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["qid"], "Q2358487")
         self.assertIn("painting Q2358487", self.asked)  # the given work was asked
 
-    def test_a_given_qid_is_the_match_whoever_the_name_says(self):
-        # the id names a work: it is the match, its own creator the artist
-        path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [Q45585].jpg"
+    def test_a_given_qid_of_another_artist_is_ignored(self):
+        # a typo'd id naming another painter's work: the name's search and title
+        for given in ("Q45585", "Q999999999"):  # Van Gogh's Starry Night; no item
+            with self.subTest(given=given):
+                path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [{given}].jpg"
+                found = art.look_up(path, ALIVE)
+                self.assertEqual(
+                    (found["qid"], found["artist"]), ("Q2358487", "Franz Marc")
+                )
+
+    def test_a_given_qid_with_two_creators(self):
+        # the file's artist among the work's creators is the one shown
+        path = f"{FOLDER}Titian - 'Feast of the Gods' (1514) [Q900504].jpg"
         found = art.look_up(path, ALIVE)
-        self.assertEqual((found["qid"], found["artist_qid"]), ("Q45585", "Q5582"))
-        path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [Q999999999].jpg"  # no item
-        self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q2358487")
+        self.assertEqual((found["qid"], found["artist_qid"]), ("Q900504", "Q900506"))
+        self.assertEqual(found["artist"], "Titian")
+
+    def test_an_anonymous_creator_wins_only_by_name(self):
+        named = f"{FOLDER}Edvard Munch - 'Portrait of a Lady' [Q900507].jpg"
+        self.assertIsNone(art.look_up(named, ALIVE).get("artist_qid"))  # searched
+        self.assertIn("search Edvard Munch", self.asked)
+        unnamed = f"{FOLDER}Anonymous - 'Portrait of a Lady' [Q900507].jpg"
+        found = art.look_up(unnamed, ALIVE)
+        self.assertEqual((found["qid"], found["artist_qid"]), ("Q900507", "Q4233718"))
+
+    def test_a_creator_labelled_in_another_language(self):
+        # a Japanese label never stands for a file's Latin name: the search, a miss
+        path = f"{FOLDER}Utagawa Hiroshige - 'Sudden Shower' [Q900508].jpg"
+        self.assertEqual(art.look_up(path, ALIVE), {})
+        self.assertIn("search Utagawa Hiroshige", self.asked)
+        # the label itself, as a file may name it: the match, the label shown
+        path = f"{FOLDER}歌川広重 - 'Sudden Shower' [Q900508].jpg"
+        self.assertEqual(art.look_up(path, ALIVE)["artist"], "歌川広重")
+
+    def test_a_merged_id_resolves(self):
+        # Wikidata keys a redirect's entity by the id asked: an old id still matches,
+        # its fields asked under the id it went into (the query service has no other)
+        path = f"{FOLDER}Edvard Munch - 'The Kiss by the Window' [Q900599].jpg"
+        found = art.look_up(path, ALIVE)
+        self.assertEqual((found["qid"], found["artist_qid"]), ("Q900500", "Q900501"))
+        self.assertIn("painting Q900500", self.asked)
+
+    def test_accents_case_and_punctuation_aside(self):
+        path = f"{FOLDER}EDVARD MUNCH - 'The Kiss by the Window' [Q900500].jpg"
+        found = art.look_up(path, ALIVE)
+        self.assertEqual(
+            (found["artist_qid"], found["artist"]), ("Q900501", "Edvard Munch")
+        )
 
     def test_a_miss_is_kept(self):
         path = f"{FOLDER}Natalia Goncharova - Los Gatos (1913).jpg"

@@ -325,14 +325,18 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
         return {}
     ask = partial(answer, live)
     try:
-        # A Q-id in the name naming a work with a creator is the match: no search
-        if name.qid and (artist := _creator(name.qid, ask)):
-            best = name.qid, 1.0
-        elif not (artist := ask(wikidata.works, name.artist, live)):
-            return {}  # no such painter
-        elif not (best := match(name, artist["works"])):
-            return {}
-        qid, score = best
+        # A Q-id in the name whose work's creator is the name's artist is the match,
+        # by id: no search, so no namesake ranked first nor painter test between
+        if name.qid and (given := _given(name, ask)):
+            (qid, artist), score = given, 1.0
+        else:
+            if not (artist := ask(wikidata.works, name.artist, live)):
+                return {}  # no such painter
+            if name.qid in {work[0] for work in artist["works"]}:
+                best = name.qid, 1.0  # still the match when one of the painter's
+            elif not (best := match(name, artist["works"])):
+                return {}
+            qid, score = best
         work = ask(wikidata.painting, qid)
         article = next(iter(work.get("enwiki", [])), "")
         text = ask(wikidata.summary, article) if article else ""
@@ -342,21 +346,24 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     return fields(name, artist, qid, work, text)
 
 
-def _creator(qid: str, ask: Callable) -> dict[str, str] | None:
+def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
     """
-    A work's creator (P170) by its Q-id, from the wiki's API: by id, so a namesake or
-    an artist not listed as a painter can't come between.
+    A name's given Q-id, by id from the wiki's API, when one of its work's creators
+    (P170) is the name's artist, case, accents and punctuation aside: a typo'd id,
+    or another artist's work, isn't the match. A merged id gives the one it went into.
 
-    :param qid: The work's Q-id, as a file names it.
+    :param name: The file's name, with a Q-id.
     :param ask: answer, bound to the look-up's live test.
-    :return: The creator's qid and label, as works gives them; None for no work.
+    :return: The work's Q-id and its creator's qid and label; None for none.
     """
-    if not (creators := ask(wikidata.items, [qid])[qid]["claims"].get("P170")):
+    item = ask(wikidata.items, [name.qid])[name.qid]
+    if not (creators := item["claims"].get("P170")):
         return None
-    return {
-        "qid": creators[0],
-        "label": ask(wikidata.labels, creators[:1])[creators[0]],
-    }
+    labels, artist = ask(wikidata.labels, creators), fold(name.artist)
+    if not (found := [qid for qid in creators if fold(labels[qid]) == artist]):
+        return None
+    # Its label, not the file's spelling: the same name, Wikidata's case and accents
+    return item.get("merged", name.qid), {"qid": found[0], "label": labels[found[0]]}
 
 
 def search(query: str, limit: int) -> list[tuple[str, dict]]:

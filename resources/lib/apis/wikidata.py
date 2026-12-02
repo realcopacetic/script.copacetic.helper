@@ -493,7 +493,7 @@ def items(qids: list[str]) -> dict[str, dict] | None:
     (a Q-id or a string), by wbgetentities. Kept per item, cached and queued.
 
     :param qids: Q-ids; none asks nothing.
-    :return: Each one's {"label", "claims"}, empty for a missing item; None if not asked.
+    :return: Each one's label, claims (and merged); empty if missing; None if not asked.
     """
     return _entities(ITEMS, qids, {"props": "labels|claims", "languages": "en|mul"})
 
@@ -569,7 +569,8 @@ def _batch(
 def _shape(item: dict) -> dict[str, Any]:
     """
     An entity as kept: its label (English, else multilingual, else any: Pharrell
-    Williams' item had no English one) and its CLAIMS' best-rank values.
+    Williams' item had no English one), its CLAIMS' best-rank values and, for a
+    merged item's old id, the id it went into (merged).
     """
     names = item.get("labels", {})
     label = names.get("en") or names.get("mul") or next(iter(names.values()), {})
@@ -591,4 +592,7 @@ def _shape(item: dict) -> dict[str, Any]:
         ]
         if values:
             claims[prop] = values
-    return {"label": label.get("value", ""), "claims": claims}
+    shaped = {"label": label.get("value", ""), "claims": claims}
+    # A merged item's old id: its entity comes keyed by it, with the id it went into
+    # (Wikibase's redirects), which the query service's statements are under
+    return shaped | ({"merged": item["redirects"]["to"]} if "redirects" in item else {})
