@@ -15,6 +15,7 @@ USER_AGENT = (
 
 
 MAX_BODY = 8_000_000  # bytes read of an answer; a longer one is cut short
+MAX_FILE = 64_000_000  # bytes a file may have: a picture at 3840 wide is 2 to 10 MB
 
 
 class HttpError(Exception):
@@ -59,31 +60,66 @@ def get_json(
     :return: Decoded JSON.
     :raises HttpError: On an HTTP error status, no connection or bad JSON.
     """
+    answer = _read(
+        f"{url}?{urlencode(params)}" if params else url,
+        {"Accept": "application/json", "Content-Type": "application/json"}
+        | (headers or {}),
+        timeout,
+        MAX_BODY,
+        None if body is None else json.dumps(body).encode(),
+    )
+    try:
+        return json.loads(answer)  # cut short: bad JSON
+    except (ValueError, RecursionError) as exc:
+        log.debug(f"get_json → {exc!r} {urlsplit(url).path}")
+        raise HttpError(None) from None
+
+
+def get_bytes(url: str, timeout: float = 30) -> bytes:
+    """
+    GET a file whole, such as a picture, sending the helper's contact User-Agent.
+
+    :param url: The file's URL, its query included.
+    :param timeout: Seconds to wait for the server.
+    :return: Its bytes.
+    :raises HttpError: On an HTTP error status, no connection or over MAX_FILE.
+    """
+    if len(answer := _read(url, {}, timeout, MAX_FILE + 1)) > MAX_FILE:
+        log.debug(f"get_bytes → over {MAX_FILE} bytes {urlsplit(url).path}")
+        raise HttpError(None)
+    return answer
+
+
+def _read(
+    url: str, headers: dict, timeout: float, limit: int, data: bytes | None = None
+) -> bytes:
+    """
+    A request's answer, limit bytes at most, logging one debug line: status and path.
+
+    :param url: The URL, its query included.
+    :param headers: Headers beside the User-Agent.
+    :param timeout: Seconds to wait for the server.
+    :param limit: The most bytes read; a longer answer is cut short.
+    :param data: A POST body; None for a GET.
+    :return: The answer's bytes.
+    :raises HttpError: On an HTTP error status or no connection.
+    """
     # Here, not at the top: every plugin call imports this module through apis/cache,
     # and these bring in ssl and email (about 30 ms), which only a request needs
     from http.client import HTTPException
     from urllib.request import Request, urlopen
 
-    request = Request(
-        f"{url}?{urlencode(params)}" if params else url,
-        None if body is None else json.dumps(body).encode(),
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            **(headers or {}),
-        },
-    )
+    request = Request(url, data, headers={"User-Agent": USER_AGENT, **headers})
     path = urlsplit(url).path
     try:
         with urlopen(request, timeout=timeout) as response:
-            log.debug(f"get_json → {response.status} {path}")
-            return json.loads(response.read(MAX_BODY))  # cut short: bad JSON
+            log.debug(f"http → {response.status} {path}")
+            return response.read(limit)
     except HTTPError as exc:  # before OSError: it is one
-        log.debug(f"get_json → {exc.code} {path}")
+        log.debug(f"http → {exc.code} {path}")
         wait = exc.headers.get("Retry-After") or exc.headers.get("X-RateLimit-Reset-In")
         raise HttpError(exc.code, to_int(wait), _error_code(exc)) from None
-    except (OSError, ValueError, RecursionError, HTTPException) as exc:
-        # URLError, timeout; bad JSON; a body cut short (IncompleteRead)
-        log.debug(f"get_json → {exc!r} {path}")
+    except (OSError, ValueError, HTTPException) as exc:
+        # URLError, timeout; a malformed URL; a body cut short (IncompleteRead)
+        log.debug(f"http → {exc!r} {path}")
         raise HttpError(None) from None
