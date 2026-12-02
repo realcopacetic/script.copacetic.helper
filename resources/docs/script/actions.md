@@ -319,12 +319,14 @@ Once saved, while the `wikidata` setting is on, the file is looked up at once, a
 serve would, and its verdict kept by its path (with no user name or password, as the
 slideshow names it) and modification time, so opening it asks nothing. The id in
 brackets is the match, read by id with no artist search
-([the match](../plugins/art_details.md#the-match)), so a namesake, or an artist
-Wikidata doesn't list as a painter, can't come between, here or on another device; a
-name typed over in **Save to…** that keeps the id matches the same work. A busy
-Wikidata queue skips the look-up: the first serve does it instead. As for any picture, the verdict is read only while
-the folder, or one above it, is marked (**Look up art details**): mark the **Save
-artworks to** folder once, and each artist's folder in it follows.
+([the match](../plugins/art_details.md#the-match)): the file's artist is the
+creator's own label, so a namesake, or an artist Wikidata doesn't list as a painter,
+can't come between, here or on another device. A name typed over in **Save to…**
+with another artist matches as any file's: by search and title. A busy Wikidata
+queue skips the look-up: the first serve does it instead. As for any picture, the
+verdict is read only while the folder, or one above it, is marked (**Look up art
+details**): mark the **Save artworks to** folder once, and each artist's folder in
+it follows.
 
 ---
 

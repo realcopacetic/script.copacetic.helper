@@ -37,23 +37,31 @@ The file name is read as `Artist - Title (Year)`: quotes around the title are op
 the year may be a range (`(1894-1895)`, `(1894-95)`), and words after a quoted title's
 `from` are dropped (`'Behind the Great Wave at Kanagawa' from Cycle '36 Views…'`).
 A Wikidata id in square brackets at the end of the name is the match, whatever the
-title and artist, when it names a work with a creator (*creator*, P170): for a work the
-title can't pick out, such as one version of a series,
-`Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The work and its creator are read by
-id from the wiki's API (two short requests, kept 30 days), with no artist search, so a
-namesake the search would find first, or an artist Wikidata doesn't list as a painter,
-can't come between; the artist shown is the creator's label. The name must still read
-as `Artist - Title`. An id that names no work with a creator (no such item, or an item
-that isn't a work) is ignored, and the name is matched as below.
+title, when one of its work's creators (*creator*, P170) is the file's artist: their
+names compared with case, accents and punctuation aside. It is for a work the title
+can't pick out, such as one version of a series:
+`Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The work and its creators' labels
+(English, else any language) are read by id from the wiki's API (two short requests,
+kept 30 days), with no artist search, so a namesake the search would find first, or
+an artist Wikidata doesn't list as a painter, can't come between. The artist shown
+is that creator's label: the file's name, in Wikidata's case and accents, never
+another language's name for it. Of a work by two hands, the creator the file names
+is the artist; an *anonymous* creator matches only a file that says so. An old id
+of a merged item still works: Wikidata answers it with the item it went into, whose
+details are shown. The name must still read as `Artist - Title`.
 
-Otherwise the artist is the first painter (occupation *painter*) Wikidata's search
-finds for the name, else, in a second request, for each word searched fuzzily, so a
-typo such as `Kandinksy` still finds Wassily Kandinsky. Its works come in a request of their own,
-kept by the painter's id, so two spellings of one name share them. Each work is
-scored against the title, on its labels and aliases in English, German, French,
-Spanish, Italian, Russian, Japanese, Dutch and Norwegian, accents, case, punctuation
-and small words (*the*, *of*, *off* …) aside, numbers to twenty as Roman numerals
-(`Composition Seven` is *Composition VII*):
+Any other id (a typo naming another artist's work, no such item, an item that isn't
+a work) is the match only when the name's search finds the painter and the id is one
+of their works; otherwise it is ignored.
+
+Without an id that holds, the artist is the first painter (occupation *painter*)
+Wikidata's search finds for the name, else, in a second request, for each word searched
+fuzzily, so a typo such as `Kandinksy` still finds Wassily Kandinsky. Its works come in
+a request of their own, kept by the painter's id, so two spellings of one name share
+them. Each work is scored against the title, on its labels and aliases in English,
+German, French, Spanish, Italian, Russian, Japanese, Dutch and Norwegian, accents, case,
+punctuation and small words (*the*, *of*, *off* …) aside, numbers to twenty as Roman
+numerals (`Composition Seven` is *Composition VII*):
 
 - how alike the two titles are; but a label whose words are only some of the title's
   scores by the share of the title it covers: at three words or more covering half of
