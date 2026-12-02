@@ -4,7 +4,7 @@
 Wikidata details for library films, TV shows, artists and albums, found by their
 TMDb, IMDb and MusicBrainz ids alone (no id, no look-up): a film's composers, the
 written work it is based on, where and when it is set, what it is about, its
-universe and where it was filmed; a show's creators; an artist's labels, place, instruments, members,
+universe, where it was filmed and its awards; a show's creators; an artist's labels, place, instruments, members,
 memberships, awards and influences; an album's producers; the soundtrack albums and
 films they link. Kept per item. Also the story band's and the Biography bands' fitting.
 """
@@ -64,9 +64,18 @@ NEAR = 5  # a year or decade this close to the release year is its own time: not
 # Words a universe's name is matched without (Despicable Me universe, … Collection)
 GENERIC = frozenset({"universe", "collection", "franchise", "series"})
 # The story band's columns, as drawn
-COLUMNS = ("set_in", "about", "universe", "part_of", "filmed_in", "original_language")
+COLUMNS = (
+    "set_in",
+    "about",
+    "universe",
+    "part_of",
+    "filmed_in",
+    "original_language",
+    "awards",
+)
 # The story band's cuts, in turn, while it overflows: a column to so many chips
 DROPS = (
+    ("awards", 0),
     ("original_language", 0),
     ("filmed_in", 0),
     ("universe", 0),
@@ -78,11 +87,15 @@ DROPS = (
 )
 BIO = 2  # a Biography band column's chips at most
 LISTED = 6  # an artist's members or memberships labelled for its Biography line
+# An award category's family, its name up to that word before " for ": Primetime
+# Emmy Award for Outstanding Drama Series is a Primetime Emmy Award
+FAMILY = re.compile(r"(.+?\b(?:awards?|prize)) for ", re.IGNORECASE)
 # A Biography line's and band's statements on an artist's item, and the labels asked
+# (awards: LOOKED, so BIO families are left once categories of one family merge)
 ARTIST_BIO = {
     "members": ("P527", LISTED),
     "member_of": ("P463", LISTED),
-    "awards": ("P166", BIO),
+    "awards": ("P166", LOOKED),
     "influences": ("P737", BIO),
 }
 # The Biography and About tabs' bands by kind: their columns as drawn, then their cuts
@@ -166,7 +179,7 @@ def story_chips(
     """
     A film's or show's story band by column, before fitting: places, period (a named
     one, else the finest time), about, universe, filmed_in (none a place it's set in),
-    original_language, part_of for a band of one chip at most. None repeats the title.
+    original_language, awards by family, part_of for a band of one chip at most.
 
     :param found: The kept details; {} for none (kept before the band: none of it).
     :param title: The item's title.
@@ -195,6 +208,7 @@ def story_chips(
         # details kept before filming locations were looked up have none
         "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
         "original_language": [language] if language else [],
+        "awards": award_families(found.get("awards", []))[:BIO],
     }
     one = sum(map(len, columns.values())) < 2
     return columns | {"part_of": [collection] if collection and one else []}
@@ -209,7 +223,23 @@ def _rows(columns: dict[str, list[str]]) -> dict[str, list[str]]:
         "part_of": columns["part_of"],
         "filmed_in": columns["filmed_in"],
         "original_language": columns["original_language"],
+        "awards": columns["awards"],
     }
+
+
+def award_families(awards: list[str]) -> list[str]:
+    """
+    Awards by family (FAMILY), each once, in Wikidata's order: Grammy Award for Best
+    Rock Album and for Album of the Year are one Grammy Award. Never counted (I574).
+
+    :param awards: The awards' labels.
+    :return: Their families' names.
+    """
+    families = {}
+    for award in awards:
+        name = match[1] if (match := FAMILY.match(award)) else award
+        families.setdefault(name.casefold(), name)
+    return [*families.values()]
 
 
 def fit_band(
@@ -279,7 +309,7 @@ def bio_band(
 ) -> dict[str, str]:
     """
     A Biography or About tab's band (BIOS' kind), fitted as the story band is: BIO
-    chips a column at most, the columns drawn as they are; scroll cuts none.
+    chips a column at most, awards by family; scroll cuts none.
 
     :param kind: artist, painter, painting, album or song.
     :param found: The details: each column's labels by its key; none for none.
@@ -291,6 +321,7 @@ def bio_band(
     :return: The band's wikidata_{column}_{n} and _caption_wide properties.
     """
     keys, drops = BIOS[kind]
+    found = found | {"awards": award_families(found.get("awards", []))}
     columns = {key: found.get(key, [])[:BIO] for key in keys}
     return fit_band(columns, chip, width, gaps, captions, () if scroll else drops, dict)
 
@@ -369,7 +400,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     """
     A film's or show's details: composers (names and MusicBrainz ids), creators, its
     first written source, where and when it's set, what about, its universe (else
-    franchise), where it was filmed, and its soundtracks' release groups.
+    franchise), where it was filmed, its awards, and its soundtracks' release groups.
     """
     found = (tmdb and _item(ask, TMDB[kind], tmdb)) or (
         imdb and _item(ask, "P345", imdb)
@@ -379,7 +410,9 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     qid, claims = found
     composers, sources = claims.get("P86", []), claims.get("P144", [])
     places, filmed = (claims.get(p, [])[:PLACES] for p in ("P840", "P915"))
-    periods, subjects = (claims.get(p, [])[:LOOKED] for p in ("P2408", "P921"))
+    periods, subjects, awards = (
+        claims.get(p, [])[:LOOKED] for p in ("P2408", "P921", "P166")
+    )
     universes = (claims.get("P1434") or claims.get("P8345", []))[:1]
     creators = claims.get("P170", []) if kind == "tvshow" else []  # only shows serve
     albums = _once(claims.get("P406", []), ask(wikidata.having, "P9899", qid))
@@ -393,7 +426,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         None,
     )
     authors = source["claims"].get("P50", []) if source else []
-    story = [*universes, *places, *periods, *subjects, *filmed]  # by label alone
+    story = [*universes, *places, *periods, *subjects, *filmed, *awards]  # labels
     names = ask(wikidata.labels, [*authors, *creators, *story])
     return {
         "music_by": [*filter(None, (linked[q]["label"] for q in composers))],
@@ -412,6 +445,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         "about": _labelled(names, subjects),
         "universe": next(iter(_labelled(names, universes)), ""),
         "filmed_in": _labelled(names, filmed),
+        "awards": _labelled(names, awards),
         "soundtracks": [
             group for q in albums for group in linked[q]["claims"].get("P436", [])
         ],
@@ -469,13 +503,13 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
 def _album(ask: Callable, group: str) -> dict[str, Any]:
     """
     An album's details by its release group: its producers, its awards (its About
-    band's), and the films and shows it was made for (its P9899, and items whose
-    P406 names it) as [type, id kind, id].
+    band's, LOOKED), and the films and shows it was made for (its P9899, and items
+    whose P406 names it) as [type, id kind, id].
     """
     if not (found := _item(ask, "P436", group)):
         return {}
     qid, claims = found
-    producers, awards = claims.get("P162", []), claims.get("P166", [])[:BIO]
+    producers, awards = claims.get("P162", []), claims.get("P166", [])[:LOOKED]
     films = _once(claims.get("P9899", []), ask(wikidata.having, "P406", qid))
     linked = ask(wikidata.items, [*producers, *films])
     return {

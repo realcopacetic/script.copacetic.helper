@@ -530,8 +530,46 @@ class DetailsTest(WikidataCase):
     def test_album_awards(self):
         self.entities |= AWARDED
         found = wd.details(("album", "rg-940"), ALIVE)
+        self.assertEqual(
+            found["awards"], ["Grammy Award", "Mercury Prize", "Polaris Prize"]
+        )
+        self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")  # LOOKED asked
+
+    def test_film_awards(self):
+        # a film's or show's (N260), LOOKED in the story's labels request
+        self.entities |= AWARDED | {
+            "Q934": item("Q934", "Awarded", P4947=["934"], P166=["Q941", "Q942"]),
+        }
+        found = wd.details(("movie", "934", ""), ALIVE)
         self.assertEqual(found["awards"], ["Grammy Award", "Mercury Prize"])
-        self.assertEqual(self.asked[-1], "labels Q941|Q942")  # BIO asked
+        self.assertEqual(self.asked[-1], "labels Q941|Q942")
+
+    def test_award_families(self):
+        # a category's family, by its name before " for " (I574: names, no counts)
+        self.assertEqual(
+            wd.award_families(
+                [
+                    "Academy Award for Best Picture",
+                    "Primetime Emmy Award for Outstanding Drama Series",
+                    "academy award for Best Director",  # a family's case aside
+                    "Pulitzer Prize for Fiction",
+                    "Peabody Awards",  # a family itself
+                    "Saturn Awards for Best Film",
+                    "Medal for Merit",  # no award or prize before " for "
+                    "Grammy Award for Best Album for Children",  # the first " for "
+                ]
+            ),
+            [
+                "Academy Award",
+                "Primetime Emmy Award",
+                "Pulitzer Prize",
+                "Peabody Awards",
+                "Saturn Awards",
+                "Medal for Merit",
+                "Grammy Award",
+            ],
+        )
+        self.assertEqual(wd.award_families([]), [])
 
     def test_unanswered_keeps_nothing(self):
         self.refuse = HttpError(503)
@@ -970,12 +1008,15 @@ class ServeTest(WikidataCase):
         )
 
     def daft_punk_bio(self):
-        """Daft Punk's members and awards (real Q-ids, 25 Nov fetch; labels by hand)."""
+        """
+        Daft Punk's members and awards (real Q-ids, 25 Nov fetch; labels by hand),
+        and a Brit Award by hand (Q926).
+        """
         self.entities[DAFT_PUNK_ITEM]["claims"] |= item(
             "Q",
             "",
             P527=["Q471656", "Q471650"],
-            P166=["Q1027880", "Q1542147", "Q904528", "Q3334536"],
+            P166=["Q1027880", "Q1542147", "Q904528", "Q3334536", "Q926"],
         )["claims"]
         self.entities |= {
             "Q471656": item("Q471656", "Guy-Manuel de Homem-Christo"),
@@ -984,27 +1025,29 @@ class ServeTest(WikidataCase):
             "Q1542147": item("Q1542147", "Grammy Award for Record of the Year"),
             "Q904528": item("Q904528", "Grammy Award for Best Dance/Electronic Album"),
             "Q3334536": item("Q3334536", "Grammy Award for Best Pop Duo/Group"),
+            "Q926": item("Q926", "Brit Award for International Group"),
         }
 
     def test_the_biography_look_up(self):
-        # no request of its own: the members and the first two awards ride the
-        # labels request
+        # no request of its own: the members and the first LOOKED awards ride the
+        # labels request, so their families have room to merge
         self.daft_punk_bio()
         found = wd.details(("artist", DAFT_PUNK), ALIVE)
+        awards = "Q1027880|Q1542147|Q904528|Q3334536|Q926"
         self.assertEqual(
-            self.asked[-1],
-            "labels Q847971|Q203059|Q90|Q471656|Q471650|Q1027880|Q1542147",
+            self.asked[-1], f"labels Q847971|Q203059|Q90|Q471656|Q471650|{awards}"
         )
         self.assertEqual(
             found["members"], ["Guy-Manuel de Homem-Christo", "Thomas Bangalter"]
         )
         self.assertEqual(
-            found["awards"],
+            found["awards"][:2],
             [
                 "Grammy Award for Album of the Year",
                 "Grammy Award for Record of the Year",
             ],
         )
+        self.assertEqual(found["awards"][-1], "Brit Award for International Group")
         self.assertEqual((found["member_of"], found["influences"]), ([], []))
         self.assertEqual(
             wd.properties("artist", found).keys(), {"wikidata_labels", "wikidata_place"}
@@ -1027,20 +1070,21 @@ class ServeTest(WikidataCase):
         self.daft_punk_bio()
         wd.details(("artist", DAFT_PUNK), ALIVE)
         with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
-            # a group: its members on the line; two awards, 364 + 15 + 374 = 753
+            # a group: its members on the line; its awards by family, the four
+            # Grammys one (N260): 144 + 15 + 124 = 283
             self.assertEqual(
                 self.bio(story_width="1480"),
                 {
                     "wikidata_members": (
                         "Guy-Manuel de Homem-Christo and Thomas Bangalter"
                     ),
-                    "wikidata_awards_1": "Grammy Award for Album of the Year",
-                    "wikidata_awards_2": "Grammy Award for Record of the Year",
+                    "wikidata_awards_1": "Grammy Award",
+                    "wikidata_awards_2": "Brit Award",
                 },
             )
             # trailing chips go: the awards to one; never the first
-            self.assertIn("wikidata_awards_2", self.bio(story_width="753"))
-            self.assertNotIn("wikidata_awards_2", self.bio(story_width="752"))
+            self.assertIn("wikidata_awards_2", self.bio(story_width="283"))
+            self.assertNotIn("wikidata_awards_2", self.bio(story_width="282"))
             self.assertIn("wikidata_awards_1", self.bio(story_width="10"))
             # the line cut to one line at a word, as Based on
             line = self.bio(based_on_font="description_l", based_on_width="300")
@@ -1405,9 +1449,13 @@ class ServeTest(WikidataCase):
         )
         self.assertEqual(served["wikidata_original_language_1"], "Korean")
         self.assertEqual(len(self.tmdb_reads), 1)
-        # the band's last column, and a chip toward Part of's rule
-        self.assertEqual(wd.COLUMNS[-1], "original_language")
-        self.assertEqual(wd.DROPS[0], ("original_language", 0))
+        # after Filmed in, cut before it; a chip toward Part of's rule
+        self.assertEqual(
+            wd.COLUMNS[wd.COLUMNS.index("filmed_in") + 1], "original_language"
+        )
+        self.assertLess(
+            wd.DROPS.index(("original_language", 0)), wd.DROPS.index(("filmed_in", 0))
+        )
         columns = wd.story_chips({"places": ["Seoul"]}, "Film", 0, "Set", "Korean")
         self.assertEqual(columns["original_language"], ["Korean"])
         self.assertEqual(columns["part_of"], [])
@@ -1521,13 +1569,35 @@ class BandTest(unittest.TestCase):
         self.assertEqual(columns["filmed_in"], ["Bristol"])
         # drawn after Part of, and cut before the older columns while it overflows
         self.assertEqual(wd.COLUMNS[wd.COLUMNS.index("part_of") + 1], "filmed_in")
-        self.assertIn(("filmed_in", 0), wd.DROPS[:2])
+        self.assertLess(
+            wd.DROPS.index(("filmed_in", 0)), wd.DROPS.index(("universe", 0))
+        )
         band = {"places": ["Rome"], "filmed_in": ["Bristol"]}
         self.assertEqual(
             self.fit(1480, **band),
             {"wikidata_set_in_1": "Rome", "wikidata_filmed_in_1": "Bristol"},
         )
         self.assertEqual(self.fit(100, **band), {"wikidata_set_in_1": "Rome"})
+
+    def test_awards(self):
+        # a film's or show's awards by family, BIO of them, the band's last column
+        # and first cut (N260); a chip toward Part of's rule
+        awards = [
+            "Academy Award for Best Picture",
+            "Academy Award for Best Director",
+            "BAFTA Award for Best Film",
+            "Golden Globe Award for Best Motion Picture – Drama",
+        ]
+        columns = self.chips(collection="Set", awards=awards)
+        self.assertEqual(columns["awards"], ["Academy Award", "BAFTA Award"])
+        self.assertEqual(columns["part_of"], [])
+        self.assertEqual((wd.COLUMNS[-1], wd.DROPS[0]), ("awards", ("awards", 0)))
+        band = {"places": ["Rome"], "awards": ["Academy Award"]}
+        self.assertEqual(
+            self.fit(1480, **band),
+            {"wikidata_set_in_1": "Rome", "wikidata_awards_1": "Academy Award"},
+        )
+        self.assertEqual(self.fit(200, **band), {"wikidata_set_in_1": "Rome"})
 
     # story_chips' columns: Set in's places and period, then the band's own
     KEYS = ("places", "period", *wd.COLUMNS[1:])
