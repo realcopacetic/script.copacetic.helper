@@ -169,6 +169,18 @@ class ArtSaveTest(unittest.TestCase):
         )
         self.assertEqual(art.safe("Brueghel the Elder."), "Brueghel the Elder")
 
+    def test_long_titles_fit(self):
+        for title in (
+            "A View of the Grand Canal " * 20,  # cut at a word
+            "富嶽三十六景" * 40,  # no spaces, three bytes a character
+        ):
+            with self.subTest(title=title[:12]):
+                name = art.save_name("J. M. W. Turner", title, "1815", DIDO)
+                self.assertLessEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
+                parsed = art.parse(f"{name}.jpg")
+                self.assertTrue(title.startswith(parsed.title) and parsed.title)
+                self.assertEqual((parsed.years, parsed.qid), ((1815, 1815), DIDO))
+
     def test_save_to_pictures(self):
         actions.art_save(path=RAIL_PATH)
         self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
