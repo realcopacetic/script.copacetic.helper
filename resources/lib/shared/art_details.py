@@ -672,8 +672,8 @@ def fit_chips(
     labels: list[str], width: Callable[[str], float], row: float, gap: float
 ) -> list[str]:
     """
-    The chips a row holds, from the first: as a grouplist lays them out, a row too
-    wide drops chips from the end.
+    The chips a row holds, from the first: one too wide for the room left is left
+    out whole, and the next one tried, so no chip is cut at the row's end.
 
     :param labels: The chips' labels, empty ones left out.
     :param width: A chip's drawn width for its label.
@@ -683,7 +683,7 @@ def fit_chips(
     """
     used, kept = -gap, []
     for label in labels:
-        if (used := used + gap + width(label)) > row:
-            break
-        kept.append(label)
+        if (wider := used + gap + width(label)) <= row:
+            used = wider
+            kept.append(label)
     return kept
