@@ -21,6 +21,9 @@ DAY = 86400
 TTL_INVALID, TTL_DOWN = 7 * DAY, 300
 # TheIntroDB's 429 for one film or episode: its wait holds that key, not the queue
 ONE_MEDIA = "specific_media_usage_limit_exceeded"
+# A queue's slot is read and taken (or a 429's hold moves it on) in one hold: the
+# service's Asides threads share each queue
+_slots = Lock()
 # cache_only holds it: answers come from the cache alone. Per thread, as a new one
 # starts with the default: one thread's hold leaves the service's others online
 _offline = ContextVar("cache_only", default=False)
@@ -97,12 +100,13 @@ def cached(
         return payload
     source = key.partition(":")[0]
     if queue:
-        now = time.time()
-        slot = max(now, float(home().getProperty(queue) or 0))
-        if slot - now > MAX_WAIT:
-            log.debug(f"{source} → busy for {slot - now:.0f}s, skipped {key}")
-            return payload
-        home().setProperty(queue, f"{slot + 1}")
+        with _slots:
+            now = time.time()
+            slot = max(now, float(home().getProperty(queue) or 0))
+            if slot - now > MAX_WAIT:
+                log.debug(f"{source} → busy for {slot - now:.0f}s, skipped {key}")
+                return payload
+            home().setProperty(queue, f"{slot + 1}")
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
             if Monitor().waitForAbort(slot - now) or held(queue) or not _live.get()():
@@ -123,8 +127,10 @@ def cached(
             # Slots other calls reserved past the hold stay theirs, and a longer hold
             # an earlier 429 set stands: neither moves back
             end = slot + wait
-            home().setProperty(queue, f"{max(end, float(home().getProperty(queue)))}")
-            home().setProperty(f"{queue}.held", f"{max(end, float(hold(queue) or 0))}")
+            with _slots:
+                for prop in (queue, f"{queue}.held"):
+                    last = float(home().getProperty(prop) or 0)
+                    home().setProperty(prop, f"{max(end, last)}")
         # A racing call's fresh answer stands; its failure row holds the same stale
         # read as this call's payload, so that one is simply stored again
         if (row := cache.get(key)) and row[1] and row[0] != payload:
