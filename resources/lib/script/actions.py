@@ -886,16 +886,24 @@ def focus(target: str, **kwargs: str) -> None:
     :param select_container: Container whose selection to move first.
     :param select_property: Item property to match in the container.
     :param select_value: Property value identifying the item.
+    :param from: Control focused at the call: nothing moves once focus has left it.
     :param timeout: Retry window in milliseconds, defaults to 500.
     """
     container = kwargs.get("select_container")
     prop = kwargs.get("select_property")
     value = kwargs.get("select_value")
+    position = None
     if container and prop and value:
         position = container_position(container, prop, value)
         if position is None:
             log.debug(f"focus → no item with {prop}={value} in {container}")
             return
+    # The interpreter start can outlast a key press: a late call moves nothing
+    source = kwargs.get("from")
+    if source and not condition(f"Control.HasFocus({source})"):
+        log.debug(f"focus → {source} no longer has focus")
+        return
+    if position is not None:
         # Waited for, so the check below sees a select that focused the target
         log.execute(f"SetFocus({container},{position},absolute)", wait=True)
     monitor = xbmc.Monitor()
