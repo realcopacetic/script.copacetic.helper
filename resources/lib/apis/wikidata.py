@@ -182,6 +182,9 @@ CLAIMS = frozenset(
     "P19 P31 P50 P86 P136 P144 P162 P166 P170 P264 P345 P406 P434 P436 P463 P527 "
     "P737 P740 P840 P915 P921 P1303 P1434 P2408 P4947 P4983 P7937 P8345 P9899".split()
 )
+# Kept items' cache kind, its version raised when CLAIMS gains a statement, so an
+# item kept without it is asked again (2: P915, N260)
+ITEMS = "items:2"
 YEARS = 35  # the most a similar painter's birth year is from the artist's
 PAINTINGS = 5  # the fewest paintings a similar painter has on Wikidata
 CANDIDATES = 60  # similar painters' paintings counted, the most sitelinks first
@@ -488,7 +491,7 @@ def items(qids: list[str]) -> dict[str, dict] | None:
     :param qids: Q-ids; none asks nothing.
     :return: Each one's {"label", "claims"}, empty for a missing item; None if not asked.
     """
-    return _entities("items", qids, {"props": "labels|claims", "languages": "en|mul"})
+    return _entities(ITEMS, qids, {"props": "labels|claims", "languages": "en|mul"})
 
 
 def labels(qids: list[str]) -> dict[str, str] | None:
@@ -510,7 +513,7 @@ def _entities(
     wbgetentities' answers, shaped as items gives them: each item kept on its own (a
     composer once across films), the stale ones asked BATCH a request.
 
-    :param kind: items or labels, the cache keys' kind.
+    :param kind: ITEMS or labels, the cache keys' kind.
     :param qids: Q-ids, each asked once.
     :param params: Its props parameter, and languages to limit the labels to.
     :return: Each one's {"label", "claims"}; None if one is not asked.

@@ -50,6 +50,9 @@ WRITTEN = {
     "Q21198342": "manga",  # manga series
     "Q8274": "manga",
 }
+# Kept details' cache kind, its version raised when a look-up gains a value, so
+# details kept without it are asked again (2: filming places, awards, N260)
+DETAILS = "details:2"
 NAMES = 2  # an artist's labels and instruments named, the rest counted (+N)
 LOOKED = 6  # periods and subjects labelled, Wikidata's first: some don't show
 PLACES, SUBJECTS = 2, 3  # chips at most
@@ -206,7 +209,6 @@ def story_chips(
         "period": [period] if period else [],
         "about": about[:SUBJECTS],
         "universe": [universe] if universe and not repeats else [],
-        # details kept before filming locations were looked up have none
         "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
         "original_language": [language] if language else [],
         "awards": award_families(found.get("awards", []))[:BIO],
@@ -536,8 +538,8 @@ LOOK_UPS = {
 
 
 def _key(key: tuple[str, ...]) -> str:
-    """The api_cache key of an item's details: its kind and ids."""
-    return f"wikidata:details:{':'.join(key)}"
+    """The api_cache key of an item's details: DETAILS, its kind and ids."""
+    return f"wikidata:{DETAILS}:{':'.join(key)}"
 
 
 def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
