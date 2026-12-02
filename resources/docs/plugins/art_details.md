@@ -92,11 +92,11 @@ the helper's contact User-Agent; no key is needed.
 |---|---|---|---|
 | `folder` | the listing's folder | none | Published as `art_details_checked`, and as `art_details_folder` while it is marked; leave it out where there is no listing (picture info over the slideshow), and both stay as they are |
 | `path` | a picture's or folder's path | required | The file to look up; a folder (its path ends in a separator) publishes its mark state |
-| `chip_row` | pixels | none | Fit the chips to a row this wide: `art_chip1` … hold only the chips that fit, from the first; a collection that doesn't fit whole is cut at a word to the room left, ending in `…` (set `chip_max` to the row's width, or leave it out, for it to take that room), and the chips after it drop |
+| `chip_row` | pixels | none | Fit the chips to a row this wide: `art_chip1` … hold only the chips that fit, from the first; a collection that doesn't fit whole is cut at a word, else a letter, to the room left, ending in `…` (the chip font needs that character, U+2026), and the chips after it drop |
 | `chip_font` | a font in your `Font.xml` | none | The chips' font, measured as Kodi lays it out |
 | `chip_padding` | pixels | `0` | A chip's `textoffsetx`: its text is this far in from each end |
 | `chip_gap` | pixels | `0` | The row's `itemgap` |
-| `chip_max` | pixels | none | A chip's widest (`<width max="…">auto</width>`) |
+| `chip_max` | pixels | none | A chip's widest (`<width max="…">auto</width>`), but the collection's: it may take the room left, so give its button (`art_chip_collection`) the row's width as its `max` |
 | `chip_upper` | `true` | — | The chips' font draws capitals (`<style>uppercase</style>`) |
 | `summary_lines` | lines | none | Cut `art_summary` to fit this many lines, at a sentence where one ends in them, else with `...` |
 | `summary_width` | pixels | — | The summary's width |
@@ -120,6 +120,7 @@ yet, an unmarked folder, the setting off) it carries none.
 | `art_depicts` | Up to three things it depicts, comma-separated |
 | `art_summary` | The English Wikipedia summary (cut to `summary_lines`) |
 | `art_chip1` … `art_chip4` | Medium, genre, collection and dimensions, empty ones left out (with `chip_row`, those that fit, the collection perhaps cut) |
+| `art_chip_medium`, `_genre`, `_collection`, `_dimensions` | The same chips by field, for a row of one button each (a grouplist closes the gap of a hidden one), so the collection's can be wider |
 | `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids |
 | `art_enwiki` | The English Wikipedia article's title |
 | `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |

@@ -690,10 +690,10 @@ def fit_chips(
     used, kept = -gap, []
     for label in labels:
         room = row - used - gap
-        if width(label) > room:
+        if (size := width(label)) > room:
             if short := cut(label, room):
                 kept.append(short)
             break
         kept.append(label)
-        used += gap + width(label)
+        used += gap + size
     return kept

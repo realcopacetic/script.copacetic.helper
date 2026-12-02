@@ -720,7 +720,7 @@ class ArtDetailsTest(unittest.TestCase):
         art.mark(FOLDER, True)
         metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
         params = (
-            "&chip_font=meta&chip_row={0}&chip_gap=12&chip_padding=12&chip_max={0}"
+            "&chip_font=meta&chip_row={}&chip_gap=12&chip_padding=12&chip_max=360"
             "&chip_upper=true"
         )
         path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
@@ -729,13 +729,26 @@ class ArtDetailsTest(unittest.TestCase):
             chips = lambda row: [
                 value
                 for key, value in self.serve(path, params.format(row)).items()
-                if key.startswith("art_chip")
+                if re.fullmatch(r"art_chip\d", key)
             ]
             medium, genre = "Oil on canvas", "landscape art"
             full = [medium, genre, "Museum of Modern Art", "73.7 × 92.1 cm"]
             self.assertEqual(chips(732), full)  # 154 + 154 + 224 + 164 and gaps
             self.assertEqual(chips(731), full[:3])  # the dimensions drop, uncut
             self.assertEqual(chips(500), [medium, genre, "Museum of…"])  # 144 for text
+            by_field = {
+                key: value
+                for key, value in self.serve(path, params.format(500)).items()
+                if key.startswith("art_chip_")
+            }
+            self.assertEqual(
+                by_field,
+                {
+                    "art_chip_medium": medium,
+                    "art_chip_genre": genre,
+                    "art_chip_collection": "Museum of…",
+                },
+            )
             self.assertEqual(chips(400), [medium, genre, "Mus…"])  # 44: a letter cut
             self.assertEqual(chips(365), [medium, genre])  # 9 for text: not even "…"
             self.assertEqual(chips(372), [medium, genre])  # 16: "…" but no letter
@@ -747,6 +760,25 @@ class ArtDetailsTest(unittest.TestCase):
         )
         with mock.patch.object(handlers, "skin_metric", lambda name: wide):
             self.assertEqual(chips(736)[2], "Museum…")  # 264 + 274 + gaps: 174 left
+
+    def test_only_the_museum_passes_chip_max(self):
+        # The other chips stay chip_max wide at most, so a long medium can't push
+        # the museum out; the museum is measured whole, so it is cut even first
+        metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
+        query = "chip_font=meta&chip_row={}&chip_gap=12&chip_padding=12&chip_max={}"
+        fit = lambda row, widest, chips, museum: handlers.PluginHandlers(
+            dict(p.split("=") for p in query.format(row, widest).split("&"))
+        )._fit_art_chips(chips, museum)
+        medium = "Oil and tempera and gold leaf on wood panel"  # 43 characters: 454
+        uffizi = [medium, "portrait", "Uffizi Gallery"]
+        with mock.patch.object(handlers, "skin_metric", lambda name: metric):
+            # 360 + 104 and gaps: 112 left, 88 for text
+            self.assertEqual(fit(600, 360, uffizi, uffizi[2]), [*uffizi[:2], "Uffizi…"])
+            # every chip at the row's width: the medium takes 454, the museum drops
+            self.assertEqual(fit(600, 600, uffizi, uffizi[2]), uffizi[:2])
+            moma = ["Museum of Modern Art", "73.7 × 92.1 cm"]  # 224: wider than 200
+            self.assertEqual(fit(200, 200, moma, moma[0]), ["Museum of Modern…"])
+            self.assertEqual(fit(200, 200, moma[::-1], moma[0]), moma[::-1][:1])
 
     def test_served_chips_and_summary_fitted(self):
         art.mark(FOLDER, True)

@@ -1674,37 +1674,27 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param prefix: The params' prefix, e.g. "chip_" or "story_chip_".
         :return: The width of a chip of a text; None for an unknown font.
         """
-        if not (metric := skin_metric(self.params.get(f"{prefix}font", ""))):
+        if not (text := self._chip_text(prefix)):
             return None
-        upper = parse_bool(self.params.get(f"{prefix}upper"))
-        padding = 2 * to_float(self.params.get(f"{prefix}padding"))
-        widest = to_float(self.params.get(f"{prefix}max"), math.inf)
-        return lambda chip: min(
-            metric.getlength(chip.upper() if upper else chip) + padding, widest
-        )
+        font, padding, widest = text
+        return lambda chip: min(font.getlength(chip) + padding, widest)
 
-    def _chip_cut(self, prefix: str) -> Callable[[str, float], str] | None:
+    def _chip_text(self, prefix: str) -> tuple[Any, float, float] | None:
         """
-        A chip's label cut at a word (else a letter) to end in "…", so the chip is a
-        width at most, measured as _chip_width measures it.
+        How Kodi sizes a button to its text: {prefix}font (in capitals with
+        {prefix}upper), {prefix}padding each side, {prefix}max at most.
 
-        :param prefix: The params' prefix, e.g. "chip_".
-        :return: The cut label, "" where no letter fits; None for an unknown font.
+        :param prefix: The params' prefix, e.g. "chip_" or "story_chip_".
+        :return: The text's measure (getlength), both sides' padding and the widest.
         """
         if not (metric := skin_metric(self.params.get(f"{prefix}font", ""))):
             return None
         upper = parse_bool(self.params.get(f"{prefix}upper"))
-        padding = 2 * to_float(self.params.get(f"{prefix}padding"))
         font = SimpleNamespace(
             getlength=lambda text: metric.getlength(text.upper() if upper else text)
         )
-
-        def cut(chip: str, width: float) -> str:
-            room = width - padding
-            line = fit_lines(font, chip, room, 1, ellipsis="…", sentences=False)[0]
-            return line if line != "…" and font.getlength(line) <= room else ""
-
-        return cut
+        padding = 2 * to_float(self.params.get(f"{prefix}padding"))
+        return font, padding, to_float(self.params.get(f"{prefix}max"), math.inf)
 
     @cached_property
     def _wikidata_key(self) -> tuple[str, ...] | None:
@@ -2328,14 +2318,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
         """
         A match's fields as art_* properties, and its chips as art_chip1… (medium,
-        genre, collection, dimensions); chip_row and summary_lines fit them, the
-        collection cut with "…" to the room left where it doesn't fit whole.
+        genre, collection, dimensions) and by field (art_chip_medium…); chip_row and
+        summary_lines fit them.
 
         :param found: The file's fields; {} for none.
         :return: The item's properties.
         """
-        from resources.lib.shared.art_details import fit_chips
-
         if not found:
             return {}
         fields = found | {
@@ -2353,22 +2341,43 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             fields["summary"] = " ".join(
                 fit_lines(metric, fields["summary"], width, lines)
             )
-        chips = [fields[k] for k in ("medium", "genre", "collection", "dimensions")]
-        chips = [*filter(None, chips)]
-        if (row := to_int(self.params.get("chip_row"))) and (
-            width := self._chip_width("chip_")
+        keys = [k for k in ("medium", "genre", "collection", "dimensions") if fields[k]]
+        chips = self._fit_art_chips([fields[k] for k in keys], fields["collection"])
+        return (
+            {f"art_{key}": value for key, value in fields.items()}
+            | {f"art_chip{n}": chip for n, chip in enumerate(chips, 1)}
+            | {f"art_chip_{key}": chip for key, chip in zip(keys, chips)}
+        )
+
+    def _fit_art_chips(self, chips: list[str], museum: str) -> list[str]:
+        """
+        The chips that fit chip_row, each chip_max at most but the museum, which may
+        take the room left, cut at a word (else a letter) with "…" where it must.
+
+        :param chips: The chips' labels, in order.
+        :param museum: The collection's label.
+        :return: The chips that fit; all of them without chip_row or chip_font.
+        """
+        from resources.lib.shared.art_details import fit_chips
+
+        if not (
+            (row := to_int(self.params.get("chip_row")))
+            and (text := self._chip_text("chip_"))
         ):
-            cut, museum = self._chip_cut("chip_"), fields["collection"]
-            chips = fit_chips(
-                chips,
-                width,
-                row,
-                to_float(self.params.get("chip_gap")),
-                lambda chip, room: cut(chip, room) if chip == museum else "",
-            )
-        return {f"art_{key}": value for key, value in fields.items()} | {
-            f"art_chip{n}": chip for n, chip in enumerate(chips, 1)
-        }
+            return chips
+        font, padding, widest = text
+
+        def width(chip: str) -> float:
+            drawn = font.getlength(chip) + padding
+            return drawn if chip == museum else min(drawn, widest)
+
+        def cut(chip: str, room: float) -> str:
+            room -= padding
+            line = fit_lines(font, chip, room, 1, ellipsis="…", sentences=False)[0]
+            fits = chip == museum and line != "…" and font.getlength(line) <= room
+            return line if fits else ""
+
+        return fit_chips(chips, width, row, to_float(self.params.get("chip_gap")), cut)
 
     def art_artist(self) -> list[DirectoryItem]:
         """
