@@ -1444,7 +1444,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             return {}
         if not (wd.wanted() and (key := self._wikidata_key)):
             return {}
-        found, fresh = wd.kept(key)
+        found, fresh = self._details
         properties = wd.properties(self.dbtype, found, counts)
         if writers:  # Wikidata's creators stand in only for a show TMDb names none for
             properties.pop("wikidata_created_by", None)
@@ -1554,7 +1554,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         :return: Each column's chips.
         """
-        from resources.lib.shared import wikidata_details as wd
 
         def chips(label: str) -> list[str]:
             text = infolabel(f"{self.target_item}.{label}")
@@ -1577,8 +1576,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             roles = ("Lyricist", "Producer")
             columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
         columns["mood"] = chips("Mood")
-        if parse_bool(self.params.get("wikidata")) and wd.wanted():  # a song's: none
-            columns["awards"] = wd.linked(self._wikidata_key).get("awards", [])
+        if parse_bool(self.params.get("wikidata")):  # a song's: none
+            columns["awards"] = (self._details[0] or {}).get("awards", [])
         return columns
 
     def _band_info(self, properties: dict[str, str]) -> dict[str, str]:
@@ -1599,7 +1598,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         found = {}
         if named:
             # an influence's MusicBrainz id, as kept (wikidata_details._artist)
-            mbids = wd.linked(self._wikidata_key).get("influence_mbids", {})
+            mbids = (self._details[0] or {}).get("influence_mbids", {})
             ids = library_artist_ids({*named.values()}, mbids, "metadata")
             found = {
                 key: ("artist", ids[name]) for key, name in named.items() if name in ids
@@ -1691,14 +1690,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         :return: The key; None for another type or an item with no id.
         """
-        if self.dbtype in ("movie", "tvshow"):
-            ids = [
-                infolabel(f"{self.target_item}.UniqueID({name})")
-                for name in ("tmdb", "imdb")
-            ]
-        elif self.dbtype in SHOW_PARTS:  # its show's: it has no Wikidata entry
-            from resources.lib.shared.wikidata_details import video_key
+        from resources.lib.shared.wikidata_details import video_key
 
+        if self.dbtype in ("movie", "tvshow"):
+            uniqueid = {
+                name: infolabel(f"{self.target_item}.UniqueID({name})")
+                for name in ("tmdb", "imdb")
+            }
+            return video_key(self.dbtype, uniqueid)
+        elif self.dbtype in SHOW_PARTS:  # its show's: it has no Wikidata entry
             return video_key("tvshow", self._show.get("uniqueid", {}))
         elif self.dbtype == "artist":
             ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
@@ -1707,6 +1707,17 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         else:
             return None
         return (self.dbtype, *ids) if any(ids) else None
+
+    @cached_property
+    def _details(self) -> tuple[dict[str, Any] | None, bool]:
+        """
+        The item's Wikidata details as kept, and whether they're fresh, read once a
+        serve (wikidata_details.kept); (None, False) with the setting off or no id.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        key = self._wikidata_key
+        return wd.kept(key) if key and wd.wanted() else (None, False)
 
     @cached_property
     def _show(self) -> dict[str, Any]:
