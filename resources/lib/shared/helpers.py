@@ -284,6 +284,7 @@ class DataHandler:
         genre_aliases: Iterable[tuple[str, str]] = (),
         genre_chips: int = 0,
         genre_row: int = 0,
+        mood_chips: int = 0,
         album_format: bool = False,
         most_played: bool = False,
         compilation_artists: bool = False,
@@ -294,8 +295,9 @@ class DataHandler:
 
         :param random_pick: Fields ("director", "genre") to publish one random pick of.
         :param genre_aliases: (substring, name) pairs renaming the picked genre.
-        :param genre_chips: Characters two genre chips may hold (genre_chip_names).
+        :param genre_chips: Characters two genre chips may hold (chip_names).
         :param genre_row: Genres to name one by one (genre_1 …), as a row of chips.
+        :param mood_chips: Characters two of an artist's mood chips may hold.
         :param album_format: An album's most common audio format (audio_format).
         :param most_played: An album's or artist's most played song (_most_played).
         :param compilation_artists: A compilation's main track artists (its own).
@@ -310,10 +312,14 @@ class DataHandler:
         if genre_chips or genre_row:
             names = self._genres(genres)
             if genre_chips:
-                properties |= genre_chip_names(names, genre_chips)
+                properties |= chip_names(names, genre_chips, "genre")
             properties |= {
                 f"genre_{n}": name for n, name in enumerate(names[:genre_row], 1)
             }
+        if mood_chips and self.dbtype == "artist":  # its moods, as its genres
+            moods = infolabel(f"{self.target}.Property(artist_mood)")
+            names = moods.split(" / ") if moods else []
+            properties |= chip_names(names, mood_chips, "mood")
         if album_format and self.dbtype == "album":
             properties |= self._album_format()
         if most_played and self.dbtype in ("album", "artist"):
@@ -527,27 +533,28 @@ class DataHandler:
         return details.get("result", {}).get("setdetails", {}).get("movies", [])
 
 
-def genre_chip_names(genres: list[str], budget: int) -> dict[str, str]:
+def chip_names(names: list[str], budget: int, key: str) -> dict[str, str]:
     """
-    Two genre chips while both names and the second's " +N" fit budget characters,
-    else one; genre_more counts the rest, for a chip's "+N" (empty for none).
+    Two chips while both names and the second's " +N" fit budget characters, else
+    one; {key}_more counts the rest, for a chip's "+N" (empty for none).
 
-    :param genres: Genre names, in order.
+    :param names: The names (genres, moods), in order.
     :param budget: Characters the two chips' labels may hold together.
-    :return: genre_first, genre_second (two chips only) and genre_more; {} for none.
+    :param key: The properties' prefix, e.g. "genre".
+    :return: {key}_first, {key}_second (two chips only) and {key}_more; {} for none.
     """
-    if not genres:
+    if not names:
         return {}
-    first, *rest = genres
+    first, *rest = names
     if rest:
         more = len(rest) - 1
         if len(first) + len(rest[0]) + (more and len(f" +{more}")) <= budget:
             return {
-                "genre_first": first,
-                "genre_second": rest[0],
-                "genre_more": str(more or ""),
+                f"{key}_first": first,
+                f"{key}_second": rest[0],
+                f"{key}_more": str(more or ""),
             }
-    return {"genre_first": first, "genre_more": str(len(rest) or "")}
+    return {f"{key}_first": first, f"{key}_more": str(len(rest) or "")}
 
 
 def chip_shifts(

@@ -2,12 +2,13 @@
 Offline checks for the info screen's chips on info=metadata (shared/helpers.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
 " +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
-chip_shifts gives each chip's start as bits, genre_paths each one's listing in the item's
-library (ids kept an hour or to a scan's end, matched in any case); an episode takes its
-show's genres; album_format gives an album's most common format, lossless by sample
-rate, lossy by bitrate, an .m4a by its bitrate; most_played an album's or artist's most
-played song, two plays or more and no tie, a compilation's with its artist. JSON-RPC
-rows are hand-written in Omega's shape. Run from the helper root:
+chip_shifts gives each chip's start as bits, genre_paths each one's listing in the
+item's library (ids kept an hour or to a scan's end, matched in any case); mood_chips=N
+an artist's moods as the genre chips are; an episode takes its show's genres;
+album_format gives an album's most common format, lossless by sample rate, lossy by
+bitrate, an .m4a by its bitrate; most_played an album's or artist's most played song,
+two plays or more and no tie, a compilation's with its artist. JSON-RPC rows are
+hand-written in Omega's shape. Run from the helper root:
 python tests/infoscreen_chips_offline.py
 """
 
@@ -41,10 +42,10 @@ from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
 
 class GenreChipsTest(unittest.TestCase):
-    """genre_chip_names: the chips' names and the count of the rest."""
+    """chip_names: the chips' names and the count of the rest."""
 
     def chips(self, *genres):
-        return helpers.genre_chip_names(list(genres), 22)
+        return helpers.chip_names(list(genres), 22, "genre")
 
     def test_none_or_one(self):
         self.assertEqual(self.chips(), {})
@@ -288,6 +289,25 @@ class DataHandlerChipsTest(unittest.TestCase):
         )
         both = self.fetch("album", genres, genre_chips=22, genre_row=10)
         self.assertEqual((both["genre_first"], both["genre_4"]), ("Pop", "Electronic"))
+
+    def test_mood_chips(self):
+        # an artist's moods as its genres' chips, +N on the last (N260)
+        self.labels["ListItem.Property(artist_mood)"] = "Energetic / Gritty / Urgent"
+        properties = self.fetch("artist", mood_chips=22)
+        self.assertEqual(
+            {k: v for k, v in properties.items() if k.startswith("mood_")},
+            {"mood_first": "Energetic", "mood_second": "Gritty", "mood_more": "1"},
+        )
+        self.labels["ListItem.Property(artist_mood)"] = "Rebellious"
+        properties = self.fetch("artist", mood_chips=22)
+        self.assertEqual(
+            (properties["mood_first"], properties["mood_more"]), ("Rebellious", "")
+        )
+        # opt-in, an artist's alone, none without moods
+        self.assertNotIn("mood_first", self.fetch("artist"))
+        self.assertNotIn("mood_first", self.fetch("album", mood_chips=22))
+        self.labels["ListItem.Property(artist_mood)"] = ""
+        self.assertNotIn("mood_first", self.fetch("artist", mood_chips=22))
 
     def test_episode_takes_its_shows(self):
         self.labels["ListItem.TVShowDBID"] = "12"
