@@ -139,16 +139,16 @@ class Again(NamedTuple):
     window_id: int
 
     def __call__(self) -> None:
-        """Serve the list again, if its arrival is still the window's last one."""
+        """Serve the list again, if its arrival still answers it."""
         self.server.again(self.list_id, self.value, self.window_id)
 
     def current(self) -> bool:
         """
-        Whether its arrival is still the window's last one, so worth fetching for; never
-        once the service stops (Kodi exiting), so nothing aside holds its exit.
+        Whether its arrival still answers the list, so worth fetching for; never once
+        the service stops (Kodi exiting), so nothing aside holds its exit.
         """
         return not self.server.stopped and self.server.current(
-            self.value, self.window_id
+            self.value, self.window_id, self.list_id
         )
 
 
@@ -304,13 +304,16 @@ class Server:
         self.request, self.rung, self.stopped = Request(), Event(), False
         self.lock = RLock()  # again's test and ring, against the listener's ring
         self.heard = 0.0  # when the newest request arrived, for the log
-        self.last = {}  # window id → its last arrival, for a ring with no lists
-        self.finished = None  # the last request served whole, for again's lists
-        # The running serve's lists not yet started (None: none runs), and those a late
-        # answer asked again once started: served after it
-        self.ahead, self.asked = None, set()
+        # Where each arrival is kept (_key) → its last arrival, oldest first: a window's
+        # one, a dialog's one per mark (its own item and its rails both stand)
+        self.last = {}
+        self.window = 0  # the window the newest arrival was served in
+        self.finished = {}  # where an arrival is kept → it, once served whole
+        # The running serve's place and its lists not yet started (None: none runs),
+        # and by place the lists late answers asked again: served once the worker is free
+        self.ahead, self.asked = None, {}
         self.busy = False  # a request is waiting, or being served: the net is let be
-        self.net = False  # the net rang: the window on top's last request again
+        self.net = False  # the net rang: the window on top's arrivals again
         self.failed = {}  # (window id, list) → the probe text its handler stopped on
         self.owed = {}  # (window id, list) → the arrival a late answer was refused for
         self.lines = {}  # window id → the list its ongoing handler serves (the line)
@@ -332,49 +335,60 @@ class Server:
 
     def again(self, list_id: int, value: str = "", window_id: int = 0) -> None:
         """
-        Serve one list of a window's last arrival again (the helper's own events: an
-        album's play counts, TMDb's answer), as long as no newer ring waits (else it is
-        owed to the arrival's next ring); while a serve of it runs, after that serve.
+        Serve a list again for the arrival that answers it (the helper's own events: an
+        album's play counts, TMDb's answer) once the worker is free, never cutting a
+        serve; if another ring has the list or the window, it is owed to the arrival.
 
         :param list_id: The list to serve.
-        :param value: The arrival that asked, if only while it is the last one.
+        :param value: The arrival that asked, if only while it answers the list.
         :param window_id: Its window; none: the topmost one served, else the active.
         """
         with self.lock:
             window_id = self._served(window_id)
-            last = self.last.get(window_id)
-            if not (last and self.current(value or last.value, window_id)):
-                # A newer ring has the window: its arrival's next ring serves it
-                if value and last:
+            owner = self._owner(window_id, list_id)
+            if not (
+                owner and self.current(value or owner[1].value, window_id, list_id)
+            ):
+                # A newer ring has it: the arrival's next ring serves it
+                if value:
                     self.owed[(window_id, list_id)] = value
                 return
-            if list_id not in last.ids:
-                return
-            pending = self.request
+            place, arrival = owner
             # The line follows: a late answer can change its label (a tagline)
-            asked = {list_id, *({self.lines.get(window_id)} & {*last.ids})}
-            if self.ahead is not None:  # never cut a running serve's handler
-                self.asked |= asked - {*self.ahead}
-                return
-            if self.finished is last:  # these lists, and those of an again rung
-                wanted = {*asked, *(pending.ids if pending.again else ())}
-                lists = tuple(pair for pair in last.lists if pair[0] in wanted)
-            else:  # its serve stopped short (a guard): all of it again
-                lists = last.lists
-            self._ring(last._replace(lists=lists, again=True))
+            asked = {list_id, *({self.lines.get(window_id)} & {*arrival.ids})}
+            if self.ahead and self.ahead[0] == place:  # the serve in hand reaches these
+                asked -= {*self.ahead[1]}
+            if asked:
+                self.asked.setdefault(place, set()).update(asked)
+            if not (self.busy or self.rung.is_set()):  # else once the worker is free
+                self._again()
 
-    def current(self, value: str, window_id: int) -> bool:
+    def current(self, value: str, window_id: int, list_id: int) -> bool:
         """
-        Whether an arrival is its window's last one, with no newer ring waiting (which
-        serves its lists anyway).
+        Whether an arrival still answers a list: its window's newest naming it, in the
+        window rung last, and no ring waiting names it (which serves it anyway).
 
         :param value: The arrival's value (is).
         :param window_id: Its window.
-        :return: True while it is.
+        :param list_id: The list.
+        :return: True while it does.
         """
         with self.lock:
-            last = self.last.get(window_id)
-            return bool(last) and last.value == value == self.request.value
+            owner = self._owner(window_id, list_id)
+            pending = self.request
+            # A ring heard, not yet served, naming the list (none: its window's lists)
+            taken = (
+                pending.value != value
+                and not pending.again
+                and pending not in self.last.values()
+                and (list_id in pending.ids or not pending.lists)
+            )
+            return (
+                window_id == self.window
+                and bool(owner)
+                and owner[1].value == value
+                and not taken
+            )
 
     def served(self, info: str) -> int:
         """
@@ -396,7 +410,100 @@ class Server:
         :return: Its id; 0 for none served.
         """
         ids = (window_id,) if window_id else (topmost_window_id(), getCurrentWindowId())
-        return next((i for i in ids if i in self.last), 0)
+        served = {window for window, _ in self.last}
+        return next((i for i in ids if i in served), 0)
+
+    @staticmethod
+    def _key(window_id: int, request: Request) -> tuple[int, str]:
+        """
+        Where an arrival is kept: a window's alone (its rings follow one focus), a
+        dialog's by its mark (an info dialog's own item and its rails both stand).
+
+        :param window_id: The window it was served in.
+        :param request: The arrival.
+        :return: Its window id and mark; no mark for a window's.
+        """
+        return window_id, request.mark if request.windows else ""
+
+    def _keep(self, place: tuple[int, str], request: Request) -> None:
+        """
+        Keep a new arrival, its window's newest; an older one whose lists it names
+        all answers nothing more and goes. Under the lock.
+
+        :param place: Where it is kept (_key).
+        :param request: The arrival.
+        """
+        gone = [
+            key
+            for key, older in self.last.items()
+            if key[0] == place[0] and {*older.ids} <= {*request.ids}
+        ]
+        for key in (*gone, place):
+            older = self.last.pop(key, None)
+            self.finished.pop(key, None)
+            # Late answers not yet served: a new arrival serves its lists afresh, the
+            # same one rung again (the info tabs' return) owes them
+            if (asked := self.asked.pop(key, ())) and older.value == request.value:
+                self.owed.update({(place[0], i): request.value for i in asked})
+        self.last[place] = request
+        self.window = place[0]
+
+    def _arrivals(self, window_id: int) -> list[tuple[tuple[int, str], Request]]:
+        """
+        A window's arrivals, newest first, each with only the lists no newer one names;
+        one left with none is dropped. Under the lock.
+
+        :param window_id: The window.
+        :return: Each arrival's place (_key) and the arrival, cut to its own lists.
+        """
+        named, arrivals = set(), []
+        for place, request in reversed(self.last.items()):
+            if place[0] != window_id:
+                continue
+            if lists := tuple(pair for pair in request.lists if pair[0] not in named):
+                arrivals.append((place, request._replace(lists=lists)))
+            named.update(request.ids)
+        return arrivals
+
+    def _owner(
+        self, window_id: int, list_id: int
+    ) -> tuple[tuple[int, str], Request] | None:
+        """
+        The arrival that answers a list: its window's newest naming it. Under the lock.
+
+        :param window_id: The window.
+        :param list_id: The list.
+        :return: Its place (_key) and the arrival, cut to its own lists; None for none.
+        """
+        return next((a for a in self._arrivals(window_id) if list_id in a[1].ids), None)
+
+    def _again(self) -> None:
+        """
+        With the worker free, ring the first arrival a late answer asked for: the lists
+        asked, all its own if its serve stopped short; one whose window another ring has
+        since is owed them. Under the lock.
+        """
+        while self.asked:
+            place = next(iter(self.asked))
+            ids = self.asked.pop(place)
+            if place[0] != self.window:
+                value = self.last[place].value
+                self.owed.update({(place[0], list_id): value for list_id in ids})
+                continue
+            if not (arrival := dict(self._arrivals(place[0])).get(place)):
+                continue  # newer rings have all its lists
+            whole = self.finished.get(place) is self.last[place]
+            lists = tuple(p for p in arrival.lists if p[0] in ids or not whole)
+            if lists:
+                self._ring(arrival._replace(lists=lists, again=True))
+                return
+
+    def _idle(self) -> None:
+        """The worker is free: the net may ring, as may a late answer asked meanwhile."""
+        with self.lock:
+            self.busy = False
+            if not self.rung.is_set():
+                self._again()
 
     def _ring(self, request: Request) -> None:
         """
@@ -423,15 +530,17 @@ class Server:
             pass
 
     @staticmethod
-    def _texts(request: Request) -> tuple[str, ...]:
+    def _texts(requests: list[Request]) -> tuple[str, ...]:
         """
-        A request's probes' texts now, for the net's quiet test.
+        Requests' probes' texts now, for the net's quiet test.
 
-        :param request: The window's last request.
+        :param requests: The window's arrivals, as the net serves them.
         :return: Each probe's text, in serving order.
         """
         return tuple(
-            infolabel(f"Control.GetLabel({probe})") for _, probe in request.lists
+            infolabel(f"Control.GetLabel({probe})")
+            for request in requests
+            for _, probe in request.lists
         )
 
     def _load(self) -> None:
@@ -450,9 +559,8 @@ class Server:
             dialog = None  # closed since its load
         if window and dialog:
             with self.lock:
-                self.last[getCurrentWindowId()] = window._replace(
-                    value=_token(window.mark)
-                )
+                place = self._key(getCurrentWindowId(), window)
+                self.last[place] = window._replace(value=_token(window.mark))
         if request := dialog or window:
             self._ring(request._replace(value=_token(request.mark)))
 
@@ -461,7 +569,7 @@ class Server:
         import resources.lib.plugin.handlers  # noqa: F401 warm before the first ring
 
         while True:
-            self.busy = False  # idle: the net may ring
+            self._idle()
             self.rung.wait()
             self.busy = True  # before the clear: a net ring in between is let be
             self.rung.clear()
@@ -469,34 +577,42 @@ class Server:
                 return
             with self.lock:
                 request, net, self.net = self.request, self.net, False
-                if net:  # the window on top's last request, as it was
+                if net:  # the window on top's arrivals, as they were, newest first
                     window_id = topmost_window_id()
-                    if not (request := self.last.get(window_id)):
-                        continue
-                    self.request = request
-            texts = net and self._texts(request)  # before the serve: what it answers
+                    requests = [arrival for _, arrival in self._arrivals(window_id)]
+                else:
+                    requests = [request]
+            if not requests:
+                continue
+            texts = net and self._texts(requests)  # before the serve: what it answers
             if net and self.quiet.get(window_id) == texts:
                 continue  # no probe has changed since a net found nothing to bind
             if not net and request.wait and self.rung.wait(request.wait):
                 continue  # still moving: the next ring starts the wait again
             binds = self.binds
-            try:  # one bad item costs one serve (service-caches finding 1)
-                self._serve(request, net)
-            except Exception:
-                log.exception(f"{self.__class__.__name__} → serve {request}")
-            self.ahead = None  # one stopped short serves nothing it was asked
+            for request in requests:
+                if net:
+                    with self.lock:
+                        if self.rung.is_set():
+                            break  # a ring since has the window
+                        self.request = request
+                try:  # one bad item costs one serve (service-caches finding 1)
+                    self._serve(request, net)
+                except Exception:
+                    log.exception(f"{self.__class__.__name__} → serve {request}")
+                self.ahead = None  # a serve stopped short has none ahead either
             # Nothing it can bind: till a probe moves, if none moved during the serve
-            if net and self.binds == binds and self._texts(request) == texts:
+            if net and self.binds == binds and self._texts(requests) == texts:
                 with self.lock:
-                    if self.request is request:  # a ring since has the window
+                    if not self.rung.is_set():  # a ring since has the window
                         log.debug(f"{self.__class__.__name__} → net let be: {texts}")
                         self.quiet[window_id] = texts
 
     def _serve(self, arrival: Request, net: bool = False) -> None:
         """
         Each list in turn while the arrival is the newest and live, in its window; one
-        covered before its bind is owed. With no lists: the window's last request again,
-        under this arrival's mark.
+        covered before its bind is owed. With no lists: the window's newest arrival
+        again, under this arrival's mark.
 
         :param arrival: The request heard.
         :param net: The net's ring: a list whose handler stopped on this text is let be.
@@ -505,17 +621,22 @@ class Server:
             return
         request = arrival
         if not arrival.lists:
-            if not (last := self.last.get(window_id)):
-                return
-            request = arrival._replace(lists=last.lists)
-        if not request.again:  # an again keeps its arrival's lists for the next ring
             with self.lock:
-                self.last[window_id] = request
+                kept = (
+                    r for (w, _), r in reversed(self.last.items()) if w == window_id
+                )
+                newest = next(kept, None)
+            if not newest:
+                return
+            request = arrival._replace(lists=newest.lists)
+        place = self._key(window_id, request)
+        if not (request.again or net):  # an again or the net serves a kept arrival
+            with self.lock:
+                self._keep(place, request)
         stale = lambda: self.request is not arrival or not request.live()
-        self.asked = set()
         held = []  # lists that already held their answer
         for i, (list_id, probe) in enumerate(request.lists):
-            self.ahead = request.ids[i + 1 :]
+            self.ahead = place, request.ids[i + 1 :]
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
                 if not params:
@@ -541,9 +662,9 @@ class Server:
                     with self.lock:
                         self.lines[window_id] = list_id
                         # A late answer came while the line waited (a tagline): those
-                        # lists first, at the serve's end, then the line once
-                        if late := bool(self.asked - {list_id}):
-                            self.asked.add(list_id)
+                        # lists first, once the serve ends, then the line once
+                        if late := bool(self.asked.get(place, set()) - {list_id}):
+                            self.asked[place].add(list_id)
                     if late:
                         break
                 item = self._item(request)  # beside the probe: the item it was read for
@@ -623,18 +744,9 @@ class Server:
             )
         with self.lock:
             self.ahead = None
-            # An again ends with its arrival served whole: the next again keys off the
-            # arrival, not this one's lists
-            self.finished = self.last.get(window_id) if request.again else request
-            if self.request is not arrival:
-                return
-            if self.asked:  # late answers for lists it had started: those again
-                # from the arrival's lists: an again's own are a part of them
-                arrival_lists = self.last[window_id].lists
-                lists = tuple(pair for pair in arrival_lists if pair[0] in self.asked)
-                self._ring(request._replace(lists=lists, again=True))
-            elif request.again:
-                self.request = self.finished
+            # Its arrival served whole (an again's or the net's too): its next again
+            # serves only the lists asked
+            self.finished[place] = self.last.get(place)
 
     def _answers(
         self, request: Request, window_id: int, list_id: int, params: str, line: bool
@@ -886,13 +998,16 @@ class Server:
 
     def _turning(self, turn: Turn) -> bool:
         """
-        Whether a family still turns: no newer ring (an again keeps the value), and its
-        arrival's mark is still the skin's.
+        Whether a family still turns: its arrival still answers the artwork list (no
+        newer ring has it), and its mark is still the skin's.
 
         :param turn: The family turning.
         :return: True while it does.
         """
-        return self.request.value == turn.request.value and turn.request.live()
+        return (
+            self.current(turn.request.value, turn.window_id, turn.list_id)
+            and turn.request.live()
+        )
 
     @staticmethod
     def _slide(turn: Turn, url: str) -> tuple[list[tuple], str] | None:

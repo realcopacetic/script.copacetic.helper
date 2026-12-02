@@ -13,10 +13,15 @@ the window on top's last request, is let be while a request waits or runs, and l
 a list whose handler stopped twice on the same text, and a bind clears its quiet (an
 info dialog's swap back is served); a ring with no lists serves the
 window's last request under its own mark; again() serves one list of it (the whole
-arrival once its serve stopped short, beside an again's own lists, only for the arrival
-that asked, as a handler's late answer asks, once per list and arrival; one asked
-mid-serve cuts nothing and serves its list after, unless the serve has yet to reach
-it; one refused while a newer ring has the window is owed to its arrival's next ring);
+arrival once its serve stopped short, only for the arrival that asked, as a handler's
+late answer asks, once per list and arrival; one asked while the worker is busy cuts
+nothing and is served once it is free, unless the serve has yet to reach it, and none
+is lost as the worker frees; one refused while a newer ring has the list or the window
+is owed to its arrival's next ring, as is one its arrival rings again for first); a
+window keeps one arrival whatever its mark, a dialog one per mark (video info's item
+and its rails): the item's late answer is served while a rail has focus, a list both
+name is the newer's, the net serves each, newest first, a family turns through the
+other's again, and an arrival whose lists a newer one names all goes;
 a window names the list it served with a handler (an album's bar); a ring's item is
 its container's, read before its handler; the start serves the window's load ring
 under a new token, and a ring from Python writes its token first; a dialog's ring is
@@ -115,6 +120,19 @@ def _lists(*ids: int) -> tuple[tuple[int, int], ...]:
 BAR = _lists(9010)
 SETTLE = serve.Request(BAR, "artwork_cursor_primary", CURSOR)
 MOVE = serve.Request(BAR, "moved_primary", "m1", 0.225)
+# Video info's two rings: its own item's lists (9300 and 9010 on probes of their own)
+# and its rails' settle, which names 9300 and 9010 too
+ITEM_WORD = ((9030, 6903),)
+ITEM = serve.Request(
+    ((9000, 6900), (9300, 6933), *ITEM_WORD, (9010, 6911)),
+    "moved_item",
+    "m1",
+    windows=INFO,
+)
+RAIL = serve.Request(
+    _lists(9100, 9010, 9300), "artwork_cursor_primary", CURSOR, windows=INFO, echo="m1"
+)
+RAILS = (12003, "artwork_cursor_primary")  # where the rails' arrival is kept
 
 
 def _server(*probes: str) -> serve.Server:
@@ -122,8 +140,8 @@ def _server(*probes: str) -> serve.Server:
     server = object.__new__(serve.Server)
     server.request, server.rung, server.stopped = serve.Request(), Event(), False
     server.lock = RLock()
-    server.heard, server.last, server.finished = 0.0, {}, None
-    server.ahead, server.asked = None, set()
+    server.heard, server.last, server.window, server.finished = 0.0, {}, 0, {}
+    server.ahead, server.asked = None, {}
     server.busy, server.net, server.failed = False, False, {}
     server.owed, server.lines, server.infos = {}, {}, {}
     server.binds, server.quiet = 0, {}
@@ -161,6 +179,15 @@ def _reads(server: serve.Server) -> Callable[[str], str]:
     return read
 
 
+def _kept(server: serve.Server, window_id: int, *arrivals: serve.Request) -> None:
+    """Keep arrivals in a window, oldest first, as their serves would."""
+    for arrival in arrivals:
+        server._keep(server._key(window_id, arrival), arrival)
+
+
+WINDOW = (10025, "")  # where a window's arrival is kept: one, whatever its mark
+
+
 class ServeTest(unittest.TestCase):
     def setUp(self) -> None:
         self.props = {"artwork_cursor_primary": CURSOR, "moved_primary": "m1"}
@@ -182,9 +209,11 @@ class ServeTest(unittest.TestCase):
     def _run(
         self, server: serve.Server, request: serve.Request, net: bool = False
     ) -> None:
-        server.request = request
+        """Serve a request as the worker does: busy, then free (a late answer rings)."""
+        server.request, server.busy = request, True
         with patch.object(serve, "infolabel", side_effect=_reads(server)):
             server._serve(request, net)
+        server._idle()
 
     def test_a_ring_parses_its_fields(self) -> None:
         heard = []
@@ -243,7 +272,8 @@ class ServeTest(unittest.TestCase):
             f"{serve.PLUGIN}{PARAMS}",
             again=False,
         )
-        self.assertEqual(server.finished, SETTLE)
+        self.assertEqual(server.finished, {WINDOW: SETTLE})
+        self.assertEqual(server.window, 10025)
 
     def test_handle_drops_a_plugin_prefix(self) -> None:
         with patch("resources.lib.plugin.registry.info_handler") as dispatch:
@@ -303,7 +333,7 @@ class ServeTest(unittest.TestCase):
         )
         self._run(server, SETTLE)
         server._bind.assert_not_called()
-        self.assertIsNone(server.finished)
+        self.assertEqual(server.finished, {})
 
     def test_a_newer_ring_while_handling_binds_nothing(self) -> None:
         server = _server()
@@ -382,7 +412,7 @@ class ServeTest(unittest.TestCase):
             server.rung.set()
 
         server._serve = serve_
-        server.last = {10025: SETTLE}
+        server.last = {WINDOW: SETTLE}
         server._ring(serve.Request())
         worker = Thread(target=server._work)
         with patch.dict(sys.modules, {"resources.lib.plugin.handlers": Mock()}):
@@ -416,7 +446,7 @@ class ServeTest(unittest.TestCase):
         server = _server()
         served = []
         server._serve = lambda request, net: served.append(net)  # binds nothing
-        server.last = {10025: SETTLE}
+        server.last = {WINDOW: SETTLE}
         net = serve.Request()
         self._worker(server, [net, net, "T2", net, SETTLE, net], [PARAMS])
         # The net; one let be (no probe moved); one after the probe moved; a ring;
@@ -431,11 +461,11 @@ class ServeTest(unittest.TestCase):
         def serve_(request: serve.Request, net: bool) -> None:
             served.append(request.value)
             if net and len(served) == 1:
-                server.last[10025] = moved  # a move lands as the net serve runs
+                server.last[WINDOW] = moved  # a move lands as the net serve runs
                 server._ring(moved)
 
         server._serve = serve_
-        server.last = {10025: SETTLE}
+        server.last = {WINDOW: SETTLE}
         net = serve.Request()
         self._worker(server, [net, net], [PARAMS])
         # The cut net serve quiets nothing: the moved arrival's net still serves
@@ -450,7 +480,7 @@ class ServeTest(unittest.TestCase):
             probe[0] = "T2" if len(served) == 1 else probe[0]  # a swap as it runs
 
         server._serve = serve_
-        server.last = {10025: SETTLE}
+        server.last = {WINDOW: SETTLE}
         net = serve.Request()
         self._worker(server, [net, PARAMS, net, net], probe)
         # Back to the text read before the first: not quiet, so served, then let be
@@ -558,7 +588,7 @@ class ServeTest(unittest.TestCase):
             server.rung.set()
 
         server.rung, server._serve = Rung(), serve_
-        server.last = {10025: SETTLE._replace(value="54/1/1/v")}  # an older arrival
+        server.last = {WINDOW: SETTLE._replace(value="54/1/1/v")}  # an older arrival
         server._ring(SETTLE)
         worker = Thread(target=server._work)
         with patch.dict(sys.modules, {"resources.lib.plugin.handlers": Mock()}):
@@ -618,7 +648,7 @@ class ServeTest(unittest.TestCase):
         arrival = SETTLE._replace(lists=_lists(9000, 9010))
         self._run(server, arrival)
         self._run(server, arrival._replace(lists=BAR, again=True))
-        self.assertIs(server.request, arrival)  # done: the window's last arrival
+        self.assertIs(server.finished[WINDOW], arrival)  # done: served whole
         server._ring = Mock()
         server.again(9000)  # not 9010 again: that again has ended
         server._ring.assert_called_once_with(
@@ -666,7 +696,8 @@ class ServeTest(unittest.TestCase):
         back = serve.Request((), "moved_primary", "m1", 0.225)
         self._run(server, back)
         self.assertEqual(server._bind.call_args.args[3:], ("m1", "", "", PARAMS))
-        self.assertEqual(server.finished, back._replace(lists=BAR))
+        self.assertEqual(server.finished, {WINDOW: back._replace(lists=BAR)})
+        self.assertEqual(server.last, {WINDOW: back._replace(lists=BAR)})
 
     def test_a_ring_with_no_lists_and_no_last_serves_nothing(self) -> None:
         server = _server()
@@ -683,11 +714,13 @@ class ServeTest(unittest.TestCase):
         server = _server()
         server._ring = Mock()
         server.again(9010)  # nothing served yet in this window
-        server.last[10025] = server.finished = SETTLE._replace(lists=_lists(9000, 9010))
+        arrival = SETTLE._replace(lists=_lists(9000, 9010))
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = server.request = arrival
         server.again(9300)  # not one of its lists
         server.request = SETTLE._replace(value="54/4/13/v")  # a newer ring waits
         server.again(9010)
-        server.request = server.last[10025]
+        server.request = arrival
         server.again(9010, value="54/4/13/v")  # asked by an arrival that has gone
         server.again(9010)
         server.again(9010, value=CURSOR)
@@ -698,7 +731,8 @@ class ServeTest(unittest.TestCase):
     def test_again_after_a_serve_stopped_short_serves_the_arrival_whole(self) -> None:
         server = _server()
         server._ring = Mock()
-        server.last[10025] = server.request = SETTLE._replace(lists=_lists(9000, 9010))
+        _kept(server, 10025, SETTLE._replace(lists=_lists(9000, 9010)))
+        server.request = server.last[WINDOW]
         server.again(9010)  # not finished (a guard stopped it), and none runs
         server._ring.assert_called_once_with(
             SETTLE._replace(lists=_lists(9000, 9010), again=True)
@@ -724,14 +758,16 @@ class ServeTest(unittest.TestCase):
         self._run(server, server.request)
         handled = [c.args[2].list_id for c in server._handle.call_args_list]
         self.assertEqual(handled, [9000, 9010, 9000])
-        self.assertIs(server.request, arrival)
+        self.assertIs(server.last[WINDOW], arrival)
+        self.assertEqual(server.asked, {})
 
     def test_a_late_answer_during_an_again_serves_its_list_from_the_arrival(
         self,
     ) -> None:
         server = _server()
         arrival = SETTLE._replace(lists=_lists(9000, 9010, 9020))
-        server.last[10025] = server.finished = arrival
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = arrival
         server.lines = {10025: 9020}
         again = arrival._replace(lists=BAR, again=True)  # 9010's again, in flight
 
@@ -761,16 +797,23 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(handled, [9000, 9010])  # 9010 read the answer itself
         self.assertIs(server.request, arrival)
         self.assertIsNone(server.ahead)
+        self.assertEqual(server.asked, {})
 
-    def test_again_beside_an_again_keeps_its_lists(self) -> None:
+    def test_again_beside_an_again_waits_for_it(self) -> None:
         server = _server()
         server._ring = Mock()
         arrival = SETTLE._replace(lists=_lists(9040, 9000, 9010))
-        server.last[10025] = server.finished = arrival
-        server.request = arrival._replace(lists=BAR, again=True)  # in flight
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = arrival
+        server.request = arrival._replace(lists=BAR, again=True)  # rung, not yet run
+        server.rung.set()
         server.again(9000)
+        server._ring.assert_not_called()  # it would replace the one rung
+        self.assertEqual(server.asked, {WINDOW: {9000}})
+        server.rung.clear()
+        server._idle()  # served: the worker is free
         server._ring.assert_called_once_with(
-            arrival._replace(lists=_lists(9000, 9010), again=True)
+            arrival._replace(lists=_lists(9000), again=True)
         )
 
     def test_an_again_keeps_the_arrival_for_the_next_ring(self) -> None:
@@ -778,21 +821,22 @@ class ServeTest(unittest.TestCase):
         arrival = SETTLE._replace(lists=_lists(9000, 9010))
         self._run(server, arrival)
         self._run(server, arrival._replace(lists=BAR, again=True))
-        self.assertIs(server.last[10025], arrival)
-        self.assertIs(server.finished, arrival)
+        self.assertIs(server.last[WINDOW], arrival)
+        self.assertIs(server.finished[WINDOW], arrival)
         self._run(server, serve.Request((), "moved_primary", "m1"))
-        self.assertEqual(server.finished.ids, (9000, 9010))
+        self.assertEqual(server.finished[WINDOW].ids, (9000, 9010))
 
     def test_a_late_answer_serves_its_list_again_while_current(self) -> None:
         server = _server()
         server._handle.side_effect = lambda *a: setattr(server, "late", a[2]) or []
         self._run(server, SETTLE)
-        self.assertIs(server.finished, SETTLE)
+        self.assertIs(server.finished[WINDOW], SETTLE)
         server._ring = Mock()
         server.late()  # TMDb's answer landed: the arrival is still the last one
         server._ring.assert_called_once_with(SETTLE._replace(again=True))
         moved = SETTLE._replace(value="54/4/13/v")
-        server.last[10025] = server.request = server.finished = moved
+        _kept(server, 10025, moved)
+        server.request = server.finished[WINDOW] = moved
         server.late()  # it has moved on: the new arrival serves its own
         server._ring.assert_called_once()
 
@@ -800,21 +844,186 @@ class ServeTest(unittest.TestCase):
         self.props["moved_item"] = "m1"
         server = _server()
         server._ring = Mock()
-        item = serve.Request(_lists(9000, 9030), "moved_item", "m1", windows=INFO)
-        rail = serve.Request(
-            _lists(9100), "artwork_cursor_primary", CURSOR, windows=INFO
-        )
-        server.last = {12003: rail}
-        server.request = rail  # a rail had focus as TMDb answered the item's 9030
-        server.again(9030, "m1", 12003)
+        _kept(server, 12003, ITEM, RAIL)  # a rail has focus as TMDb answers the item
+        server.request = RAIL
+        server.again(9300, "m1", 12003)  # the rails' floor now: not the item's
         server._ring.assert_not_called()
-        self.assertEqual(server.owed, {(12003, 9030): "m1"})
+        self.assertEqual(server.owed, {(12003, 9300): "m1"})
         del server._ring
         held = {"current": "m1", "params": PARAMS}  # every list still answers m1
-        server.bound = {i: dict(held) for i in (9000, 9030)}
-        self._dialog(server, item)  # the tabs' return: what was owed alone
-        self.assertEqual([c.args[1] for c in server._bind.call_args_list], [9030])
+        server.bound = {i: dict(held) for i in (9000, 9300, 9030, 9010)}
+        self._dialog(server, ITEM._replace())  # the tabs' return: what was owed alone
+        self.assertEqual([c.args[1] for c in server._bind.call_args_list], [9300])
         self.assertEqual(server.owed, {})
+
+    def test_a_dialogs_item_answers_late_while_its_rails_have_focus(self) -> None:
+        self.props.update(moved_item="m1")
+        server = _server()
+        self._dialog(server, ITEM)
+        self._dialog(server, RAIL)  # Down to a rail: its settle is the newest
+        self.assertEqual(list(server.last), [(12003, "moved_item"), RAILS])
+        server._ring = Mock()
+        late = serve.Again(server, 9030, "m1", 12003)  # the item's popularity word
+        self.assertTrue(late.current())
+        self.assertFalse(serve.Again(server, 9300, "m1", 12003).current())
+        late()  # served at once, under the item's own mark and echo
+        server._ring.assert_called_once_with(ITEM._replace(lists=ITEM_WORD, again=True))
+        server._ring.reset_mock()
+        serve.Again(server, 9100, CURSOR, 12003)()  # a rail item's: the rails' own
+        server._ring.assert_called_once_with(
+            RAIL._replace(lists=_lists(9100), again=True)
+        )
+
+    def test_a_late_answer_while_another_arrival_serves_waits_for_it(self) -> None:
+        self.props.update(moved_item="m1")
+        server = _server()
+        self._dialog(server, ITEM)
+
+        def handle(params, superseded, again, cursors, window) -> list:
+            if again.list_id == 9100:  # the item's word lands as the rail serves
+                server.again(9030, "m1", 12003)
+            return []
+
+        server._handle.side_effect = handle
+        self._dialog(server, RAIL)
+        bound = [c.args[1] for c in server._bind.call_args_list[len(ITEM.lists) :]]
+        self.assertEqual(bound, [9100, 9010, 9300])  # the rail's serve not cut
+        self.assertEqual(server.request, ITEM._replace(lists=ITEM_WORD, again=True))
+        self._dialog(server, server.request)
+        self.assertEqual(server._bind.call_args.args[1:2], (9030,))
+        self.assertEqual(server._bind.call_args.args[3], "m1")
+
+    def test_a_late_answer_its_arrival_rings_again_for_is_served_by_it(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        self._dialog(server, ITEM)
+        self._dialog(server, RAIL)
+        server.busy = True  # the rail's serve in hand as the item's word lands
+        server.again(9030, "m1", 12003)
+        server.rung.set()  # Up: the tabs ring the item again before it is free
+        server._idle()
+        server.rung.clear()
+        server._handle.reset_mock()
+        self._dialog(server, ITEM._replace())
+        handled = [c.args[2].list_id for c in server._handle.call_args_list]
+        self.assertEqual(handled, [9300, 9030, 9010])  # the rails' two, and the word
+        self.assertEqual((server.asked, server.owed), ({}, {}))
+        server._handle.reset_mock()
+        server.asked[(12003, "moved_item")] = {9030}
+        self.props["moved_item"] = "m2"  # a hop: all of the next item, nothing owed
+        self._dialog(server, ITEM._replace(value="m2"))
+        self.assertEqual(server._handle.call_count, 4)
+        self.assertEqual((server.asked, server.owed), ({}, {}))
+
+    def test_a_window_keeps_one_arrival_whatever_its_mark(self) -> None:
+        self.props["artwork_cursor_secondary"] = "3100/2/5/v"
+        server = _server()
+        server._ring = Mock()
+        secondary = serve.Request(
+            _lists(9100, 9010), "artwork_cursor_secondary", "3100/2/5/v"
+        )
+        self._run(server, SETTLE._replace(lists=_lists(9000, 9010)))
+        self._run(server, secondary)  # its probes follow focus: 9000 is no one's
+        self.assertEqual(server.last, {WINDOW: secondary})
+        server.again(9000, CURSOR, 10025)
+        server._ring.assert_not_called()
+        self.assertEqual(server.owed, {(10025, 9000): CURSOR})
+
+    def test_an_arrival_under_another_windows_ring_is_owed(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        server._ring = Mock()
+        _kept(server, 12003, ITEM)
+        server.request = server.finished[(12003, "moved_item")] = ITEM
+        server.busy = True  # a serve in hand: the item's word waits for it
+        server.again(9030, "m1", 12003)
+        self.assertEqual(server.asked, {(12003, "moved_item"): {9030}})
+        addon = ITEM._replace(value="m2")  # add-on info opened over it, served
+        _kept(server, 10146, addon)
+        server.request = addon
+        server._idle()
+        server._ring.assert_not_called()
+        self.assertEqual(server.owed, {(12003, 9030): "m1"})
+        server.again(9000, "m1", 12003)  # asked while it is on top: owed too
+        self.assertEqual(server.owed, {(12003, 9030): "m1", (12003, 9000): "m1"})
+
+    def test_a_newer_arrival_naming_all_an_older_ones_lists_lets_it_go(self) -> None:
+        server = _server()
+        for i in range(50):  # each settle replaces its window's arrival
+            _kept(server, 10025, SETTLE._replace(value=f"54/{i}/1/v"))
+        for i in range(50):  # the item and its rails, turn about
+            _kept(server, 12003, ITEM._replace(value=f"m{i}"), RAIL)
+        self.assertEqual(list(server.last), [WINDOW, (12003, "moved_item"), RAILS])
+        server.finished[RAILS] = RAIL
+        server.asked[RAILS] = {9020}
+        whole = serve.Request(  # a mark naming every list of the rails'
+            RAIL.lists + _lists(9020), "moved_rails", "t1", windows=INFO
+        )
+        _kept(server, 12003, whole)
+        self.assertEqual(
+            list(server.last), [WINDOW, (12003, "moved_item"), (12003, "moved_rails")]
+        )
+        self.assertEqual((server.finished, server.asked), ({}, {}))
+
+    def test_the_net_serves_each_arrival_of_a_dialog_newest_first(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        item, rail = (r._replace(windows=(10025,)) for r in (ITEM, RAIL))
+        labels = self._net_world(
+            server, lambda params, superseded, again, cursors, window: []
+        )
+        probes = (6900, 6933, 6903, 6901, 6910, 6930)
+        labels |= {f"Control.GetLabel({p})": f"p{p}" for p in probes}
+        late = lambda: labels.update(  # the item's word, a rail item's details
+            {"Control.GetLabel(6903)": "word", "Control.GetLabel(6901)": "rail"}
+        )
+        net = serve.Request()
+        with patch.object(serve, "getCurrentWindowDialogId", return_value=10025):
+            self._drive(server, labels, [item, rail, late, net, net])
+        self.assertEqual(server.binds_seen[-2:], [(9100, "rail"), (9030, "word")])
+        self.assertEqual(
+            server.quiet,
+            {
+                10025: tuple(
+                    labels[f"Control.GetLabel({p})"]
+                    for p in (6901, 6910, 6930, 6900, 6903)
+                )
+            },
+        )
+
+    def test_an_again_as_the_worker_frees_is_never_lost(self) -> None:
+        server = _server()
+        ids = tuple(range(9500, 9580))
+        arrival = SETTLE._replace(lists=tuple((i, i - 3000) for i in ids))
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = server.request = arrival
+        served = set()
+
+        def serve_(request: serve.Request, net: bool) -> None:
+            served.update(request.ids)
+            time.sleep(0.001)  # a serve takes a moment: agains meanwhile queue
+
+        server._serve = serve_
+        worker = Thread(target=server._work)
+        askers = [
+            Thread(target=lambda part=ids[i::4]: [server.again(j) for j in part])
+            for i in range(4)
+        ]
+        with patch.dict(sys.modules, {"resources.lib.plugin.handlers": Mock()}):
+            worker.start()
+            for asker in askers:
+                asker.start()
+            for asker in askers:
+                asker.join(2)
+            deadline = time.monotonic() + 2
+            while (server.asked or server.busy or server.rung.is_set()) and (
+                time.monotonic() < deadline
+            ):
+                time.sleep(0.005)
+            server.stopped = True
+            server.rung.set()
+            worker.join(2)
+        self.assertEqual(served, set(ids))
 
     def test_an_again_is_one_per_list_and_arrival(self) -> None:
         server = _server()
@@ -918,7 +1127,7 @@ class ServeTest(unittest.TestCase):
             dialog = serve.Request(((9000, 6900),), "moved_item", "t:moved_item")
             server._ring.assert_called_once_with(dialog._replace(windows=(12003,)))
             self.assertEqual(
-                server.last, {10025: MOVE._replace(value="t:moved_primary")}
+                server.last, {WINDOW: MOVE._replace(value="t:moved_primary")}
             )
             open_[0], server.last = False, {}  # closed since: the window's is rung
             server._ring.reset_mock()
@@ -969,7 +1178,7 @@ class ServeTest(unittest.TestCase):
         server._bind.assert_called_once_with(
             13001, 9370, server._handle.return_value, "m1", "", "", PARAMS, again=False
         )
-        self.assertEqual(server.last, {13001: move})
+        self.assertEqual(server.last, {(13001, "moved_preview"): move})
 
     def test_a_rails_settle_in_a_dialog_answers_the_cursor_it_names(self) -> None:
         rail = serve.Request(
@@ -1019,7 +1228,7 @@ class ServeTest(unittest.TestCase):
             [c.args[:2] for c in server._bind.call_args_list],
             [(12003, 9000), (12003, 9360)],
         )
-        self.assertEqual(server.last, {12003: move})
+        self.assertEqual(server.last, {(12003, "moved_item"): move})
         again = server._handle.call_args.args[2]
         self.assertEqual(again, serve.Again(server, 9360, "m1movie:7", 12003))
 
@@ -1027,10 +1236,12 @@ class ServeTest(unittest.TestCase):
         server = _server()
         server._ring = Mock()
         item = serve.Request(_lists(9000, 9030), "moved_item", "m1", windows=INFO)
-        server.last = {10025: SETTLE, 12003: item}
-        server.request = server.finished = item
-        self.assertTrue(server.current("m1", 12003))
-        self.assertFalse(server.current("m1", 10025))
+        _kept(server, 10025, SETTLE)
+        _kept(server, 12003, item)  # the dialog rung last
+        server.request = server.finished[(12003, "moved_item")] = item
+        self.assertTrue(server.current("m1", 12003, 9030))
+        self.assertFalse(server.current("m1", 10025, 9010))
+        self.assertFalse(server.current(CURSOR, 10025, 9010))  # under the dialog
         with patch.object(serve, "topmost_window_id", return_value=12003):
             server.again(9030)  # the topmost served: the dialog
         server.again(9030, "m1", 12003)
@@ -1663,8 +1874,8 @@ class TypewriterTest(unittest.TestCase):
             self._run(server, LINE)
         server._handle.assert_called_once()  # 9020 alone
         self.assertEqual(server._bind.call_args.args[1], 9020)
-        self.assertEqual(server.last[10025], LINE)
-        self.assertEqual(server.finished, LINE)
+        self.assertEqual(server.last[WINDOW], LINE)
+        self.assertEqual(server.finished[WINDOW], LINE)
 
     def test_retired_is_any_lease_but_its_runs(self) -> None:
         home = _Home()
@@ -1703,9 +1914,9 @@ class TypewriterTest(unittest.TestCase):
     def test_an_again_asks_the_line_too(self) -> None:
         server = _server()
         server._ring = Mock()
-        server.last[10025] = server.finished = server.request = LINE._replace(
-            lists=_lists(9000, 9010, 9020)
-        )
+        arrival = LINE._replace(lists=_lists(9000, 9010, 9020))
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = server.request = arrival
         server.lines = {10025: 9020}  # the list its line was served in
         server.again(9000)
         server._ring.assert_called_once_with(
@@ -1726,8 +1937,11 @@ class TypewriterTest(unittest.TestCase):
                 server.again(9000)  # TMDb answers 9000 while 9020 waits
             return value
 
+        server.busy = True  # the worker's: an again waits until it is free
         with patch.object(serve, "infolabel", side_effect=reads):
             server._serve(request)
+        server._ring.assert_not_called()
+        server._idle()
         self.assertEqual(server._handle.call_count, 1)  # 9000: the line holds off
         server._ring.assert_called_once_with(request._replace(again=True))
         server._handle.reset_mock()
@@ -2020,7 +2234,8 @@ class RotateTest(unittest.TestCase):
 
     def test_a_move_during_the_beats_read_on_top_binds_nothing(self) -> None:
         server = _server()
-        server.request, server.turn = SETTLE, TURN
+        _kept(server, 10025, SETTLE._replace(lists=ART))
+        server.request, server.turn = server.last[WINDOW], TURN
         server._slide = Mock(return_value=([("s", "b.jpg", False)], "q"))
         turning = server._turning
 
@@ -2043,13 +2258,27 @@ class RotateTest(unittest.TestCase):
 
     def test_turning_ends_with_a_newer_ring_or_a_moved_cursor(self) -> None:
         server = _server()
+        _kept(server, 10025, SETTLE._replace(lists=_lists(9010, 9300)))
         server.request = SETTLE._replace(lists=BAR, again=True)  # same arrival
         self.assertTrue(server._turning(TURN))
         self.props["artwork_cursor_primary"] = "54/4/13/v"
         self.assertFalse(server._turning(TURN))
         self.props["artwork_cursor_primary"] = CURSOR
-        server.request = SETTLE._replace(value="54/4/13/v")
+        server.request = SETTLE._replace(lists=ART, value="54/4/13/v")  # it waits
         self.assertFalse(server._turning(TURN))
+        _kept(server, 10025, server.request)  # served: the window's arrival now
+        self.assertFalse(server._turning(TURN))
+
+    def test_a_dialogs_other_arrival_leaves_its_turn_be(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        rails = RAIL._replace(lists=_lists(9100, 9300, 9020))
+        _kept(server, 12003, ITEM, rails)
+        turn = TURN._replace(request=rails, window_id=12003)
+        server.request = ITEM._replace(lists=ITEM_WORD, again=True)  # its late word
+        self.assertTrue(server._turning(turn))
+        server.request = ITEM._replace(value="m2")  # a hop: the item's ring waits
+        self.assertFalse(server._turning(turn))
 
     def test_a_turn_ends_when_its_slide_probe_moves_on(self) -> None:
         server = _server()
@@ -2186,7 +2415,7 @@ class MusicOsdTest(unittest.TestCase):
             [c.args[:2] + c.args[3:6] for c in server._bind.call_args_list],
             [(10120, i, self.RAIL, "3220/4/77/", "o1") for i in (9100, 9300, 9020)],
         )
-        self.assertEqual(server.last, {10120: rail})
+        self.assertEqual(server.last, {(10120, "artwork_cursor_primary"): rail})
 
     def test_the_osd_closing_after_a_bind_binds_nothing_more(self) -> None:
         server = _server()
@@ -2202,7 +2431,7 @@ class MusicOsdTest(unittest.TestCase):
         server._handle.side_effect = self.close
         self._run(server, self.SETTLE)
         server._bind.assert_not_called()
-        self.assertIsNone(server.finished)
+        self.assertEqual(server.finished, {})
 
     def test_a_ring_as_the_osd_closes_is_dropped(self) -> None:
         server = _server()
@@ -2213,6 +2442,7 @@ class MusicOsdTest(unittest.TestCase):
 
     def test_its_slides_turn_in_the_osd_and_end_as_it_closes(self) -> None:
         server = _server()
+        _kept(server, 10120, self.SETTLE)
         server.request = self.SETTLE
         turn = serve.Turn(self.SETTLE, 10120, 9300, (9400, 6932), self.RAIL, FAMILY)
         self.assertTrue(server._turning(turn))
