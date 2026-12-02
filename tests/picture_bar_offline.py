@@ -205,6 +205,21 @@ class PictureBarTest(unittest.TestCase):
         props = self.serve(resolution_span="3840")["properties"]
         self.assertNotIn("picture_path", props)
 
+    def test_picture_path_after_a_move(self):
+        # focus moved between the reads: the labels may be two pictures', so none
+        self.labels["FileNameAndPath"] = "/pictures/Munch/Madonna.jpg"
+        read = helpers.get_infolabels
+
+        def moved(target, keys):  # the move lands just after the picture's labels
+            values = read(target, keys)
+            if "PictureOrientation" in keys:
+                self.labels["FileNameAndPath"] = "/pictures/Munch/The Scream.jpg"
+            return values
+
+        with mock.patch.object(helpers, "get_infolabels", moved):
+            props = self.serve(resolution_span="3840", picture_aspect="true")
+        self.assertEqual(props["properties"]["picture_path"], "")
+
 
 class CentreTest(unittest.TestCase):
     """centre_id: the control's centre on the bar's, across; its y kept."""

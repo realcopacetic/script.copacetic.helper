@@ -1802,7 +1802,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             # it: EXIF 5-8, the quarter turns ("Left …" / "Right …"), swap its edges;
             # with its file, so a skin can tell the shape is this picture's
             if parse_bool(self.params.get("picture_aspect")):
-                item["properties"]["picture_path"] = pb.picture["FileNameAndPath"]
                 width, height = map(to_int, edges)
                 if pb.picture["PictureOrientation"].startswith(("Left", "Right")):
                     width, height = height, width
@@ -1810,6 +1809,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     item["properties"]["picture_aspect"] = str(
                         round(1000 * width / height)
                     )
+                item["properties"]["picture_path"] = pb.picture_path()
             # picture_name_chars=N: its file's name cut with "…" to the characters of
             # N its edges and size leave (a monospace line's)
             if room := to_int(self.params.get("picture_name_chars")):
