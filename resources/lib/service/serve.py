@@ -257,14 +257,17 @@ class Server:
                 owner and self.current(value or owner[1].value, window_id, list_id)
             ):
                 # A newer ring has it: the arrival's next ring serves it
-                if value:
+                if value and window_id:
                     self.owed[(window_id, list_id)] = value
                 return
             place, arrival = owner
             # The line follows: a late answer can change its label (a tagline)
             asked = {list_id, *({self.lines.get(window_id)} & {*arrival.ids})}
-            if self.ahead and self.ahead[0] == place:  # the serve in hand reaches these
-                asked -= {*self.ahead[1]}
+            if (ahead := self.ahead) and ahead[0] == place:  # the serve in hand's
+                reached = asked & {*ahead[1]}
+                asked -= reached
+                if not ahead[2]:  # a repeat or the net would read them as held
+                    self.owed.update({(window_id, i): arrival.value for i in reached})
             if asked:
                 self.asked.setdefault(place, set()).update(asked)
             if not (self.busy or self.rung.is_set()):  # else once the worker is free
@@ -387,23 +390,50 @@ class Server:
     def _again(self) -> None:
         """
         With the worker free, ring the first arrival a late answer asked for: the lists
-        asked, all its own if its serve stopped short; one whose window another ring has
-        since is owed them. Under the lock.
+        asked, all its own if its serve stopped short. Those of a window another ring has
+        since, or that a newer ring names, are owed to its next ring. Under the lock.
         """
         while self.asked:
             place = next(iter(self.asked))
             ids = self.asked.pop(place)
-            if place[0] != self.window:
-                value = self.last[place].value
-                self.owed.update({(place[0], list_id): value for list_id in ids})
+            arrival = dict(self._arrivals(place[0])).get(place)
+            owned = {*arrival.ids} if arrival and place[0] == self.window else set()
+            value = self.last[place].value
+            self.owed.update({(place[0], i): value for i in ids - owned})
+            if not owned:
                 continue
-            if not (arrival := dict(self._arrivals(place[0])).get(place)):
-                continue  # newer rings have all its lists
             whole = self.finished.get(place) is self.last[place]
             lists = tuple(p for p in arrival.lists if p[0] in ids or not whole)
             if lists:
                 self._ring(arrival._replace(lists=lists, again=True))
                 return
+
+    def _cut(self, request: Request, start: int) -> None:
+        """
+        A serve that ended short: an again a newer ring cut has its lists from start
+        on asked again (not one whose window closed, or the service's stop).
+
+        :param request: The serve that ended.
+        :param start: Its first list not bound.
+        """
+        with self.lock:
+            if self.request is not request:
+                self._requeue(request, start)
+
+    def _requeue(self, request: Request, start: int) -> None:
+        """
+        An again cut before its binds: its lists from start on wait for the worker
+        again, while its arrival is kept and live (the ring may be another's, or its
+        own rung again, which then owes them). Under the lock.
+
+        :param request: The again.
+        :param start: Its first list not bound.
+        """
+        if not (request.again and request.live()):
+            return
+        for place, kept in self.last.items():
+            if kept.value == request.value and place == self._key(place[0], request):
+                self.asked.setdefault(place, set()).update(request.ids[start:])
 
     def _idle(self) -> None:
         """The worker is free: the net may ring, as may a late answer asked meanwhile."""
@@ -425,6 +455,8 @@ class Server:
                     self.heard, self.net = time.perf_counter(), True
                     self.rung.set()
                 return
+            if self.rung.is_set():  # an again rung, not yet taken: asked again
+                self._requeue(self.request, 0)
             self.request, self.heard, self.net = request, time.perf_counter(), False
             self.quiet.clear()  # a ring: the net may heal what it binds
             self.rung.set()
@@ -525,6 +557,7 @@ class Server:
         :param net: The net's ring: a list whose handler stopped on this text is let be.
         """
         if not (window_id := self._window(arrival)):
+            self._cut(arrival, 0)
             return
         request = arrival
         if not arrival.lists:
@@ -537,13 +570,15 @@ class Server:
                 return
             request = arrival._replace(lists=newest.lists)
         place = self._key(window_id, request)
-        if not (request.again or net):  # an again or the net serves a kept arrival
-            with self.lock:
+        with self.lock:
+            if net:  # its late answers current again (a dialog closed with no ring)
+                self.window = window_id
+            elif not request.again:  # an again or the net serves a kept arrival
                 self._keep(place, request)
         stale = lambda: self.request is not arrival or not request.live()
         held = []  # lists that already held their answer
         for i, (list_id, probe) in enumerate(request.lists):
-            self.ahead = place, request.ids[i + 1 :]
+            self.ahead = place, request.ids[i + 1 :], request.again
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
                 if not params:
@@ -593,6 +628,7 @@ class Server:
                 )
                 handled = time.perf_counter()
                 if stale():
+                    self._cut(request, i)
                     return  # a move came: a ring follows
                 if items is None and not retried:
                     # Its guard or reads met a dialog (a menu, or one that flashed
@@ -640,6 +676,7 @@ class Server:
                     )
                     break
             else:
+                self._cut(request, i)
                 return
         if held:
             log.debug(
