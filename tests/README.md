@@ -212,7 +212,7 @@ python tests/art_details_offline.py
 # metadata's wikidata=true and compilation_artists=true, the soundtracks listing): items
 # by TMDb, IMDb and MusicBrainz ids with no query; labels English, then multilingual,
 # then any; Based on from written works only, worded by the item's title; Set in,
-# Filmed in, Music by, an artist's labels (+N) and place, an album's producers and awards, an
+# Filmed in, TMDb's original language (a film's entry read aside), Music by, an artist's labels (+N) and place, an album's producers and awards, an
 # album's or song's About band from the library (story_bio); nothing kept
 # unanswered; a busy queue and a 429 waited out, then asked again; served details
 # kept, missing ones asked aside; a compilation's track

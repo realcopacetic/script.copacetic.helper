@@ -64,9 +64,10 @@ NEAR = 5  # a year or decade this close to the release year is its own time: not
 # Words a universe's name is matched without (Despicable Me universe, … Collection)
 GENERIC = frozenset({"universe", "collection", "franchise", "series"})
 # The story band's columns, as drawn
-COLUMNS = ("set_in", "about", "universe", "part_of", "filmed_in")
+COLUMNS = ("set_in", "about", "universe", "part_of", "filmed_in", "original_language")
 # The story band's cuts, in turn, while it overflows: a column to so many chips
 DROPS = (
+    ("original_language", 0),
     ("filmed_in", 0),
     ("universe", 0),
     ("about", 2),
@@ -160,17 +161,18 @@ def properties(
 
 
 def story_chips(
-    found: dict[str, Any], title: str, year: int, collection: str
+    found: dict[str, Any], title: str, year: int, collection: str, language: str = ""
 ) -> dict[str, list[str]]:
     """
     A film's or show's story band by column, before fitting: places, period (a named
     one, else the finest time), about, universe, filmed_in (none a place it's set in),
-    part_of (its collection) for a band of one chip at most. Nothing repeats the title.
+    original_language, part_of for a band of one chip at most. None repeats the title.
 
     :param found: The kept details; {} for none (kept before the band: none of it).
     :param title: The item's title.
     :param year: Its year; 0 for none.
     :param collection: A film's set; "" for none.
+    :param language: Its original language's name; "" for none.
     :return: Each column's chips.
     """
     periods = [p for p in found.get("periods", []) if not _near(p, year)]
@@ -192,6 +194,7 @@ def story_chips(
         "universe": [universe] if universe and not repeats else [],
         # details kept before filming locations were looked up have none
         "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
+        "original_language": [language] if language else [],
     }
     one = sum(map(len, columns.values())) < 2
     return columns | {"part_of": [collection] if collection and one else []}
@@ -205,6 +208,7 @@ def _rows(columns: dict[str, list[str]]) -> dict[str, list[str]]:
         "universe": columns["universe"],
         "part_of": columns["part_of"],
         "filmed_in": columns["filmed_in"],
+        "original_language": columns["original_language"],
     }
 
 
