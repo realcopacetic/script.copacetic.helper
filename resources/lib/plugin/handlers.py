@@ -16,7 +16,14 @@ from operator import itemgetter
 from threading import Thread
 from typing import TYPE_CHECKING, Any, Callable
 
-from xbmc import ENGLISH_NAME, Monitor, convertLanguage, getLocalizedString
+from xbmc import (
+    ENGLISH_NAME,
+    ISO_639_1,
+    Monitor,
+    convertLanguage,
+    getLanguage,
+    getLocalizedString,
+)
 from xbmcgui import Window, getCurrentWindowDialogId, getCurrentWindowId
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
@@ -157,6 +164,10 @@ _VIDEO_METHODS = {
 _MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}  # name field
 # TMDb's show status as _show_news's show_status: no more episodes, or more to come
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
+# Air dates' %b by GUI language (ISO 639-1) where Kodi's short months (51-62) run past
+# three letters (French's janv., juill.), so a date beside a bar keeps a steady width.
+# Every other language reads Kodi's
+_SHORT_MONTHS = {"fr": "jan fév mar avr mai jun jul aoû sep oct nov déc".split()}
 _LABEL = "popularity_label"  # the handler's name: its item's path, its calls' parent
 SHOW_PARTS = ("season", "episode")  # their Wikidata details and story band: the show's
 STORIES = ("movie", "tvshow", *SHOW_PARTS)  # the types with a story band
@@ -2251,13 +2262,16 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def _air_day(self, day: date) -> str:
         """
         An air date in date_format (strftime, default "%-d %b"): its %b Kodi's own
-        short month (51-62), in its language as its dates' "mmm" is, not the C locale's;
+        short month (51-62) in its language, not the C locale's (_SHORT_MONTHS' first);
         its %-d the day with no zero pad, written here as Windows' strftime has no %-d.
 
         :param day: The date.
         :return: E.g. "4 Nov".
         """
-        month = getLocalizedString(50 + day.month)
+        if months := _SHORT_MONTHS.get(getLanguage(ISO_639_1)):
+            month = months[day.month - 1]
+        else:
+            month = getLocalizedString(50 + day.month)
         fmt = self.params.get("date_format", "%-d %b").replace("%-d", str(day.day))
         # Joined outside strftime, which on Windows encodes its format by locale codec
         return month.join(day.strftime(part) for part in fmt.split("%b"))
