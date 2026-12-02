@@ -3409,14 +3409,27 @@ class ProgressbarTest(unittest.TestCase):
         self.handler._get_tmdb_item = lambda **kwargs: ({"properties": props}, False)
         show = {"DBType": "tvshow", "DBID": "7", "Property(WatchedEpisodes)": "9"}
         show["Property(UnwatchedEpisodes)"] = "0"
-        # French: three letters, not Kodi's janv., juill. or déc.; the day unpadded
+        # French with short_months=3: three letters, not Kodi's janv., juill. or déc.
         self.language = "fr"
+        self.handler.params["short_months"] = "3"
         for month, short in ((1, "jan"), (7, "jul"), (8, "aoû"), (12, "déc")):
             day = date(date.today().year + 1, month, 8)
             props["tmdb_next_air_date"] = day.isoformat()
             self.assertEqual(self.prop("next_air", **show), f"8 {short}")
         self.language = "it"  # any other: Kodi's own (51-62)
         self.assertEqual(self.prop("next_air", **show), "8 #62")
+        self.language = "fr"  # opt-in: without the param, Kodi's own
+        del self.handler.params["short_months"]
+        self.assertEqual(self.prop("next_air", **show), "8 #62")
+
+    def test_air_day_writes_its_own_unpadded_day(self):
+        class Day(date):  # Windows' strftime: no %-d
+            def strftime(self, fmt):
+                assert "%-d" not in fmt, fmt
+                return super().strftime(fmt)
+
+        self.handler.params["date_format"] = "%-d %b %Y, %d"
+        self.assertEqual(self.handler._air_day(Day(2027, 3, 4)), "4 #53 2027, 04")
 
     def test_follow_tmdb_is_opt_in_and_masked(self):
         asks, followed = [], [False]

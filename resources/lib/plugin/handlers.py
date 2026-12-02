@@ -164,9 +164,9 @@ _VIDEO_METHODS = {
 _MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}  # name field
 # TMDb's show status as _show_news's show_status: no more episodes, or more to come
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
-# Air dates' %b by GUI language (ISO 639-1) where Kodi's short months (51-62) run past
-# three letters (French's janv., juill.), so a date beside a bar keeps a steady width.
-# Every other language reads Kodi's
+# Air dates' %b with short_months=3, by GUI language (ISO 639-1), where Kodi's short
+# months (51-62) run past three letters (French's janv., juill.): a skin whose date
+# sits in a set room asks for it. Every other language reads Kodi's
 _SHORT_MONTHS = {"fr": "jan fév mar avr mai jun jul aoû sep oct nov déc".split()}
 _LABEL = "popularity_label"  # the handler's name: its item's path, its calls' parent
 SHOW_PARTS = ("season", "episode")  # their Wikidata details and story band: the show's
@@ -2262,13 +2262,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def _air_day(self, day: date) -> str:
         """
         An air date in date_format (strftime, default "%-d %b"): its %b Kodi's own
-        short month (51-62) in its language, not the C locale's (_SHORT_MONTHS' first);
+        short month (51-62) in its language (with short_months=3, _SHORT_MONTHS' first);
         its %-d the day with no zero pad, written here as Windows' strftime has no %-d.
 
         :param day: The date.
         :return: E.g. "4 Nov".
         """
-        if months := _SHORT_MONTHS.get(getLanguage(ISO_639_1)):
+        three = self.params.get("short_months") == "3"
+        if three and (months := _SHORT_MONTHS.get(getLanguage(ISO_639_1))):
             month = months[day.month - 1]
         else:
             month = getLocalizedString(50 + day.month)
