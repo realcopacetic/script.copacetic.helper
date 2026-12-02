@@ -298,17 +298,21 @@ network share are left out (`< > : " ? *`, control characters) or become a hyphe
 (`/`, `\`, `|`); a quote mark that would be read as quoting the title, and a dash
 between spaces in the artist's name, are left out too, so the name reads back as
 written. A name ending in a dot or space loses it. A title too long for a 255-byte
-file name (the most most file systems and shares take) is cut at a word.
+file name (the longest most file systems and shares take) is cut, at a word where
+that keeps more than half of what fits.
 
-The folder is made first; if it still isn't there (a share offline or read-only),
-nothing is fetched. A file already at that path is left as it is and nothing is
-fetched: the toast says **Already in your pictures**. Otherwise **Saving…** shows for
-a second as the download starts, then **Saved to Pictures**, or, should anything fail,
+**Saving…** shows for a second first, as making the folder can wait on a sleeping
+share; the toasts after it queue. The folder is made next: if it still isn't there (a
+share offline, or a folder that can't be made), nothing is fetched. An existing
+folder that is read-only fails at the write instead. A file already at that path is
+left as it is and nothing is fetched: the toast says **Already in your pictures**.
+Otherwise the download runs, then **Saved to Pictures**, or, should anything fail,
 **Couldn't save the picture** and the error with its traceback in Kodi's log. Each
 toast's line is the work's title. The picture is written to a part file of its own
-(`<name>.jpg.<random>.part`) and renamed in only while the path is still free, so a
-failure, or a second press saving the same work, leaves no torn file: the one that
-finds the file there drops its part and says **Already in your pictures**.
+beside it, named by a short random token (`<random>.part`, so a name at the length
+limit still fits), and renamed in only while the path is still free, so a failure,
+or a second press saving the same work, leaves no torn file: the one that finds the
+file there drops its part and says **Already in your pictures**.
 
 Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
 serve would, and its verdict kept by its path (with no user name or password, as the

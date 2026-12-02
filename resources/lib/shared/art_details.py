@@ -739,7 +739,8 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
     if len((title := safe(title)).encode()) > room:
         cut = title.encode()[:room].decode(errors="ignore")  # no half character
-        title = cut.rpartition(" ")[0] or cut  # at a word, where it has spaces
+        head = cut.rpartition(" ")[0]  # at a word, unless that loses half of it
+        title = head if len(head) > len(cut) // 2 else cut
     return f"{artist} - '{_unquote(safe(title))}'{year} [{qid}]"
 
 
@@ -764,8 +765,8 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
 
 def save_path(directory: str, name: str) -> str | None:
     """
-    Where a work saves, its folder made first, so a share offline or read-only fails
-    before anything is fetched.
+    Where a work saves, its folder made first, so a share offline or a folder that
+    can't be made fails before anything is fetched.
 
     :param directory: The folder's path.
     :param name: The file's name, without extension.
@@ -782,8 +783,8 @@ def save_path(directory: str, name: str) -> str | None:
 def save(url: str, path: str) -> bool:
     """
     Fetch a picture and write it as a JPEG (one in another format converted: Commons
-    serves a narrower picture whole), through a part file of this save's own, renamed
-    in only while the path is free.
+    serves a narrower picture whole), through a part file of this save's own beside
+    it, named by a token so its name is short, renamed in only while the path is free.
 
     :param url: The picture's URL.
     :param path: The file to save, from save_path.
@@ -796,7 +797,8 @@ def save(url: str, path: str) -> bool:
         converted = io.BytesIO()
         Image.open(io.BytesIO(body)).convert("RGB").save(converted, "JPEG", quality=95)
         body = converted.getvalue()
-    part = f"{path}.{token_hex(4)}.part"
+    folder_end = max(path.rfind("/"), path.rfind("\\")) + 1  # its separator kept
+    part = f"{path[:folder_end]}{token_hex(4)}.part"
     try:
         with xbmcvfs.File(part, "wb") as file:
             if not file.write(body):
