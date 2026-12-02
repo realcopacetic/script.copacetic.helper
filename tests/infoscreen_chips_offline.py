@@ -3,11 +3,11 @@ Offline checks for the info screen's chips on info=metadata (shared/helpers.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
 " +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
 chip_shifts gives each chip's start as bits, genre_paths each one's listing in the item's
-library (a day's cached ids, matched in any case); an episode takes its show's genres; album_format
-gives an album's most common format, lossless by sample rate, lossy by bitrate, an
-.m4a by its bitrate; most_played an album's or artist's most played song, two plays
-or more and no tie, a compilation's with its artist. JSON-RPC rows are hand-written
-in Omega's shape. Run from the helper root:
+library (ids cached a day or to a scan's end, matched in any case); an episode takes its
+show's genres; album_format gives an album's most common format, lossless by sample
+rate, lossy by bitrate, an .m4a by its bitrate; most_played an album's or artist's most
+played song, two plays or more and no tie, a compilation's with its artist. JSON-RPC
+rows are hand-written in Omega's shape. Run from the helper root:
 python tests/infoscreen_chips_offline.py
 """
 
@@ -164,6 +164,9 @@ class GenrePathsTest(unittest.TestCase):
         self.assertEqual(len(self.calls), 1)  # a day's ids: one read
         self.assertEqual(helpers.genre_paths("channel", ["News"]), {})  # no library
         self.assertEqual(len(self.calls), 1)
+        ApiCacheHandler().clear(f"{helpers.GENRE_IDS}:%")  # a scan's end (monitor.py)
+        helpers.genre_paths("movie", ["Drama"])
+        self.assertEqual(len(self.calls), 2)  # read afresh
         self.failing = True  # a first read that failed: no paths, asked again later
         self.assertEqual(helpers.genre_paths("tvshow", ["Drama"]), {})
 

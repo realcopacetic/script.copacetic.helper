@@ -18,7 +18,12 @@ from resources.lib.service import clashes
 from resources.lib.service.player import PlayerMonitor
 from resources.lib.service.serve import Server
 from resources.lib.shared import logger as log
-from resources.lib.shared.helpers import ARTIST_STEP, REWATCH_STOPPED, step_artist
+from resources.lib.shared.helpers import (
+    ARTIST_STEP,
+    GENRE_IDS,
+    REWATCH_STOPPED,
+    step_artist,
+)
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.text import load_font
@@ -56,6 +61,14 @@ VIDEO_UPDATE_SECS = 1.0
 # Edits to a queue: Kodi's list providers refresh on play, resume and stop, not on these
 # (nor on a shuffle, a Player.OnPropertyChanged; a move announces nothing).
 PLAYLIST_EDITS = {"Playlist.OnAdd", "Playlist.OnRemove", "Playlist.OnClear"}
+# A scan's or clean's end: its library's genres may have come or gone (a clean deletes
+# unused ones, and a new one can take a deleted one's id)
+LIBRARY_ENDS = {
+    "VideoLibrary.OnScanFinished",
+    "VideoLibrary.OnCleanFinished",
+    "AudioLibrary.OnScanFinished",
+    "AudioLibrary.OnCleanFinished",
+}
 
 
 def _play_count(songid: int) -> int | None:
@@ -306,10 +319,9 @@ class Monitor(xbmc.Monitor):
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
-        Kodi event hook, on the service's thread: the clashes writes and artist steps
-        scripts hand over, a video update's kept TMDb id; while active, a queue edit's
-        playlist_revision (a shuffle too), the bar after Stop rewatch, an update, a scan's
-        or clean's end.
+        Kodi event hook, on the service's thread: scripts' clashes writes and artist
+        steps, a video update's TMDb id, a scan's or clean's genre ids; while active, a
+        queue edit or shuffle, Stop rewatch's bar, an update, a video scan's or clean's.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -357,10 +369,11 @@ class Monitor(xbmc.Monitor):
             ):
                 self._video_update()
             return
-        if method in ("VideoLibrary.OnScanFinished", "VideoLibrary.OnCleanFinished"):
+        if method in LIBRARY_ENDS:
+            ApiCacheHandler().clear(f"{GENRE_IDS}:%")  # genre_paths reads them afresh
             # A scan's or clean's updates carry transaction, a watched toggle's too
             # (VideoDatabase.cpp SetPlayCount): catch them all up once it ends
-            if self.player_monitor:
+            if self.player_monitor and method.startswith("VideoLibrary."):
                 self._video_update()
             return
         shuffle = method == "Player.OnPropertyChanged"
