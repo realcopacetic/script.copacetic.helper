@@ -636,7 +636,7 @@ class DetailsTest(WikidataCase):
 
     def test_a_hold_during_the_wait_sends_nothing(self):
         # a call waiting its slot finds a 429 held the queue meanwhile: no request
-        home, queue = cache.Window(10000), "test.wikidata_next"
+        home, queue = cache.home(), "test.wikidata_next"
         home.setProperty(queue, f"{time.time() + 2}")
         self.addCleanup(home.setProperty, f"{queue}.held", "0")
 
@@ -653,7 +653,7 @@ class DetailsTest(WikidataCase):
 
     def test_stopped_during_the_wait_sends_nothing(self):
         # the setting turns off while a look-up's call waits its slot: no request
-        home, queue = cache.Window(10000), "test.wikidata_next"
+        home, queue = cache.home(), "test.wikidata_next"
         home.setProperty(queue, f"{time.time() + 2}")
 
         def off(monitor, seconds=0):
@@ -672,7 +672,7 @@ class DetailsTest(WikidataCase):
         # but the details built from it are not kept
         wd.details(DUNE, ALIVE)
         rows = [*ApiCacheHandler().starting("wikidata:")]
-        home, queue, waits = cache.Window(10000), "test.wikidata_next", []
+        home, queue, waits = cache.home(), "test.wikidata_next", []
 
         def wait(monitor, seconds=0):
             waits.append(seconds)
@@ -702,7 +702,7 @@ class DetailsTest(WikidataCase):
     def test_a_busy_queue_is_waited_out(self):
         # cached skips a request over MAX_WAIT ahead: the look-up, aside, waits a
         # second at a time while it is live, and asks once the queue frees
-        home, queue, waits = cache.Window(10000), "test.wikidata_next", []
+        home, queue, waits = cache.home(), "test.wikidata_next", []
         home.setProperty(queue, f"{time.time() + 60}")
 
         def wait(monitor, seconds=0):
@@ -722,7 +722,7 @@ class DetailsTest(WikidataCase):
     def test_a_429_is_waited_out_then_asked_again(self):
         # no failure row outlives the queue's slot: once it frees the look-up asks
         # again, after a long wait a second at a time, a short one in cached's wait
-        home, queue = cache.Window(10000), "test.wikidata_next"
+        home, queue = cache.home(), "test.wikidata_next"
 
         def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
             home.setProperty(queue, "0")

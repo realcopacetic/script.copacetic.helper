@@ -10,7 +10,6 @@ The skin's ring: resources/docs/service/serve.md.
 """
 
 import time
-from functools import cache
 from itertools import chain, count, cycle, islice, takewhile
 from threading import Event, RLock, Thread
 from typing import Callable, NamedTuple
@@ -23,6 +22,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.utilities import (
     condition,
+    home,
     infolabel,
     plugin_path,
     topmost_window_id,
@@ -145,12 +145,6 @@ class Again(NamedTuple):
         )
 
 
-@cache
-def _home() -> Window:
-    """Home, kept: Kodi destroys it only at shutdown; each Window(10000) made waits."""
-    return Window(10000)
-
-
 def home_property(key: str) -> str:
     """
     A Home property, through the kept Home: one graphics-lock wait, the GIL released
@@ -159,7 +153,7 @@ def home_property(key: str) -> str:
     :param key: Property name.
     :return: Its value, or empty.
     """
-    return _home().getProperty(key)
+    return home().getProperty(key)
 
 
 def _token(mark: str) -> str:
@@ -170,7 +164,7 @@ def _token(mark: str) -> str:
     :return: The token, the ring's is.
     """
     token = f"m{time.monotonic_ns()}"
-    _home().setProperty(mark, token)
+    home().setProperty(mark, token)
     return token
 
 
