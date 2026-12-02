@@ -539,15 +539,19 @@ class DetailsTest(WikidataCase):
         self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")  # AWARDS asked
 
     def test_kept_before_the_new_values(self):
-        # details and items kept by an older helper (no P915, two awards) are under
-        # older keys: never read, so the look-up asks again (N260 review)
+        # details kept by an older helper (no P915, two awards) are read as stale,
+        # fresh or not: shown and linked meanwhile, and asked again (N260 reviews)
         cache = ApiCacheHandler()
         cache.put("wikidata:details:movie:438631:", {"music_by": ["Old"]}, 3600)
-        self.assertEqual(wd.kept(DUNE), (None, False))
+        self.assertEqual(wd.kept(DUNE), ({"music_by": ["Old"]}, False))
+        self.assertEqual(wd.linked(DUNE), {"music_by": ["Old"]})
+        # its item, kept without P915, isn't read: asked again with the details
         stale = {"label": "Dune", "claims": {}}
         cache.put(f"wikidata:items:{DUNE_ITEM}", stale, 3600)
         self.assertEqual(wd.details(DUNE, ALIVE)["music_by"], ["Hans Zimmer"])
         self.assertIn(f"labels|claims {DUNE_ITEM}", self.asked)
+        found, fresh = wd.kept(DUNE)  # the new ones win
+        self.assertEqual((found["music_by"], fresh), (["Hans Zimmer"], True))
 
     def test_film_awards(self):
         # a film's or show's (N260), AWARDS in the story's labels request
@@ -827,6 +831,18 @@ class ServeTest(WikidataCase):
             },
         )
         self.assertEqual(len(self.started), 1)  # fresh: no second ask
+
+    def test_an_older_helpers_details_show_while_asked_again(self):
+        # kept under the older kind: served as stale, asked aside (N260 review 2)
+        old = {"music_by": ["Old"], "source": None}
+        ApiCacheHandler().put("wikidata:details:movie:438631:", old, 3600)
+        self.labels["ListItem.UniqueID(tmdb)"] = "438631"
+        asker = mock.Mock(current=lambda: True)
+        self.assertEqual(
+            self.served("movie", asker),
+            {"wikidata_music_by": "Old", "wikidata_pending": "true"},
+        )
+        self.assertEqual(list(wd.ASIDES.queue), [DUNE])
 
     def test_no_id_or_off_asks_nothing(self):
         asker = mock.Mock(current=lambda: True)
