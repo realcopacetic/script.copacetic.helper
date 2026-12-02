@@ -14,6 +14,7 @@ import unicodedata
 import urllib.parse as urllib
 import xml.etree.ElementTree as ET
 from contextlib import suppress
+from functools import cache
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -368,6 +369,12 @@ def skin_string(key: str, value: str | bool = False) -> None:
         log.execute(f'Skin.SetString({key},"{value}")')
     else:
         log.execute(f"Skin.SetString({key},)")
+
+
+@cache
+def home() -> Window:
+    """Home, kept: Kodi destroys it only at shutdown; each Window(10000) made waits."""
+    return Window(10000)
 
 
 def window_property(

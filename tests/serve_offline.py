@@ -919,7 +919,7 @@ class ServeTest(unittest.TestCase):
         home = Mock(setProperty=lambda key, value: calls.append((key, value)))
         message = "serve?lists=9370:6937&mark=moved_preview&wait=225"
         with (
-            patch.object(serve, "_home", return_value=home),
+            patch.object(serve, "home", return_value=home),
             patch.object(serve.xbmc, "executebuiltin", calls.append, create=True),
         ):
             serve.ring(message, window="13001")

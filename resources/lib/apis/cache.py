@@ -10,11 +10,11 @@ from threading import Lock, Thread
 from typing import Any, Callable, Protocol
 
 from xbmc import Monitor
-from xbmcgui import Window
 
 from resources.lib.apis.http import HttpError
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
+from resources.lib.shared.utilities import home
 
 MAX_WAIT = 3  # seconds a queued call waits for its slot before giving up
 DAY = 86400
@@ -97,12 +97,12 @@ def cached(
         return payload
     source = key.partition(":")[0]
     if queue:
-        home, now = Window(10000), time.time()
-        slot = max(now, float(home.getProperty(queue) or 0))
+        now = time.time()
+        slot = max(now, float(home().getProperty(queue) or 0))
         if slot - now > MAX_WAIT:
             log.debug(f"{source} → busy for {slot - now:.0f}s, skipped {key}")
             return payload
-        home.setProperty(queue, f"{slot + 1}")
+        home().setProperty(queue, f"{slot + 1}")
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
             if Monitor().waitForAbort(slot - now) or held(queue) or not _live.get()():
@@ -123,8 +123,8 @@ def cached(
             # Slots other calls reserved past the hold stay theirs, and a longer hold
             # an earlier 429 set stands: neither moves back
             end = slot + wait
-            home.setProperty(queue, f"{max(end, float(home.getProperty(queue)))}")
-            home.setProperty(f"{queue}.held", f"{max(end, float(hold(queue) or 0))}")
+            home().setProperty(queue, f"{max(end, float(home().getProperty(queue)))}")
+            home().setProperty(f"{queue}.held", f"{max(end, float(hold(queue) or 0))}")
         # A racing call's fresh answer stands; its failure row holds the same stale
         # read as this call's payload, so that one is simply stored again
         if (row := cache.get(key)) and row[1] and row[0] != payload:
@@ -140,7 +140,7 @@ def cached(
 
 def hold(queue: str) -> str:
     """The end of a queue's 429 hold, the latest cached recorded; "" for none."""
-    return Window(10000).getProperty(f"{queue}.held")
+    return home().getProperty(f"{queue}.held")
 
 
 def held(queue: str) -> bool:
@@ -150,7 +150,7 @@ def held(queue: str) -> bool:
 
 def busy(queue: str) -> bool:
     """Whether a queue's next free slot is over MAX_WAIT away: cached skips a call."""
-    return float(Window(10000).getProperty(queue) or 0) - time.time() > MAX_WAIT
+    return float(home().getProperty(queue) or 0) - time.time() > MAX_WAIT
 
 
 class Asker(Protocol):
