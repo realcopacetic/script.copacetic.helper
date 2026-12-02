@@ -867,8 +867,8 @@ msgstr "Explorar…"
 #. A toast in the content browser (one line, cut if long): keep it short.
 #: /resources/lib/windows/browse.py
 msgctxt "#32806"
-msgid "No picture sources found"
-msgstr "No hay fuentes de imágenes"
+msgid "No sources found"
+msgstr "No hay fuentes"
 
 #. A toast in the content browser (one line, cut if long): keep it short.
 #: /resources/lib/windows/browse.py

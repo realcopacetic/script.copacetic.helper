@@ -867,7 +867,7 @@ msgstr ""
 #. A toast in the content browser (one line, cut if long): keep it short.
 #: /resources/lib/windows/browse.py
 msgctxt "#32806"
-msgid "No picture sources found"
+msgid "No sources found"
 msgstr ""
 
 #. A toast in the content browser (one line, cut if long): keep it short.

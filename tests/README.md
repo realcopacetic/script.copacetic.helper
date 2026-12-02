@@ -249,6 +249,12 @@ python tests/builder_offline.py
 # not offered to a widget. With a skin that has the mapping, its shape and one
 # emulator of each kind
 python tests/games_offline.py [../skin.copacetic2]
+
+# The content browser's folders (windows/browse.py): menu mode's Media sources (Videos,
+# Music, Pictures; a source's folder opening in that media's window; ".." back to the
+# media), a widget's Pictures opt-in, and Custom path (an action or a typed library
+# path kept; a menu's typeless folder, local, Windows or URL, asking for its window)
+python tests/browse_offline.py
 ```
 
 - `build_offline` stubs only the `xbmc*` calls the builders make; any other Kodi name imports (every helper module loads under the stubs) but fails loudly once called (`NotImplementedError: xbmc.Monitor is not stubbed`) — add it to `install_stubs`. Any ERROR log line fails the build.
