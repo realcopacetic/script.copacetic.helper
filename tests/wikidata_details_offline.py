@@ -1498,6 +1498,12 @@ class ServeTest(WikidataCase):
         self.metadata("movie", (korean, True), original_language="true")
         self.assertEqual(self.tmdb_reads, [])
         self.setting = True
+        # ... or with no band (review 2): nothing read, nothing pending
+        served = self.metadata(
+            "episode", (korean, True), original_language="true", story_width=""
+        )
+        self.assertEqual(self.tmdb_reads, [])
+        self.assertNotIn("tmdb_pending", served)
         # a show reads its entry once, for enrich_with_tmdb
         self.labels["ListItem.UniqueID(tmdb)"] = "95480"
         wd.details(SLOW_HORSES, ALIVE)
