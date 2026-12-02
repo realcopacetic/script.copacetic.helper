@@ -2,7 +2,8 @@
 Offline checks for the info screen's chips on info=metadata (shared/helpers.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
 " +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
-chip_shifts gives each chip's start as bits, genre_paths each one's listing in the
+chip_shifts gives each chip's start as bits, fit_chips the chips a row holds (one too
+wide left out whole), genre_paths each one's listing in the
 item's library (ids kept an hour or to a scan's end, matched in any case); mood_chips=N
 an artist's moods as the genre chips are; an episode takes its show's genres;
 album_format gives an album's most common format, lossless by sample rate, lossy by
@@ -101,6 +102,19 @@ class ChipShiftsTest(unittest.TestCase):
             },
         )
         self.assertEqual(helpers.chip_shifts("genre", [], chip, 12), {})
+
+
+class FitChipsTest(unittest.TestCase):
+    """fit_chips: the chips a row holds, one too wide left out whole."""
+
+    def test_chips_fit_the_row(self):
+        widths = {"a": 100, "b": 200, "c": 50}
+        fit = lambda row: helpers.fit_chips(["a", "b", "c"], widths.get, row, 12)
+        self.assertEqual(fit(374), ["a", "b", "c"])
+        self.assertEqual(fit(373), ["a", "b"])  # c fits after a, but not after b
+        self.assertEqual(fit(200), ["a", "c"])  # b left out, c after a
+        self.assertEqual(fit(99), ["c"])
+        self.assertEqual(fit(49), [])
 
 
 class GenrePathsTest(unittest.TestCase):
