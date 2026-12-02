@@ -299,26 +299,54 @@ class ContextItemsTest(unittest.TestCase):
         )
 
 
+class Response(io.BytesIO):
+    """urlopen's answer: length counts down what its Content-Length has left."""
+
+    status = 200
+
+    def __init__(self, body, length=None):
+        super().__init__(body)
+        self.length = length
+
+    def read(self, amount=-1):
+        data = super().read(amount)
+        if self.length is not None:
+            self.length -= len(data)
+        return data
+
+
 class GetBytesTest(unittest.TestCase):
-    def test_user_agent_and_limit(self):
-        requests = []
+    def setUp(self):
+        self.requests, self.answers = [], []
 
         def urlopen(request, timeout):
-            requests.append(request)
-            response = io.BytesIO(JPEG)
-            response.status = 200
-            return response
+            self.requests.append(request)
+            return self.answers.pop(0)
 
-        with mock.patch.object(urllib.request, "urlopen", urlopen):
-            self.assertEqual(
-                http.get_bytes("https://example.org/x.jpg?width=3840"), JPEG
-            )
-            self.assertRegex(
-                requests[0].get_header("User-agent"), r"^script\.copacetic\.helper/"
-            )
-            with mock.patch.object(http, "MAX_FILE", len(JPEG) - 1):
-                with self.assertRaises(HttpError):
-                    http.get_bytes("https://example.org/x.jpg")
+        patcher = mock.patch.object(urllib.request, "urlopen", urlopen)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_user_agent_and_limit(self):
+        self.answers = [Response(JPEG, len(JPEG)), Response(JPEG)]
+        self.assertEqual(http.get_bytes("https://example.org/x.jpg?width=3840"), JPEG)
+        self.assertRegex(
+            self.requests[0].get_header("User-agent"), r"^script\.copacetic\.helper/"
+        )
+        with mock.patch.object(http, "MAX_FILE", len(JPEG) - 1):
+            with self.assertRaises(HttpError):  # no Content-Length: counted
+                http.get_bytes("https://example.org/x.jpg")
+
+    def test_short_of_content_length(self):
+        # the connection closed early, or a longer body than the limit: a failure
+        self.answers = [Response(JPEG, len(JPEG) + 10), Response(b"[]", 400)]
+        with self.assertRaises(HttpError):
+            http.get_bytes("https://example.org/x.jpg")
+        with mock.patch.object(http.log, "debug") as debug:
+            with self.assertRaises(HttpError):
+                http.get_json("https://example.org/x")
+        # JSON calls keep their own prefix, which a test counts per source
+        self.assertTrue(debug.call_args[0][0].startswith("get_json → "))
 
 
 if __name__ == "__main__":
