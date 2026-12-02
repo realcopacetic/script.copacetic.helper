@@ -16,7 +16,7 @@ from operator import itemgetter
 from threading import Thread
 from typing import TYPE_CHECKING, Any, Callable
 
-from xbmc import Monitor, getLocalizedString
+from xbmc import ENGLISH_NAME, Monitor, convertLanguage, getLocalizedString
 from xbmcgui import Window, getCurrentWindowDialogId, getCurrentWindowId
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
@@ -1234,8 +1234,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
         genre_chips, genre_row, genre_paths, album_format, most_played, wikidata,
-        compilation_artists, name_counts, place_chips, story_*, heading_*, set_suffix,
-        years_present.
+        compilation_artists, name_counts, place_chips, story_*, original_language,
+        heading_*, set_suffix, years_present.
 
         :return: List of directory items for Kodi, or None if aborted/failed.
         """
@@ -1289,6 +1289,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         own_plot, own_tagline = data["Plot"], data["TagLine"]
         enrich_with_tmdb = parse_bool(self.params.get("enrich_with_tmdb"))
         tmdb_art = enrich_with_tmdb and parse_bool(self.params.get("tmdb_art"))
+        # original_language=true: the story band's (wikidata's), from TMDb's entry
+        wants_language = (
+            self.dbtype in ("movie", "tvshow")
+            and parse_bool(self.params.get("original_language"))
+            and parse_bool(self.params.get("wikidata"))
+            and ADDON.getSettingBool("wikidata")
+        )
+        tmdb_found, tmdb_read = None, False  # TMDb's entry read here, and if it was
         if enrich_with_tmdb:
             # tmdb_art: the one request also caches the art-bearing entry (a superset)
             # that the artwork serve's get_extra_multiart reads. Served, a stale entry
@@ -1296,6 +1304,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             tmdb_item, asked = self._get_tmdb_item(
                 append_artwork=tmdb_art, aside=self.again
             )
+            tmdb_found, tmdb_read = tmdb_item, self.dbtype != "season"
             if tmdb_item:
                 trailers = tmdb_item["properties"].pop("tmdb_trailers", "")
                 if trailers and parse_bool(self.params.get("random_trailer")):
@@ -1323,8 +1332,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     ignore_keys=("art", "file"),
                 )
             # A show's TMDb details (tagline, creators, genres, network) asked aside,
-            # missing or stale: the skin can mask their re-serve, as wikidata_pending
-            if asked and self.dbtype == "tvshow":
+            # missing or stale: the skin can mask their re-serve, as wikidata_pending;
+            # a film's too when its original language joins the band
+            if asked and (self.dbtype == "tvshow" or wants_language):
                 data["properties"]["tmdb_pending"] = "true"
         # A season's show entry, asked aside when missing or stale: its creators, and
         # with enrich_with_tmdb its season bars' airing renewed (11A, 12A's follow)
@@ -1340,8 +1350,19 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         # Omega's library keeps no show tagline (Kodi 22 scrapes one): TMDb's, if any
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
             data["properties"]["tagline"] = data["TagLine"]
+        language = ""
+        if wants_language:
+            if not tmdb_read:  # a film's entry, asked aside: its landing masked
+                tmdb_found, asked = self._get_tmdb_item(
+                    append_artwork=False, aside=self.again
+                )
+                if asked:
+                    data["properties"]["tmdb_pending"] = "true"
+            language = self._language(tmdb_found)
         if parse_bool(self.params.get("wikidata")):
-            data["properties"] |= self._wikidata(data["Title"], data["Writers"], counts)
+            data["properties"] |= self._wikidata(
+                data["Title"], data["Writers"], counts, language
+            )
         about = self.dbtype in ("album", "song")  # the About tab's band, opt-in
         if about and parse_bool(self.params.get("story_bio")):
             data["properties"] |= self._bio(self.dbtype, self._about())
@@ -1387,7 +1408,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         return set_items([data], tag_applier=apply_videoinfotag)
 
-    def _wikidata(self, title: str, writers: list[str], counts: bool) -> dict[str, str]:
+    def _wikidata(
+        self, title: str, writers: list[str], counts: bool, language: str = ""
+    ) -> dict[str, str]:
         """
         A film's, show's (a season: its show's), artist's or album's Wikidata details
         as wikidata_* properties, while the setting is on: kept ones only, a missing or
@@ -1396,6 +1419,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param title: The item's title, for the story band's wording.
         :param writers: The item's writers: a show's creators, TMDb's.
         :param counts: Whether Labels and Instruments count the rest (+N).
+        :param language: Its original language for the story band; "" for none.
         :return: The properties; none for an item with no TMDb, IMDb or MusicBrainz id.
         """
         from resources.lib.shared import wikidata_details as wd
@@ -1416,7 +1440,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             and (width := to_float(self.params.get("story_width")))
             and (chip := self._chip_width("story_chip_"))
         ):
-            properties |= self._story(found or {}, title, chip, width)
+            properties |= self._story(found or {}, title, chip, width, language)
         if self.dbtype == "artist":
             kind = infolabel(f"{self.target_item}.Property(artist_type)")
             person = kind.casefold() in PEOPLE
@@ -1447,6 +1471,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         title: str,
         chip: Callable[[str], float],
         width: float,
+        language: str,
     ) -> dict[str, str]:
         """
         A film's or show's story band (wikidata_details.story_chips) fitted to the
@@ -1457,6 +1482,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param title: The item's title.
         :param chip: A chip's width.
         :param width: The band's width.
+        :param language: Its original language; "" for none.
         :return: The band's wikidata_{column}_{n} and {column}_caption_wide properties.
         """
         from resources.lib.shared import wikidata_details as wd
@@ -1464,9 +1490,20 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         year = to_int(infolabel(f"{self.target_item}.Year"))
         film = self.dbtype == "movie"  # a show has no collection
         collection = infolabel(f"{self.target_item}.Set") if film else ""
-        columns = wd.story_chips(found, title, year, collection)
+        columns = wd.story_chips(found, title, year, collection, language)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
         return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
+
+    @staticmethod
+    def _language(tmdb_item: dict[str, Any] | None) -> str:
+        """
+        A TMDb entry's original language by its English name, as Kodi names it; ""
+        for English, no entry (or one kept before this), or a code Kodi doesn't know.
+        """
+        code = (
+            tmdb_item["properties"].get("tmdb_original_language") if tmdb_item else ""
+        )
+        return convertLanguage(code, ENGLISH_NAME) if code and code != "en" else ""
 
     def _bio(self, kind: str, found: dict[str, Any], line: str = "") -> dict[str, str]:
         """

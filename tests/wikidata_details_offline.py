@@ -1337,6 +1337,81 @@ class ServeTest(WikidataCase):
         self.assertEqual(item["Writers"], ["Will Smith"])
         self.assertNotIn("wikidata_created_by", item["properties"])
 
+    def metadata(self, dbtype, tmdb, **params):
+        """metadata()'s served item, TMDb's entry stubbed, the read's kwargs kept."""
+        for target, name, value in (
+            (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
+            (handlers, "set_items", lambda items, **kwargs: items),
+            (helpers, "infolabel", lambda path: ""),
+            (handlers, "skin_metric", lambda name: TenWide),
+            (handlers, "convertLanguage", lambda code, form: {"ko": "Korean"}[code]),
+        ):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        handler = object.__new__(handlers.PluginHandlers)
+        handler.params = {
+            "wikidata": "true",
+            "story_chip_font": "meta",
+            "story_scroll": "true",
+            "story_width": "1480",
+        } | params
+        handler.item, handler.dbid, handler.dialog = False, "4", False
+        handler.dbtype, handler.target_item, handler.again = dbtype, "ListItem", None
+        handler._guard = lambda: mock.Mock(alive=lambda: True)
+        handler._apply_truncated_label = lambda *args, **kwargs: None
+        self.tmdb_reads = []
+        handler._get_tmdb_item = lambda **kwargs: self.tmdb_reads.append(kwargs) or tmdb
+        (item,) = handler.metadata()
+        return item["properties"]
+
+    def test_the_original_language(self):
+        # original_language=true (N260): TMDb's, by Kodi's English name, as the
+        # story band's last column; a film's entry read aside, its landing masked
+        self.entities |= OPPENHEIMER
+        wd.details(("movie", "872585", ""), ALIVE)
+        self.labels["ListItem.UniqueID(tmdb)"] = "872585"
+        korean = {"properties": {"tmdb_original_language": "ko"}}
+        served = self.metadata("movie", (korean, True), original_language="true")
+        self.assertEqual(served["wikidata_original_language_1"], "Korean")
+        self.assertEqual(served["tmdb_pending"], "true")
+        self.assertEqual(self.tmdb_reads, [{"append_artwork": False, "aside": None}])
+        served = self.metadata("movie", (korean, False), original_language="true")
+        self.assertNotIn("tmdb_pending", served)
+        # English, TMDb off, an entry kept before this: no chip
+        for entry in ({"properties": {"tmdb_original_language": "en"}}, None, {}):
+            served = self.metadata("movie", (entry, False), original_language="true")
+            self.assertNotIn("wikidata_original_language_1", served)
+        # TMDb's field, kept on a film's and a show's entry
+        from resources.lib.apis.tmdb import fields, transform
+
+        for kind in ("movie", "tvshow"):
+            self.assertIn("original_language", fields.TMDB_PROPERTIES[kind]["fields"])
+        entry = transform._build_tmdb_canonical_item({"original_language": "ko"}, "en")
+        self.assertEqual(entry["properties"], {"tmdb_original_language": "ko"})
+        # opt-in, and the band's: no read without it, or with Wikidata off
+        served = self.metadata("movie", (korean, True))
+        self.assertNotIn("wikidata_original_language_1", served)
+        self.assertEqual(self.tmdb_reads, [])
+        self.setting = False
+        self.metadata("movie", (korean, True), original_language="true")
+        self.assertEqual(self.tmdb_reads, [])
+        self.setting = True
+        # a show reads its entry once, for enrich_with_tmdb
+        self.labels["ListItem.UniqueID(tmdb)"] = "95480"
+        wd.details(SLOW_HORSES, ALIVE)
+        served = self.metadata(
+            "tvshow", (korean, True), enrich_with_tmdb="true", original_language="true"
+        )
+        self.assertEqual(served["wikidata_original_language_1"], "Korean")
+        self.assertEqual(len(self.tmdb_reads), 1)
+        # the band's last column, and a chip toward Part of's rule
+        self.assertEqual(wd.COLUMNS[-1], "original_language")
+        self.assertEqual(wd.DROPS[0], ("original_language", 0))
+        columns = wd.story_chips({"places": ["Seoul"]}, "Film", 0, "Set", "Korean")
+        self.assertEqual(columns["original_language"], ["Korean"])
+        self.assertEqual(columns["part_of"], [])
+
 
 class BandTest(unittest.TestCase):
     """The story band's choices (the coverage fetch's cases) and its fitting."""
@@ -1436,17 +1511,7 @@ class BandTest(unittest.TestCase):
         filmed = self.chips(collection="Set", places=["London"], filmed_in=["Leeds"])
         self.assertEqual(filmed["part_of"], [])
         # kept before the band: nothing of it
-        self.assertEqual(
-            self.chips(),
-            {
-                "places": [],
-                "period": [],
-                "about": [],
-                "universe": [],
-                "filmed_in": [],
-                "part_of": [],
-            },
-        )
+        self.assertEqual(self.chips(), dict.fromkeys(self.KEYS, []))
 
     def test_filmed_in(self):
         # where it was filmed (P915, N260), none a place it's set in
@@ -1454,9 +1519,9 @@ class BandTest(unittest.TestCase):
         self.assertEqual(self.chips(filmed_in=filmed)["filmed_in"], filmed)
         columns = self.chips(places=["London"], filmed_in=filmed)
         self.assertEqual(columns["filmed_in"], ["Bristol"])
-        # drawn after Part of, and cut first while the band overflows
-        self.assertEqual(wd.COLUMNS[-1], "filmed_in")
-        self.assertEqual(wd.DROPS[0], ("filmed_in", 0))
+        # drawn after Part of, and cut before the older columns while it overflows
+        self.assertEqual(wd.COLUMNS[wd.COLUMNS.index("part_of") + 1], "filmed_in")
+        self.assertIn(("filmed_in", 0), wd.DROPS[:2])
         band = {"places": ["Rome"], "filmed_in": ["Bristol"]}
         self.assertEqual(
             self.fit(1480, **band),
@@ -1464,10 +1529,12 @@ class BandTest(unittest.TestCase):
         )
         self.assertEqual(self.fit(100, **band), {"wikidata_set_in_1": "Rome"})
 
+    # story_chips' columns: Set in's places and period, then the band's own
+    KEYS = ("places", "period", *wd.COLUMNS[1:])
+
     def fit(self, width, captions=None, **columns):
         chip = lambda name: 10 * len(name) + 24
-        keys = ("places", "period", "about", "universe", "part_of", "filmed_in")
-        empty = dict.fromkeys(keys, [])
+        empty = dict.fromkeys(self.KEYS, [])
         return wd.fit_band(empty | columns, chip, width, (60, 15), captions or {})
 
     def test_a_caption_wider_than_its_chips(self):
