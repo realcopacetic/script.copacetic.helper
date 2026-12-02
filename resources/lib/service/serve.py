@@ -9,6 +9,7 @@ that list, a slide a beat, and an ongoing handler's line types on a thread of it
 The skin's ring: resources/docs/service/serve.md.
 """
 
+import math
 import time
 from itertools import chain, count, cycle, islice, takewhile
 from threading import Event, RLock, Thread
@@ -20,11 +21,13 @@ from xbmcgui import ListItem, Window, getCurrentWindowDialogId, getCurrentWindow
 from resources.lib.plugin.registry import runs_on
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.text import row_width
 from resources.lib.shared.utilities import (
     condition,
     home,
     infolabel,
     plugin_path,
+    to_float,
     topmost_window_id,
 )
 
@@ -44,6 +47,9 @@ WAIT_MAX = 5
 # fade, made LEAD seconds before its beat: its params as late as they can be
 DWELL = 5.0
 LEAD = 1.5
+# A row's fit (row_texts): the seconds its bind may take to reach the list, and between
+# looks; Kodi binds on its next frame
+FIT_WAIT, FIT_POLL = 3.0, 0.02
 
 
 def _ids(text: str) -> tuple[int, ...]:
@@ -179,6 +185,28 @@ def ring(message: str, **fields: str) -> None:
     mark = Request.parse(message.partition("?")[2]).mark
     query = "".join(f"&{k}={v}" for k, v in (fields | {"is": _token(mark)}).items())
     xbmc.executebuiltin(f"NotifyAll({log.ADDON_ID},{message}{query})")
+
+
+def _fit(window: Window, list_id: int, fit: dict[str, str]) -> None:
+    """
+    A bound row's fit (row_texts): once the list holds the bind, its labels' texts
+    measured against row_width, as the window's row_short and the row_fit it measured.
+
+    :param window: The window holding the list.
+    :param list_id: The served list.
+    :param fit: The probe's params, with the bind's token.
+    """
+    bound = f"Container({list_id}).ListItemAbsolute(0).Property(row_fit)"
+    until = time.monotonic() + FIT_WAIT
+    while infolabel(bound) != fit["token"]:
+        if time.monotonic() > until:
+            return  # left, or bound again: that bind measures its own
+        time.sleep(FIT_POLL)
+    width = row_width(fit["row_texts"], to_float(fit.get("row_fixed")))
+    short = width is not None and width > to_float(fit.get("row_width"), math.inf)
+    window.setProperty("row_short", "true" if short else "")
+    window.setProperty("row_fit", fit["token"])  # last: row_short is this bind's now
+    log.debug(f"Server → {list_id} row: {width} of {fit.get('row_width')}")
 
 
 class _Listener(xbmc.Monitor):
@@ -865,6 +893,13 @@ class Server:
         listitems[0].setProperties(
             {"current": current, "item": item, "echo": echo, "params": params}
         )
+        fit = {}
+        if "row_texts=" in params:  # a row to measure: its token, before Kodi has it
+            fit = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
+            fit["token"] = str(time.monotonic_ns())
+            listitems[0].setProperty("row_fit", fit["token"])
         # A new Window each bind: a kept one's ControlList rebinds all it was ever given
         window = Window(window_id)
         window.getControl(list_id).addItems(listitems)
+        if fit:  # aside: the bind lands on Kodi's next frame
+            Thread(target=_fit, args=(window, list_id, fit), daemon=True).start()
