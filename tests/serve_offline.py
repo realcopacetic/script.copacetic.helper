@@ -957,6 +957,91 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(handled, [9300, 9030, 9010])
         self.assertEqual((server.asked, server.owed), ({}, {}))
 
+    def test_a_served_again_is_not_asked_again_by_a_ring_after_the_net(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        self._dialog(server, ITEM)
+        self._dialog(server, RAIL)
+        server.again(9030, "m1", 12003)
+        server.rung.clear()
+        self._dialog(server, server.request)  # the word, served and bound
+        server._ring(serve.Request())  # the net: rung, the served again left in hand
+        self.assertTrue(server.net and server.rung.is_set())
+        server._ring(RAIL._replace(value="3200/4/7/v"))  # a move before it is taken
+        self.assertEqual(server.asked, {})
+
+    def test_a_ring_as_the_worker_takes_an_again_never_replaces_it(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        _kept(server, 12003, ITEM, RAIL)
+        server.finished[(12003, "moved_item")] = ITEM
+        again = ITEM._replace(lists=ITEM_WORD, again=True)
+        served, rings = [], []
+
+        class Rung(Event):
+            def clear(self) -> None:  # a ring from the listener as the worker takes
+                super().clear()
+                if not rings:
+                    rings.append(Thread(target=server._ring, args=(RAIL,)))
+                    rings[0].start()
+                    rings[0].join(0.1)
+
+        def serve_(request: serve.Request, net: bool) -> None:
+            served.append(request)
+            server.stop()
+
+        server.rung, server._serve = Rung(), serve_
+        server._ring(again)
+        worker = Thread(target=server._work)
+        with patch.dict(sys.modules, {"resources.lib.plugin.handlers": Mock()}):
+            worker.start()
+            worker.join(2)
+        rings[0].join(2)
+        self.assertEqual(served, [again])  # taken whole; the ring lands after it
+        self.assertIs(server.request, RAIL)
+
+    def test_an_again_cut_as_another_info_dialog_opens_waits_for_its_return(
+        self,
+    ) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        with (
+            patch.object(serve, "getCurrentWindowDialogId", return_value=12001),
+            patch.object(serve, "topmost_window_id", return_value=12001),
+        ):
+            self._run(server, ITEM)  # album info
+            server.again(9030, "m1", 12001)
+            again = server.request
+
+            def handle(params, superseded, again_, cursors, window) -> list:
+                if again_.list_id == 9030 and server.request is again:
+                    self.props["moved_item"] = "m2"  # song info opens over it
+                    server._ring(ITEM._replace(value="m2"))
+                return []
+
+            server._handle.side_effect = handle
+            server.rung.clear()
+            self._run(server, again)
+        self.assertEqual(server.asked, {(12001, "moved_item"): {9030}})
+        with (
+            patch.object(serve, "getCurrentWindowDialogId", return_value=10135),
+            patch.object(serve, "topmost_window_id", return_value=10135),
+        ):
+            server.rung.clear()
+            server._handle.side_effect = None
+            self._run(server, server.request)  # song info's own serve
+        self.assertEqual(server.owed, {(12001, 9030): "m1"})  # the album's return
+
+    def test_an_again_keeps_no_moves_settle(self) -> None:
+        server = _server()
+        server._serve = Mock(side_effect=lambda request, net: server.stop())
+        server._ring(MOVE._replace(wait=5.0, again=True))
+        started = time.monotonic()
+        with patch.dict(sys.modules, {"resources.lib.plugin.handlers": Mock()}):
+            server._work()
+        self.assertLess(time.monotonic() - started, 1)
+        server._serve.assert_called_once()
+
     def test_a_late_answer_a_newer_ring_took_since_it_was_asked_is_owed(self) -> None:
         self.props["moved_item"] = "m1"
         server = _server()

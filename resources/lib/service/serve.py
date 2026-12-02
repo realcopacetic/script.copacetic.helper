@@ -423,13 +423,13 @@ class Server:
     def _requeue(self, request: Request, start: int) -> None:
         """
         An again cut before its binds: its lists from start on wait for the worker
-        again, while its arrival is kept and live (the ring may be another's, or its
-        own rung again, which then owes them). Under the lock.
+        again, while its arrival is kept (a dialog opened over it may write its mark;
+        a new arrival there drops them, its own rung again owes them). Under the lock.
 
         :param request: The again.
         :param start: Its first list not bound.
         """
-        if not (request.again and request.live()):
+        if not request.again:
             return
         for place, kept in self.last.items():
             if kept.value == request.value and place == self._key(place[0], request):
@@ -455,7 +455,7 @@ class Server:
                     self.heard, self.net = time.perf_counter(), True
                     self.rung.set()
                 return
-            if self.rung.is_set():  # an again rung, not yet taken: asked again
+            if self.rung.is_set() and not self.net:  # an again rung, not yet taken
                 self._requeue(self.request, 0)
             self.request, self.heard, self.net = request, time.perf_counter(), False
             self.quiet.clear()  # a ring: the net may heal what it binds
@@ -511,10 +511,10 @@ class Server:
             self._idle()
             self.rung.wait()
             self.busy = True  # before the clear: a net ring in between is let be
-            self.rung.clear()
-            if self.stopped:
-                return
-            with self.lock:
+            with self.lock:  # clear and take in one hold: a ring between finds rung set
+                self.rung.clear()
+                if self.stopped:
+                    return
                 request, net, self.net = self.request, self.net, False
                 if net:  # the window on top's arrivals, as they were, newest first
                     window_id = topmost_window_id()
@@ -526,7 +526,9 @@ class Server:
             texts = net and self._texts(requests)  # before the serve: what it answers
             if net and self.quiet.get(window_id) == texts:
                 continue  # no probe has changed since a net found nothing to bind
-            if not net and request.wait and self.rung.wait(request.wait):
+            # A move's settle (not an again's: it keeps its arrival's wait)
+            moving = not (net or request.again) and request.wait
+            if moving and self.rung.wait(request.wait):
                 continue  # still moving: the next ring starts the wait again
             binds = self.binds
             for request in requests:
