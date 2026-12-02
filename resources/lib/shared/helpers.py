@@ -979,7 +979,8 @@ class ProgressBarManager:
     @cached_property
     def picture(self) -> dict[str, str]:
         """
-        The focused picture's PictureResolution, Size, FileName, FileNameAndPath and
+        The focused picture's FileNameAndPath (first, so a move mid-read leaves the path
+        naming the earlier item), PictureResolution, Size, FileName and
         PictureOrientation, read once.
 
         :return: Kodi's labels, e.g. "1920 x 1520" and "1.4 MB"; empty when unread.
@@ -987,10 +988,10 @@ class ProgressBarManager:
         return get_infolabels(
             self.target,
             [
+                "FileNameAndPath",
                 "PictureResolution",
                 "Size",
                 "FileName",
-                "FileNameAndPath",
                 "PictureOrientation",
             ],
         )
