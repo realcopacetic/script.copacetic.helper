@@ -1298,6 +1298,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         wants_language = (
             self.dbtype in STORIES
             and parse_bool(self.params.get("original_language"))
+            and to_float(self.params.get("story_width"))
             and parse_bool(self.params.get("wikidata"))
             and ADDON.getSettingBool("wikidata")
         )
