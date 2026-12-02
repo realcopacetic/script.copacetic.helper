@@ -690,7 +690,9 @@ class ArtDetailsTest(unittest.TestCase):
         fit = lambda row: art.fit_chips(["a", "b", "c"], widths.get, row, 12)
         self.assertEqual(fit(374), ["a", "b", "c"])
         self.assertEqual(fit(373), ["a", "b"])  # c fits after a, but not after b
-        self.assertEqual(fit(99), [])
+        self.assertEqual(fit(200), ["a", "c"])  # b left out, c after a
+        self.assertEqual(fit(99), ["c"])
+        self.assertEqual(fit(49), [])
 
     def test_served_chips_and_summary_fitted(self):
         art.mark(FOLDER, True)
@@ -704,11 +706,13 @@ class ArtDetailsTest(unittest.TestCase):
         art.look_up(path, ALIVE)
         with mock.patch.object(handlers, "skin_metric", lambda name: metric):
             props = self.serve(path, params)
-        # 130 + 24 twice and a gap: 320; the collection's 224 would end at 556
+        # 130 + 24 twice and a gap: 320; the collection's 224 would end at 556, so
+        # it's left out and the dimensions' 164 end at 496
         self.assertEqual(
-            (props["art_chip1"], props["art_chip2"]), ("Oil on canvas", "landscape art")
+            (props["art_chip1"], props["art_chip2"], props["art_chip3"]),
+            ("Oil on canvas", "landscape art", "73.7 × 92.1 cm"),
         )
-        self.assertNotIn("art_chip3", props)
+        self.assertNotIn("art_chip4", props)
         # two lines of 70 characters: the first sentence, not a cut second
         first = FIXTURE["summaries"]["The Starry Night"].partition(". ")[0]
         self.assertEqual(props["art_summary"], f"{first}.")
