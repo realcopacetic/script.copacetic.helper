@@ -4,9 +4,10 @@
 Wikidata details for library films, TV shows, artists and albums, found by their
 TMDb, IMDb and MusicBrainz ids alone (no id, no look-up): a film's composers, the
 written work it is based on, where and when it is set, what it is about, its
-universe, where it was filmed and its awards; a show's creators; an artist's labels, place, instruments, members,
-memberships, awards and influences; an album's producers; the soundtrack albums and
-films they link. Kept per item. Also the story band's and the Biography bands' fitting.
+universe, where it was filmed and its awards; a show's creators; an artist's labels,
+place, instruments, members, memberships, awards and influences; an album's
+producers; the soundtrack albums and films they link. Kept per item. Also the story
+band's and the Biography bands' fitting.
 """
 
 import re

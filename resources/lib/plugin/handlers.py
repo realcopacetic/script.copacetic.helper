@@ -1484,10 +1484,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         language: str,
     ) -> dict[str, str]:
         """
-        A film's or show's story band (wikidata_details.story_chips) fitted to the
-        width: story_gap between columns, story_chip_gap between chips, a column at
-        least as wide as its story_caption_{column} in story_caption_font. A season's
-        or episode's is its show's, by the show's title and year.
+        A film's or show's story band (wikidata_details.story_chips; a season's or
+        episode's: its show's, by its title and year) fitted to the width, as _band
+        spaces it, a column at least as wide as its story_caption_{column}.
 
         :param found: The kept details; {} for none.
         :param title: The item's title.
