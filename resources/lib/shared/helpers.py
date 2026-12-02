@@ -979,9 +979,8 @@ class ProgressBarManager:
     @cached_property
     def picture(self) -> dict[str, str]:
         """
-        The focused picture's FileNameAndPath (first, so a move mid-read leaves the path
-        naming the earlier item), PictureResolution, Size, FileName and
-        PictureOrientation, read once.
+        The focused picture's FileNameAndPath (first: see picture_path),
+        PictureResolution, Size, FileName and PictureOrientation, read once.
 
         :return: Kodi's labels, e.g. "1920 x 1520" and "1.4 MB"; empty when unread.
         """
@@ -995,6 +994,17 @@ class ProgressBarManager:
                 "PictureOrientation",
             ],
         )
+
+    def picture_path(self) -> str:
+        """
+        The picture's file, read before its labels and again now: empty when the two
+        differ, as focus moved between them and the labels may be two pictures'.
+
+        :return: Its FileNameAndPath, or empty.
+        """
+        path = self.picture["FileNameAndPath"]
+        now = get_infolabels(self.target, ["FileNameAndPath"])["FileNameAndPath"]
+        return path if now == path else ""
 
     def update(
         self,
