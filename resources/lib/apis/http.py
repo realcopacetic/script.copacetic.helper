@@ -61,6 +61,7 @@ def get_json(
     :raises HttpError: On an HTTP error status, no connection or bad JSON.
     """
     answer = _read(
+        "get_json",
         f"{url}?{urlencode(params)}" if params else url,
         {"Accept": "application/json", "Content-Type": "application/json"}
         | (headers or {}),
@@ -84,25 +85,32 @@ def get_bytes(url: str, timeout: float = 30) -> bytes:
     :return: Its bytes.
     :raises HttpError: On an HTTP error status, no connection or over MAX_FILE.
     """
-    if len(answer := _read(url, {}, timeout, MAX_FILE + 1)) > MAX_FILE:
+    if len(answer := _read("get_bytes", url, {}, timeout, MAX_FILE + 1)) > MAX_FILE:
         log.debug(f"get_bytes → over {MAX_FILE} bytes {urlsplit(url).path}")
         raise HttpError(None)
     return answer
 
 
 def _read(
-    url: str, headers: dict, timeout: float, limit: int, data: bytes | None = None
+    caller: str,
+    url: str,
+    headers: dict,
+    timeout: float,
+    limit: int,
+    data: bytes | None = None,
 ) -> bytes:
     """
     A request's answer, limit bytes at most, logging one debug line: status and path.
+    An answer short of its Content-Length (cut off, or over limit) is a failure.
 
+    :param caller: The line's prefix: get_json's is counted per source in testing.
     :param url: The URL, its query included.
     :param headers: Headers beside the User-Agent.
     :param timeout: Seconds to wait for the server.
     :param limit: The most bytes read; a longer answer is cut short.
     :param data: A POST body; None for a GET.
     :return: The answer's bytes.
-    :raises HttpError: On an HTTP error status or no connection.
+    :raises HttpError: On an HTTP error status, no connection or a body cut short.
     """
     # Here, not at the top: every plugin call imports this module through apis/cache,
     # and these bring in ssl and email (about 30 ms), which only a request needs
@@ -113,13 +121,16 @@ def _read(
     path = urlsplit(url).path
     try:
         with urlopen(request, timeout=timeout) as response:
-            log.debug(f"http → {response.status} {path}")
-            return response.read(limit)
+            log.debug(f"{caller} → {response.status} {path}")
+            answer = response.read(limit)
+            if response.length:  # its Content-Length not all read: cut off, or too long
+                raise HTTPException(f"{response.length} bytes short")
+            return answer
     except HTTPError as exc:  # before OSError: it is one
-        log.debug(f"http → {exc.code} {path}")
+        log.debug(f"{caller} → {exc.code} {path}")
         wait = exc.headers.get("Retry-After") or exc.headers.get("X-RateLimit-Reset-In")
         raise HttpError(exc.code, to_int(wait), _error_code(exc)) from None
     except (OSError, ValueError, HTTPException) as exc:
-        # URLError, timeout; a malformed URL; a body cut short (IncompleteRead)
-        log.debug(f"http → {exc!r} {path}")
+        # URLError, timeout; a malformed URL; a body cut short (IncompleteRead too)
+        log.debug(f"{caller} → {exc!r} {path}")
         raise HttpError(None) from None

@@ -147,7 +147,7 @@ class Net:
         if isinstance(answer, Exception):
             raise answer
         response = io.BytesIO(answer)
-        response.status = 200
+        response.status, response.length = 200, None
         return response
 
 
