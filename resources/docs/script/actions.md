@@ -642,7 +642,9 @@ call without another `SetFocus`, so a select that focuses it (`select_container`
 
 A script starts a moment after the key press (an interpreter start). Pass
 `from=$INFO[System.CurrentControlId]`, which Kodi fills in at the press, so that a key
-pressed meanwhile (Back, another direction, the same key again) isn't undone.
+that moves focus to another control meanwhile (Back, Up or Down to another rail, or the
+same key's earlier call landing first) isn't undone. A key that moves within the same control, such as Right
+along the rail, leaves focus where it was, so the call still runs.
 
 Example from Copacetic: select a menu item by its `runtime_id`, then focus its
 widget list:
@@ -652,7 +654,7 @@ widget list:
 ```
 
 Left from a widget list onto its own row of a switcher list (3299), unless focus has
-moved on meanwhile:
+moved to another control meanwhile:
 
 ```xml
 <onleft>RunScript(script.copacetic.helper,action=focus,target=3299,select_container=3299,select_property=runtime_id,select_value=e5694a4a-f591-5dd8-8a1e-65b6c4909091,from=$INFO[System.CurrentControlId])</onleft>
