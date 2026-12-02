@@ -22,6 +22,7 @@ from resources.lib.shared.helpers import (
     ARTIST_STEP,
     GENRE_IDS,
     REWATCH_STOPPED,
+    SCAN_VERSIONS,
     step_artist,
 )
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
@@ -276,6 +277,8 @@ class Monitor(xbmc.Monitor):
         else:
             self.reload_due = False
             load_font.cache_clear()  # a dev rebuild may have changed a font in place
+            for name in SCAN_VERSIONS.values():  # the reloaded lists start empty
+                window_property(name)
             xbmc.executebuiltin("ReloadSkin()")
             return
         if covered:
@@ -374,10 +377,11 @@ class Monitor(xbmc.Monitor):
             # (VideoDatabase.cpp SetPlayCount): catch them all up once it ends
             if self.player_monitor and method.startswith("VideoLibrary."):
                 self._video_update()
-            # Kodi refreshes a list after a scan only if it holds library items
+            # Kodi refreshes a list after a scan only if it holds that library's items
             # (DirectoryProvider.cpp Announce): an empty one takes this in its path
-            if self.player_monitor and method.endswith(".OnScanFinished"):
-                window_property("scan_version", value=str(time.monotonic_ns()))
+            library, _, end = method.partition(".")
+            if self.player_monitor and end == "OnScanFinished":
+                window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
             ApiCacheHandler().clear(f"{GENRE_IDS}:%")  # genre_paths reads them afresh
             return
         shuffle = method == "Player.OnPropertyChanged"

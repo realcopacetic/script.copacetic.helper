@@ -130,8 +130,15 @@ def _rebuild() -> bool:
 
 
 def _reload_skin() -> None:
-    """ReloadSkin, with helper_reloading moved on to reload."""
+    """
+    ReloadSkin, with helper_reloading moved on to reload and the scan versions cleared
+    (the reloaded lists start empty).
+    """
+    from resources.lib.shared.helpers import SCAN_VERSIONS
+
     window_property("helper_reloading", value="reload")
+    for name in SCAN_VERSIONS.values():
+        window_property(name)
     log.execute("ReloadSkin()")
 
 

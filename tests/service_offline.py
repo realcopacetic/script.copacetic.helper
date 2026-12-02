@@ -523,6 +523,19 @@ class ServiceReload(unittest.TestCase):
             self.service._reload()
         load_font.cache_clear.assert_called_once()
 
+    def test_a_reload_clears_the_scan_versions(self):
+        home = sys.modules["xbmcgui"].Window()
+        for name in ("scan_version_video", "scan_version_music"):
+            home.setProperty(name, "7")
+            self.addCleanup(window_property, name)
+        self.service.skin = "other", "1"  # dropped: the lists stay, so do they
+        self.service._reload()
+        self.assertEqual(home.getProperty("scan_version_video"), "7")
+        self.service.skin = "skin", "1"
+        self.service._reload()
+        self.assertEqual(home.getProperty("scan_version_video"), "")
+        self.assertEqual(home.getProperty("scan_version_music"), "")
+
     def test_fullscreen_video_gets_no_cover(self):
         self.service.player_monitor = Mock()
         with patch.object(monitor, "condition", lambda text: True):
@@ -588,6 +601,21 @@ class RebuildSplash(unittest.TestCase):
         with patch.object(REAL, "run", return_value=False):
             self.assertFalse(actions._rebuild())
         self.assertEqual(self.reloading(), "rebuild")
+
+
+class ReloadSkinAction(unittest.TestCase):
+    def test_clears_the_scan_versions_first(self):
+        home = sys.modules["xbmcgui"].Window()
+        self.addCleanup(window_property, "helper_reloading")
+        for name in ("scan_version_video", "scan_version_music"):
+            home.setProperty(name, "7")
+            self.addCleanup(window_property, name)
+        with patch.object(actions.log, "execute") as execute:
+            actions._reload_skin()
+        execute.assert_called_once_with("ReloadSkin()")
+        self.assertEqual(home.getProperty("scan_version_video"), "")
+        self.assertEqual(home.getProperty("scan_version_music"), "")
+        self.assertEqual(home.getProperty("helper_reloading"), "reload")
 
 
 class ReloadGate(unittest.TestCase):
@@ -769,7 +797,7 @@ class PlayedVersion(unittest.TestCase):
                 service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
         self.assertEqual(service._video_update.call_count, 3)  # caught up first
 
-    def test_a_scans_end_moves_scan_version(self):
+    def test_a_scans_end_moves_its_librarys_scan_version(self):
         service = object.__new__(monitor.Monitor)
         service.player_monitor, service._video_update = None, Mock()
         with (
@@ -784,7 +812,10 @@ class PlayedVersion(unittest.TestCase):
             prop.assert_not_called()  # a clean adds nothing to an empty list
             for end in ("VideoLibrary.OnScanFinished", "AudioLibrary.OnScanFinished"):
                 service.onNotification("xbmc", end, "null")
-        self.assertEqual([c.args[0] for c in prop.call_args_list], ["scan_version"] * 2)
+        self.assertEqual(
+            [c.args[0] for c in prop.call_args_list],
+            ["scan_version_video", "scan_version_music"],
+        )
 
     def test_a_video_update_drops_the_items_kept_tmdb_id(self):
         from resources.lib.apis.tmdb import context

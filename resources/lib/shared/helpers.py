@@ -68,6 +68,12 @@ GENRE_LIBRARIES = {
     "artist": "",
     "song": "",
 }
+# Home properties a library's scan end moves (service), cleared before each ReloadSkin:
+# a reloaded skin's lists start empty, so a set one would fetch each twice
+SCAN_VERSIONS = {
+    "VideoLibrary": "scan_version_video",
+    "AudioLibrary": "scan_version_music",
+}
 GENRE_IDS = "library:genres"  # library_genres' cache keys: a scan's end drops them
 # Seconds they stay fresh: a scan on another device sharing the library, or a one-item
 # refresh, announces nothing here
