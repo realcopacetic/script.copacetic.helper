@@ -388,7 +388,7 @@ def window_property(
     :param value: Value to assign.
     :param window_id: ID of the Kodi window, defaults to 10000 for home
     """
-    window = Window(window_id)
+    window = home() if window_id == 10000 else Window(window_id)
     if value:
         window.setProperty(key, f"{value}")
         log.debug(f"Window property → Set, {window_id}, {key}, {value}")
