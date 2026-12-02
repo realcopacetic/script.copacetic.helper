@@ -1235,9 +1235,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def metadata(self) -> list[DirectoryItem] | None:
         """
         Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
-        genre_chips, genre_row, genre_paths, album_format, most_played, wikidata,
-        compilation_artists, name_counts, place_chips, story_*, original_language,
-        heading_*, set_suffix, years_present.
+        genre_chips, genre_row, genre_paths, mood_chips, album_format, most_played,
+        wikidata, compilation_artists, name_counts, place_chips, story_*,
+        original_language, heading_*, set_suffix, years_present.
 
         :return: List of directory items for Kodi, or None if aborted/failed.
         """
@@ -1266,6 +1266,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             genre_aliases=[p.split(":", 1) for p in aliases.split(",") if p],
             genre_chips=to_int(self.params.get("genre_chips")),
             genre_row=(row := to_int(self.params.get("genre_row"))),
+            mood_chips=to_int(self.params.get("mood_chips")),
             album_format=parse_bool(self.params.get("album_format")),
             most_played=parse_bool(self.params.get("most_played")),
             compilation_artists=parse_bool(self.params.get("compilation_artists")),
