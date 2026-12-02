@@ -4,7 +4,7 @@ ProgressBarManager.calculate with resolution_span): the long edge against the sp
 capped at 100; no resolution, no bar; without the param, the usual rules; the served
 item carries the picture's resolution and size, and with picture_name_chars its edges
 apart and its file's name cut to the line's characters, with picture_aspect its
-width over its height in thousandths as drawn. Run from the helper root:
+width over its height in thousandths as drawn and its file. Run from the helper root:
 python tests/picture_bar_offline.py
 """
 
@@ -193,6 +193,17 @@ class PictureBarTest(unittest.TestCase):
         self.assertIsNone(self.aspect(""))
         self.assertIsNone(self.aspect("0 x 0"))
         self.assertIsNone(self.aspect("2000 x 1333", flag=""))
+
+    def test_picture_path(self):
+        # with picture_aspect, the file it measured, even one Kodi can't read
+        path = "/pictures/Munch/Munch - 'Madonna' (1894).jpg"
+        self.labels["FileNameAndPath"] = path
+        for resolution in ("2000 x 1333", ""):
+            self.labels["PictureResolution"] = resolution
+            props = self.serve(resolution_span="3840", picture_aspect="true")
+            self.assertEqual(props["properties"]["picture_path"], path)
+        props = self.serve(resolution_span="3840")["properties"]
+        self.assertNotIn("picture_path", props)
 
 
 class CentreTest(unittest.TestCase):
