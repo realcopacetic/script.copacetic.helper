@@ -226,6 +226,40 @@ in its place, for a window's list:
 
 The item leaves the visit out, so a kept window's list reads as answered on return.
 
+## A row's fit
+
+A served list's labels are the skin's own: it composes them from the bound item, so
+only once the bind has landed can they be measured. A probe that names `row_texts`
+asks the service to do that: right after the bind, on a thread of its own, it waits
+for the list to hold this bind (at most 3 s), reads each label named, measures its text
+in its font as Kodi lays it out (the skin's `Font.xml`, the GUI's scale, no kerning),
+and says on the window whether the row fits. Any handler's probe can carry it; the
+[progress bar](../plugins/progressbar.md) is its first use.
+
+| Param | Value |
+|---|---|
+| `row_texts` | Comma-separated `<label id>:<font>:<px>[:upper]`: a hidden label in the same window composing one of the row's texts (from the bound item, so the variable it shows is the row's own), the `Font.xml` font it shows in, the px it adds beside its text when it has any (gaps, an icon, a pill's caps), and `upper` for a font whose style is `uppercase`. A label reading empty adds nothing |
+| `row_fixed` | px the row takes with no text (a bar and its gap); default `0` |
+| `row_width` | The row's room in px; a row wider than this is short |
+
+| Read | Value |
+|---|---|
+| `Container(id).ListItem.Property(row_fit)` | A token naming this bind, set before Kodi has it |
+| `Window.Property(row_fit)` | The token of the bind last measured in this window: equal to the item's once its row is measured |
+| `Window.Property(row_short)` | `true` when that row is wider than `row_width`, else empty; written before `row_fit` |
+
+So a row that should change when it doesn't fit tests both, and can wait for the
+measure so it never shows the full row first:
+
+```xml
+<expression name="RowShort">String.IsEqual(Window.Property(row_short),true) + String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit))</expression>
+<expression name="RowMeasured">String.IsEmpty(Container(9010).ListItem.Property(row_fit)) | String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit))</expression>
+```
+
+What the skin drops on a short row is its own choice. A bind that never lands (the
+window closed) is not measured. Plugin paths (`<content>`) bind in Kodi, so they
+can't be measured: served lists only.
+
 ## Under a dialog
 
 A list is served only while its window is on top: Python reads the topmost modal

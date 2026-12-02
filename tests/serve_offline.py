@@ -46,7 +46,9 @@ hand-back share one lock; live() reads the kept Home. A music OSD rail's settle 
 served in the OSD over the visualisation, its echo bound; the OSD closing (its unload
 clears the cursor) binds nothing more, in it or in the window under it, drops a ring
 and ends a slide's turn; back from Info over a rail, the OSD's repeat turns its slides
-again; a dialog serve reads its dialog, never the window under it.
+again; a dialog serve reads its dialog, never the window under it. A probe naming
+row_texts tokens its bind and, once the list holds it, measures the labels it names
+(fixed px, each text's own px, capitals) as the window's row_short, then row_fit.
 Run from the helper root: python tests/serve_offline.py
 """
 
@@ -1116,6 +1118,50 @@ class ServeTest(unittest.TestCase):
         bound = window.return_value.getControl.return_value.addItems.call_args_list
         self.assertEqual(bound[0].args[0], [items[0][1], items[1][1]])
         self.assertEqual(len(bound[1].args[0]), 1)  # the blank item
+
+    def test_a_row_is_measured_once_its_bind_lands(self) -> None:
+        texts = "row_texts=6912:meta:10:upper,6913:meta:130,6914:pill:50"
+        labels = {6912: "2h left", 6913: "", 6914: "New"}  # no second label: no 130
+        metric = Mock(getlength=lambda t: 10 * len(t) + t.isupper())  # capitals: +1
+        for width, short in (("181", ""), ("180", "true")):  # at the edge fits
+            item = Mock()
+            landed = iter(("", "old"))  # Kodi's last frame, then a bind of before
+
+            def read(label: str) -> str:
+                if label.startswith("Container(9010).ListItemAbsolute(0)"):
+                    return next(landed, item.setProperty.call_args.args[1])
+                return labels[int(label[17:-1])]
+
+            params = f"{serve.PLUGIN}info=progressbar&row_width={width}&row_fixed=20&"
+            with (
+                patch.object(serve, "Window") as window,
+                patch.object(serve, "infolabel", read),
+                patch.object(text, "infolabel", read),
+                patch.object(text, "skin_metric", return_value=metric),
+                patch.object(
+                    serve,
+                    "Thread",
+                    lambda target, args, daemon: Mock(start=lambda: target(*args)),
+                ),
+            ):
+                serve.Server._bind(
+                    10025, 9010, [("x", item, False)], "c", "", "", params + texts
+                )
+            token = item.setProperty.call_args.args
+            self.assertEqual(token[0], "row_fit")  # set before the bind
+            # 20 + "2H LEFT" 71 + 10 + "New" 30 + 50 = 181
+            self.assertEqual(
+                window.return_value.setProperty.call_args_list,
+                [call("row_short", short), call("row_fit", token[1])],
+            )
+        item = Mock()  # no row_texts: no token, nothing measured
+        with (
+            patch.object(serve, "Window") as window,
+            patch.object(serve, "Thread") as th,
+        ):
+            serve.Server._bind(10025, 9010, [("x", item, False)], "c", "", "", PARAMS)
+        item.setProperty.assert_not_called()
+        th.assert_not_called()
 
 
 class GuardTest(unittest.TestCase):

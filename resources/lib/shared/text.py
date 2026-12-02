@@ -14,7 +14,13 @@ from typing import TYPE_CHECKING
 import xbmcvfs
 
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import SKINXML, infolabel, skin_path, to_int
+from resources.lib.shared.utilities import (
+    SKINXML,
+    infolabel,
+    skin_path,
+    to_float,
+    to_int,
+)
 
 if TYPE_CHECKING:
     from PIL import ImageFont
@@ -235,6 +241,26 @@ def skin_metric(name: str) -> KodiMetric | None:
         to_int(infolabel("System.ScreenWidth")) / 1920,
         to_int(infolabel("System.ScreenHeight")) / 1080,
     )
+
+
+def row_width(texts: str, fixed: float = 0.0) -> float | None:
+    """
+    A row's width as Kodi lays it out: fixed, then for each row_texts entry with text,
+    its label's text now in its font (in capitals with upper) and the entry's own px.
+
+    :param texts: row_texts: "<label id>:<font>:<px>[:upper]" entries, comma-separated.
+    :param fixed: The row's px that come with no text (row_fixed).
+    :return: The width in skin px; None for a font Font.xml doesn't name.
+    """
+    width = fixed
+    for entry in texts.split(","):
+        label_id, font, extra, *upper = entry.split(":")
+        if not (text := plain_text(infolabel(f"Control.GetLabel({label_id})"))):
+            continue
+        if not (metric := skin_metric(font)):
+            return None
+        width += metric.getlength(text.upper() if upper else text) + to_float(extra)
+    return width
 
 
 def plain_text(text: str) -> str:
