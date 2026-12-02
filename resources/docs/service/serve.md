@@ -244,9 +244,12 @@ and says on the window whether the row fits. Any handler's probe can carry it; t
 
 | Read | Value |
 |---|---|
-| `Container(id).ListItem.Property(row_fit)` | A token naming this bind, set before Kodi has it |
-| `Window.Property(row_fit)` | The token of the bind last measured in this window: equal to the item's once its row is measured |
+| `Container(id).ListItem.Property(row_fit)` | A token naming this item's measure, set before Kodi has it. A re-serve of the same item (same probe text, `is` and item: a song heard, the net) keeps the last one, so a row already measured doesn't wait again; it is measured again all the same |
+| `Window.Property(row_fit)` | The token last measured in this window: equal to the item's once its row is measured |
 | `Window.Property(row_short)` | `true` when that row is wider than `row_width`, else empty; written before `row_fit` |
+
+Every served item also carries `bind`, a token naming that bind alone: the service
+waits for it to tell that Kodi holds the bind.
 
 So a row that should change when it doesn't fit tests both, and can wait for the
 measure so it never shows the full row first:
@@ -256,9 +259,16 @@ measure so it never shows the full row first:
 <expression name="RowMeasured">String.IsEmpty(Container(9010).ListItem.Property(row_fit)) | String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit))</expression>
 ```
 
-What the skin drops on a short row is its own choice. A bind that never lands (the
-window closed) is not measured. Plugin paths (`<content>`) bind in Kodi, so they
-can't be measured: served lists only.
+What the skin drops on a short row is its own choice. Only the list's latest bind
+writes: a measure that ends after a newer bind into the same list writes nothing, and
+a wait stops as soon as one comes. A row that can't be measured is written as fitting
+(`row_short` empty), so a skin that waits for it never waits for ever: the bind not
+seen within 3 s (a menu or a dialog opened over the window, as Python's reads take
+the topmost dialog's), or an error. A late answer bound into the same window (an
+again: a popularity word the row's pill shows) measures the window's last row again,
+under its token, once that bind lands; it keeps the last measure if it can't. A
+service that stops mid-wait writes nothing: the row waits for the next bind. Plugin
+paths (`<content>`) bind in Kodi, so they can't be measured: served lists only.
 
 ## Under a dialog
 

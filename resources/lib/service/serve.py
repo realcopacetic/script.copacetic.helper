@@ -10,9 +10,10 @@ The skin's ring: resources/docs/service/serve.md.
 """
 
 import math
+import secrets
 import time
 from itertools import chain, count, cycle, islice, takewhile
-from threading import Event, RLock, Thread
+from threading import Event, Lock, RLock, Thread
 from typing import Callable, NamedTuple
 
 import xbmc
@@ -187,26 +188,76 @@ def ring(message: str, **fields: str) -> None:
     xbmc.executebuiltin(f"NotifyAll({log.ADDON_ID},{message}{query})")
 
 
-def _fit(window: Window, list_id: int, fit: dict[str, str]) -> None:
-    """
-    A bound row's fit (row_texts): once the list holds the bind, its labels' texts
-    measured against row_width, as the window's row_short and the row_fit it measured.
+class _Fit(NamedTuple):
+    """A row to measure (row_texts): the bind that asked, and what it writes."""
 
-    :param window: The window holding the list.
-    :param list_id: The served list.
-    :param fit: The probe's params, with the bind's token.
+    window_id: int
+    list_id: int
+    bind: str  # that list's bind token: the fit stands while it is the list's latest
+    token: str  # the row_fit it writes: the item's, kept over a re-serve of the same
+    fields: dict[str, str]  # the probe's params
+
+
+# Every bind's token by (window, list), the newest only; a window's last fit; a list's
+# last fit's (params, current, item, token), so a re-serve of the same keeps its token
+_FIT_LOCK = Lock()
+_BINDS: dict[tuple[int, int], str] = {}
+_FITS: dict[int, _Fit] = {}
+_FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
+# A run's own tokens: a counter, after a prefix no earlier run of the service shares
+_RUN, _BIND_IDS = secrets.token_hex(3), count(1)
+
+
+def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
     """
-    bound = f"Container({list_id}).ListItemAbsolute(0).Property(row_fit)"
-    until = time.monotonic() + FIT_WAIT
-    while infolabel(bound) != fit["token"]:
-        if time.monotonic() > until:
-            return  # left, or bound again: that bind measures its own
-        time.sleep(FIT_POLL)
-    width = row_width(fit["row_texts"], to_float(fit.get("row_fixed")))
-    short = width is not None and width > to_float(fit.get("row_width"), math.inf)
-    window.setProperty("row_short", "true" if short else "")
-    window.setProperty("row_fit", fit["token"])  # last: row_short is this bind's now
-    log.debug(f"Server → {list_id} row: {width} of {fit.get('row_width')}")
+    A row's fit: once land's list holds its bind, the row's labels measured against
+    row_width, as the window's row_short and the row_fit measured, if fit is still
+    its list's latest. A wait out or an error writes it fitting with fail_open.
+
+    :param fit: The row, as its bind asked it.
+    :param land: The list and bind to wait for: the row's, or a late answer's (_refit).
+    :param fail_open: Whether a row that can't be measured is written as fitting.
+    """
+    key = (fit.window_id, fit.list_id)
+    latest = lambda: _BINDS.get(key) == fit.bind
+    short = "" if fail_open else None  # None: nothing written
+    try:
+        bound = f"Container({land[0]}).ListItemAbsolute(0).Property(bind)"
+        until = time.monotonic() + FIT_WAIT
+        while infolabel(bound) != land[1]:
+            if not latest() or _BINDS.get((fit.window_id, land[0])) != land[1]:
+                return  # bound again: that bind measures its own
+            if time.monotonic() > until:
+                return  # covered (a menu reads instead), or left
+            time.sleep(FIT_POLL)
+        fields = fit.fields
+        width = row_width(fields["row_texts"], to_float(fields.get("row_fixed")))
+        room = to_float(fields.get("row_width"), math.inf)
+        short = "true" if width is not None and width > room else ""
+        log.debug(f"Server → {fit.list_id} row: {width} of {room}")
+    except Exception:
+        log.exception(f"Server → {fit.list_id} row fit")
+    finally:
+        with _FIT_LOCK:  # the latest only: an older thread never writes over a newer
+            if short is not None and latest():
+                window = Window(fit.window_id)
+                window.setProperty("row_short", short)
+                window.setProperty("row_fit", fit.token)  # last: row_short is its now
+
+
+def _refit(window_id: int, list_id: int) -> None:
+    """
+    After a late answer bound into a window (an again), its last fit's row measured
+    again once that bind lands, under the same token: the pill's word can change.
+
+    :param window_id: The window bound into.
+    :param list_id: The list just bound.
+    """
+    with _FIT_LOCK:
+        fit, land = _FITS.get(window_id), _BINDS.get((window_id, list_id))
+    if fit and land and fit.list_id != list_id:
+        args = (fit, (list_id, land), False)  # a failure keeps its last measure
+        Thread(target=_fit, args=args, daemon=True).start()
 
 
 class _Listener(xbmc.Monitor):
@@ -524,6 +575,8 @@ class Server:
                         request.echo,
                         params,
                     )
+                    if request.again:  # a late answer can change a measured row
+                        _refit(window_id, list_id)
                     with self.lock:
                         self.binds += 1
                         self.quiet.pop(window_id, None)  # its probes moved on
@@ -893,13 +946,22 @@ class Server:
         listitems[0].setProperties(
             {"current": current, "item": item, "echo": echo, "params": params}
         )
-        fit = {}
-        if "row_texts=" in params:  # a row to measure: its token, before Kodi has it
-            fit = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
-            fit["token"] = str(time.monotonic_ns())
-            listitems[0].setProperty("row_fit", fit["token"])
+        # Tokens before Kodi has the item: bind names this bind, for a fit to see it land;
+        # row_fit the measure the skin compares, kept over a re-serve of the same item
+        key, fit = (window_id, list_id), None
+        with _FIT_LOCK:
+            bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"
+            if "row_texts=" in params:
+                same = (params, current, item)
+                kept = _FIT_KEYS.get(key)
+                token = kept[3] if kept and kept[:3] == same else bind
+                _FIT_KEYS[key] = (*same, token)
+                fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
+                fit = _FITS[window_id] = _Fit(window_id, list_id, bind, token, fields)
+                listitems[0].setProperty("row_fit", token)
+        listitems[0].setProperty("bind", bind)
         # A new Window each bind: a kept one's ControlList rebinds all it was ever given
         window = Window(window_id)
         window.getControl(list_id).addItems(listitems)
         if fit:  # aside: the bind lands on Kodi's next frame
-            Thread(target=_fit, args=(window, list_id, fit), daemon=True).start()
+            Thread(target=_fit, args=(fit, (list_id, bind)), daemon=True).start()

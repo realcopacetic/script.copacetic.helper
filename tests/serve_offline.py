@@ -48,7 +48,10 @@ clears the cursor) binds nothing more, in it or in the window under it, drops a 
 and ends a slide's turn; back from Info over a rail, the OSD's repeat turns its slides
 again; a dialog serve reads its dialog, never the window under it. A probe naming
 row_texts tokens its bind and, once the list holds it, measures the labels it names
-(fixed px, each text's own px, capitals) as the window's row_short, then row_fit.
+(fixed px, each text's own px, capitals) as the window's row_short, then row_fit: the
+list's latest bind only (an older measure never writes over a newer, a superseded
+wait stops at once), fitting on a wait out, an error or an unknown font; the same item
+served again keeps its token; a late answer bound into the window measures it again.
 Run from the helper root: python tests/serve_offline.py
 """
 
@@ -1119,49 +1122,150 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(bound[0].args[0], [items[0][1], items[1][1]])
         self.assertEqual(len(bound[1].args[0]), 1)  # the blank item
 
-    def test_a_row_is_measured_once_its_bind_lands(self) -> None:
-        texts = "row_texts=6912:meta:10:upper,6913:meta:130,6914:pill:50"
-        labels = {6912: "2h left", 6913: "", 6914: "New"}  # no second label: no 130
+
+class FitTest(unittest.TestCase):
+    """
+    A row's fit (row_texts): each bind's tokens, the wait for Kodi to hold the bind,
+    the measure, and the window's writes, the latest bind's only, failing open.
+    """
+
+    TEXTS = "row_texts=6912:meta:10:upper,6913:meta:130,6914:font:50"
+
+    def setUp(self) -> None:
+        for kept in (serve._BINDS, serve._FITS, serve._FIT_KEYS):
+            kept.clear()
+        # no second label: no 130; 20 + "2H LEFT" 71 + 10 + "New" 30 + 50 = 181
+        self.labels = {6912: "2h left", 6913: "", 6914: "New"}
+        self.held, self.lands = {}, {}  # list → the bind Kodi holds; to hold next read
+        self.threads, self.writes, self.waits = [], [], 0
         metric = Mock(getlength=lambda t: 10 * len(t) + t.isupper())  # capitals: +1
-        for width, short in (("181", ""), ("180", "true")):  # at the edge fits
-            item = Mock()
-            landed = iter(("", "old"))  # Kodi's last frame, then a bind of before
 
-            def read(label: str) -> str:
-                if label.startswith("Container(9010).ListItemAbsolute(0)"):
-                    return next(landed, item.setProperty.call_args.args[1])
-                return labels[int(label[17:-1])]
+        def read(label: str) -> str:
+            if label.startswith("Container("):  # ….ListItemAbsolute(0).Property(bind)
+                self.waits += 1
+                list_id = int(label[10:14])
+                held = self.held.get(list_id, "")  # this frame's, then the next
+                if list_id in self.lands:
+                    self.held[list_id] = self.lands.pop(list_id)
+                return held
+            if label.startswith("System.Screen"):
+                return "1920"
+            return self.labels[int(label[17:-1])]
 
-            params = f"{serve.PLUGIN}info=progressbar&row_width={width}&row_fixed=20&"
-            with (
-                patch.object(serve, "Window") as window,
-                patch.object(serve, "infolabel", read),
-                patch.object(text, "infolabel", read),
-                patch.object(text, "skin_metric", return_value=metric),
-                patch.object(
-                    serve,
-                    "Thread",
-                    lambda target, args, daemon: Mock(start=lambda: target(*args)),
-                ),
-            ):
-                serve.Server._bind(
-                    10025, 9010, [("x", item, False)], "c", "", "", params + texts
-                )
-            token = item.setProperty.call_args.args
-            self.assertEqual(token[0], "row_fit")  # set before the bind
-            # 20 + "2H LEFT" 71 + 10 + "New" 30 + 50 = 181
-            self.assertEqual(
-                window.return_value.setProperty.call_args_list,
-                [call("row_short", short), call("row_fit", token[1])],
-            )
-        item = Mock()  # no row_texts: no token, nothing measured
-        with (
-            patch.object(serve, "Window") as window,
-            patch.object(serve, "Thread") as th,
+        def window(window_id: int) -> Mock:
+            write = lambda key, value: self.writes.append((window_id, key, value))
+            return Mock(**{"setProperty.side_effect": write})
+
+        def thread(target, args, daemon) -> Mock:
+            return Mock(start=lambda: self.threads.append((target, args)))
+
+        for target, name, value in (
+            (serve, "Window", window),
+            (serve, "infolabel", read),
+            (serve, "Thread", thread),
+            (serve, "FIT_POLL", 0),
+            (text, "infolabel", read),
+            (text, "skin_font", lambda name: None if name == "gone" else (name, 1)),
+            (text, "_row_metric", lambda spec, w, h: spec and metric),
         ):
-            serve.Server._bind(10025, 9010, [("x", item, False)], "c", "", "", PARAMS)
-        item.setProperty.assert_not_called()
-        th.assert_not_called()
+            patcher = patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def bind(self, list_id=9010, width="181", item="54/3/12/", fit=True) -> dict:
+        """One bind, as _serve makes it; its first item's properties."""
+        listitem = Mock()
+        params = f"info=progressbar&row_fixed=20&row_width={width}&{self.TEXTS}"
+        params = params if fit else PARAMS
+        serve.Server._bind(
+            10025, list_id, [("x", listitem, False)], "c", item, "", params
+        )
+        return {c.args[0]: c.args[1] for c in listitem.setProperty.call_args_list}
+
+    def run_threads(self) -> None:
+        while self.threads:
+            target, args = self.threads.pop(0)
+            target(*args)
+
+    def test_a_row_is_measured_once_its_bind_lands(self) -> None:
+        for width, short in (("181", ""), ("180", "true")):  # at the edge fits
+            self.writes.clear()
+            props = self.bind(width=width, item=width)
+            self.assertEqual(props["row_fit"], props["bind"])  # a new item's own
+            self.lands[9010] = props["bind"]  # Kodi's last frame first, then it
+            self.run_threads()
+            self.assertEqual(
+                self.writes,
+                [(10025, "row_short", short), (10025, "row_fit", props["row_fit"])],
+            )
+
+    def test_an_older_fit_never_writes_over_a_newer(self) -> None:
+        first = self.bind(item="a")
+        self.held[9010] = first["bind"]  # landed: it measures, slowly
+        second = self.bind(item="b")  # bound meanwhile
+        target, args = self.threads.pop(0)
+        target(*args)  # the first's measure ends after the second's bind
+        self.assertEqual(self.writes, [])
+        self.held[9010] = second["bind"]
+        self.run_threads()
+        self.assertEqual(self.writes[-1], (10025, "row_fit", second["row_fit"]))
+
+    def test_a_superseded_wait_stops_at_once(self) -> None:
+        self.bind(item="a")  # never lands
+        self.bind(item="b")
+        self.threads[:] = self.threads[:1]  # the first's thread alone
+        self.run_threads()
+        self.assertEqual((self.waits, self.writes), (1, []))
+
+    def test_a_wait_out_or_an_error_fails_open(self) -> None:
+        with patch.object(serve, "FIT_WAIT", 0):  # covered: Kodi reads a menu instead
+            props = self.bind(width="10")
+            self.run_threads()
+        fits = [(10025, "row_short", ""), (10025, "row_fit", props["row_fit"])]
+        self.assertEqual(self.writes, fits)
+        self.writes.clear()
+        with patch.object(serve, "row_width", Mock(side_effect=ValueError)):
+            props = self.bind(width="10", item="other")
+            self.held[9010] = props["bind"]
+            self.run_threads()
+        self.assertEqual(self.writes[0], (10025, "row_short", ""))
+
+    def test_an_unknown_font_fits(self) -> None:
+        self.TEXTS = "row_texts=6912:gone:0"
+        props = self.bind(width="1")
+        self.held[9010] = props["bind"]
+        self.run_threads()
+        self.assertEqual(self.writes[0], (10025, "row_short", ""))
+
+    def test_the_same_item_served_again_keeps_its_measure(self) -> None:
+        first = self.bind()
+        again = self.bind()  # a song heard, the net: same probe, arrival and item
+        self.assertNotEqual(first["bind"], again["bind"])
+        self.assertEqual(again["row_fit"], first["row_fit"])
+        self.assertNotEqual(self.bind(item="other")["row_fit"], first["row_fit"])
+
+    def test_a_late_answer_measures_the_row_again(self) -> None:
+        props = self.bind()
+        self.held[9010] = props["bind"]
+        self.run_threads()
+        self.labels[6914] = "Your #1 album"  # 9030's word, served again
+        word = self.bind(list_id=9030, fit=False)
+        self.assertNotIn("row_fit", word)
+        self.assertEqual(self.threads, [])  # its own bind measures nothing
+        serve._refit(10025, 9010)  # the row's own list: its bind measures it
+        self.assertEqual(self.threads, [])
+        serve._refit(10025, 9030)
+        self.lands[9030] = word["bind"]
+        self.run_threads()
+        self.assertEqual(
+            self.writes[-2:],
+            [(10025, "row_short", "true"), (10025, "row_fit", props["row_fit"])],
+        )
+
+    def test_no_row_texts_no_measure(self) -> None:
+        props = self.bind(fit=False)
+        self.assertEqual(list(props), ["bind"])
+        self.assertEqual(self.threads, [])
 
 
 class GuardTest(unittest.TestCase):
