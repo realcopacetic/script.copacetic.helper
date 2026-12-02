@@ -103,6 +103,10 @@ class Monitor(xbmc.Monitor):
         self.video_bump = None  # a pending bar and details re-serve
         self.closed = {}  # songs closed since the last bump: id → start play count
         self.clash_features = ()  # clashes.features() after the last apply
+        # A profile load restarts services and reloads the skin (LangInfo.cpp
+        # SetLanguage): its lists start empty, so a number left set fetches each twice
+        for name in SCAN_VERSIONS.values():
+            window_property(name)
         log.info(f"{self.__class__.__name__} → Started, Python {sys.version}")
         self._run()
 
