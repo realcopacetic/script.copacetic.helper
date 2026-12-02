@@ -211,7 +211,7 @@ class WikidataCase(unittest.TestCase):
                 "getSettingBool",
                 lambda key: key == "wikidata" and self.setting,
             ),
-            (wikidata, "NEXT_CALL", ""),  # no queue: a test asks faster than 1 a second
+            (wikidata, "API_NEXT", ""),  # no queue: a test asks faster than 1 a second
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -645,7 +645,7 @@ class DetailsTest(WikidataCase):
             return False
 
         with (
-            mock.patch.object(wikidata, "NEXT_CALL", queue),
+            mock.patch.object(wikidata, "API_NEXT", queue),
             mock.patch.object(Monitor, "waitForAbort", hold),
         ):
             self.assertIsNone(wikidata.having("P4947", "438631"))
@@ -661,7 +661,7 @@ class DetailsTest(WikidataCase):
             return False
 
         with (
-            mock.patch.object(wikidata, "NEXT_CALL", queue),
+            mock.patch.object(wikidata, "API_NEXT", queue),
             mock.patch.object(Monitor, "waitForAbort", off),
         ):
             self.assertIsNone(wd.details(DUNE, wd.wanted))
@@ -686,7 +686,7 @@ class DetailsTest(WikidataCase):
             waits.clear()
             home.setProperty(queue, f"{time.time() + 0.5}")
             with (
-                mock.patch.object(wikidata, "NEXT_CALL", queue),
+                mock.patch.object(wikidata, "API_NEXT", queue),
                 mock.patch.object(Monitor, "waitForAbort", wait),
             ):
                 return wd.details(DUNE, wd.wanted)
@@ -711,13 +711,28 @@ class DetailsTest(WikidataCase):
             return False
 
         with (
-            mock.patch.object(wikidata, "NEXT_CALL", queue),
+            mock.patch.object(wikidata, "API_NEXT", queue),
             mock.patch.object(Monitor, "waitForAbort", wait),
         ):
             found = wd.details(DUNE, ALIVE)
         self.assertEqual(found["music_by"], ["Hans Zimmer"])
         self.assertEqual(waits.count(1), 1)
         self.assertEqual(self.asked[0], "having P4947=438631")
+
+    def test_a_query_service_hold_leaves_the_wikis_api_free(self):
+        # each host its own queue: a query service 429 doesn't stop the details
+        home, waits = cache.home(), []
+        self.addCleanup(home.clearProperty, wikidata.NEXT_CALL)
+        self.addCleanup(home.clearProperty, f"{wikidata.NEXT_CALL}.held")
+        home.setProperty(wikidata.NEXT_CALL, f"{time.time() + 1000}")
+        home.setProperty(f"{wikidata.NEXT_CALL}.held", f"{time.time() + 1000}")
+        with mock.patch.object(Monitor, "waitForAbort", lambda m, s=0: waits.append(s)):
+            found = wd.details(DUNE, ALIVE)  # the wiki's API queue: none (setUp)
+        self.assertEqual((found["music_by"], waits), (["Hans Zimmer"], []))
+        self.assertEqual(
+            [*map(wikidata.queue, (wikidata.items, wikidata.summary, wikidata.works))],
+            [wikidata.API_NEXT, wikidata.WIKIPEDIA_NEXT, wikidata.NEXT_CALL],
+        )
 
     def test_a_429_is_waited_out_then_asked_again(self):
         # no failure row outlives the queue's slot: once it frees the look-up asks
@@ -740,7 +755,7 @@ class DetailsTest(WikidataCase):
                 return self.answer(*args, **kwargs)
 
             with (
-                mock.patch.object(wikidata, "NEXT_CALL", queue),
+                mock.patch.object(wikidata, "API_NEXT", queue),
                 mock.patch.object(Monitor, "waitForAbort", free),
                 mock.patch.object(wikidata.http, "get_json", answer),
             ):

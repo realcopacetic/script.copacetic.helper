@@ -230,7 +230,10 @@ class ArtDetailsTest(unittest.TestCase):
             (wikidata.http, "get_json", self.answer),
             (handlers, "set_items", lambda items, **kwargs: items),
             (handlers.ADDON, "getSettingBool", lambda key: key == "wikidata"),
-            (wikidata, "NEXT_CALL", ""),  # no queue: a test asks faster than 1 a second
+            # no queues: a test asks faster than 1 a second
+            (wikidata, "NEXT_CALL", ""),
+            (wikidata, "API_NEXT", ""),
+            (wikidata, "WIKIPEDIA_NEXT", ""),
             (art.xbmcvfs, "exists", self.exists),
         ):
             patcher = mock.patch.object(target, name, value)

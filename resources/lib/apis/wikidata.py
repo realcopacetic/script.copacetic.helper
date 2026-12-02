@@ -4,8 +4,8 @@
 Wikidata, keyless: a painter by name, its works and a painting's fields by SPARQL,
 an artist's page and rails, and English Wikipedia summaries; items by an external id
 and their entity data from the wiki's own API, which answered while the query service
-was throttled (25 Nov 2026). Every request waits its turn in one queue, a second
-apart; a 429's Retry-After holds the queue.
+was throttled (25 Nov 2026). Each host's requests wait their turn in a queue of its
+own, a second apart; a 429's Retry-After holds that host's queue alone.
 """
 
 import re
@@ -21,7 +21,11 @@ from resources.lib.shared.utilities import fold
 SPARQL = "https://query.wikidata.org/sparql"
 API = "https://www.wikidata.org/w/api.php"
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
-NEXT_CALL = "copacetic.wikidata_next"  # home property: epoch of the next free slot
+# Home properties, each the epoch of its host's next free slot: the query service's,
+# the wiki's API's and Wikipedia's (a query service 429 holds neither of the others)
+NEXT_CALL = "copacetic.wikidata_next"
+API_NEXT = "copacetic.wikidata_api_next"
+WIKIPEDIA_NEXT = "copacetic.wikipedia_next"
 TTL_HIT, TTL_EMPTY = 30 * DAY, 7 * DAY
 TIMEOUT = 15  # seconds: a longer request would hold Kodi's exit, which waits for it
 API_TIMEOUT = 6  # the wiki's API answers in well under a second: Kodi's exit waits less
@@ -454,7 +458,7 @@ def summary(title: str) -> str | None:
         return " ".join(page.get("extract", "").split())
 
     return cached(
-        f"wikidata:summary:{fold(title)}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL
+        f"wikidata:summary:{fold(title)}", fetch, (TTL_HIT, TTL_EMPTY), WIKIPEDIA_NEXT
     )
 
 
@@ -484,7 +488,7 @@ def having(prop: str, value: str) -> list[str] | None:
         return [hit["title"] for hit in answer["query"]["search"]]
 
     key = f"wikidata:having:{prop}={value}"
-    return cached(key, fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
+    return cached(key, fetch, (TTL_HIT, TTL_EMPTY), API_NEXT)
 
 
 def items(qids: list[str]) -> dict[str, dict] | None:
@@ -562,7 +566,7 @@ def _batch(
             cache.put(keys[qid], shaped[qid], TTL_HIT)
         return shaped[first]
 
-    found = {first: cached(keys[first], fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)}
+    found = {first: cached(keys[first], fetch, (TTL_HIT, TTL_EMPTY), API_NEXT)}
     return found | {qid: (cache.get(keys[qid]) or (None,))[0] for qid in others}
 
 
@@ -596,3 +600,12 @@ def _shape(item: dict) -> dict[str, Any]:
     # A merged item's old id: its entity comes keyed by it, with the id it went into
     # (Wikibase's redirects), which the query service's statements are under
     return shaped | ({"merged": item["redirects"]["to"]} if "redirects" in item else {})
+
+
+def queue(call: Callable) -> str:
+    """
+    The queue a request waits in, its host's: the wiki's API's, Wikipedia's, else the
+    query service's. Each name is read when asked, as cached's callers read theirs.
+    """
+    hosts = {having: API_NEXT, items: API_NEXT, labels: API_NEXT}
+    return hosts.get(call, WIKIPEDIA_NEXT if call is summary else NEXT_CALL)

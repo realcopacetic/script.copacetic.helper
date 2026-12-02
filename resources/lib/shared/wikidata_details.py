@@ -572,15 +572,15 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     :param args: Its arguments.
     :return: Its answer.
     """
-    tries = 2
+    tries, queue = 2, wikidata.queue(call)
     while tries and live():
-        last = hold(wikidata.NEXT_CALL)
+        last = hold(queue)
         if (found := call(*args)) is not None:
             return found
-        if busy(wikidata.NEXT_CALL):
+        if busy(queue):
             if Monitor().waitForAbort(1):
                 break
-        elif hold(wikidata.NEXT_CALL) != last:  # a 429 held the queue meanwhile
+        elif hold(queue) != last:  # a 429 held the queue meanwhile
             tries -= 1
         else:  # refused, failed or timed out: not asked again
             break
