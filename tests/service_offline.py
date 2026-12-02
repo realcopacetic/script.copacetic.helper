@@ -747,13 +747,21 @@ class PlayedVersion(unittest.TestCase):
     def test_a_scans_end_catches_its_updates_up(self):
         service = object.__new__(monitor.Monitor)
         service.player_monitor, service._video_update = None, Mock()
-        service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
-        service._video_update.assert_not_called()  # inactive
-        service.player_monitor = Mock()
-        service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
-        service._video_update.assert_called_once_with()
-        service.onNotification("xbmc", "VideoLibrary.OnCleanFinished", "null")
-        self.assertEqual(service._video_update.call_count, 2)  # a clean's alone too
+        with patch.object(monitor, "ApiCacheHandler") as cache:
+            service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
+            service._video_update.assert_not_called()  # inactive
+            service.player_monitor = Mock()
+            service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
+            service._video_update.assert_called_once_with()
+            service.onNotification("xbmc", "VideoLibrary.OnCleanFinished", "null")
+            self.assertEqual(service._video_update.call_count, 2)  # a clean's alone too
+            for end in ("OnScanFinished", "OnCleanFinished"):  # music's: no video bump
+                service.onNotification("xbmc", f"AudioLibrary.{end}", "null")
+            self.assertEqual(service._video_update.call_count, 2)
+        # each end, inactive too, drops the genre ids genre_paths caches
+        self.assertEqual(
+            cache.return_value.clear.call_args_list, [call("library:genres:%")] * 5
+        )
 
     def test_a_video_update_drops_the_items_kept_tmdb_id(self):
         from resources.lib.apis.tmdb import context

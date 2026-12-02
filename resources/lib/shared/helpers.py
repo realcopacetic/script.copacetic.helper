@@ -67,6 +67,7 @@ GENRE_LIBRARIES = {
     "artist": "",
     "song": "",
 }
+GENRE_IDS = "library:genres"  # library_genres' cache keys: a scan's end drops them
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
 _CLAMP_VERSION = "5"
@@ -590,8 +591,8 @@ def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
 
 def library_genres(kind: str) -> dict[str, int]:
     """
-    A library's genre ids by name in lower case, cached a day: VideoLibrary.GetGenres
-    of a type, or AudioLibrary.GetGenres for "" (music).
+    A library's genre ids by name in lower case, cached a day or to a library scan's or
+    clean's end: VideoLibrary.GetGenres of a type, or AudioLibrary.GetGenres for "".
 
     :param kind: movie, tvshow or musicvideo; "" for music.
     :return: The ids; {} for none, or a first read that failed.
@@ -603,7 +604,7 @@ def library_genres(kind: str) -> dict[str, int]:
         rows = json_call(method, params=params, parent="genre_paths")["result"]
         return {row["label"].casefold(): row["genreid"] for row in rows["genres"]}
 
-    return cached(f"library:genres:{kind or 'music'}", fetch, (DAY, DAY)) or {}
+    return cached(f"{GENRE_IDS}:{kind or 'music'}", fetch, (DAY, DAY)) or {}
 
 
 def audio_format(path: str, samplerate: int, bitrate: int) -> tuple | None:
