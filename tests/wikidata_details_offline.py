@@ -1491,7 +1491,14 @@ class ServeTest(WikidataCase):
             self.assertEqual(season, {"wikidata_set_in_1": "London"})
             episode = self.served("episode", None, title="Pilot", **band)
             self.assertEqual(episode, {"wikidata_set_in_1": "London"})
-            self.assertEqual(self.served("episode", None), {})  # no band: nothing
+            # no band: nothing read or asked aside, nothing pending (review)
+            ApiCacheHandler().clear("wikidata:%")
+            asker = mock.Mock(current=lambda: True)
+            with mock.patch.object(handlers, "library_details") as details:
+                self.assertEqual(self.served("episode", asker), {})
+            details.assert_not_called()
+            self.assertEqual(list(wd.ASIDES.queue), [])
+            wd.details(("tvshow", "920", ""), ALIVE)
         # the show's title and year, not the season's or episode's
         plugin = handlers.PluginHandlers(
             {"info": "metadata", "target": "item", "type": "episode", "id": "4"},

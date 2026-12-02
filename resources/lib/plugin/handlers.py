@@ -1434,8 +1434,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         # story_width=: the story band's chips, fitted in the skin's chip font
         width = to_float(self.params.get("story_width"))
         chip = self.dbtype in STORIES and width and self._chip_width("story_chip_")
-        # a season TMDb names creators for: nothing to ask but its show's band
-        if self.dbtype == "season" and writers and not chip:
+        # an episode, a season TMDb names creators for: nothing to ask but the band
+        if not chip and (
+            self.dbtype == "episode" or self.dbtype == "season" and writers
+        ):
             return {}
         if not (wd.wanted() and (key := self._wikidata_key)):
             return {}
