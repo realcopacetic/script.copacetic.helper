@@ -607,5 +607,14 @@ def queue(call: Callable) -> str:
     The queue a request waits in, its host's: the wiki's API's, Wikipedia's, else the
     query service's. Each name is read when asked, as cached's callers read theirs.
     """
-    hosts = {having: API_NEXT, items: API_NEXT, labels: API_NEXT}
-    return hosts.get(call, WIKIPEDIA_NEXT if call is summary else NEXT_CALL)
+    return {
+        having: API_NEXT,
+        items: API_NEXT,
+        labels: API_NEXT,
+        summary: WIKIPEDIA_NEXT,
+    }.get(call, NEXT_CALL)
+
+
+def queues() -> tuple[str, ...]:
+    """Every host's queue, as queue names them: a look-up may wait on any of them."""
+    return NEXT_CALL, API_NEXT, WIKIPEDIA_NEXT

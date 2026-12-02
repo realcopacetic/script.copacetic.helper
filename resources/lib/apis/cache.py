@@ -21,7 +21,7 @@ DAY = 86400
 TTL_INVALID, TTL_DOWN = 7 * DAY, 300
 # TheIntroDB's 429 for one film or episode: its wait holds that key, not the queue
 ONE_MEDIA = "specific_media_usage_limit_exceeded"
-# A queue's slot is read and taken (or a 429's hold moves it on) in one hold: the
+# A queue's slot is read and taken (or a 429's hold moves it on) under one lock: the
 # service's Asides threads share each queue
 _slots = Lock()
 # cache_only holds it: answers come from the cache alone. Per thread, as a new one

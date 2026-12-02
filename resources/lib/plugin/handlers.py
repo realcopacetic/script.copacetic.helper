@@ -1444,9 +1444,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             self.dbtype == "episode" or self.dbtype == "season" and writers
         ):
             return {}
-        if not (wd.wanted() and (key := self._wikidata_key)):
+        if not (details := self._details):
             return {}
-        found, fresh = self._details
+        found, fresh = details
         properties = wd.properties(self.dbtype, found, counts)
         if writers:  # Wikidata's creators stand in only for a show TMDb names none for
             properties.pop("wikidata_created_by", None)
@@ -1474,7 +1474,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             line = "member_of" if person else "members"
             properties |= self._bio("artist", found or {}, line)
         if not fresh and self.again:
-            wd.ASIDES.ask(key, self.again, found)
+            wd.ASIDES.ask(self._wikidata_key, self.again, found)
             properties["wikidata_pending"] = "true"  # the skin can mask the re-serve
         return properties
 
@@ -1579,7 +1579,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
         columns["mood"] = chips("Mood")
         if parse_bool(self.params.get("wikidata")):  # a song's: none
-            columns["awards"] = (self._details[0] or {}).get("awards", [])
+            columns["awards"] = self._kept_details.get("awards", [])
         return columns
 
     def _band_info(self, properties: dict[str, str]) -> dict[str, str]:
@@ -1600,7 +1600,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         found = {}
         if named:
             # an influence's MusicBrainz id, as kept (wikidata_details._artist)
-            mbids = (self._details[0] or {}).get("influence_mbids", {})
+            mbids = self._kept_details.get("influence_mbids", {})
             ids = library_artist_ids({*named.values()}, mbids, "metadata")
             found = {
                 key: ("artist", ids[name]) for key, name in named.items() if name in ids
@@ -1711,15 +1711,21 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         return (self.dbtype, *ids) if any(ids) else None
 
     @cached_property
-    def _details(self) -> tuple[dict[str, Any] | None, bool]:
+    def _details(self) -> tuple[dict[str, Any] | None, bool] | None:
         """
         The item's Wikidata details as kept, and whether they're fresh, read once a
-        serve (wikidata_details.kept); (None, False) with the setting off or no id.
+        serve (wikidata_details.kept); None with the setting off or no id.
         """
         from resources.lib.shared import wikidata_details as wd
 
-        key = self._wikidata_key
-        return wd.kept(key) if key and wd.wanted() else (None, False)
+        if wd.wanted() and (key := self._wikidata_key):
+            return wd.kept(key)
+        return None
+
+    @property
+    def _kept_details(self) -> dict[str, Any]:
+        """The item's kept Wikidata details for their links; {} for none."""
+        return (self._details or (None,))[0] or {}
 
     @cached_property
     def _show(self) -> dict[str, Any]:
