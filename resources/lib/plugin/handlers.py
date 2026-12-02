@@ -158,6 +158,8 @@ _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "retu
 _LABEL = "popularity_label"  # the handler's name: its item's path, its calls' parent
 SHOW_PARTS = ("season", "episode")  # their Wikidata details and story band: the show's
 STORIES = ("movie", "tvshow", *SHOW_PARTS)  # the types with a story band
+# TMDb's original_language codes that aren't ISO 639-1, which Kodi can't name
+TMDB_LANGUAGES = {"cn": "Cantonese"}
 
 
 _INFO_OPEN = " | ".join(f"Window.IsVisible({wid})" for wid in INFO_DIALOGS)
@@ -1509,12 +1511,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     @staticmethod
     def _language(tmdb_item: dict[str, Any] | None) -> str:
         """
-        A TMDb entry's original language by its English name, as Kodi names it; ""
-        for English, no entry (or one kept before this), or a code Kodi doesn't know.
+        A TMDb entry's original language by its English name, as Kodi names it (TMDb's
+        own codes by TMDB_LANGUAGES); "" for English, no entry, or an unknown code.
         """
         code = (
             tmdb_item["properties"].get("tmdb_original_language") if tmdb_item else ""
         )
+        if code in TMDB_LANGUAGES:
+            return TMDB_LANGUAGES[code]
         return convertLanguage(code, ENGLISH_NAME) if code and code != "en" else ""
 
     def _bio(self, kind: str, found: dict[str, Any], line: str = "") -> dict[str, str]:
