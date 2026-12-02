@@ -719,6 +719,34 @@ class DetailsTest(WikidataCase):
         self.assertEqual(waits.count(1), 1)
         self.assertEqual(self.asked[0], "having P4947=438631")
 
+    def test_a_busy_queue_renews_nothing_unasked(self):
+        # stale rows on a busy queue: cached would hand them back unasked and the
+        # details be kept 30 days more; the look-up waits its turn (no line logged
+        # each second) and asks
+        wd.details(DUNE, ALIVE)
+        for key, payload in [*ApiCacheHandler().starting("wikidata:")]:
+            ApiCacheHandler().put(key, payload, -10)
+        home, queue, waits = cache.home(), "test.wikidata_next", []
+        self.addCleanup(home.clearProperty, queue)
+        home.setProperty(queue, f"{time.time() + 60}")
+
+        def wait(monitor, seconds=0):
+            waits.append(seconds)
+            if len(waits) == 3:  # the hold passes
+                home.setProperty(queue, "0")
+            return False
+
+        self.asked = []
+        with (
+            mock.patch.object(wikidata, "API_NEXT", queue),
+            mock.patch.object(Monitor, "waitForAbort", wait),
+            mock.patch.object(cache.log, "debug") as debug,
+        ):
+            self.assertEqual(wd.details(DUNE, ALIVE)["music_by"], ["Hans Zimmer"])
+        self.assertEqual(waits[:3], [1, 1, 1])
+        self.assertEqual(self.asked[0], "having P4947=438631")
+        self.assertFalse([c for c in debug.call_args_list if "busy" in c.args[0]])
+
     def test_a_query_service_hold_leaves_the_wikis_api_free(self):
         # each host its own queue: a query service 429 doesn't stop the details
         home, waits = cache.home(), []
