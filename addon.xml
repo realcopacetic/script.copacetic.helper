@@ -82,15 +82,16 @@
         <label>32848</label>
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + Window.IsActive(pictures) + ListItem.IsFolder + !String.StartsWith(ListItem.FolderPath,zip://) + !String.StartsWith(ListItem.FolderPath,rar://) + !String.StartsWith(ListItem.FolderPath,archive://) + String.IsEqual(Window(home).Property(art_details_marked),ListItem.FolderPath)</visible>
       </item>
-      <!-- A work on an artist's gallery rail (info=art_rail&kind=gallery): creator holds
-           its artist's Q-id; a work with no English label has no title to save under -->
+      <!-- A work on an artist's gallery rail (info=art_rail&kind=gallery), while the
+           wikidata setting is on: creator holds its artist's Q-id; a work with no
+           English label has no title to save under -->
       <item library="context.py" args="action=art_save">
         <label>32851</label>
-        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + !String.IsEmpty(ListItem.Property(creator)) + !String.IsEmpty(ListItem.Label)</visible>
+        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + String.StartsWith(ListItem.FileNameAndPath,plugin://script.copacetic.helper/art_rail/) + !String.IsEmpty(ListItem.Property(creator)) + !String.IsEmpty(ListItem.Label)</visible>
       </item>
       <item library="context.py" args="action=art_save,choose=true">
         <label>32852</label>
-        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + !String.IsEmpty(ListItem.Property(creator)) + !String.IsEmpty(ListItem.Label)</visible>
+        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + String.StartsWith(ListItem.FileNameAndPath,plugin://script.copacetic.helper/art_rail/) + !String.IsEmpty(ListItem.Property(creator)) + !String.IsEmpty(ListItem.Label)</visible>
       </item>
     </menu>
   </extension>

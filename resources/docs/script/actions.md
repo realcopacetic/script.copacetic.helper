@@ -147,7 +147,7 @@ the action named. In any other skin they are hidden.
 | Refresh cached data | Library films, sets, TV shows, seasons, episodes, music videos, artists, albums and songs | [`refresh_cached`](#refresh_cached) |
 | Look up art details | Folders in Pictures, not inside an archive, that aren't marked, nor inside a marked one (`art_details_unmarked`, below), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) with `mark=true` |
 | Stop looking up art details | Folders in Pictures that are marked (`art_details_marked`), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) |
-| Save to Pictures | Works with an English title on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below) | [`art_save`](#art_save) |
+| Save to Pictures | Works with an English title on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below), while the `wikidata` setting is on | [`art_save`](#art_save) |
 | Save to… | The same works | [`art_save`](#art_save) with `choose=true` |
 
 On [speed dial](../plugins/speed_dial.md) items, Shuffle, Start mix and Unpin come
@@ -180,8 +180,9 @@ state (`art_details_marked`, `art_details_unmarked`); until it has, neither show
 
 **Save to Pictures** and **Save to…** show on the items of
 [`info=art_rail`](../plugins/art_details.md#infoart_rail) with `kind=gallery`, whose
-`creator` property holds the artist's Wikidata id; a work with no English label has
-no title to save under, and the artists on the other rails have no `creator`. They
+`creator` property holds the artist's Wikidata id, and whose path starts
+`plugin://script.copacetic.helper/art_rail/`; a work with no English label has no
+title to save under, and the artists on the other rails have no `creator`. They
 pass the item's path, which names the artist and the work.
 
 ---
@@ -307,7 +308,8 @@ toast's line is the work's title. The picture is written to a part file of its o
 failure, or a second press saving the same work, leaves no torn file: the one that
 finds the file there drops its part and says **Already in your pictures**.
 
-Once saved, the file is looked up at once, as a serve would, and its verdict kept by
+Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
+serve would, and its verdict kept by
 its path (with no user name or password, as the slideshow names it) and modification
 time, so opening it asks nothing. A busy Wikidata queue skips that: the first serve
 looks it up instead. As for any picture, the verdict is read only while the folder,

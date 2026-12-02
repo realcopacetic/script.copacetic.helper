@@ -197,6 +197,14 @@ class ArtSaveTest(unittest.TestCase):
         os.utime(path, (1, 1))  # changed since: no verdict, as for any file
         self.assertIsNone(art.verdict(str(path)))
 
+    def test_no_look_up_with_the_setting_off(self):
+        with mock.patch.object(
+            actions.ADDON, "getSettingBool", lambda key: key != "wikidata"
+        ):
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
+        self.assertEqual(self.asked, [])  # saved, but nothing asked of Wikidata
+
     def test_read_under_a_marked_folder(self):
         actions.art_save(path=RAIL_PATH)
         path = f"{self.root}/J. M. W. Turner/{NAME}.jpg"
@@ -327,7 +335,14 @@ class ContextItemsTest(unittest.TestCase):
         }
         self.assertEqual(set(items), {"action=art_save", "action=art_save,choose=true"})
         for item in items.values():
-            self.assertIn("ListItem.Property(creator)", item.findtext("visible"))
+            visible = item.findtext("visible")
+            for test in (
+                "!String.IsEmpty(ListItem.Property(creator))",
+                "String.StartsWith(ListItem.FileNameAndPath,"
+                "plugin://script.copacetic.helper/art_rail/)",
+                "Addon.SettingBool(script.copacetic.helper,wikidata)",
+            ):
+                self.assertIn(test, visible)
         self.assertEqual(
             [items[a].findtext("label") for a in sorted(items)], ["32851", "32852"]
         )
