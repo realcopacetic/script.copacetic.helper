@@ -769,6 +769,23 @@ class PlayedVersion(unittest.TestCase):
                 service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
         self.assertEqual(service._video_update.call_count, 3)  # caught up first
 
+    def test_a_scans_end_moves_scan_version(self):
+        service = object.__new__(monitor.Monitor)
+        service.player_monitor, service._video_update = None, Mock()
+        with (
+            patch.object(monitor, "ApiCacheHandler"),
+            patch.object(monitor, "window_property") as prop,
+        ):
+            service.onNotification("xbmc", "VideoLibrary.OnScanFinished", "null")
+            prop.assert_not_called()  # inactive
+            service.player_monitor = Mock()
+            for end in ("VideoLibrary.OnCleanFinished", "AudioLibrary.OnCleanFinished"):
+                service.onNotification("xbmc", end, "null")
+            prop.assert_not_called()  # a clean adds nothing to an empty list
+            for end in ("VideoLibrary.OnScanFinished", "AudioLibrary.OnScanFinished"):
+                service.onNotification("xbmc", end, "null")
+        self.assertEqual([c.args[0] for c in prop.call_args_list], ["scan_version"] * 2)
+
     def test_a_video_update_drops_the_items_kept_tmdb_id(self):
         from resources.lib.apis.tmdb import context
 

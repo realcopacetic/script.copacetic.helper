@@ -200,6 +200,17 @@ song started, `played_version` gets a new number too. Kodi counts a play only pa
 ordered by play count or last played (On repeat), which Kodi doesn't refetch after a
 song the helper queued.
 
+### On library scans
+
+While a skin that opts in is active, the end of each video or music library scan
+(`VideoLibrary.OnScanFinished`, `AudioLibrary.OnScanFinished`) sets `scan_version` to
+a new number. Kodi refetches a list after a scan only if its last fetch held library
+items (`CDirectoryProvider::Announce` checks the item types it holds), so a list that
+was empty, such as *Recently added* on a new install, stays empty until its path
+changes. A skin puts the number in the path of a list only while that list is empty:
+in the path of one with items, it would fetch the list a second time after Kodi's own
+refresh. A clean's end doesn't set it, as a clean only removes items.
+
 ### On playback events
 
 The player monitor handles playback start, stop, end and error, seeks, chapter jumps
@@ -282,6 +293,7 @@ back with the next play, speed dial change or slide.
 | `playlist_revision` | Songs are added to, removed from or cleared out of the music queue (`Playlist.OnAdd`, `OnRemove`, `OnClear` for playlist 0), or it is shuffled or unshuffled (`Player.OnPropertyChanged` `shuffled`, player 0), while a skin that opts in is active. A move announces nothing: bump it from the skin where songs are moved. Not while the helper itself refills the queue (`playlist_replacing`, set by its play actions until the songs are in): the play that follows refetches the lists | A number that changes each time: put it in a queue list's path (`playlistmusic://?revision=…`), as Kodi's list providers refresh on play, resume and stop, not when the queue changes | Never | [On music queue edits](#on-music-queue-edits) |
 | `progress_version` | Half a second after the last of a burst of library song updates outside a scan (`AudioLibrary.OnUpdate`, type `song`, no `transaction`) or library song closes (a song's stop, end, or the next song's start: Kodi saves the play count only once the song has drained, so a close waits the crossfade plus 2 seconds, which an update meanwhile doesn't cut), unless, when it fires, container 9010 on top (the topmost dialog's, else the active window's) serves a bar for something other than an album (its item has a `plugin://` path and no `ListItem.Property(album)`): a song heard, however it was queued, a Like, [`mark_album`](../script/actions.md#mark_album) | A number that changes each time | Never | [Progress bar: albums](../plugins/progressbar.md#albums) |
 | `played_version` | When `progress_version` is due (whether or not it is set), if a library song closed since the last time has a play count other than the one Player.GetItem gave at its start: Kodi counted the play (past `playcountminimumpercent`, 90 by default) | A number that changes each time | Never | [On song updates](#on-song-updates) |
+| `scan_version` | A video or music library scan ends (`OnScanFinished`), while a skin that opts in is active | A number that changes each time | Never | [On library scans](#on-library-scans) |
 | `trailer_state` | A trailer starts, goes stale, nears its end or is retired | `playing`, `orphaned`, `fullscreen` | Playback stops, ends or fails; a real video starts, or the user's own media starts during a request | [Trailers](trailers.md) |
 | `trailer_file` | A requested trailer starts | The trailer's `Player.Filenameandpath` | As `trailer_state` | [Trailers](trailers.md) |
 | `trailer_flight` | A request that waited behind an earlier trailer is handed to Kodi (`play_trailer` sets it too) | The trailer Kodi is resolving or opening | Its audio and video are up, its stream fails to open, other media starts during its resolve, or the poll after it is cancelled as hung | [Trailers](trailers.md) |

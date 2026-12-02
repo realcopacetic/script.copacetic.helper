@@ -321,7 +321,7 @@ class Monitor(xbmc.Monitor):
         """
         Kodi event hook, on the service's thread: scripts' clashes writes and artist
         steps, a video update's TMDb id, a scan's or clean's genre ids; while active, a
-        queue edit or shuffle, Stop rewatch's bar, an update, a video scan's or clean's.
+        queue edit or shuffle, Stop rewatch's bar, an update, a scan's or clean's end.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -374,6 +374,10 @@ class Monitor(xbmc.Monitor):
             # (VideoDatabase.cpp SetPlayCount): catch them all up once it ends
             if self.player_monitor and method.startswith("VideoLibrary."):
                 self._video_update()
+            # Kodi refreshes a list after a scan only if it holds library items
+            # (DirectoryProvider.cpp Announce): an empty one takes this in its path
+            if self.player_monitor and method.endswith(".OnScanFinished"):
+                window_property("scan_version", value=str(time.monotonic_ns()))
             ApiCacheHandler().clear(f"{GENRE_IDS}:%")  # genre_paths reads them afresh
             return
         shuffle = method == "Player.OnPropertyChanged"
