@@ -206,24 +206,24 @@ _FITS: dict[int, _Fit] = {}
 _FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
 # A run's own tokens: a counter, after a prefix no earlier run of the service shares
 _RUN, _BIND_IDS = secrets.token_hex(3), count(1)
-# Measures numbered as they read the labels; a list's last written (bind, number)
+# Measures numbered as they read the labels; a list's last written (bind, number, token)
 _MEASURES = count(1)
-_WRITTEN: dict[tuple[int, int], tuple[str, int]] = {}
+_WRITTEN: dict[tuple[int, int], tuple[str, int, str]] = {}
 
 
-def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
+def _fit(fit: _Fit, land: tuple[int, str]) -> None:
     """
     A row's fit: once its list and land's hold their binds, its labels measured as the
     window's row_short and row_fit, if its bind is the list's latest and no measure
-    of it read later wrote first. A wait out or an error writes it fitting, fail_open.
+    of it read later wrote first. A wait out or an error fails open an unwritten token.
 
     :param fit: The row, as its bind asked it.
     :param land: The list and bind to wait for: the row's, or a late answer's (_refit).
-    :param fail_open: Whether a row that can't be measured is written as fitting.
     """
     key = (fit.window_id, fit.list_id)
     latest = lambda: _BINDS.get(key) == fit.bind
-    short = "" if fail_open else None  # None: nothing written
+    landed = lambda: _BINDS.get((fit.window_id, land[0])) == land[1]
+    short = None  # what it writes: None until measured
     measure = 0  # its number once it reads the labels: a later read is fresher
     try:
         held = {fit.list_id: fit.bind, land[0]: land[1]}  # its own bind lands too
@@ -233,7 +233,7 @@ def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
         }
         until = time.monotonic() + FIT_WAIT
         while any(infolabel(read) != token for read, token in reads.items()):
-            if not latest() or _BINDS.get((fit.window_id, land[0])) != land[1]:
+            if not (latest() and landed()):
                 return  # bound again: that bind measures its own
             if time.monotonic() > until:
                 return  # covered (a menu reads instead), or left
@@ -247,14 +247,18 @@ def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
         log.debug(f"Server → {fit.list_id} row: {width} of {room}")
     except Exception:
         log.exception(f"Server → {fit.list_id} row fit")
-        short, measure = "" if fail_open else None, 0  # a failure, numbered or not
+        short, measure = None, 0  # a failure, numbered or not
     finally:
         # The latest bind only, and of its measures the last to read: an older thread
         # never writes over a newer (a failure's 0 never over a measure)
         with _FIT_LOCK:
-            bind, last = _WRITTEN.get(key, ("", 0))
+            bind, last, token = _WRITTEN.get(key, ("", 0, ""))
+            # A failure keeps a written token's measure; one never written (a new
+            # item, or a kept one whose first measure was cut) fails open, unless cut
+            if short is None and token != fit.token and landed():
+                short = ""
             if short is not None and latest() and (bind != fit.bind or measure >= last):
-                _WRITTEN[key] = (fit.bind, measure)
+                _WRITTEN[key] = (fit.bind, measure, fit.token)
                 window = Window(fit.window_id)
                 window.setProperty("row_short", short)
                 window.setProperty("row_fit", fit.token)  # last: row_short is its now
@@ -271,8 +275,7 @@ def _refit(window_id: int, list_id: int) -> None:
     with _FIT_LOCK:
         fit, land = _FITS.get(window_id), _BINDS.get((window_id, list_id))
     if fit and land and fit.list_id != list_id:
-        args = (fit, (list_id, land), False)  # a failure keeps its last measure
-        Thread(target=_fit, args=args, daemon=True).start()
+        Thread(target=_fit, args=(fit, (list_id, land)), daemon=True).start()
 
 
 class _Listener(xbmc.Monitor):
@@ -1136,7 +1139,5 @@ class Server:
         # A new Window each bind: a kept one's ControlList rebinds all it was ever given
         window = Window(window_id)
         window.getControl(list_id).addItems(listitems)
-        if fit:  # aside: the bind lands on Kodi's next frame; a kept token keeps its
-            # last measure if this one fails, a new one is written fitting
-            args = (fit, (list_id, bind), fit.token == bind)
-            Thread(target=_fit, args=args, daemon=True).start()
+        if fit:  # aside: the bind lands on Kodi's next frame
+            Thread(target=_fit, args=(fit, (list_id, bind)), daemon=True).start()
