@@ -587,6 +587,7 @@ class ButtonHandler(BaseControlHandler):
             "folder",
             "kwargs",
             "empty",
+            "hide_playlists",
         )
 
         # Fetch items, then resolve display labels from config labels, metadata, or title-case
