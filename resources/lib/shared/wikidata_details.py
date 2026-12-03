@@ -51,9 +51,8 @@ WRITTEN = {
     "Q21198342": "manga",  # manga series
     "Q8274": "manga",
 }
-# Kept details' cache kind, its version raised when a look-up gains a value, so
-# details kept without it are asked again (2: filming places, awards, N260); those
-# under an older kind (OLDER) are read meanwhile as stale
+# Kept details' cache kind, raised when a look-up gains a value (2: filming places,
+# awards, N260): an OLDER kind's are read as stale, and dropped once new ones are kept
 DETAILS = "details:2"
 OLDER = ("details",)
 NAMES = 2  # an artist's labels and instruments named, the rest counted (+N)
