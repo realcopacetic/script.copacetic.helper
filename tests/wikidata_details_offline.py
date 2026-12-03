@@ -773,6 +773,26 @@ class DetailsTest(WikidataCase):
         self.assertEqual(found["music_by"], ["Hans Zimmer"])
         self.assertTrue(wd.kept(DUNE)[1])
 
+    def test_a_skip_as_the_queue_frees_is_asked_again(self):
+        # the first ask is skipped, then the queue drops below MAX_WAIT before answer
+        # reads it: waited out and asked, not taken for a failure
+        home, queue, waits = cache.home(), "test.wikidata_next", []
+        self.addCleanup(home.clearProperty, queue)
+        home.setProperty(queue, f"{time.time() + 60}")
+
+        def having(*args):
+            found = wikidata.having(*args)
+            home.setProperty(queue, "0")  # the slot crosses the line just after
+            return found
+
+        with (
+            mock.patch.object(wikidata, "API_NEXT", queue),
+            mock.patch.object(wikidata, "NEXT_CALL", queue),  # the wrapper's queue
+            mock.patch.object(Monitor, "waitForAbort", lambda m, s=0: waits.append(s)),
+        ):
+            self.assertTrue(wd.answer(ALIVE, having, "P4947", "438631"))
+        self.assertEqual((waits, self.asked), ([1], ["having P4947=438631"]))
+
     def test_a_query_service_hold_leaves_the_wikis_api_free(self):
         # each host its own queue: a query service 429 doesn't stop the details
         home, waits = cache.home(), []
