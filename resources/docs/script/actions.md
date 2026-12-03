@@ -1483,7 +1483,9 @@ seconds.
   item names too is asked again with it; other items' details stay as they are.
   Sets, music videos and songs have no Wikidata details. Each is fetched again when
   next needed, and the old answer still shows if that fetch fails (offline, service
-  down).
+  down). For Wikidata that open then keeps the old details as new for another 30
+  days: if Wikidata couldn't be reached, run **Refresh cached data** again once it
+  is back. (A busy Wikidata, a `429`, is waited out and asked again instead.)
 - **Processed artwork** (blurred, cropped) of the item's own artwork that was made
   before Kodi had cached the image is forgotten, so it is made again. The rest is
   keyed by the image's content, so it is made again by itself once the image changes.
