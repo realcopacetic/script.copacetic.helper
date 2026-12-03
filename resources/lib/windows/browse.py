@@ -166,6 +166,9 @@ _PLAYLIST_TYPES = {
     "music": {"artists", "albums", "songs", "mixed"},
 }
 
+# Old smart playlist types Kodi still loads, as their types (CSmartPlaylist::readName)
+_OLD_XSP_TYPES = {"music": "songs", "video": "musicvideos"}
+
 # ---------------------------------------------------------------------------
 # Menu-mode static shortcut sources
 # ---------------------------------------------------------------------------
@@ -766,16 +769,17 @@ def _walk_playlists(path: str):
 
 def _read_xsp_type(path: str) -> str:
     """
-    Read the smartplaylist type attribute from an .xsp file.
-    Returns the type string or "unknown" on any failure.
+    Read an .xsp file's type as Kodi loads it: root tag in any case, no type
+    ``songs``, an old type renamed. Returns "unknown" on any failure.
     """
     try:
         translated = xbmcvfs.translatePath(path)
         with xbmcvfs.File(translated) as f:
             data = f.read()
         root = ETree.fromstring(data)
-        if root.tag == "smartplaylist":
-            return root.attrib.get("type", "unknown")
+        if root.tag.lower() == "smartplaylist":
+            kind = root.get("type", "songs")  # CSmartPlaylist::Reset's default
+            return _OLD_XSP_TYPES.get(kind, kind)
     except Exception:
         log.exception(
             f"browse → could not read smart playlist type of {path}", log.DEBUG
