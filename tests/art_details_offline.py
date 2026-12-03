@@ -515,6 +515,15 @@ class ArtDetailsTest(unittest.TestCase):
         plugin = handlers.PluginHandlers({"info": "art_search", "query": sketch})
         self.assertEqual([item["label"] for item in plugin.art_search()], ["Untitled"])
         self.assertEqual(self.asked, [])
+        # one whose id merged since: kept under the id it went into, titled by its own
+        merged = f"{FOLDER}Edvard Munch - 'Q900599' [Q900599].jpg"
+        art.look_up(merged, ALIVE)
+        kept = ApiCacheHandler().get(f"wikidata:file:{merged}")[0]
+        kept["fields"]["title"] = "Q900599"
+        ApiCacheHandler().put(f"wikidata:file:{merged}", kept, 600)
+        found = art.verdict(merged)
+        self.assertEqual((found["qid"], found["title"]), ("Q900500", "Untitled"))
+        self.assertEqual(dict(art.search("q900599", 30))[merged]["title"], "Untitled")
 
     def test_accents_case_and_punctuation_aside(self):
         path = f"{FOLDER}EDVARD MUNCH - 'The Kiss by the Window' [Q900500].jpg"
