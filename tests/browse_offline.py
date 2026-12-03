@@ -135,6 +135,8 @@ RPC = {
 def fake_json(method, params=None, **kwargs):
     """Files.GetSources answers from SOURCES, Favourites.GetFavourites RPC."""
     if method == "Favourites.GetFavourites":
+        if "error" in RPC:
+            return {"error": RPC["error"], "id": 1, "jsonrpc": "2.0"}
         return {"result": RPC}
     return {"result": {"sources": SOURCES.get(params["media"], [])}}
 
@@ -370,6 +372,47 @@ class Favourites(Browser):
             with patch.dict(RPC, {"favourites": [rows[0], *rows]}):
                 _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
             self.assertEqual(calls[1][1], ["..", "Art", "Art", "Sun"])
+
+    def test_one_kodi_cant_parse_hides_no_other(self):
+        # ReloadSkin() has no parameters: Kodi never lists it (CFavouritesURL::Parse),
+        # so the RunAddon alike, which it lists, stays
+        hand = b"""<favourites>
+            <favourite name="Art">ReloadSkin()</favourite>
+            <favourite name="Art">RunAddon("plugin.image.art")</favourite>
+        </favourites>"""
+        rows = [{"title": "Art", "thumbnail": "", "type": "unknown"}]
+        with (
+            patch.dict(FILES, {SYSTEM: hand, PROFILE: b""}),
+            patch.dict(RPC, {"favourites": rows}),
+        ):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
+        self.assertEqual(calls[1][1], ["..", "Art"])
+        self.assertEqual(result["action"], 'RunAddon("plugin.image.art")')
+
+    def test_a_tab_or_line_break_in_a_name_or_thumb_is_kept(self):
+        # tinyxml2 keeps them (and reads CR LF as LF), as JSON-RPC then gives them
+        hand = (
+            b'<favourites><favourite name="Old\tfilms" thumb="a\r\nb.png">'
+            b"ActivateWindow(Videos)</favourite></favourites>"
+        )
+        row = {"title": "Old\tfilms", "thumbnail": "a\nb.png", "type": "window"}
+        with (
+            patch.dict(FILES, {SYSTEM: hand, PROFILE: b""}),
+            patch.dict(RPC, {"favourites": [row | {"windowparameter": ""}]}),
+        ):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
+        self.assertEqual(calls[1][1], ["..", "Old\tfilms"])
+        self.assertEqual(result["icon"], "a\nb.png")
+
+    def test_when_kodi_cant_answer_the_files_favourites_are_listed(self):
+        with patch.dict(RPC, {"error": {"code": -32603, "message": "Internal"}}):
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+        self.assertEqual(
+            calls[1][1],
+            [".."]
+            + ["Weather", "Film", "Folder", "Skin window", "YouTube", "Sun", "Plugin"]
+            + ["Script", "Netflix"],
+        )
 
     def test_a_missing_or_broken_file_is_skipped(self):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):

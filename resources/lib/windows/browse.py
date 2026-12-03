@@ -431,6 +431,11 @@ _FAVOURITE_TYPE = {
 
 # An & that starts no XML entity, which CXBMCTinyXML2::ParseHelper escapes
 _BARE_AMP = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#x[a-fA-F0-9]{1,4}|#[0-9]{1,5});)")
+# A start tag, a quoted attribute value in one, and the whitespace an XML parser
+# makes a space there (tinyxml2 keeps it, a line break as LF)
+_START_TAG = re.compile(r"""<[^\s<>/!?][^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*>""")
+_ATTR_VALUE = re.compile(r""""[^"]*"|'[^']*'""")
+_ATTR_BREAK = re.compile(r"\r\n?|\n|\t")
 
 # Paths where "Use this path" is suppressed in widget mode.
 _NO_USE_PATH = {
@@ -884,6 +889,17 @@ def _browse_static_list(
     return action, label, icon
 
 
+def _keep_breaks(value: re.Match) -> str:
+    """
+    A quoted attribute value with each tab and line break (CR LF and CR read as LF,
+    as both parsers do) written as a character reference.
+
+    :param value: The quoted value's match.
+    :return: The value, escaped.
+    """
+    return _ATTR_BREAK.sub(lambda m: "&#9;" if m[0] == "\t" else "&#10;", value[0])
+
+
 def _read_favourites() -> list[tuple[str, str, str | None]]:
     """
     Kodi's favourites as CFavouritesService loads them: each named <favourite> in
@@ -902,6 +918,9 @@ def _read_favourites() -> list[tuple[str, str, str | None]]:
             continue
         # Kodi takes the bytes as UTF-8 unchecked and escapes a bare & first
         text = _BARE_AMP.sub("&amp;", data.decode("utf-8", errors="replace"))
+        # tinyxml2 keeps a tab or line break in a name or thumb, which ElementTree
+        # would read as a space: as a character reference it stays
+        text = _START_TAG.sub(lambda tag: _ATTR_VALUE.sub(_keep_breaks, tag[0]), text)
         try:
             root = ETree.fromstring(text)
         except ETree.ParseError as error:
@@ -946,15 +965,21 @@ def _as_read(text: str) -> str:
 def _listed_favourites() -> list[tuple[str, str, str]]:
     """
     The file's favourites that Favourites.GetFavourites lists too: Kodi leaves
-    out one whose media source is locked while the master lock is on.
+    out one whose media source is locked while the master lock is on, and one
+    whose builtin has no parameters (CFavouritesURL::Parse). If the call fails, all.
 
     :return: (action, label, thumb) tuples, in Kodi's order.
     """
+    # Never listed, so never counted against a parsed one alike
+    favourites = [fav for fav in _read_favourites() if split_exec(fav[0])[1]]
     response = json_call(
         "Favourites.GetFavourites",
         properties=["path", "thumbnail", "windowparameter"],
         parent="browse_favourites",
     )
+    if "result" not in response:
+        log.warning(f"browse → Favourites.GetFavourites failed: {response}")
+        return favourites
     listed = Counter(
         (
             _as_read(row["title"]),
@@ -962,9 +987,8 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
             row["type"],
             _as_read(row.get("path") or row.get("windowparameter", "")),
         )
-        for row in response.get("result", {}).get("favourites") or []
+        for row in response["result"].get("favourites") or []
     )
-    favourites = _read_favourites()
     keys = [_favourite_key(*favourite) for favourite in favourites]
     # More in the file than Kodi lists under one key (two path-less favourites alike,
     # one locked): which one Kodi hid can't be told, so all of them stay hidden
