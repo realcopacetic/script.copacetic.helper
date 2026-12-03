@@ -368,6 +368,28 @@ class ListenBrainzTest(Base):
         self.assertFalse(cache._unanswered.get())  # released
         self.assertEqual(self.net.requests, [])
 
+    def test_busy_unanswered_drops_with_none(self):
+        # another call's 429 holds the queue while this one waits its slot: dropped
+        # with its stale answer, or with None under busy_unanswered
+        window, queue = sys.modules["xbmcgui"].Window(), listenbrainz.NEXT_CALL
+        key = "listenbrainz:x:1"
+        self.addCleanup(window.clearProperty, f"{queue}.held")
+        self.cache.put(key, ["stale"], -10)
+        fetched = []
+
+        def hold(seconds):  # the slot's wait: another call's 429 holds the queue
+            window.setProperty(f"{queue}.held", f"{self.now + 30}")
+
+        def ask():
+            window.setProperty(queue, f"{self.now + 1}")
+            return cache.cached(key, lambda: fetched.append(key), (DAY, DAY), queue)
+
+        patch(self, (self, "tick", hold))
+        self.assertEqual(ask(), ["stale"])
+        with cache.busy_unanswered():
+            self.assertIsNone(ask())
+        self.assertEqual(fetched, [])
+
     def test_429_waits_reset_in(self):
         self.net.answers = [http_error(429, {"X-RateLimit-Reset-In": "30"}), FIXTURE]
         self.assertEqual(listenbrainz.top_recordings(GORILLAZ), [])

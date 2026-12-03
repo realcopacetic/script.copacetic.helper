@@ -68,8 +68,8 @@ _unanswered = ContextVar("busy_unanswered", default=False)
 @contextmanager
 def busy_unanswered() -> Iterator[None]:
     """
-    While held, a call cached skips for a busy queue answers None, not a stale
-    answer: for a caller that waits the queue out and asks again.
+    While held, a call cached skips for a busy queue, or drops after its slot's wait,
+    answers None, not a stale answer: for a caller that waits and asks again.
     """
     token = _unanswered.set(True)
     try:
@@ -109,7 +109,7 @@ def cached(
     :param fetch: Returns the shaped payload; raises HttpError.
     :param ttl: Seconds an answer stays fresh: (answer, empty answer).
     :param queue: Home property holding the epoch of the next free slot; "" for none.
-    :return: The payload, None when unknown, not fetched or skipped (busy_unanswered).
+    :return: The payload; None when unknown, or skipped or dropped (busy_unanswered).
     """
     cache = ApiCacheHandler()
     payload, fresh = cache.get(key) or (None, False)
@@ -127,7 +127,8 @@ def cached(
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
             if Monitor().waitForAbort(slot - now) or held(queue) or not _live.get()():
-                return payload  # Kodi's exit, a 429's hold, or a look-up since stopped
+                # Kodi's exit, a 429's hold, or a look-up since stopped
+                return None if _unanswered.get() else payload
             payload, fresh = cache.get(key) or (payload, False)
             if fresh:  # another plugin call fetched it while this one waited
                 return payload
