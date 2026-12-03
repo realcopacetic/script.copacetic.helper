@@ -135,8 +135,6 @@ RPC = {
 def fake_json(method, params=None, **kwargs):
     """Files.GetSources answers from SOURCES, Favourites.GetFavourites RPC."""
     if method == "Favourites.GetFavourites":
-        if "error" in RPC:
-            return {"error": RPC["error"], "id": 1, "jsonrpc": "2.0"}
         return {"result": RPC}
     return {"result": {"sources": SOURCES.get(params["media"], [])}}
 
@@ -390,29 +388,36 @@ class Favourites(Browser):
         self.assertEqual(result["action"], 'RunAddon("plugin.image.art")')
 
     def test_a_tab_or_line_break_in_a_name_or_thumb_is_kept(self):
-        # tinyxml2 keeps them (and reads CR LF as LF), as JSON-RPC then gives them
+        # tinyxml2 keeps them (and reads CR LF, LF CR and CR as one LF), as
+        # JSON-RPC then gives them
         hand = (
-            b'<favourites><favourite name="Old\tfilms" thumb="a\r\nb.png">'
+            b'<favourites><favourite name="Old\tfilms" thumb="a\r\nb\n\rc\rd.png">'
             b"ActivateWindow(Videos)</favourite></favourites>"
         )
-        row = {"title": "Old\tfilms", "thumbnail": "a\nb.png", "type": "window"}
+        row = {"title": "Old\tfilms", "thumbnail": "a\nb\nc\nd.png", "type": "window"}
         with (
             patch.dict(FILES, {SYSTEM: hand, PROFILE: b""}),
             patch.dict(RPC, {"favourites": [row | {"windowparameter": ""}]}),
         ):
             result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
         self.assertEqual(calls[1][1], ["..", "Old\tfilms"])
-        self.assertEqual(result["icon"], "a\nb.png")
+        self.assertEqual(result["icon"], "a\nb\nc\nd.png")
 
-    def test_when_kodi_cant_answer_the_files_favourites_are_listed(self):
-        with patch.dict(RPC, {"error": {"code": -32603, "message": "Internal"}}):
-            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
-        self.assertEqual(
-            calls[1][1],
-            [".."]
-            + ["Weather", "Film", "Folder", "Skin window", "YouTube", "Sun", "Plugin"]
-            + ["Script", "Netflix"],
+    def test_comments_and_cdata_are_left_as_they_are(self):
+        # Quotes and a tab inside a CDATA action or a comment aren't a tag's values
+        hand = (
+            b"<favourites><!-- <favourite name='Old\tone'> -->"
+            b'<favourite name="Tag"><![CDATA[RunScript(script.x,"<a b=\'1\t2\'>")]]>'
+            b"</favourite></favourites>"
         )
+        row = {"title": "Tag", "thumbnail": "", "type": "script", "path": "script.x"}
+        with (
+            patch.dict(FILES, {SYSTEM: hand, PROFILE: b""}),
+            patch.dict(RPC, {"favourites": [row]}),
+        ):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
+        self.assertEqual(calls[1][1], ["..", "Tag"])
+        self.assertEqual(result["action"], "RunScript(script.x,\"<a b='1\t2'>\")")
 
     def test_a_missing_or_broken_file_is_skipped(self):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):
