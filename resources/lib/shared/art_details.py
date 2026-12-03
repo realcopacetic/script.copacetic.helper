@@ -741,11 +741,12 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     """
     artist, year = save_artist(artist), f" ({year})" if year else ""
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
-    if len((title := _unquote(safe(title)) or qid).encode()) > room:
+    if len((title := _unquote(safe(title))).encode()) > room:
         cut = title.encode()[:room].decode(errors="ignore")  # no half character
         head = cut.rpartition(" ")[0]  # at a word, unless that loses half of it
         title = head if len(head) > len(cut) // 2 else cut
-    return f"{artist} - '{_unquote(safe(title))}'{year} [{qid}]"
+    # Cleaned again: a cut, or a quote mark gone, can leave an edge safe drops
+    return f"{artist} - '{_unquote(safe(title)) or qid}'{year} [{qid}]"
 
 
 def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
