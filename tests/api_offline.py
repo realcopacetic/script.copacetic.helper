@@ -751,6 +751,7 @@ class TmdbTest(Base):
         patch(self, (cache, "Thread", thread))
         asides = transform.ASIDES
         self.addCleanup(asides.asked.clear)
+        self.addCleanup(asides.masked.clear)
         self.addCleanup(asides.queue.clear)
         self.addCleanup(setattr, asides, "running", 0)
         return started
@@ -851,6 +852,42 @@ class TmdbTest(Base):
         aside.ask("item", failed)
         aside._drain()  # a current asker's failure is no news: no loop of re-serves
         failed.assert_not_called()
+
+    def test_a_masked_asker_is_told_on_any_answer(self):
+        # M494: a serve that masked its wait (tmdb_pending) is served again once TMDb
+        # answers, news or not: the entry is kept fresh, so the re-serve asks nothing
+        self.aside_queue()
+        self.net.answers = [TMDB_TV]
+        item = transform.tmdb_to_canonical("tvshow", 1399)
+        args = "tvshow", 1399, None, None, True, False
+        for answer in (TMDB_TV, TimeoutError()):  # the same answer; TMDb unreachable
+            self.tick(8 * DAY)  # stale
+            self.net.answers = [answer]
+            masked, plain = self.asker(), self.asker()
+            gone = self.asker(current=False)
+            self.assertEqual(transform.tmdb_lookup(*args, masked, masked=True)[1], True)
+            transform.tmdb_lookup(*args, plain)
+            transform.tmdb_lookup(*args, gone, masked=True)
+            transform.ASIDES._drain()
+            masked.assert_called_once()
+            plain.assert_not_called()  # no news, not masked: as before
+            gone.assert_not_called()  # its arrival moved on
+            self.assertEqual(transform.ASIDES.masked, {})
+            # the re-serve reads it fresh: nothing asked, nothing masked
+            self.assertEqual(
+                transform.tmdb_lookup(*args, masked, masked=True), (item, False)
+            )
+        # news tells it once; a fetch that dies (None) tells none: no loop of asks
+        aside = cache.Asides(lambda key, live: "news")
+        told = self.asker()
+        aside.ask("item", told, "old", masked=True)
+        aside._drain()
+        told.assert_called_once()
+        aside = cache.Asides(lambda key, live: None)
+        died = self.asker()
+        aside.ask("item", died, masked=True)
+        aside._drain()
+        died.assert_not_called()
 
     def test_aside_decides_a_skip_and_drops_it_in_one_hold(self):
         started = self.aside_queue()

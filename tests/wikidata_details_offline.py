@@ -1567,7 +1567,7 @@ class ServeTest(WikidataCase):
         served = self.metadata("movie", (korean, True), original_language="true")
         self.assertEqual(served["wikidata_original_language_1"], "Korean")
         self.assertEqual(served["tmdb_pending"], "true")
-        read = {"append_artwork": False, "aside": None, "show": False}
+        read = {"append_artwork": False, "aside": None, "show": False, "masked": True}
         self.assertEqual(self.tmdb_reads, [read])
         served = self.metadata("movie", (korean, False), original_language="true")
         self.assertNotIn("tmdb_pending", served)
@@ -1614,6 +1614,12 @@ class ServeTest(WikidataCase):
         )
         self.assertEqual(served["wikidata_original_language_1"], "Korean")
         self.assertEqual(len(self.tmdb_reads), 1)
+        self.assertIs(self.tmdb_reads[0]["masked"], True)  # told on any answer (M494)
+        # a film's enrich_with_tmdb read with no band masks nothing: news alone tells
+        self.labels["ListItem.UniqueID(tmdb)"] = "872585"
+        served = self.metadata("movie", (korean, True), enrich_with_tmdb="true")
+        self.assertNotIn("tmdb_pending", served)
+        self.assertIs(self.tmdb_reads[0]["masked"], False)
         # after Filmed in, cut before it; a chip toward Part of's rule
         self.assertEqual(
             wd.COLUMNS[wd.COLUMNS.index("filmed_in") + 1], "original_language"
@@ -1663,7 +1669,7 @@ class ServeTest(WikidataCase):
         served = self.metadata("episode", (korean, True), original_language="true")
         self.assertEqual(served["wikidata_original_language_1"], "Korean")
         self.assertEqual(served["tmdb_pending"], "true")
-        read = {"append_artwork": False, "aside": None, "show": True}
+        read = {"append_artwork": False, "aside": None, "show": True, "masked": True}
         self.assertEqual(self.tmdb_reads, [read])
         served = self.metadata(
             "season", (korean, False), show_creators="true", original_language="true"

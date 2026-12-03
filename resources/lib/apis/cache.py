@@ -205,10 +205,13 @@ class Asides:
         self.fetch, self.workers, self.running = fetch, workers, 0
         self.asked = {}  # key → (its askers, the answer they were served meanwhile)
         self.followers = {}  # key → the askers told when it ends, news or not
+        self.masked = {}  # key → the askers told when it answers, news or not
         self.queue = deque()
         self.lock = Lock()
 
-    def ask(self, key: Hashable, asker: Asker, stale: Any = None) -> None:
+    def ask(
+        self, key: Hashable, asker: Asker, stale: Any = None, masked: bool = False
+    ) -> None:
         """
         Queue a key's fetch, once while it is queued or running, starting a worker if
         fewer than `workers` run; an asker meanwhile joins it.
@@ -216,8 +219,11 @@ class Asides:
         :param key: What to fetch.
         :param asker: The served call's re-serve; an equal one asks once.
         :param stale: The answer the asker served meanwhile: one equal to it is no news.
+        :param masked: It masked its wait: told on any answer, which fetch keeps fresh.
         """
         with self.lock:
+            if masked:
+                self.masked.setdefault(key, set()).add(asker)
             if key in self.asked:
                 self.asked[key][0].add(asker)
                 return
@@ -259,8 +265,8 @@ class Asides:
         """
         One key's fetch, skipped once no asker's arrival is still current (the service
         stopping ends them all); then its askers, told once on news or when none
-        wanted it any more, which owes them their lists (serve.py's again), and its
-        followers, told whatever came.
+        wanted it any more, which owes them their lists (serve.py's again), a current
+        masked one on any answer too, and its followers, told whatever came.
 
         :param key: What to fetch.
         """
@@ -270,6 +276,7 @@ class Asides:
                 if skipped := not any(asker.current() for asker in self.asked[key][0]):
                     askers, stale = self.asked.pop(key)
                     followers = self.followers.pop(key, set())
+                    masked = self.masked.pop(key, set())
             if not skipped:
                 answer = self.fetch(key, partial(self._wanted, key))
         except Exception:  # its own thread: nothing above it would log
@@ -278,11 +285,16 @@ class Asides:
             with self.lock:  # a later ask of the key, after this, queues its own fetch
                 askers, stale = self.asked.pop(key)
                 followers = self.followers.pop(key, set())
+                masked = self.masked.pop(key, set())
         # News; or none for want of a current asker: each records its list as owed, and
         # its arrival's next ring serves it, asking again (a current one failing isn't)
         news = (answer is not None and answer != stale) or (
             answer is None and (skipped or not any(asker.current() for asker in askers))
         )
+        # No news, answered: a masked asker's re-serve clears its mask, asking nothing
+        # (the answer is kept fresh), so its list's pending never outlasts the fetch
+        if not news and answer is not None:
+            followers |= {asker for asker in masked if asker.current()}
         for asker in (askers if news else set()) | followers:
             try:
                 asker()
