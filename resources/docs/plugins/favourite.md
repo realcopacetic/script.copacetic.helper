@@ -44,8 +44,10 @@ always false for a served list, so readers compare its `item` or `current` inste
 ## Which favourites are found
 
 The helper reads the command the favourite runs: the media path in
-`PlayMedia(...)`, or the path (second parameter) in `ActivateWindow(...)`. Any other
-command finds nothing. It then looks the path up:
+`PlayMedia(...)`, or the path (second parameter) in `ActivateWindow(...)`, split and
+unquoted exactly as Kodi's `CFavouritesURL` reads it (so a `\` before a comma doesn't
+join two parameters, and spaces inside quotes stay). Any other command finds nothing.
+It then looks the path up:
 
 | The path is | The item returned |
 |---|---|

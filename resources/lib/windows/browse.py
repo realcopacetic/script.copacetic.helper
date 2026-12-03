@@ -9,7 +9,7 @@ import xbmc
 import xbmcvfs
 from xbmcgui import Dialog, DialogProgress
 
-from resources.lib.plugin.favourites import split_exec
+from resources.lib.plugin.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, json_call
 
@@ -843,8 +843,8 @@ def _favourite_key(action: str, label: str, thumb: str) -> tuple[str, str, str, 
     """
     function, params = split_exec(action)
     kind, index = _FAVOURITE_TYPE.get(function, ("unknown", None))  # unknown: no path
-    target = params[index] if index is not None and index < len(params) else ""
-    return label, thumb, kind, target
+    in_range = index is not None and index < len(params)
+    return label, thumb, kind, deparamify(params[index]) if in_range else ""
 
 
 def _listed_favourites() -> list[tuple[str, str, str]]:
