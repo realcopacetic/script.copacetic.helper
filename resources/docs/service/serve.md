@@ -287,9 +287,10 @@ the window makes Python's reads take the topmost dialog's; or an error) keeps th
 measure written under its token, or, if none was, is written as fitting (`row_short`
 empty), so a skin that waits for it never waits for ever. A late answer bound into the
 same window (an again: a popularity word the row's pill shows) measures the window's
-last row again, under its token, once that bind lands, the same way. A service that
-stops mid-wait writes nothing: the row waits for the next bind. Plugin
-paths (`<content>`) bind in Kodi, so they can't be measured: served lists only.
+last row again, under its token, once that bind lands; if it can't, it writes nothing
+(the last measure stands, or the row's own measure, still to come, writes). A service
+that stops mid-wait writes nothing: the row waits for the next bind. Plugin paths
+(`<content>`) bind in Kodi, so they can't be measured: served lists only.
 
 ## Under a dialog
 

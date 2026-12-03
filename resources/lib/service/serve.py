@@ -254,8 +254,9 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
         with _FIT_LOCK:
             bind, last, token = _WRITTEN.get(key, ("", 0, ""))
             # A failure keeps a written token's measure; one never written (a new
-            # item, or a kept one whose first measure was cut) fails open, unless cut
-            if short is None and token != fit.token and landed():
+            # item, or a kept one whose first measure was cut) fails open on the row's
+            # own bind only: a refit's leaves it to that measure, still to write
+            if short is None and token != fit.token and land[0] == fit.list_id:
                 short = ""
             if short is not None and latest() and (bind != fit.bind or measure >= last):
                 _WRITTEN[key] = (fit.bind, measure, fit.token)

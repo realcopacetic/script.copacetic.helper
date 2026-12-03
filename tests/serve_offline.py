@@ -1765,6 +1765,24 @@ class FitTest(unittest.TestCase):
             [(10025, "row_short", ""), (10025, "row_fit", first["row_fit"])],
         )
 
+    def test_a_refit_never_fails_open(self) -> None:
+        self.labels[6914] = "Your #1 album"  # 20 + 71 + 10 + 130 + 50: "true"
+        props = self.bind()
+        self.held[9010] = props["bind"]
+        word = self.bind(list_id=9030, fit=False)
+        self.held[9030] = word["bind"]
+        serve._refit(10025, 9030)
+        own, refit = self.threads
+        self.threads.clear()
+        with patch.object(serve, "row_width", Mock(side_effect=ValueError)):
+            refit[0](*refit[1])  # before the row's own measure: never "fits"
+        self.assertEqual(self.writes, [])
+        own[0](*own[1])
+        self.assertEqual(
+            self.writes,
+            [(10025, "row_short", "true"), (10025, "row_fit", props["row_fit"])],
+        )
+
     def test_a_refit_overtaken_writes_nothing(self) -> None:
         self.bind()  # its own measure still waits: never written
         self.bind(list_id=9030, fit=False)
