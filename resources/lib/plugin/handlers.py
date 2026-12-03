@@ -1313,6 +1313,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             self.dbtype in STORIES
             and parse_bool(self.params.get("original_language"))
             and to_float(self.params.get("story_width"))
+            and self._chip_width("story_chip_")
             and parse_bool(self.params.get("wikidata"))
             and ADDON.getSettingBool("wikidata")
         )

@@ -1528,7 +1528,7 @@ class ServeTest(WikidataCase):
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
             (handlers, "set_items", lambda items, **kwargs: items),
             (helpers, "infolabel", lambda path: ""),
-            (handlers, "skin_metric", lambda name: TenWide),
+            (handlers, "skin_metric", lambda name: TenWide if name else None),
             (handlers, "convertLanguage", lambda code, form: {"ko": "Korean"}[code]),
         ):
             patcher = mock.patch.object(target, name, value)
@@ -1590,6 +1590,12 @@ class ServeTest(WikidataCase):
         # ... or with no band (review 2): nothing read, nothing pending
         served = self.metadata(
             "episode", (korean, True), original_language="true", story_width=""
+        )
+        self.assertEqual(self.tmdb_reads, [])
+        self.assertNotIn("tmdb_pending", served)
+        # ... or with no chip font, as the band needs (M494)
+        served = self.metadata(
+            "movie", (korean, True), original_language="true", story_chip_font=""
         )
         self.assertEqual(self.tmdb_reads, [])
         self.assertNotIn("tmdb_pending", served)
