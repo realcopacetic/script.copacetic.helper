@@ -847,6 +847,17 @@ def _favourite_key(action: str, label: str, thumb: str) -> tuple[str, str, str, 
     return label, thumb, kind, deparamify(params[index]) if in_range else ""
 
 
+def _as_read(text: str) -> str:
+    """
+    A JSON-RPC string as _read_favourites reads the file: Kodi passes a byte that
+    isn't UTF-8 through, and Python receives it surrogate-escaped (python.string.outtm).
+
+    :param text: A string from Kodi's JSON-RPC.
+    :return: The string with each such byte replaced, as the file decode does.
+    """
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "replace")
+
+
 def _listed_favourites() -> list[tuple[str, str, str]]:
     """
     The file's favourites that Favourites.GetFavourites lists too: Kodi leaves
@@ -861,10 +872,10 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     )
     listed = Counter(
         (
-            row["title"],
-            row.get("thumbnail", ""),
+            _as_read(row["title"]),
+            _as_read(row.get("thumbnail", "")),
             row["type"],
-            row.get("path") or row.get("windowparameter", ""),
+            _as_read(row.get("path") or row.get("windowparameter", "")),
         )
         for row in response.get("result", {}).get("favourites") or []
     )

@@ -311,7 +311,8 @@ class Favourites(Browser):
             b"RunPlugin(plugin://plugin.video.bar/?a=1&b=2&amp;c=3)</favourite>"
             b"</favourites>"
         )
-        row = {"title": "Caf� &nbsp;news", "thumbnail": "", "type": "unknown"}
+        # JSON-RPC passes the byte through; Python gets it surrogate-escaped
+        row = {"title": "Caf\udce9 &nbsp;news", "thumbnail": "", "type": "unknown"}
         with (
             patch.dict(FILES, {SYSTEM: hand}),
             patch.dict(RPC, {"favourites": [row, *RPC["favourites"]]}),
