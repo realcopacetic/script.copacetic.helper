@@ -181,9 +181,9 @@ state (`art_details_marked`, `art_details_unmarked`); until it has, neither show
 **Save to Pictures** and **Save to…** show on the items of
 [`info=art_rail`](../plugins/art_details.md#infoart_rail) with `kind=gallery`, whose
 `creator` property holds the artist's Wikidata id, and whose path starts
-`plugin://script.copacetic.helper/art_rail/`; a work with no English label has no
-title to save under, and the artists on the other rails have no `creator`. They
-pass the item's path, which names the artist and the work.
+`plugin://script.copacetic.helper/art_rail/`; the artists on the other rails have no
+`creator`. They pass the item's path, which names the artist and the work. A work
+with no English label saves under its Wikidata id where the title would go.
 
 ---
 
@@ -284,9 +284,10 @@ all is asked of Wikidata.
 - **Save to Pictures** saves into the artist's folder under the **Save artworks to**
   setting (`art_save_folder`), made if missing:
   `<folder>/<Artist>/<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
-  ` (<Year>)` for a work with no year. While the setting is empty, Kodi's folder
-  browser asks for it (writable sources: your picture sources and local drives) and
-  the choice is kept; a cancel saves nothing.
+  ` (<Year>)` for a work with no year, and its Wikidata id as `<Title>` for one with
+  no English label. While the setting is empty, Kodi's folder browser asks for it
+  (writable sources: your picture sources and local drives) and the choice is kept;
+  a cancel saves nothing.
 - **Save to…** opens the folder browser at that folder, then the keyboard with that
   file name, and saves into the folder chosen as it is, no artist folder, `.jpg`
   added. The setting stays as it is. A name cleared to nothing saves nothing; so does

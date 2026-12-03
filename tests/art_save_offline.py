@@ -229,6 +229,18 @@ class ArtSaveTest(unittest.TestCase):
         os.utime(path, (1, 1))  # changed since: no verdict, as for any file
         self.assertIsNone(art.verdict(str(path)))
 
+    def test_no_english_title_saves_under_its_qid(self):
+        # the rail's sketch has no English label, nor a year: its Q-id is its title
+        sketch = "Q910202"
+        name = f"J. M. W. Turner - '{sketch}' [{sketch}]"
+        with mock.patch.dict(base.ENTITIES, {sketch: ("", (TURNER,))}):
+            actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}{sketch}")
+        self.assertEqual(self.saved(), [f"J. M. W. Turner/{name}.jpg"])
+        self.assertEqual(self.toasts[-1], (self.string(32241), sketch))
+        # read back by its id, as any saved work
+        path = f"{self.root}/J. M. W. Turner/{name}.jpg"
+        self.assertEqual(art.verdict(path)["qid"], sketch)
+
     def test_a_namesake_never_matches(self):
         # the search would find another J. M. W. Turner, not a painter of Dido's
         other = {"qid": "Q1", "label": "J. M. W. Turner", "works": []}
@@ -409,6 +421,8 @@ class ContextItemsTest(unittest.TestCase):
                 "Addon.SettingBool(script.copacetic.helper,wikidata)",
             ):
                 self.assertIn(test, visible)
+            # a work with no English label, so none, saves under its Q-id
+            self.assertNotIn("ListItem.Label", visible)
         self.assertEqual(
             [items[a].findtext("label") for a in sorted(items)], ["32851", "32852"]
         )
