@@ -874,8 +874,8 @@ class Rewatch(NamedTuple):
 def rewatch_pass(episodes: list[dict]) -> int:
     """
     How far a rewatch has got (15A): the episodes played since the first one last was,
-    in any order, when a run from it short of the last that reaches the second, even
-    part-played (the first alone is none); a part-played last one isn't counted.
+    in any order, when they are a run from it, short of the last, that reaches the
+    second (started is enough); a part-played last one isn't counted.
 
     :param episodes: A watched show's or season's regular episodes, in order.
     :return: The run's length, less a part-played last one; 0 when it is no rewatch.
