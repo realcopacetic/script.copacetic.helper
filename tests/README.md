@@ -246,6 +246,11 @@ python tests/wikidata_details_offline.py
 # height in skin pixels, cached apart (needs Pillow and the skin's fonts)
 python tests/text_offline.py [../skin.copacetic2]
 
+# The on-screen keys' delete (script/actions.py search_backspace) with Kodi's
+# SetProperty run on a fake Home, split as Omega's SplitParams splits it: the query
+# from the key log, a key pressed meanwhile, quotes and backslashes kept
+python tests/search_keys_offline.py
+
 # Builder passes (builders/modules.py): an item's `also` metadata gives a pass more per
 # row, so one settings entry feeds a second window's expressions (append, assign, the
 # inverted fallback) and variables, in static and dynamic mappings. Skin mirrors
