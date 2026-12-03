@@ -510,6 +510,8 @@ class LibraryNodes(Browser):
             ('<order direction="descending">label</order>', ""),
             ("<limit>10</limit>", ""),
             ("", "Skin.HasSetting(kids)"),  # not only an empty-library gate
+            ("", "Library.HasContent(Music)"),  # another library's
+            ("", "Library.HasContent(MovieSets)"),  # sets, on a list of genres
         ):
             with self.subTest(extra=extra, visible=visible):
                 self.override(
@@ -529,6 +531,25 @@ class LibraryNodes(Browser):
             "profile", "video/tvshows/genres.xml", node("tvshows", "directors")
         )
         self.assertEqual(browse._db_path(path), path)
+
+    def test_its_own_librarys_gate_is_dropped(self):
+        # False only when the list is empty anyway; Kodi reads the name in any case
+        for content, visible in (
+            ("movies", "Library.HasContent(Movies)"),
+            ("movies", "library.hascontent(movies)"),
+            ("tvshows", "Library.HasContent(TVShows)"),
+            ("musicvideos", "Library.HasContent(MusicVideos)"),
+        ):
+            self.override(
+                "profile",
+                f"video/{content}/genres.xml",
+                node(content, "genres", visible=visible),
+            )
+            self.assertEqual(
+                browse._db_path(f"library://video/{content}/genres.xml/"),
+                f"videodb://{content}/genres/",
+                visible,
+            )
 
     def test_the_profiles_folder_wins_whole(self):
         # Its node is read instead of Kodi's; a node it lacks is missing, as Kodi

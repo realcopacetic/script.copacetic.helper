@@ -559,8 +559,14 @@ _FILTER_GROUPS = {
     "songs": _MUSIC_GROUPS,
 }
 
-# A node's visible condition that only hides a list that would be empty
-_LIBRARY_GATE = re.compile(r"Library\.HasContent\(\w+\)", re.IGNORECASE)
+# A node's visible condition that only hides a list that would be empty: the
+# Library.HasContent of its own content (movie sets for a list of sets)
+_LIBRARY_GATE = re.compile(r"Library\.HasContent\((\w+)\)", re.IGNORECASE)
+_CONTENT_GATE = dict.fromkeys(("artists", "albums", "songs"), "music") | {
+    "movies": "movies",
+    "tvshows": "tvshows",
+    "musicvideos": "musicvideos",
+}
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -659,19 +665,23 @@ def _db_path(path: str) -> str:
         root = ETree.fromstring(data)
     except ETree.ParseError:  # a missing node reads empty
         return path
-    base, groups = _FILTER_GROUPS.get(root.findtext("content"), ("", []))
+    content = root.findtext("content")
+    base, groups = _FILTER_GROUPS.get(content, ("", []))
     group = root.find("group")
-    visible = root.get("visible", "")
     if (
         root.tag != "node"
         or root.get("type") != "filter"
-        or (visible and not _LIBRARY_GATE.fullmatch(visible))
         or any(root.find(tag) is not None for tag in ("rule", "order", "limit"))
         or group is None
         or group.get("mixed", "").lower() == "true"
         or group.text not in groups
     ):
         return path
+    if visible := root.get("visible", ""):
+        gate = _LIBRARY_GATE.fullmatch(visible)
+        sets = "moviesets" if (content, group.text) == ("movies", "sets") else None
+        if not gate or gate[1].lower() not in (_CONTENT_GATE[content], sets):
+            return path
     return f"{base}{group.text}/"
 
 
