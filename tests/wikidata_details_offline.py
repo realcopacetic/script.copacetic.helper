@@ -653,6 +653,37 @@ class DetailsTest(WikidataCase):
             self.assertIsNone(wikidata.having("P4947", "438631"))
         self.assertEqual(self.asked, [])
 
+    def test_exit_or_stop_during_a_slot_wait_ends_the_ask(self):
+        # Kodi exits, or the look-up stops, while a call waits its slot: answer stops
+        # at once (no second's wait, no request), as a fresh Monitor made after the
+        # abort is never told (N288 review 2); a stale row stays stale
+        home, queue = cache.home(), "test.wikidata_next"
+        self.addCleanup(home.clearProperty, queue)
+        ApiCacheHandler().put("wikidata:having:P4947=438631", [DUNE_ITEM], -10)
+        for exiting in (True, False):
+            # live for answer's first test; then, unless Kodi exits, stopped
+            waits, live = [], iter([True])
+            home.setProperty(queue, f"{time.time() + 2}")
+
+            def wait(monitor, seconds=0):
+                waits.append(seconds)
+                return exiting
+
+            def alive():
+                return next(live, exiting)
+
+            with (
+                mock.patch.object(wikidata, "API_NEXT", queue),
+                mock.patch.object(Monitor, "waitForAbort", wait),
+                cache.while_live(alive),
+                self.assertRaises(wd.Unanswered),
+            ):
+                wd.answer(alive, wikidata.having, "P4947", "438631")
+            self.assertEqual(len(waits), 1)  # the slot's wait alone
+            self.assertNotIn(1, waits)
+        self.assertEqual(self.asked, [])
+        self.assertFalse(ApiCacheHandler().get("wikidata:having:P4947=438631")[1])
+
     def test_stopped_during_the_wait_sends_nothing(self):
         # the setting turns off while a look-up's call waits its slot: no request
         home, queue = cache.home(), "test.wikidata_next"
@@ -670,8 +701,8 @@ class DetailsTest(WikidataCase):
         self.assertEqual(self.asked, [])
 
     def test_stopped_during_the_last_wait_keeps_nothing(self):
-        # the setting turns off while the last call waits, and stays off: that call
-        # is dropped, not asked again, and no details are kept
+        # the setting turns off while the last call waits its slot: that call is
+        # dropped unnoted, not asked again however live turns, and no details kept
         wd.details(DUNE, ALIVE)
         rows = [*ApiCacheHandler().starting("wikidata:")]
         home, queue, waits = cache.home(), "test.wikidata_next", []
@@ -679,7 +710,7 @@ class DetailsTest(WikidataCase):
         def wait(monitor, seconds=0):
             waits.append(seconds)
             home.setProperty(queue, f"{time.time() + 0.5}")  # the next call waits too
-            self.setting = not last or len(waits) < last
+            self.setting = len(waits) != last  # back on at the next wait
             return False
 
         def run():
