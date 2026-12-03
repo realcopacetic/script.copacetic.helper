@@ -3478,10 +3478,13 @@ class ProgressbarTest(unittest.TestCase):
         self.assertEqual(shown, ("3", "2x02", "45m"))  # 2X02 NEXT → 45M
         # Its next part-played (its lastplayed moved): still 5, next 2x02
         self.assertEqual(bar([9, 8, 7, 6, 5, 0] + first[6:], resumed={5})[0], 62.5)
-        # Started again after an abandoned pass: 1x01 today, 1x02-2x01 months ago
-        position, props = bar([0, 90, 89, 88, 87] + first[5:])
+        # Started again after an abandoned pass: 1x01 and part of 1x02 today, 1x03-2x01
+        # months ago: a pass needs 1x02 started, and counts it once watched
+        position, props = bar([0, 0, 89, 88, 87] + first[5:], resumed={1})
         self.assertEqual((position, props["next_episode"]), (12.5, "1x02"))
         for none in (
+            [0, 90, 89, 88, 87] + first[5:],  # 1x01 alone today: 1x02 not started
+            [5] + first[1:],  # 1x01 alone played again (a start by mistake, a visitor)
             first,  # watched once, in order: no rewatch
             [10] * 8,  # Mark as watched: one time for all
             first[:4] + [3] + first[5:],  # a favourite (2x01) played again
@@ -3524,19 +3527,19 @@ class ProgressbarTest(unittest.TestCase):
             {"properties": {"tmdb_next_air_date": str(date.today())}},
             False,
         )
-        props = bar([5] + first[1:])[1]
+        props = bar([5, 4] + first[2:])[1]
         self.assertEqual((props["rewatch"], props["next_air_today"]), ("true", "true"))
         # A season's own episodes (13A, 15A)
         season = {"DBType": "season", "DBID": "40", "TvShowDBID": "7", "Season": "1"}
-        position, props = bar([5] + first[1:], **season)  # 1x01 of its four
-        self.assertEqual((position, props["next_episode"]), (25, "1x02"))
+        position, props = bar([5, 4] + first[2:], **season)  # 1x01-1x02 of its four
+        self.assertEqual((position, props["next_episode"]), (50, "1x03"))
         self.assertEqual(self.calls[-1]["season"], 1)
         calls = len(self.calls)
         bar([5] + first[1:], **season | {"Season": "0"})  # Specials: never a rewatch
         self.assertEqual(len(self.calls), calls)
         # Specials alone left: still a rewatch, over SPECIAL NEXT (review 3)
         self.episodes = [ep for ep in self.episodes if not ep["season"]]
-        position, props = bar([5] + first[1:], **{"Property(UnwatchedEpisodes)": "1"})
+        props = bar([5, 4] + first[2:], **{"Property(UnwatchedEpisodes)": "1"})[1]
         self.assertEqual((props["rewatch"], props["next_special"]), ("true", ""))
         self.assertEqual(
             self.calls[-2]["filter"]["and"], [self.handler.filter_unwatched]
@@ -3557,9 +3560,11 @@ class ProgressbarTest(unittest.TestCase):
         show = {"DBType": "tvshow", "DBID": "7", "Property(WatchedEpisodes)": "4"}
         show["Property(UnwatchedEpisodes)"] = "0"
         self.watched = True
+        self.played.insert(2, self.played[1] | {"episode": 3})  # Season 1 of three
 
-        def bar(last=5, **labels):  # 1x01 played again, last days ago
-            self.played[0]["lastplayed"] = days_ago(last)
+        def bar(last=5, **labels):  # 1x01 and 1x02 played again, last days ago
+            for ep in self.played[:2]:
+                ep["lastplayed"] = days_ago(last)
             return self.prop("rewatch", **show | labels)
 
         self.handler.params["rewatch_days"] = "90"
