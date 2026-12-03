@@ -796,9 +796,15 @@ def _read_favourites() -> list[tuple[str, str, str | None]]:
     """
     favourites = {}
     for path in _FAVOURITES_XML:
+        # Through Kodi's VFS, as CFile reads it (path substitution too); a missing
+        # file reads empty
+        with xbmcvfs.File(path) as file:
+            data = bytes(file.readBytes())
+        if not data:
+            continue
         try:
-            root = ETree.parse(xbmcvfs.translatePath(path)).getroot()
-        except (OSError, ETree.ParseError):
+            root = ETree.fromstring(data)
+        except ETree.ParseError:
             continue
         for fav in root.findall("favourite"):
             action = (fav.text or "").strip()

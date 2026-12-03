@@ -59,12 +59,27 @@ PROFILE_XML = r"""<?xml version="1.0" encoding="UTF-8"?>
     <favourite name="Netflix">StartAndroidActivity(&quot;com.netflix.ninja&quot;,android.intent.action.VIEW,,&quot;https://www.netflix.com/title/1&quot;)</favourite>
     <favourite thumb="music.png">ActivateWindow(Music)</favourite>
 </favourites>"""
-FAVOURITES_XML = {  # special:// path → file
-    "special://xbmc/system/favourites.xml": STAGE / "system_favourites.xml",
-    "special://profile/favourites.xml": STAGE / "favourites.xml",
-}
-FAVOURITES_XML["special://xbmc/system/favourites.xml"].write_text(SYSTEM_XML, "utf-8")
-FAVOURITES_XML["special://profile/favourites.xml"].write_text(PROFILE_XML, "utf-8")
+SYSTEM, PROFILE = browse._FAVOURITES_XML
+FILES = {SYSTEM: SYSTEM_XML.encode(), PROFILE: PROFILE_XML.encode()}  # Kodi's VFS
+
+
+class File:
+    """xbmcvfs.File over FILES: readBytes gives a bytearray, empty for a missing file."""
+
+    def __init__(self, path):
+        self.data = FILES.get(path, b"")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def readBytes(self):
+        return bytearray(self.data)
+
+
+sys.modules["xbmcvfs"].File = File
 
 
 def fake_json(method, params=None, **kwargs):
@@ -200,12 +215,6 @@ class Favourites(Browser):
     MENU = {"mode": "menu"}
     FAVOURITES = 9  # Favourites in menu mode's top list
 
-    def setUp(self):
-        files = {path: str(file) for path, file in FAVOURITES_XML.items()}
-        patcher = patch.object(browse.xbmcvfs, "translatePath", files.get)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
     def test_favourites_sit_where_expected(self):
         self.assertEqual(
             self.run_browser(self.MENU, [-1])[1][0][1][self.FAVOURITES], "1036  >"
@@ -249,18 +258,12 @@ class Favourites(Browser):
             self.assertEqual(result["icon"], thumb or "DefaultFavourites.png")
 
     def test_a_missing_or_broken_file_is_skipped(self):
-        broken = STAGE / "broken_favourites.xml"
-        broken.write_text("<favourites><favourite name=", "utf-8")
-        profile = "special://profile/favourites.xml"
-        files = {
-            "special://xbmc/system/favourites.xml": str(broken),
-            profile: str(STAGE / "missing.xml"),
-        }
-        with patch.object(browse.xbmcvfs, "translatePath", files.get):
+        with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):
+            del FILES[PROFILE]
             _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1])
             # No favourites: a notification, then the top list again
             self.assertEqual(len(calls), 2)
-            files[profile] = str(FAVOURITES_XML[profile])
+        with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):
             _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
             self.assertEqual(calls[1][1][1:3], ["Weather", "Film"])
 
