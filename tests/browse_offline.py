@@ -82,8 +82,53 @@ class File:
 sys.modules["xbmcvfs"].File = File
 
 
+# What Favourites.GetFavourites gives for those files (FavouritesOperations.cpp:
+# a target unquoted, none for unknown, a window by name; the nameless one never loads)
+RPC = {
+    "favourites": [
+        {
+            "title": "Weather",
+            "thumbnail": "special://skin/weather.png",
+            "type": "window",
+            "windowparameter": "",
+        },
+        {
+            "title": "Film",
+            "thumbnail": "",
+            "type": "media",
+            "path": 'D:\\Films\\Heat, "1995".mkv',
+        },
+        {
+            "title": "Folder",
+            "thumbnail": "",
+            "type": "window",
+            "windowparameter": "smb://nas/Films, old/",
+        },
+        {
+            "title": "Skin window",
+            "thumbnail": "",
+            "type": "window",
+            "window": "",
+            "windowparameter": "",
+        },
+        {"title": "YouTube", "thumbnail": "", "type": "unknown"},
+        {"title": "Sun", "thumbnail": "", "type": "unknown"},
+        {"title": "Plugin", "thumbnail": "", "type": "unknown"},
+        {"title": "Script", "thumbnail": "", "type": "script", "path": "script.foo"},
+        {
+            "title": "Netflix",
+            "thumbnail": "",
+            "type": "androidapp",
+            "path": "com.netflix.ninja",
+        },
+    ]
+}
+
+
 def fake_json(method, params=None, **kwargs):
-    """Files.GetSources answers from SOURCES."""
+    """Files.GetSources answers from SOURCES, Favourites.GetFavourites RPC."""
+    if method == "Favourites.GetFavourites":
+        return {"result": RPC}
     return {"result": {"sources": SOURCES.get(params["media"], [])}}
 
 
@@ -265,12 +310,35 @@ class Favourites(Browser):
             b"RunPlugin(plugin://plugin.video.bar/?a=1&b=2&amp;c=3)</favourite>"
             b"</favourites>"
         )
-        with patch.dict(FILES, {SYSTEM: hand}):
+        row = {"title": "Caf� &nbsp;news", "thumbnail": "", "type": "unknown"}
+        with (
+            patch.dict(FILES, {SYSTEM: hand}),
+            patch.dict(RPC, {"favourites": [row, *RPC["favourites"]]}),
+        ):
             result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
         self.assertEqual(calls[1][1][1], "Caf� &nbsp;news")
         self.assertEqual(
             result["action"], "RunPlugin(plugin://plugin.video.bar/?a=1&b=2&c=3)"
         )
+
+    def test_a_favourite_kodi_hides_behind_the_master_lock_stays_hidden(self):
+        # Two favourites named Film, one on a locked source: GetFavourites lists
+        # only the other, matched on its path
+        locked = PROFILE_XML.replace(
+            "<favourites>",
+            '<favourites>\n<favourite name="Film">PlayMedia("smb://nas/Locked/'
+            'Heat.mkv")</favourite>',
+        )
+        with patch.dict(FILES, {PROFILE: locked.encode()}):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 2])
+        self.assertEqual(calls[1][1][1:4], ["Weather", "Film", "Folder"])
+        self.assertEqual(
+            result["action"], 'PlayMedia("D:\\\\Films\\\\Heat, \\"1995\\".mkv")'
+        )
+        rows = [row for row in RPC["favourites"] if row["title"] != "Film"]
+        with patch.dict(RPC, {"favourites": rows}):
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+        self.assertNotIn("Film", calls[1][1])
 
     def test_a_missing_or_broken_file_is_skipped(self):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):

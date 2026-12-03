@@ -267,8 +267,9 @@ python tests/games_offline.py [../skin.copacetic2]
 # Music, Pictures; a source's folder opening in that media's window; ".." back to the
 # media), a widget's Pictures opt-in, and Custom path (an action or a typed library
 # path kept; a menu's typeless folder, local, Windows or URL, asking for its window),
-# and Favourites (read from favourites.xml as Kodi loads it, each saved with its whole
-# action: add-ons, pictures, plugins, a window by id, a script's arguments)
+# and Favourites (read from favourites.xml as Kodi loads it, a bare & and a non-UTF-8
+# byte too, each saved with its whole action: add-ons, pictures, plugins, a window by
+# id, a script's arguments; only those GetFavourites lists, so a locked one stays hidden)
 python tests/browse_offline.py
 ```
 
