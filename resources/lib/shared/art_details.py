@@ -378,8 +378,9 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
 def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
     """
     A name's given Q-id, by id from the wiki's API, when one of its work's creators
-    (P170) is the name's artist, case, accents and punctuation aside: a typo'd id,
-    or another artist's work, isn't the match. A merged id gives the one it went into.
+    (P170) is the name's artist, case, accents and punctuation aside, or as a save cut
+    it: a typo'd id, or another artist's work, isn't the match. A merged id gives the
+    one it went into.
 
     :param name: The file's name, with a Q-id.
     :param ask: answer, bound to the look-up's live test.
@@ -389,7 +390,12 @@ def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
     if not (creators := item["claims"].get("P170")):
         return None
     labels, artist = ask(wikidata.labels, creators), fold(name.artist)
-    if not (found := [qid for qid in creators if fold(labels[qid]) == artist]):
+
+    def named(label: str) -> bool:
+        """The file names this creator: its label, or the label as a save cuts it."""
+        return artist in (fold(label), fold(save_artist(label)))
+
+    if not (found := [qid for qid in creators if named(labels[qid])]):
         return None
     # Its label, not the file's spelling: the same name, Wikidata's case and accents
     return item.get("merged", name.qid), {"qid": found[0], "label": labels[found[0]]}

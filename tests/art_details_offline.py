@@ -514,6 +514,23 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual((found["qid"], found["artist_qid"]), ("Q900500", "Q900501"))
         self.assertIn("painting Q900500", self.asked)
 
+    def test_a_cut_artist_matches_by_id(self):
+        # a creator's label over ARTIST_BYTES, cut in the saved name: still the match
+        # by its id, the label shown whole, no search
+        label = "Master of the Legend of Saint Ursula and Workshop " * 4
+        self.assertGreater(len(label.encode()), art.ARTIST_BYTES)
+        work, creator = "Q900530", "Q900531"
+        with mock.patch.dict(
+            ENTITIES, {work: ("Untitled", (creator,)), creator: (label.strip(), ())}
+        ):
+            name = art.save_name(label, "Untitled", "1490", work)
+            found = art.look_up(f"{FOLDER}{name}.jpg", ALIVE)
+            self.assertEqual((found["qid"], found["artist"]), (work, label.strip()))
+            self.assertFalse([a for a in self.asked if a.startswith("search")])
+            # another artist's name, cut or not, is no match by id
+            other = art.save_name("Master of the Legend " * 10, "Untitled", "", work)
+            self.assertEqual(art.look_up(f"{FOLDER}{other}.jpg", ALIVE), {})
+
     def test_no_title_is_untitled(self):
         # a work with no English title: the file's, Untitled as Save to Pictures
         # names it; one titled by its own id (saved before Untitled), or none, too
