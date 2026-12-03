@@ -985,20 +985,25 @@ def focus(target: str, **kwargs: str) -> None:
     if position is not None:
         # Waited for, so the check below sees a select that focused the target
         log.execute(f"SetFocus({container},{position},absolute)", wait=True)
-        # A row above can show or hide between the read and the select: once more
-        if infolabel(f"Container({container}).ListItem.Property({prop})") != value:
-            position = container_position(container, prop, value)
-            if position is not None:
-                log.execute(f"SetFocus({container},{position},absolute)", wait=True)
     monitor = xbmc.Monitor()
     remaining = max(to_int(kwargs.get("timeout", "500"), 500) // 20, 1)
     while remaining:
         if condition(f"Control.HasFocus({target})"):
-            return
+            break
         log.execute(f"SetFocus({target})")
         if monitor.waitForAbort(0.02):
             return
         remaining -= 1
+    # A row above can show or hide between the read and the select: select again,
+    # without focus, so the focus actions don't re-run and a later key stands
+    if position is None:
+        return
+    if infolabel(f"Container({container}).ListItem.Property({prop})") == value:
+        return
+    moved = container_position(container, prop, value)
+    if moved not in (None, position):  # the same place: a key moved the selection
+        window = xbmcgui.Window(topmost_window_id())
+        window.getControl(int(container)).selectItem(moved)
 
 
 def _info_item(key: str) -> xbmcgui.ListItem | None:
