@@ -1569,9 +1569,10 @@ def search_backspace(**kwargs: str) -> None:
     write: keys pressed meanwhile and runs in any order end on the log's text.
 
     :param hold: A Home property kept equal to the query, at each write it equals.
+    :param hold_while: A Kodi condition hold also needs at that write.
     :param ring: A served ring to send once it is written (serve.md), with no is.
     """
-    hold = kwargs.get("hold")
+    hold, hold_while = kwargs.get("hold"), kwargs.get("hold_while")
     keys = None
     while (logged := home().getProperty("search_log")) != keys:
         keys = logged
@@ -1581,7 +1582,11 @@ def search_backspace(**kwargs: str) -> None:
         held = f'SetProperty({hold},"{value}",home)'
         written = f'SetProperty(search_query,"{value}",home)'
         log.log(f"search_backspace: {written}")
-        if hold and home().getProperty(hold) == home().getProperty("search_query"):
+        if (
+            hold
+            and home().getProperty(hold) == home().getProperty("search_query")
+            and (not hold_while or condition(hold_while))
+        ):
             # back to back, unwaited then waited: almost always the same frame
             xbmc.executebuiltin(held)
         xbmc.executebuiltin(written, True)

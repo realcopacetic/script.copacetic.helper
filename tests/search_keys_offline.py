@@ -3,7 +3,7 @@ Offline checks for the on-screen keys' delete (script/actions.py search_backspac
 with Kodi's builtins run on a fake Home, split by plugin/favourites.py's port of
 Omega's SplitParams: the query rewritten from the key log, quotes and backslashes
 kept; hold's property written back to back with it, only while it equals the
-query. Run from the helper root:
+query and hold_while holds. Run from the helper root:
 python tests/search_keys_offline.py
 """
 
@@ -108,6 +108,26 @@ class KeysTest(unittest.TestCase):
         self.assertEqual(self.backspace("abc←", hold="held"), "ab")
         self.assertEqual(self.props["held"], "")
         self.assertEqual(len(self.calls), 1)
+
+    def test_hold_while(self):
+        for holds, held in ((True, "ab"), (False, "abc")):
+            with self.subTest(holds=holds):
+                asked = []
+                self.props.update(search_query="abc", held="abc")
+                with mock.patch.object(
+                    actions, "condition", lambda text: asked.append(text) or holds
+                ):
+                    self.backspace(
+                        "abc←", hold="held", hold_while="Control.IsVisible(9)"
+                    )
+                self.assertEqual(self.props["held"], held)
+                self.assertEqual(asked, ["Control.IsVisible(9)"])
+
+    def test_hold_while_not_asked_when_it_differs(self):
+        self.props.update(search_query="abc", held="")
+        with mock.patch.object(actions, "condition", mock.Mock()) as asked:
+            self.backspace("abc←", hold="held", hold_while="Control.IsVisible(9)")
+        asked.assert_not_called()
 
     def test_hold_through_a_key_meanwhile(self):
         def key(cleared):  # a letter key between the writes: its XML, then the log
