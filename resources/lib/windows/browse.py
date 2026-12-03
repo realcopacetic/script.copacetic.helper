@@ -1,5 +1,6 @@
 # author: realcopacetic
 
+import os
 import re
 import xml.etree.ElementTree as ETree
 from collections import Counter
@@ -539,6 +540,28 @@ _LIBRARY_PATH_MAP = {
     "song": "musicdb://songs/{id}/",
 }
 
+# A filter node's <content> → the database folder its grouped list sits in
+# (CSmartPlaylistDirectory::GetDirectory) and the groups that folder lists (its
+# overview node's children)
+_MUSIC_GROUPS = ("musicdb://", "genres years originalyears roles sources".split())
+_FILTER_GROUPS = {
+    "movies": (
+        "videodb://movies/",
+        "genres years actors directors studios sets countries tags videoversions".split(),
+    ),
+    "tvshows": ("videodb://tvshows/", "genres years actors studios tags".split()),
+    "musicvideos": (
+        "videodb://musicvideos/",
+        "genres years artists albums directors studios tags".split(),
+    ),
+    "artists": _MUSIC_GROUPS,
+    "albums": _MUSIC_GROUPS,
+    "songs": _MUSIC_GROUPS,
+}
+
+# A node's visible condition that only hides a list that would be empty
+_LIBRARY_GATE = re.compile(r"Library\.HasContent\(\w+\)", re.IGNORECASE)
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -598,6 +621,58 @@ def _build_library_path(item_type: str, item_id: int) -> str | None:
     if not template:
         return None
     return template.format(id=item_id)
+
+
+def _library_folder(host: str) -> str:
+    """
+    The folder Kodi reads a library:// host's nodes from (CLibraryDirectory::GetNode):
+    the profile's own if it has one for host, else Kodi's. A profile that shares the
+    master's library shares its nodes too (CProfileManager::GetLibraryFolder).
+
+    :param host: ``video`` or ``music``.
+    :return: The folder, a special:// path ending in ``/``.
+    """
+    database = os.path.normpath(xbmcvfs.translatePath("special://database/"))
+    own = os.path.normpath(xbmcvfs.translatePath("special://profile/Database/"))
+    profile = "profile" if database == own else "masterprofile"
+    folder = f"special://{profile}/library/{host}/"
+    return (
+        folder if xbmcvfs.exists(folder) else f"special://xbmc/system/library/{host}/"
+    )
+
+
+def _db_path(path: str) -> str:
+    """
+    The videodb:// or musicdb:// list a library:// filter node lists when it only
+    groups (no rule, order or limit), which a scan number can follow; the node sorts
+    it by label. Any other path comes back as it is.
+
+    :param path: The picked path.
+    :return: Its database list, or path.
+    """
+    if not (path.startswith("library://") and path.rstrip("/").endswith(".xml")):
+        return path
+    host, _, node = path.removeprefix("library://").rstrip("/").partition("/")
+    with xbmcvfs.File(_library_folder(host) + node) as file:
+        data = bytes(file.readBytes())
+    try:
+        root = ETree.fromstring(data)
+    except ETree.ParseError:  # a missing node reads empty
+        return path
+    base, groups = _FILTER_GROUPS.get(root.findtext("content"), ("", []))
+    group = root.find("group")
+    visible = root.get("visible", "")
+    if (
+        root.tag != "node"
+        or root.get("type") != "filter"
+        or (visible and not _LIBRARY_GATE.fullmatch(visible))
+        or any(root.find(tag) is not None for tag in ("rule", "order", "limit"))
+        or group is None
+        or group.get("mixed", "").lower() == "true"
+        or group.text not in groups
+    ):
+        return path
+    return f"{base}{group.text}/"
 
 
 def _is_action_string(path: str) -> bool:
@@ -1195,7 +1270,7 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     Widget mode returns ``{path, label, icon, target}``; menu mode adds
     ``{type, window, action, update}``; ``item_type`` when ``sibling_fields`` maps it.
 
-    :param cfg: Onclick config (heading, mode, clearable, pictures, depth).
+    :param cfg: Onclick config (heading, mode, clearable, pictures, depth, db_paths).
     :return: Result dict, ``""`` for None (``clearable``), or None if cancelled.
     """
     s = _get_strings()
@@ -1265,6 +1340,8 @@ def browse_content(cfg) -> dict[str, str] | str | None:
             return built
 
         path, label = result
+        if cfg.get("db_paths"):
+            path = _db_path(path)
         built = _build_result(path, label, mode, origin)
         if "item_type" in cfg.get("sibling_fields", {}):
             built["item_type"] = _item_type(path, cfg.get("depth", 0))

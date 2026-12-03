@@ -218,7 +218,9 @@ in the path of one with items, it would fetch the list a second time after Kodi'
 refresh. Only a path whose protocol reads `?` options can take it: `videodb://`,
 `musicdb://` and `plugin://` (as `?scanned=…`, or `&scanned=…` after a query). Kodi
 reads no options on `library://` or `special://` paths (`CURL::Parse`), so the number
-would become part of the node or file name and the list would fail to load. Both are
+would become part of the node or file name and the list would fail to load (the
+content browser's `db_paths` saves a node that only groups, such as Genres, as its
+`videodb://` or `musicdb://` list instead: [Controls](../builders/06-controls.md#onclick)). Both are
 cleared just before each `ReloadSkin()` the helper runs, and when the service starts (a
 profile load restarts services and reloads the skin): the reloaded lists start empty,
 and a number left set would make each fetch twice. Kodi's other reloads (a change of
