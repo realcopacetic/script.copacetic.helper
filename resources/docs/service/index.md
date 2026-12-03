@@ -225,7 +225,11 @@ cleared just before each `ReloadSkin()` the helper runs, and when the service st
 profile load restarts services and reloads the skin): the reloaded lists start empty,
 and a number left set would make each fetch twice. Kodi's other reloads (a change of
 language, theme, colours or fonts) leave them set, so after a scan each list on that
-reloaded skin fetches twice, once.
+reloaded skin fetches twice, once. A helper restart (an add-on update, say) forgets a
+scan Home hasn't seen yet: if the scan ended while Home was closed or the list hidden
+(a container reads its path only while shown, `CGUIBaseContainer::UpdateVisibility`),
+the start clears the number before the list reads it, so an empty list that last
+fetched with no number sees its old path and stays empty until the next scan.
 
 ### On video library updates
 

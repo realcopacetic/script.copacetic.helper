@@ -70,7 +70,7 @@ GENRE_LIBRARIES = {
 }
 # Home properties a library's scan end moves (service), cleared before each ReloadSkin
 # and at the service's start: a reloaded skin's lists start empty, so a set one would
-# fetch each twice. Kodi's own reloads for a setting or keymap change leave them set
+# fetch each twice. Kodi's own reloads for a setting change leave them set
 SCAN_VERSIONS = {
     "VideoLibrary": "scan_version_video",
     "AudioLibrary": "scan_version_music",
