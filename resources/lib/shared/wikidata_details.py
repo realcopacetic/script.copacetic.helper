@@ -575,13 +575,14 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     tries, queue, first = 2, wikidata.queue(call), True
     with busy_unanswered():  # a skip answers None, not a stale answer
         while tries and live():
-            if first or not busy(queue):
+            was = busy(queue)  # a skip's queue may free below MAX_WAIT just after
+            if first or not was:
                 first, last = False, hold(queue)
                 if (found := call(*args)) is not None:
                     return found
                 if hold(queue) != last:  # a 429 held the queue meanwhile
                     tries -= 1
-                elif not busy(queue):  # refused, failed or timed out
+                elif not (was or busy(queue)):  # refused, failed or timed out
                     break
             if Monitor().waitForAbort(1):
                 break
