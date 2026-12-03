@@ -8,7 +8,8 @@ open once the session has closed), else clear it. Under the screensaver only lyr
 follow, while audio plays. played_version moves only for a counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
-request that lands under a modal is dropped. A clashing add-on's feature turned on or
+request that lands under a modal is dropped; its path reaches PlayMedia escaped,
+as a skin string's does. A clashing add-on's feature turned on or
 off queues the clashes check. A skin switch, update or reload drops the loaded fonts.
 A template edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
@@ -59,7 +60,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
-from resources.lib.service import monitor  # noqa: E402
+from resources.lib.service import monitor, trailer  # noqa: E402
 from resources.lib.shared import utilities  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     resolver_cache_path,
@@ -1084,6 +1085,29 @@ class TrailerUnderAModal(unittest.TestCase):
             self.assertEqual(
                 self.request(modal, window), ("Heat", "pending", ["t.mp4"])
             )
+
+
+class TrailerPathQuoted(unittest.TestCase):
+    """A trailer path and a skin string reach their builtin whole, as Paramify quotes."""
+
+    PATH = '\\\\NAS\\Trailers\\Heat, "1995".mp4'
+    QUOTED = '"\\\\\\\\NAS\\\\Trailers\\\\Heat, \\"1995\\".mp4"'
+
+    def test_play_media_and_set_string_escape_the_path(self):
+        with (
+            patch.object(trailer, "infolabel", lambda label: ""),
+            patch.object(trailer, "window_property"),
+            patch.object(trailer.log, "execute") as execute,
+        ):
+            trailer.start_flight(self.PATH)
+            utilities.skin_string("folder", self.PATH)
+        self.assertEqual(
+            execute.mock_calls,
+            [
+                call(f"PlayMedia({self.QUOTED},1,noresume)"),
+                call(f"Skin.SetString(folder,{self.QUOTED})"),
+            ],
+        )
 
 
 class ClashesFollowTheFeatures(unittest.TestCase):

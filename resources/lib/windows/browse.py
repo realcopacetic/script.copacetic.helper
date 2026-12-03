@@ -11,7 +11,7 @@ from xbmcgui import Dialog, DialogProgress
 
 from resources.lib.plugin.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import ADDON, json_call
+from resources.lib.shared.utilities import ADDON, json_call, paramify
 
 # ---------------------------------------------------------------------------
 # Localisation
@@ -611,14 +611,6 @@ def _is_action_string(path: str) -> bool:
     return not _PATH_RE.match(path) or path.startswith((_GAME_SCHEME, _SCRIPT_SCHEME))
 
 
-def _paramify(value: str) -> str:
-    """
-    Quote a builtin parameter whole, as Kodi's StringUtils::Paramify does: SplitParams
-    reads \\" as a quote, so each backslash and quote is escaped and D:\\Films\\ closes.
-    """
-    return '"%s"' % value.replace("\\", "\\\\").replace('"', '\\"')
-
-
 def _fetch_raw(path: str, limit: int | None = None) -> list[dict] | None:
     """
     Fetch a directory listing (its first limit items) without a progress dialog.
@@ -760,7 +752,7 @@ def _build_result(
     }
 
     if mode == "menu":
-        quoted = _paramify(path)
+        quoted = paramify(path)
         result.update(
             {
                 "type": content_type,

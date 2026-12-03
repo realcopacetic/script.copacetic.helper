@@ -6,6 +6,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     infolabel,
     json_call,
+    paramify,
     to_float,
     to_int,
     window_property,
@@ -43,7 +44,7 @@ def start_flight(trailer: str) -> None:
     window_property("trailer_pending_since", value=str(time.time()))
     # Kodi < 22: YouTube sets this before a resolve, and a cancelled one strands it
     window_property("plugin.video.youtube-busy")
-    log.execute(f'PlayMedia("{trailer}",1,noresume)')
+    log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
 
 
 def trailer_source() -> str:
