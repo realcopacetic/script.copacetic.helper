@@ -223,7 +223,8 @@ of whose weight already makes a card is passed over, so the cards differ.
 Each card's mix is a [`start_mix`](../script/actions.md#start_mix) on all the
 library's genres in its bucket, drawn
 the first time the card is listed in a day and kept in the helper's cache until
-midnight, one entry for each bucket. So the card names what will play, and a click
+midnight (or a music library clean on this device, which can delete its songs), one
+entry for each bucket. So the card names what will play, and a click
 plays exactly that. Which cards there are, and their order, is worked out again on
 every call, so a genre you start playing today gets its card the next time the list
 loads. A call makes no network requests: the similar artists are the ones already

@@ -395,10 +395,13 @@ class Monitor(xbmc.Monitor):
             patterns = [f"{GENRE_IDS}:%"]  # genre_paths reads them afresh
             if library == "AudioLibrary":
                 from resources.lib.plugin.music import ARTIST_PLACES
+                from resources.lib.shared.mix import KEPT_MIXES
 
                 # A clean deletes artists, and a new one can take an id: places go too.
-                # Kept mixes stay: a startup scan ends at each start; a mix holds a day
+                # A clean deletes songs a kept mix queues: mixes go then, not on a scan
                 patterns.append(ARTIST_PLACES)
+                if end == "OnCleanFinished":
+                    patterns.append(KEPT_MIXES)
             ApiCacheHandler().clear(*patterns)
             return
         shuffle = method == "Player.OnPropertyChanged"

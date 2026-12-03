@@ -25,6 +25,7 @@ DAILY_WINDOW = "30"  # days of plays the daily mixes read
 HALF_LIFE = 7  # days for a play's weight to halve (N88; Ash, 14 Nov)
 HEARD = 3  # days a song just heard is drawn only once the rest run short (Ash, 14 Nov)
 RANDOM = {"method": "random"}
+KEPT_MIXES = "library:mix:%"  # every card's kept mix (_mix_key): a music clean's end
 SONG_PROPERTIES = ["file", "artist", "albumartist", "genre"]
 
 
