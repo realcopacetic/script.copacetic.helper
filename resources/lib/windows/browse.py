@@ -159,6 +159,12 @@ _PLAYLIST_SOURCES = {
     },
 }
 
+# Smart playlist types each media lists (CSmartPlaylist::IsVideoType, IsMusicType)
+_PLAYLIST_TYPES = {
+    "video": {"movies", "tvshows", "episodes", "musicvideos", "mixed"},
+    "music": {"artists", "albums", "songs", "mixed"},
+}
+
 # ---------------------------------------------------------------------------
 # Menu-mode static shortcut sources
 # ---------------------------------------------------------------------------
@@ -1031,11 +1037,17 @@ def _browse_playlist_list(playlist_items, heading: str):
     return item["file"], item["label"]
 
 
+def _suits_media(path: str, media: str) -> bool:
+    """Return True if a playlist suits media: an .m3u, or an .xsp of its types."""
+    return not path.endswith(".xsp") or _read_xsp_type(path) in _PLAYLIST_TYPES[media]
+
+
 def _browse_playlists(
     media: str, heading: str, hidden: list[str]
 ) -> tuple[str, str] | None:
     """
     Show a 'My Playlists / Skin Playlists' sub-picker, then a flat playlist list.
+    Skin playlists list only those of the media's types.
 
     :param media: ``video`` or ``music``.
     :param heading: Dialog heading.
@@ -1056,7 +1068,8 @@ def _browse_playlists(
         if idx < 1:
             return None  # cancel or ".." — back to top-level picker
 
-        paths = sources["my"] if idx == 1 else sources["skin"]
+        skin = idx == 2
+        paths = sources["skin"] if skin else sources["my"]
 
         progress = DialogProgress()
         progress.create(heading, s["finding_playlists"])
@@ -1067,6 +1080,7 @@ def _browse_playlists(
             if xbmcvfs.exists(path)
             for item in _walk_playlists(path)
             if item["file"] not in hidden
+            and (not skin or _suits_media(item["file"], media))
         ]
         progress.close()
 

@@ -266,7 +266,8 @@ python tests/games_offline.py [../skin.copacetic2]
 # The content browser's folders (windows/browse.py): menu mode's Media sources (Videos,
 # Music, Pictures; a source's folder opening in that media's window; ".." back to the
 # media), a widget's Pictures opt-in, Video and Music playlists (a skin folder the skin
-# lacks never listed, so Kodi logs no error; hide_playlists' paths left out), and
+# lacks never listed, so Kodi logs no error; skin playlists by their media's types,
+# unreadable ones left out; hide_playlists' paths left out), and
 # Custom path (an action or a typed library path kept; a menu's typeless folder, local,
 # Windows or URL, asking for its window),
 # and Favourites (read from favourites.xml as Kodi loads it, a bare & and a non-UTF-8

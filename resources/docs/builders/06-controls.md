@@ -285,7 +285,7 @@ Options the dialogs read, beyond `heading`:
 | `folder` | `browse_image` | Folder the browser opens in |
 | `mode`, `pictures`, `result_field`, `sibling_fields` | `browse_content` | See above and below |
 | `kwargs` | `runtime_script` | Parameters for the action |
-| `hide_playlists` | `browse_content` | A list of playlist paths, as Kodi lists them (`special://skin/extras/playlists/empty.xsp`), never offered under **Video playlists** or **Music playlists**: a placeholder or a playlist the skin only uses itself. Their **Skin playlists** walks `special://skin/playlists/` and `special://skin/extras/` (a folder the skin lacks is skipped, so Kodi logs no error). |
+| `hide_playlists` | `browse_content` | A list of playlist paths, as Kodi lists them (`special://skin/extras/playlists/empty.xsp`), never offered under **Video playlists** or **Music playlists**: a placeholder or a playlist the skin only uses itself. Their **Skin playlists** walks `special://skin/playlists/` and `special://skin/extras/` (a folder the skin lacks is skipped, so Kodi logs no error) and offers each `.m3u` and the smart playlists whose `type` Kodi counts as that media: `movies`, `tvshows`, `episodes`, `musicvideos` for video; `artists`, `albums`, `songs` for music; `mixed` for both (one it can't read is left out). **My playlists** lists the profile's folder whole. |
 | `then` | `item_picker` | See below |
 
 The most useful:

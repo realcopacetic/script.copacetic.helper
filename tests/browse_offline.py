@@ -1,7 +1,7 @@
 """
 Offline checks for the content browser's folders (resources/lib/windows/browse.py):
-Video and Music playlists (a skin folder the skin lacks never listed,
-hide_playlists' paths left out);
+Video and Music playlists (a skin folder the skin lacks never listed, skin playlists
+by their media's types, hide_playlists' paths left out);
 menu mode's Media sources (Videos, Music, Pictures, each source's folders opening in
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
@@ -261,8 +261,8 @@ class CustomPath(Browser):
 
 class Playlists(Browser):
     """
-    Video and Music playlists: a playlist folder the skin lacks is never listed,
-    hide_playlists hides paths.
+    Video and Music playlists: a playlist folder the skin lacks is never listed, a
+    skin playlist is offered under its media's types, hide_playlists hides paths.
     """
 
     VIDEO, MUSIC, MY, SKIN = 2, 3, 1, 2  # top-list rows, then the My / Skin rows
@@ -341,12 +341,18 @@ class Playlists(Browser):
         tree = {self.SKIN_OWN: [{"label": "Top", "file": self.SKIN_OWN + "top.m3u"}]}
         self.assertEqual(self.rows(self.VIDEO, tree=tree), ["..", "Top"])
 
+    def test_each_media_lists_the_skin_playlists_of_its_types(self):
+        video, music = self.rows(self.VIDEO), self.rows(self.MUSIC)
+        self.assertEqual(video, ["..", "Empty", "New movies", "Party", "Radio"])
+        self.assertEqual(music, ["..", "New songs", "Party", "Radio"])
+
     def test_hide_playlists_hides_those_paths(self):
         cfg = {"hide_playlists": [self.EMPTY, self.FOLDER + "party.xsp"]}
-        self.assertEqual(
-            self.rows(self.VIDEO, cfg),
-            ["..", "New movies", "New songs", "Radio", "Broken"],
-        )
+        self.assertEqual(self.rows(self.MUSIC, cfg), ["..", "New songs", "Radio"])
+
+    def test_my_playlists_keep_every_type(self):
+        _, calls, _, _ = self.walk([self.VIDEO, self.MY, -1, -1])
+        self.assertEqual(calls[2][1], ["..", "Mine"])
 
     def test_a_skin_playlist_is_picked_by_its_path(self):
         result, _, _, _ = self.walk([self.VIDEO, self.SKIN, 2])
