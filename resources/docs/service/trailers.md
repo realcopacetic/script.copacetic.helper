@@ -20,7 +20,7 @@ A trailer session moves through these states, stored in
 | `playing` | Service | The requested trailer is playing and still belongs to the focused item. |
 | `interrupted` | Your skin | The user moved away. Your skin sets this; the service then pauses and later stops the trailer. |
 | `orphaned` | Service | The trailer no longer belongs to the focused item. It is paused and waiting to be stopped. |
-| `fullscreen` | `action=trailer_fullscreen`, or the service when a request made with `fullscreen` starts | The trailer left its window for full screen and keeps playing. The service only stops it near its end. |
+| `fullscreen` | `action=trailer_fullscreen`, or the service when a request made with `fullscreen=true` starts | The trailer left its window for full screen and keeps playing. The service only stops it near its end. |
 
 1. Your skin runs `action=play_trailer`. The action sets `trailer_state` to `pending`
    and stores the request properties below. Then it hands the trailer to Kodi, unless
