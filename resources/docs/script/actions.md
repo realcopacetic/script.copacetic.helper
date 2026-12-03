@@ -285,9 +285,9 @@ all is asked of Wikidata.
   setting (`art_save_folder`), made if missing:
   `<folder>/<Artist>/<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
   ` (<Year>)` for a work with no year, and its Wikidata id as `<Title>` for one with
-  no English label. While the setting is empty, Kodi's folder browser asks for it
-  (writable sources: your picture sources and local drives) and the choice is kept;
-  a cancel saves nothing.
+  no English label, or none left once made safe (below). While the setting is empty,
+  Kodi's folder browser asks for it (writable sources: your picture sources and
+  local drives) and the choice is kept; a cancel saves nothing.
 - **Save to…** opens the folder browser at that folder, then the keyboard with that
   file name, and saves into the folder chosen as it is, no artist folder, `.jpg`
   added. The setting stays as it is. A name cleared to nothing saves nothing; so does
