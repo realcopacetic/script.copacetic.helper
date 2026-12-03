@@ -257,6 +257,21 @@ class Favourites(Browser):
             self.assertEqual(result["label"], calls[1][1][pick])
             self.assertEqual(result["icon"], thumb or "DefaultFavourites.png")
 
+    def test_a_hand_edited_file_reads_as_kodi_reads_it(self):
+        # A bare & (a pasted plugin URL, &nbsp;) escaped, a byte that isn't UTF-8
+        # replaced: Kodi lists these rather than dropping the file
+        hand = (
+            b'<favourites><favourite name="Caf\xe9 &nbsp;news">'
+            b"RunPlugin(plugin://plugin.video.bar/?a=1&b=2&amp;c=3)</favourite>"
+            b"</favourites>"
+        )
+        with patch.dict(FILES, {SYSTEM: hand}):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
+        self.assertEqual(calls[1][1][1], "Caf� &nbsp;news")
+        self.assertEqual(
+            result["action"], "RunPlugin(plugin://plugin.video.bar/?a=1&b=2&c=3)"
+        )
+
     def test_a_missing_or_broken_file_is_skipped(self):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):
             del FILES[PROFILE]
