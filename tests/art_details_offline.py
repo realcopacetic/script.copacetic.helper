@@ -487,6 +487,35 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual((found["qid"], found["artist_qid"]), ("Q900500", "Q900501"))
         self.assertIn("painting Q900500", self.asked)
 
+    def test_no_title_is_untitled(self):
+        # a work with no English title: the file's, Untitled as Save to Pictures
+        # names it; one titled by its own id (saved before Untitled), or none, too
+        art.mark(FOLDER, True)
+        sketch = "Q900510"
+        with mock.patch.dict(ENTITIES, {sketch: ("", ("Q44054",))}):
+            for name, title in (
+                (f"Franz Marc - 'Untitled' (1912) [{sketch}].jpg", "Untitled"),
+                (f"Franz Marc - '{sketch}' [{sketch}].jpg", "Untitled"),
+                (f"Franz Marc - (1912) [{sketch}].jpg", "Untitled"),
+                (f"Franz Marc - 'Q1' [{sketch}].jpg", "Q1"),  # another id: a title
+            ):
+                with self.subTest(name=name):
+                    found = art.look_up(f"{FOLDER}{name}", ALIVE)
+                    self.assertEqual((found["qid"], found["title"]), (sketch, title))
+        # a verdict kept titled by its id, before Untitled: read, served and searched
+        # as Untitled, with nothing asked
+        path = f"{FOLDER}Franz Marc - '{sketch}' [{sketch}].jpg"
+        kept = ApiCacheHandler().get(f"wikidata:file:{path}")[0]
+        kept["fields"]["title"] = sketch
+        ApiCacheHandler().put(f"wikidata:file:{path}", kept, 600)
+        self.asked = []
+        self.assertEqual(art.verdict(path)["title"], "Untitled")
+        self.assertEqual(self.serve(path)["art_title"], "Untitled")
+        self.assertEqual(dict(art.search(sketch, 30))[path]["title"], "Untitled")
+        plugin = handlers.PluginHandlers({"info": "art_search", "query": sketch})
+        self.assertEqual([item["label"] for item in plugin.art_search()], ["Untitled"])
+        self.assertEqual(self.asked, [])
+
     def test_accents_case_and_punctuation_aside(self):
         path = f"{FOLDER}EDVARD MUNCH - 'The Kiss by the Window' [Q900500].jpg"
         found = art.look_up(path, ALIVE)

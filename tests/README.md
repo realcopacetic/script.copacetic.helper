@@ -198,7 +198,8 @@ python tests/picture_bar_offline.py
 # left empty; a given Q-id the match by id when a creator is the file's artist (a
 # namesake, a sculptor, two creators, an anonymous one, a label in another language, a
 # merged id, a refresh), else as one of the searched painter's works or ignored; a
-# match's fields (unknown and unlabelled values, a bare canvas); the
+# match's fields (unknown and unlabelled values, a bare canvas, no title Untitled, as
+# one kept titled by its own Q-id); the
 # verdict kept by path and mtime, a miss kept, none kept unanswered, a 429 holding the
 # queue, a refresh's exact delete; nothing sent with the setting off or the folder
 # unmarked; plugin calls cache-only; pictures only; marked folders, archives refused,
@@ -214,7 +215,8 @@ python tests/picture_bar_offline.py
 python tests/art_details_offline.py
 
 # Saving an artwork (the art_save action, shared/art_details.py's saving,
-# http.get_bytes): the file name made safe and read back by parse, its Q-id included;
+# http.get_bytes): the file name made safe and read back by parse, its Q-id included,
+# a work with no title Untitled (two told apart by their Q-ids);
 # Save to Pictures into the artist's folder (the folder asked once), Save to… into a
 # folder and name picked; a file already there not fetched; a PNG converted to JPEG; a
 # failure toasted and logged, no file left; the file's verdict kept at once by path

@@ -84,7 +84,7 @@
       </item>
       <!-- A work on an artist's gallery rail (info=art_rail&kind=gallery), while the
            wikidata setting is on: creator holds its artist's Q-id; a work with no
-           English label saves under its Q-id (art_details.gallery_work) -->
+           English label saves as Untitled (art_details.gallery_work) -->
       <item library="context.py" args="action=art_save">
         <label>32851</label>
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + String.StartsWith(ListItem.FileNameAndPath,plugin://script.copacetic.helper/art_rail/) + !String.IsEmpty(ListItem.Property(creator))</visible>

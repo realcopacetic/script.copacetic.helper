@@ -1,6 +1,7 @@
 """
 Offline checks for saving an artwork (the art_save action, shared/art_details.py's
-saving, http.get_bytes): the file name, made safe, read back by parse with its Q-id;
+saving, http.get_bytes): the file name, made safe, read back by parse with its Q-id,
+Untitled for a work with no title;
 Save to Pictures into the artist's folder under the art_save_folder setting, asked
 once when empty, and Save to… into a folder and name the user picks; a file already
 there not fetched again; a picture Commons serves whole as a PNG converted to JPEG; a
@@ -171,14 +172,19 @@ class ArtSaveTest(unittest.TestCase):
             NAME,
         )
         self.assertEqual(art.safe("Brueghel the Elder."), "Brueghel the Elder")
-        # a title made safe to nothing: its Q-id in its place, as for no label
+        # a title made safe to nothing: Untitled, as for no label
         dots = "." * 300 + " Canal"  # cut to its dots alone
         for title in ("?", "...", "“”", "*:", "", "‘.’", ".‘", "‘ . ’", dots):
             with self.subTest(title=title):
                 self.assertEqual(
                     art.save_name("J. M. W. Turner", title, "", "Q5"),
-                    "J. M. W. Turner - 'Q5' [Q5]",
+                    "J. M. W. Turner - 'Untitled' [Q5]",
                 )
+        # Untitled counts in the room: an artist leaving it just enough fills 255
+        artist = "A" * (art.NAME_BYTES - len(" - 'Untitled' (1815) [Q910202].jpg"))
+        name = art.save_name(artist, "?", "1815", "Q910202")
+        self.assertEqual(name, f"{artist} - 'Untitled' (1815) [Q910202]")
+        self.assertEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
         # a saved file's artist folds as its label: the look-up's [Q-id] test holds
         for label in ('Master of the "Small" Passion: Circle / Workshop?', "A - B."):
             with self.subTest(label=label):
@@ -237,17 +243,35 @@ class ArtSaveTest(unittest.TestCase):
         os.utime(path, (1, 1))  # changed since: no verdict, as for any file
         self.assertIsNone(art.verdict(str(path)))
 
-    def test_no_english_title_saves_under_its_qid(self):
-        # the rail's sketch has no English label, nor a year: its Q-id is its title
-        sketch = "Q910202"
-        name = f"J. M. W. Turner - '{sketch}' [{sketch}]"
-        with mock.patch.dict(base.ENTITIES, {sketch: ("", (TURNER,))}):
-            actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}{sketch}")
-        self.assertEqual(self.saved(), [f"J. M. W. Turner/{name}.jpg"])
-        self.assertEqual(self.toasts[-1], (self.string(32241), sketch))
-        # read back by its id, as any saved work
-        path = f"{self.root}/J. M. W. Turner/{name}.jpg"
-        self.assertEqual(art.verdict(path)["qid"], sketch)
+    def test_no_english_title_saves_as_untitled(self):
+        # the rail's sketch has no English label, nor a year: Untitled, its Q-id
+        # still ending the name; a second untitled work of his, with a year, beside it
+        sketch, study = "Q910202", "Q910203"
+        rail = base.ARTIST["rails"][f"gallery:{TURNER}"]
+        row = [f"http://www.wikidata.org/entity/{study}", "", rail[1][2], "1820"]
+        with mock.patch.dict(
+            base.ARTIST["rails"], {f"gallery:{TURNER}": [*rail, row]}
+        ), mock.patch.dict(
+            base.ENTITIES, {sketch: ("", (TURNER,)), study: ("", (TURNER,))}
+        ):
+            base.ApiCacheHandler().drop(f"wikidata:gallery:{TURNER}")
+            base.wikidata.rail("gallery", TURNER)  # the page shows the study too
+            for qid in (sketch, study):
+                actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}{qid}")
+        names = {
+            sketch: f"J. M. W. Turner - 'Untitled' [{sketch}]",
+            study: f"J. M. W. Turner - 'Untitled' (1820) [{study}]",
+        }
+        self.assertEqual(
+            self.saved(), sorted(f"J. M. W. Turner/{n}.jpg" for n in names.values())
+        )
+        untitled = [(self.string(32245), "Untitled"), (self.string(32241), "Untitled")]
+        self.assertEqual(self.toasts, untitled * 2)
+        # each read back by its own id, as any saved work, titled Untitled
+        for qid, name in names.items():
+            with self.subTest(qid=qid):
+                found = art.verdict(f"{self.root}/J. M. W. Turner/{name}.jpg")
+                self.assertEqual((found["qid"], found["title"]), (qid, "Untitled"))
 
     def test_a_namesake_never_matches(self):
         # the search would find another J. M. W. Turner, not a painter of Dido's
@@ -429,7 +453,7 @@ class ContextItemsTest(unittest.TestCase):
                 "Addon.SettingBool(script.copacetic.helper,wikidata)",
             ):
                 self.assertIn(test, visible)
-            # a work with no English label, so none, saves under its Q-id
+            # a work with no English label, so none, saves as Untitled
             self.assertNotIn("ListItem.Label", visible)
         self.assertEqual(
             [items[a].findtext("label") for a in sorted(items)], ["32851", "32852"]
