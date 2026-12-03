@@ -463,9 +463,10 @@ msgctxt "#32148"
 msgid "Artist, year, medium, collection, size and a summary for paintings in your picture folders, from Wikidata and Wikipedia; for movies, TV shows, artists and albums in your library, details such as who wrote the music, the book a story is based on, record labels and producers. Paintings only in folders you choose: Look up art details in a folder's context menu. A file is matched by its name, as Artist - Title (Year), when you first rest on it; the name is sent to Wikidata. A library item is found by its TMDB, IMDb or MusicBrainz id, which is sent when the skin shows its details. No account needed. Off: nothing sent."
 msgstr ""
 
+#. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32149"
-msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown."
+msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown. One movie, TV show, artist or album: Refresh cached data in its context menu."
 msgstr ""
 
 #. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.

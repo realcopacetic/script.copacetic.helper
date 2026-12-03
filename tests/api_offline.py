@@ -2164,6 +2164,9 @@ class DeezerTest(Base):
                 f"deezer:match:{QOTSA}",
                 "deezer:top:1177",
                 "deezer:related:1177",
+                # none kept: its details' key and the first search's
+                f"wikidata:details:2:artist:{QOTSA}",
+                f"wikidata:having:P434={QOTSA}",
             ],
         )
         self.assertEqual(self.cache.expire(*patterns), 3)
@@ -3861,6 +3864,9 @@ class TheIntroDbTest(Base):
                 "theintrodb:episode:tmdb:1396:%",
                 "theintrodb:episode:tvdb:81189:%",
                 "theintrodb:episode:imdb:tt0903747:%",
+                # the show's Wikidata details, none kept: their key, the first search's
+                "wikidata:details:2:tvshow:1396:tt0903747",
+                "wikidata:having:P4983=1396",
             ],
         )
         self.assertEqual(self.cache.expire(*patterns), 1)
@@ -3871,6 +3877,8 @@ class TheIntroDbTest(Base):
                 "tmdb:movie:299534:%",
                 "theintrodb:movie:tmdb:299534:%",
                 "theintrodb:movie:imdb:tt4154796:%",
+                "wikidata:details:2:movie:299534:tt4154796",
+                "wikidata:having:P4947=299534",
             ],
         )
         dialog = mock.Mock(**{"return_value.yesno.return_value": True})

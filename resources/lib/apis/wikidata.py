@@ -615,6 +615,17 @@ def queue(call: Callable) -> str:
     }.get(call, NEXT_CALL)
 
 
+def keys(call: Callable, *args: Any) -> list[str]:
+    """
+    The api_cache keys a request keeps its answer under, given its arguments: a
+    statement search's (having), else each item's (items, labels).
+    """
+    if call is having:
+        return [f"wikidata:having:{args[0]}={args[1]}"]
+    kind = ITEMS if call is items else "labels"
+    return [f"wikidata:{kind}:{qid}" for qid in args[0]]
+
+
 def queues() -> tuple[str, ...]:
     """Every host's queue, as queue names them: a look-up may wait on any of them."""
     return NEXT_CALL, API_NEXT, WIKIPEDIA_NEXT

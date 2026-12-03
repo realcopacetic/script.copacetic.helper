@@ -1463,11 +1463,18 @@ seconds.
   for a TV show, season or episode, the show's and all its seasons'; for an artist,
   its ListenBrainz answers (by its MusicBrainz id: top songs and similar artists) and
   its Deezer match, top tracks and related artists, so the next open searches Deezer
-  again (an album has none of its own); for a song, its LRCLIB lyrics, asked again
-  the next time it starts; for a TV show, season or
-  episode, also TheIntroDB's skip times for all the show's episodes. Each is fetched
-  again when next needed, and the old answer still shows if that fetch fails (offline,
-  service down).
+  again (an album has no ListenBrainz or Deezer answers of its own); for a song, its
+  LRCLIB lyrics, asked again the next time it starts; for a TV show, season or
+  episode, also TheIntroDB's skip times for all the show's episodes. For a film, TV
+  show (a season's or episode's: its show's), artist or album, its
+  [Wikidata details](../plugins/metadata.md) and every Wikidata answer they were
+  built from: the searches by its ids, its own item, and the items and labels it
+  names (a composer, a place, an award), so the next open of its information asks
+  Wikidata again (with the helper's `wikidata` setting on). An item or label another
+  item names too is asked again with it; other items' details stay as they are.
+  Sets, music videos and songs have no Wikidata details. Each is fetched again when
+  next needed, and the old answer still shows if that fetch fails (offline, service
+  down).
 - **Processed artwork** (blurred, cropped) of the item's own artwork that was made
   before Kodi had cached the image is forgotten, so it is made again. The rest is
   keyed by the image's content, so it is made again by itself once the image changes.

@@ -151,19 +151,30 @@ def api_patterns(type: str, dbid: int) -> list[str]:
     """
     LIKE patterns for an item's api_cache rows: a movie's TMDb and TheIntroDB rows; a
     show's, season's or episode's show, seasons (TMDb) and episodes (TheIntroDB); an
-    artist's ListenBrainz and Deezer rows; a song's LRCLIB lyrics.
+    artist's ListenBrainz and Deezer rows; a song's LRCLIB lyrics; Wikidata's (below).
 
     :param type: A DETAILS key.
     :param dbid: The item's library id.
     :return: Patterns, none when the item has no id the APIs know it by.
     """
+    # Wikidata's: a film's, show's (a season's or episode's), artist's or album's
+    # details and the answers they were built from (wikidata_details.built_from);
+    # exact keys, which hold no % or _
+    from resources.lib.shared.wikidata_details import built_from, video_key
+
     if type == "artist":
         from resources.lib.apis import deezer
 
         artist = _details(type, dbid, "musicbrainzartistid")
         mbid = artist["musicbrainzartistid"][0]  # [""] when untagged
         key = deezer.artist_key(mbid, artist["artist"])
-        return [*([f"listenbrainz:%:{mbid}"] if mbid else []), *deezer.patterns(key)]
+        brainz = [f"listenbrainz:%:{mbid}"] if mbid else []
+        wiki = built_from(("artist", mbid) if mbid else None)
+        return [*brainz, *deezer.patterns(key), *wiki]
+    if type == "album":
+        album = _details(type, dbid, "musicbrainzreleasegroupid")
+        group = album["musicbrainzreleasegroupid"]  # "" when untagged
+        return built_from(("album", group) if group else None)
     if type == "song":
         from resources.lib.apis import lrclib
         from resources.lib.service import lyrics
@@ -180,10 +191,11 @@ def api_patterns(type: str, dbid: int) -> list[str]:
 
     media = "movie" if type == "movie" else "episode"
     times = [f"theintrodb:{media}:{k}:{v}:%" for k in IDS if (v := ids.get(k))]
+    wiki = built_from(video_key(type, ids))
     if type == "movie":
-        return [*([f"tmdb:movie:{tmdb}:%"] if tmdb else []), *times]
+        return [*([f"tmdb:movie:{tmdb}:%"] if tmdb else []), *times, *wiki]
     shows = [f"tmdb:{kind}:{tmdb}:%" for kind in ("tvshow", "season_%")] if tmdb else []
-    return shows + times
+    return shows + times + wiki
 
 
 def remove_textures(urls: Iterable[str] = (), prefixes: Iterable[str] = ()) -> int:

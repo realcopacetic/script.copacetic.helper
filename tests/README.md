@@ -231,8 +231,9 @@ python tests/art_save_offline.py
 # an artist's, an album's), an album's or song's About band from the library
 # (story_bio); nothing kept
 # unanswered; a busy queue and a 429 waited out, then asked again; served details
-# kept, missing ones asked aside; a compilation's track
-# artists from the library; soundtracks by id link both ways, the composer tie-break,
+# kept, missing ones asked aside; Refresh cached data on a film and an artist (their
+# details and answers stale, another item's fresh, no library write); a compilation's
+# track artists from the library; soundtracks by id link both ways, the composer tie-break,
 # a season's own, and the title alone with the setting off or Wikidata down
 # (wbgetentities items from tests/fixtures/wikidata_details.json)
 python tests/wikidata_details_offline.py
