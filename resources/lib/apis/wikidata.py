@@ -532,7 +532,10 @@ def _entities(
     found = {qid: payload for qid, (payload, _) in rows.items()}
     stale = [qid for qid, (_, fresh) in rows.items() if not fresh]
     for start in range(0, len(stale), BATCH):
-        found |= _batch(stale[start : start + BATCH], keys, params)
+        batch = _batch(stale[start : start + BATCH], keys, params)
+        if None in batch.values():  # unasked or failed: the next batch can't help
+            return None
+        found |= batch
     return None if None in found.values() else found
 
 

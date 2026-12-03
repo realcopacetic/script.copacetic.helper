@@ -604,7 +604,8 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     :return: Its answer.
     """
     tries, queue, first = 2, wikidata.queue(call), True
-    # unasked: a skip, drop or 429 answers None, not a stale answer, its key noted
+    # unasked: a skip or 429 answers None, not a stale answer, its key noted; an exit
+    # or a stopped look-up, None unnoted
     with busy_unanswered() as unasked:
         while tries and live():
             if first or not busy(queue):
@@ -612,7 +613,7 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
                 unasked.clear()
                 if (found := call(*args)) is not None:
                     return found
-                if not unasked:  # refused, failed or timed out: asked
+                if not unasked:  # refused, failed, timed out, or an exit or stop
                     break
                 if hold(queue) != last:  # a 429 held the queue meanwhile
                     tries -= 1
