@@ -432,8 +432,8 @@ msgstr "Ordena Mejores canciones y la Discografía (Popularidad) según lo que s
 #. "Play next" is the skin's own label. Keep theintrodb.org as it is.
 #: /resources/settings.xml
 msgctxt "#32140"
-msgid "Where a library movie's or episode's intro, recap and credits are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
-msgstr "Dónde están la intro, el resumen y los créditos de una película o episodio de la biblioteca, para el botón de saltar del skin y Reproducir siguiente. Los tiempos proceden de TheIntroDB (theintrodb.org), al que se envían los ids de la película o serie y el número del episodio; no requiere cuenta. Apagado: no se envía nada y solo se usan los capítulos."
+msgid "Where a library movie's or episode's intro, recap, credits and preview are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
+msgstr "Dónde están la intro, el resumen, los créditos y el avance de una película o episodio de la biblioteca, para el botón de saltar del skin y Reproducir siguiente. Los tiempos proceden de TheIntroDB (theintrodb.org), al que se envían los ids de la película o serie y el número del episodio; no requiere cuenta. Apagado: no se envía nada y solo se usan los capítulos."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
