@@ -308,7 +308,10 @@ that keeps more than half of what fits.
 share; the toasts after it queue. The folder is made next: if it still isn't there (a
 share offline, or a folder that can't be made), nothing is fetched. An existing
 folder that is read-only fails at the write instead. A file already at that path is
-left as it is and nothing is fetched: the toast says **Already in your pictures**.
+left as it is and nothing is fetched: the toast says **Already in your pictures**. So
+does **Save to Pictures** when the artist's folder holds a JPEG ending in the work's
+`[<Wikidata id>]` under another title (saved under an older label, or as its id before
+`Untitled`); **Save to…**, which names its own file, tests that name alone.
 Otherwise the download runs, then **Saved to Pictures**, or, should anything fail,
 **Couldn't save the picture** and the error with its traceback in Kodi's log. Each
 toast's line is the work's title (`Untitled` for one with none). The picture is written to a part file of its own

@@ -262,7 +262,10 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
             directory = art.folder(root) + art.save_artist(name)
         # First: making the folder can wait on a sleeping share; the result queues
         dialog.notification(ADDON.getLocalizedString(32245), title, time=1000)
-        if not (saved := art.save_path(directory, file_name)):
+        # Into the artist's folder, the work saved under any title is there already;
+        # Save to… names its own file, so only that name is tested
+        given = "" if choose == "true" else qid
+        if not (saved := art.save_path(directory, file_name, given)):
             dialog.notification(ADDON.getLocalizedString(32242), title)
             return
         if not art.save(url, saved):

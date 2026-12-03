@@ -788,20 +788,29 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     return name, title or UNTITLED, year, commons(image, SAVE)
 
 
-def save_path(directory: str, name: str) -> str | None:
+def save_path(directory: str, name: str, qid: str = "") -> str | None:
     """
     Where a work saves, its folder made first, so a share offline or a folder that
-    can't be made fails before anything is fetched.
+    can't be made fails before anything is fetched; with qid, a JPEG there ending in
+    its [Q-id], under any title (an older label, or the id itself), is the work too.
 
     :param directory: The folder's path.
     :param name: The file's name, without extension.
-    :return: The file's path; None when a file is already there.
+    :param qid: The work's Q-id; "" tests the name alone.
+    :return: The file's path; None when the file, or the work, is already there.
     :raises OSError: When the folder isn't there after making it.
     """
     directory = folder(directory)
     xbmcvfs.mkdirs(directory)
     if not xbmcvfs.exists(directory):  # a trailing separator: a folder's test
         raise OSError(f"no folder: {directory}")
+    if qid and any(
+        file.lower().endswith(".jpg")
+        and (given := _QID.search(file[:-4]))
+        and given[1].upper() == qid
+        for file in xbmcvfs.listdir(directory)[1]
+    ):
+        return None
     return None if xbmcvfs.exists(path := f"{directory}{name}.jpg") else path
 
 
