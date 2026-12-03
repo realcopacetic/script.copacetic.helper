@@ -2735,13 +2735,14 @@ class DirectorPickTest(unittest.TestCase):
             {*kwargs["random_pick"]} & {"director", "genre"}
         )
         with mock.patch.object(handlers, "DataHandler", fetched):
-            for value in ("true", "genre", "false", None):
+            for value in ("true", "genre", "director,genre", "false", None):
                 handler.params = {"random_pick": value} if value else {}
                 # alive to fetch, then gone: metadata stops once fetched
                 guard = mock.Mock(alive=mock.Mock(side_effect=[True, False]))
                 handler._guard = lambda: guard
                 self.assertIsNone(handler.metadata())
-        self.assertEqual(picks, [{"director", "genre"}, {"genre"}, set(), set()])
+        both = {"director", "genre"}
+        self.assertEqual(picks, [both, {"genre"}, both, set(), set()])
 
     def test_director_credits_match_any_joined_name(self):
         from resources.lib.plugin import library as plugin_library
