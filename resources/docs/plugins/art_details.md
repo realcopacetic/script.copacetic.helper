@@ -38,8 +38,9 @@ the year may be a range (`(1894-1895)`, `(1894-95)`), and words after a quoted t
 `from` are dropped (`'Behind the Great Wave at Kanagawa' from Cycle '36 Views…'`).
 A Wikidata id in square brackets at the end of the name is the match, whatever the
 title, when one of its work's creators (*creator*, P170) is the file's artist: their
-names compared with case, accents and punctuation aside. It is for a work the title
-can't pick out, such as one version of a series:
+names compared with case, accents and punctuation aside (a label over 150 bytes also
+as [Save to Pictures](../script/actions.md#art_save) cuts it). It is for a work the
+title can't pick out, such as one version of a series:
 `Edvard Munch - 'Madonna' (1894) [Q18890420].jpg`. The work and its creators' labels
 (English, else any language) are read by id from the wiki's API (two short requests,
 kept 30 days), with no artist search, so a namesake the search would find first, or
