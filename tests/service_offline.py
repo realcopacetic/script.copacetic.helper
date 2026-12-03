@@ -847,6 +847,12 @@ class PlayedVersion(unittest.TestCase):
             [call("library:genres:movie"), call("library:genres:tvshow")],
         )
         cache.return_value.clear.assert_not_called()  # a scan's end drops them all
+        service.player_monitor, service._video_update = Mock(), Mock()
+        with patch.object(monitor, "ApiCacheHandler") as cache:
+            cache.return_value.drop.side_effect = sqlite3.OperationalError("locked")
+            with self.assertRaises(sqlite3.OperationalError):
+                service.onNotification("xbmc", "VideoLibrary.OnUpdate", updates[0])
+        service._video_update.assert_called_once_with()  # re-served first
 
     def test_a_video_update_drops_the_items_kept_tmdb_id(self):
         from resources.lib.apis.tmdb import context
