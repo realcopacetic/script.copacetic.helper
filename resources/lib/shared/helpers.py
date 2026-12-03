@@ -76,8 +76,8 @@ SCAN_VERSIONS = {
     "AudioLibrary": "scan_version_music",
 }
 GENRE_IDS = "library:genres"  # library_genres' cache keys: a scan's end drops them
-# Seconds they stay fresh: a scan on another device sharing the library, or a one-item
-# refresh, announces nothing here
+# Seconds they stay fresh: a scan on another device sharing the library announces
+# nothing here (a one-item video refresh drops its library's: service)
 GENRE_IDS_TTL = 3600
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
@@ -630,8 +630,9 @@ def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
 
 def library_genres(kind: str) -> dict[str, int]:
     """
-    A library's genre ids by name in lower case, cached an hour or to a library scan's
-    or clean's end: VideoLibrary.GetGenres of a type, or AudioLibrary.GetGenres for "".
+    A library's genre ids by name in lower case, cached an hour or to a scan's or
+    clean's end, or a video refresh of its library: VideoLibrary.GetGenres of a type,
+    or AudioLibrary.GetGenres for "".
 
     :param kind: movie, tvshow or musicvideo; "" for music.
     :return: The ids; {} for none, or a first read that failed.

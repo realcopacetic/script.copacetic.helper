@@ -716,8 +716,9 @@ gives no label.
 It uses `top_songs`' own lists and cache, so on an artist whose Top songs or
 Discography has loaded it sends nothing. The chart is one request a day for the
 whole library (`deezer:chart:artists`), asked only for an artist Deezer matched; the
-artists' places are worked out once a day (`library:artist-places`), an album's and a
-song's when asked, from the artist's songs.
+artists' places are worked out once a day (`library:artist-places`) and again after a
+music library scan or clean on this device, an album's and a song's when asked, from
+the artist's songs.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
