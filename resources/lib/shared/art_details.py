@@ -321,7 +321,8 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     :param live: Tested before each request; False stops the look-up.
     :return: Its fields; {} for a miss; None when unanswered or stopped.
     """
-    if not (name := parse(path)):
+    # An artist of quote marks alone parses empty: a search for "" finds any painter
+    if not (name := parse(path)) or not name.artist:
         return {}
     ask = partial(answer, live)
     try:
