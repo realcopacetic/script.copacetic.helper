@@ -502,10 +502,19 @@ class ArtDetailsTest(unittest.TestCase):
             art.look_up("/pictures/IMG_2041.jpg", ALIVE), {}
         )  # no artist: no ask
         self.assertEqual(self.asked, ["search Natalia Goncharova", "works Q232391"])
-        # an artist of quote marks alone: none, so nothing searched, even with an id
-        for name in ("'' - 'Madonna' (1894).jpg", "“” - 'Madonna' [Q18890420].jpg"):
+        # an artist of quote marks or punctuation alone: none, so nothing searched,
+        # even with an id
+        for name in (
+            "'' - 'Madonna' (1894).jpg",
+            "“” - 'Madonna' [Q18890420].jpg",
+            "„“ - 'Madonna'.jpg",
+            "«» - 'Madonna'.jpg",
+            "... - 'Madonna'.jpg",
+            "_ - 'Madonna'.jpg",
+            "() - 'Madonna'.jpg",
+        ):
             with self.subTest(name=name):
-                self.assertEqual(art.parse(name).artist, "")
+                self.assertEqual(art.fold(art.parse(name).artist), "")
                 self.assertEqual(art.look_up(f"{FOLDER}{name}", ALIVE), {})
         self.assertEqual(len(self.asked), 2)
         self.assertEqual(art.look_up(f"{FOLDER}Nobody Known - Untitled.jpg", ALIVE), {})
