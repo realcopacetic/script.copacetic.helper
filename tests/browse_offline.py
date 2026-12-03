@@ -4,7 +4,8 @@ menu mode's Media sources (Videos, Music, Pictures, each source's folders openin
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
 typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
-read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs.
+read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs;
+and db_paths: a library node that only groups saved as the database list it reads.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -12,17 +13,22 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
 vars(sys.modules["xbmc"]).update(getLocalizedString=str)  # a string is its id
+ACTIONS = "MOVE_DOWN MOVE_LEFT MOVE_RIGHT MOVE_UP NAV_BACK PREVIOUS_MENU SELECT_ITEM"
+vars(sys.modules["xbmcgui"]).update(  # what windows/controls.py imports
+    {f"ACTION_{name}": 0 for name in ACTIONS.split()}
+)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import favourites  # noqa: E402
 from resources.lib.windows import browse  # noqa: E402
+from resources.lib.windows.controls import ButtonHandler  # noqa: E402
 
 SOURCES = {
     "video": [{"label": "Films", "file": "smb://nas/films/"}],
@@ -405,6 +411,199 @@ class Favourites(Browser):
             result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
         self.assertEqual(calls[1][1], ["..", "Movies", "NAS", "Query", "Spaced"])
         self.assertEqual(result["action"], "ActivateWindow(Videos,D:\\Movies\\,return)")
+
+
+def node(content="", group="", extra="", kind="filter", visible=""):
+    """A library node file as system/library writes one."""
+    gate = f' visible="{visible}"' if visible else ""
+    group = f"<group>{group}</group>" if group else ""
+    content = f"<content>{content}</content>" if content else ""
+    return (
+        f'<?xml version="1.0" encoding="UTF-8"?>\n<node order="20" type="{kind}"{gate}>'
+        f"<label>135</label>{content}{group}{extra}</node>"
+    ).encode()
+
+
+# Kodi's own nodes (Omega system/library, fetched 3 Dec 2026)
+SYSTEM_NODES = {
+    "video/movies/genres.xml": node("movies", "genres"),
+    "video/movies/titles.xml": node(
+        "movies", extra='<order direction="ascending">sorttitle</order>'
+    ),
+    "video/movies/sets.xml": node(
+        "movies", "sets", visible="Library.HasContent(MovieSets)"
+    ),
+    "video/musicvideos/artists.xml": node("musicvideos", "artists"),
+    "video/tvshows/genres.xml": node("tvshows", "genres"),
+    "music/genres.xml": node("artists", "genres", visible="Library.HasContent(Music)"),
+    "music/years.xml": node("albums", "years", visible="Library.HasContent(Music)"),
+    "music/albums.xml": node("albums", visible="Library.HasContent(Music)"),
+    "music/singles.xml": node(
+        kind="folder",
+        extra="<path>musicdb://singles/</path>",
+        visible="Library.HasContent(Singles)",
+    ),
+}
+KIDS_DATABASE = "/kodi/userdata/profiles/kids/Database"  # a profile with its own
+
+
+class LibraryNodes(Browser):
+    """db_paths: a rule-less filter node that groups is saved as the list it reads."""
+
+    def setUp(self):
+        self.dirs = set()  # folders that exist
+        self.shared = False  # the profile uses the master's library
+        files = {
+            f"special://xbmc/system/library/{name}": data
+            for name, data in SYSTEM_NODES.items()
+        }
+        for patcher in (
+            patch.dict(FILES, files),
+            patch.object(browse.xbmcvfs, "exists", lambda path: path in self.dirs),
+            patch.object(browse.xbmcvfs, "translatePath", self.translate),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def translate(self, path):
+        """The kids profile's Database folder, or the master's when it shares it."""
+        shared = self.shared and path == "special://database/"
+        return "/kodi/userdata/Database/" if shared else KIDS_DATABASE + "/"
+
+    def override(self, profile, name, data):
+        """A node in a profile's own library folder, which then exists."""
+        self.dirs.add(f"special://{profile}/library/{name.split('/')[0]}/")
+        FILES[f"special://{profile}/library/{name}"] = data
+
+    def test_a_grouping_node_becomes_its_database_list(self):
+        expected = {
+            "library://video/movies/genres.xml/": "videodb://movies/genres/",
+            "library://video/tvshows/genres.xml/": "videodb://tvshows/genres/",
+            "library://video/movies/sets.xml/": "videodb://movies/sets/",
+            "library://video/musicvideos/artists.xml/": "videodb://musicvideos/artists/",
+            "library://music/genres.xml/": "musicdb://genres/",
+            "library://music/years.xml/": "musicdb://years/",
+        }
+        for path, db_path in expected.items():
+            self.assertEqual(browse._db_path(path), db_path, path)
+
+    def test_every_other_path_is_kept(self):
+        for path in (
+            "library://video/movies/titles.xml/",  # its own order
+            "library://music/albums.xml/",  # no group: a list of items
+            "library://music/singles.xml/",  # a folder node
+            "library://video/movies/",  # a folder of nodes
+            "library://video/movies/missing.xml/",  # no such node
+            "special://videoplaylists/Kids.xsp",
+            "videodb://movies/genres/12/",
+            "plugin://plugin.video.foo/genres.xml/",
+        ):
+            self.assertEqual(browse._db_path(path), path, path)
+
+    def test_a_rule_order_limit_or_other_gate_keeps_the_node(self):
+        path = "library://video/movies/genres.xml/"
+        for extra, visible in (
+            (
+                '<rule field="genre" operator="is"><value>Comedy</value></rule>',
+                "",
+            ),
+            ('<order direction="descending">label</order>', ""),
+            ("<limit>10</limit>", ""),
+            ("", "Skin.HasSetting(kids)"),  # not only an empty-library gate
+        ):
+            with self.subTest(extra=extra, visible=visible):
+                self.override(
+                    "profile",
+                    "video/movies/genres.xml",
+                    node("movies", "genres", extra, visible=visible),
+                )
+                self.assertEqual(browse._db_path(path), path)
+        for group in ('<group mixed="true">genres</group>', "<group>writers</group>"):
+            self.override(
+                "profile", "video/movies/genres.xml", node("movies", extra=group)
+            )
+            self.assertEqual(browse._db_path(path), path, group)
+        # A grouping tvshows can't list (DirectoryNodeTvShowsOverview)
+        path = "library://video/tvshows/genres.xml/"
+        self.override(
+            "profile", "video/tvshows/genres.xml", node("tvshows", "directors")
+        )
+        self.assertEqual(browse._db_path(path), path)
+
+    def test_the_profiles_folder_wins_whole(self):
+        # Its node is read instead of Kodi's; a node it lacks is missing, as Kodi
+        # reads only one folder per host
+        self.override("profile", "video/movies/genres.xml", node("movies", "studios"))
+        self.assertEqual(
+            browse._db_path("library://video/movies/genres.xml/"),
+            "videodb://movies/studios/",
+        )
+        self.assertEqual(
+            browse._db_path("library://video/tvshows/genres.xml/"),
+            "library://video/tvshows/genres.xml/",
+        )
+        # The music host still reads Kodi's
+        self.assertEqual(
+            browse._db_path("library://music/genres.xml/"), "musicdb://genres/"
+        )
+
+    def test_a_profile_sharing_the_masters_library_reads_its_nodes(self):
+        self.override(
+            "masterprofile", "video/movies/genres.xml", node("movies", "tags")
+        )
+        self.override("profile", "video/movies/genres.xml", node("movies", "years"))
+        path = "library://video/movies/genres.xml/"
+        self.assertEqual(browse._db_path(path), "videodb://movies/years/")
+        self.shared = True
+        self.assertEqual(browse._db_path(path), "videodb://movies/tags/")
+
+    def pick_genres(self, cfg):
+        """Video library, Movies, Genres, Use this path."""
+        folders = {
+            "library://video/": [
+                {
+                    "label": "Movies",
+                    "file": "library://video/movies/",
+                    "filetype": "directory",
+                }
+            ],
+            "library://video/movies/": [
+                {
+                    "label": "Genres",
+                    "file": "library://video/movies/genres.xml/",
+                    "filetype": "directory",
+                }
+            ],
+            "library://video/movies/genres.xml/": [
+                {
+                    "label": "Action",
+                    "file": "videodb://movies/genres/1/",
+                    "filetype": "directory",
+                }
+            ],
+        }
+        with patch.dict(FOLDERS, folders):
+            return self.run_browser(cfg, [0, 1, 2, 1])[0]
+
+    def test_the_dialog_saves_it_only_when_asked(self):
+        result = self.pick_genres({"db_paths": True})
+        self.assertEqual(
+            (result["path"], result["label"], result["target"], result["icon"]),
+            ("videodb://movies/genres/", "Genres", "videos", "DefaultMovies.png"),
+        )
+        result = self.pick_genres({})
+        self.assertEqual(result["path"], "library://video/movies/genres.xml/")
+
+    def test_the_editor_passes_the_option_on(self):
+        handler = ButtonHandler.__new__(ButtonHandler)
+        handler.mapping_key = "widgets"
+        handler.runtime_manager = Mock(mappings={"widgets": {}})
+        handler._allowed_items = list
+        handler._active_link = dict
+        handler._get_setting_value = str
+        onclick = {"type": "browse_content", "depth": 1, "db_paths": True}
+        with patch.object(ButtonHandler, "source_index", 0):
+            self.assertIs(handler._build_cfg(onclick)["db_paths"], True)
 
 
 class KodiParams(unittest.TestCase):

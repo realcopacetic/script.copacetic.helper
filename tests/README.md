@@ -270,8 +270,11 @@ python tests/games_offline.py [../skin.copacetic2]
 # and Favourites (read from favourites.xml as Kodi loads it, a bare & and a non-UTF-8
 # byte too, each saved with its whole action: add-ons, pictures, plugins, a window by
 # id, a script's arguments; only those GetFavourites lists, so a locked one stays hidden,
-# alike ones Kodi lists fewer of all hidden), and plugin/favourites.py's port of Kodi's
-# SplitParams and DeParamify (the reviewers' cases, as Omega's compiled code splits them)
+# alike ones Kodi lists fewer of all hidden), plugin/favourites.py's port of Kodi's
+# SplitParams and DeParamify (the reviewers' cases, as Omega's compiled code splits them),
+# and db_paths (a node that only groups saved as its videodb:// or musicdb:// list; one
+# with a rule, order, limit or other gate kept, a missing node too; a profile's own node
+# folder read whole before Kodi's, the master's for a profile sharing its library)
 python tests/browse_offline.py
 ```
 

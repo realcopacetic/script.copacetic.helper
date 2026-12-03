@@ -581,6 +581,7 @@ class ButtonHandler(BaseControlHandler):
             "mode",
             "pictures",
             "depth",
+            "db_paths",
             "sibling_fields",
             "result_field",
             "folder",
