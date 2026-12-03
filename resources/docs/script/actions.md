@@ -300,9 +300,12 @@ brackets makes the work the match. Characters a file name can't hold on Windows 
 network share are left out (`< > : " ? *`, control characters) or become a hyphen
 (`/`, `\`, `|`); a quote mark that would be read as quoting the title, and a dash
 between spaces in the artist's name, are left out too, so the name reads back as
-written. A name ending in a dot or space loses it. A title too long for a 255-byte
-file name (the longest most file systems and shares take) is cut, at a word where
-that keeps more than half of what fits.
+written. A name ending in a dot or space loses it. An artist's name over 150 bytes
+is cut, in the file's name and its folder's alike, so the title keeps about 75 bytes
+and `Untitled` always fits whole; the cut name is no longer Wikidata's, so the file
+matches back only if the artist search finds the painter from it. A title too long
+for a 255-byte file name (the longest most file systems and shares take) is cut. Both
+cuts fall at a word where that keeps more than half of what fits.
 
 **Saving…** shows for a second first, as making the folder can wait on a sleeping
 share; the toasts after it queue. The folder is made next: if it still isn't there (a

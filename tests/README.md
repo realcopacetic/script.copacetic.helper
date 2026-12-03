@@ -215,8 +215,9 @@ python tests/art_details_offline.py
 
 # Saving an artwork (the art_save action, shared/art_details.py's saving,
 # http.get_bytes): the file name made safe and read back by parse, its Q-id included,
-# a work with no title Untitled (two told apart by their Q-ids); Save to Pictures into
-# the artist's folder (the folder asked once), Save to… into a folder and name picked;
+# a work with no title Untitled (two told apart by their Q-ids), a long artist cut so
+# the name fits with Untitled whole; Save to Pictures into the artist's folder (the
+# folder asked once), Save to… into a folder and name picked;
 # a file already there not fetched, nor the work under another title by its Q-id; a
 # PNG converted to JPEG; a failure toasted and logged, no file left; the file's
 # verdict kept at once by path and mtime, read under a marked folder; the context
