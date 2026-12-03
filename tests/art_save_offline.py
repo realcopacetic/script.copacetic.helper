@@ -190,11 +190,16 @@ class ArtSaveTest(unittest.TestCase):
                     "J. M. W. Turner - 'Untitled' [Q5]",
                 )
         # a saved file's artist folds as its label: the look-up's [Q-id] test holds
-        for label in ('Master of the "Small" Passion: Circle / Workshop?', "A - B."):
+        for label in (
+            'Master of the "Small" Passion: Circle / Workshop?',
+            "A - B.",
+            "A '- B",  # a quote mark gone leaves a dash between spaces
+        ):
             with self.subTest(label=label):
                 name = art.save_name(label, "Title", "", "Q1")
                 parsed = art.parse(f"{name}.jpg")
                 self.assertEqual(fold(parsed.artist), fold(label))
+                self.assertEqual(parsed.artist, art.save_artist(label))  # its folder
 
     def test_long_titles_fit(self):
         for title in (
@@ -218,6 +223,7 @@ class ArtSaveTest(unittest.TestCase):
             "Master of the Legend of Saint Ursula and Workshop " * 6,  # at a word
             "歌川広重" * 30,  # no spaces, three bytes a character
             "Atelier. " * 20,  # a cut ending in a dot
+            "X" * 149 + "'" + "Y" * 30,  # a cut ending on a quote mark parse drops
         ):
             cut = art.save_artist(artist)
             self.assertLessEqual(len(cut.encode()), art.ARTIST_BYTES)
