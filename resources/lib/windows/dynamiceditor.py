@@ -64,7 +64,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self._prev_focus_id = -1
         self._page_changed = False
         self._page_locked = False
-        self._mgmt_buttons = []
         self._mgmt_ids = set()
         self._mgmt_map = {
             "btn_add": {
@@ -226,8 +225,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         """
         Look up the management buttons: Add, Move and Delete in a governed window,
         and the optional Reset and Close the skin says it has (``optional_buttons``).
+        Only a button found here (its ``btn`` set) responds to a press.
         """
-        self._mgmt_buttons = []
         self._mgmt_ids = set()
         for key, entry in self._mgmt_map.items():
             if entry["mutation"]:
@@ -244,7 +243,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                     entry["btn"] = self.getControl(entry["id"])
                 except RuntimeError:
                     continue
-            self._mgmt_buttons.append(entry["btn"])
 
     def _scan_controls(self) -> None:
         """
@@ -590,10 +588,15 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             # Description — always update (mgmt buttons have descriptions too)
             self._set_description(current_focus)
 
-            # Management buttons — Add works on empty lists; up/down/delete need a selection
-            if a_id == ACTION_SELECT_ITEM and self._mgmt_buttons:
+            # Management buttons looked up at open — Add works on empty lists;
+            # up/down/delete need a selection
+            if a_id == ACTION_SELECT_ITEM:
                 entry = next(
-                    (e for e in self._mgmt_map.values() if e["id"] == current_focus),
+                    (
+                        e
+                        for e in self._mgmt_map.values()
+                        if e["id"] == current_focus and e["btn"] is not None
+                    ),
                     None,
                 )
                 if entry and (not entry["needs_selection"] or has_valid_selection):
