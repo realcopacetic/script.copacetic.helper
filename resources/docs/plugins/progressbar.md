@@ -309,8 +309,8 @@ read in the region's short date format (`xbmc.getRegion("dateshort")`); one it c
 read (a month's name in another language) counts as recent. A season has no last
 played, so it always makes the call. On a library shared by several devices, the skip
 trusts the show's `ListItem.LastPlayed` as this device's list holds it, which Kodi
-only refreshes when this device plays something itself: a pass started on another
-device shows here once this device plays something.
+refreshes only when this device reads the list again (the view opened again, or a
+play or library change here): a pass started on another device can show late here.
 
 The pass so far is every episode played at or after the first episode's last play,
 in any order, when they are a run from the first episode that reaches the second
@@ -322,12 +322,11 @@ mistake, or shown to a visitor) is none, while the first and part of the second 
 of N, the second next. A start of the second shorter than that leaves no resume point
 and counts as watched (2 of N, the third next), so Play next carrying a visitor's
 pilot into the second episode, or a two-part pilot in one file, can still start a
-pass. A show watched through, or all marked watched
-at once, is none; a favourite played again mid-show is none, nor is a first episode
-played twice in the first viewing, nor a pass that skips an episode; playing the
-first episode again after an abandoned pass, then starting the second, starts afresh
-at 1 of N. A show or season of two episodes is never a rewatch. Play counts aren't
-read. Then:
+pass. A show watched through, or all marked watched at once, is none; a favourite
+played again mid-show is none, nor is a first episode played twice in the first
+viewing, nor a pass that skips an episode; playing the first episode again after an
+abandoned pass, then starting the second, starts afresh at 1 of N. A show or season
+of two episodes is never a rewatch. Play counts aren't read. Then:
 
 - the value is the run's share of the episodes, `unwatchedepisodes` the episodes left
   in the pass, `next_episode` the first after the run and `next_runtime` its runtime,

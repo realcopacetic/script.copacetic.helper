@@ -2916,6 +2916,13 @@ def days_ago(days):
     return f"{datetime.now() - timedelta(days=days):%Y-%m-%d %H:%M:%S}"
 
 
+def kodi_strptime(label, fmt, parse=time.strptime):
+    """time.strptime as Kodi's Python (3.10, 3.11) has it: %-d and %#d rejected."""
+    if "%-" in fmt or "%#" in fmt:  # Python 3.13's accepts them
+        raise ValueError(f"bad directive in {fmt!r}")
+    return parse(label, fmt)
+
+
 def aired(days):
     """A JSON-RPC firstaired string (a date), days before now; negative: to come."""
     return str(date.today() - timedelta(days=days))
@@ -2977,6 +2984,7 @@ class ProgressbarTest(unittest.TestCase):
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (helpers, "infolabel", self.label),
             (handlers, "infolabel", self.label),
+            (helpers.time, "strptime", kodi_strptime),
             (helpers, "condition", lambda expr: self.watched),
             (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
             (handlers, "set_items", lambda items, **kwargs: items),
@@ -3437,8 +3445,11 @@ class ProgressbarTest(unittest.TestCase):
         show["Property(UnwatchedEpisodes)"] = "0"  # fully watched
         self.watched = True  # Kodi's watched overlay: a full bar
         first = [400 - i for i in range(8)]  # the first viewing, in order, long ago
-        self.assertEqual(bar([5, 4, 3] + first[3:])[1]["rewatch"], "")  # opt-in
+        with mock.patch.object(handlers, "region_date") as parse:
+            props = bar([5, 4, 3] + first[3:], LastPlayed="1/1/2020")[1]
+        self.assertEqual(props["rewatch"], "")  # opt-in
         self.assertEqual(self.calls, [])  # off: nothing read ahead
+        parse.assert_not_called()  # nor its last played parsed
         self.handler.params["rewatch_days"] = "90"
         # A pass through 1x01-2x01 these days, the rest last year: 5 of 8 (15A)
         position, props = bar([9, 8, 7, 6, 5] + first[5:])

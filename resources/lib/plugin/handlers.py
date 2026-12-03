@@ -1963,9 +1963,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         unwatched = self._unwatched(show) if show.left else None
         if not show.watched or any(ep["season"] for ep in unwatched or ()):
             return unwatched, None
-        # A show's last play (its episodes' latest, a date) before rewatch_days: no
-        # pass can count. A season has none, and a date region_date can't read is "":
-        # both read
+        # A show last played (a date) before rewatch_days holds no pass. A season has
+        # none, and a date region_date can't read is "": both are read
         last = region_date(show.last_played) if show.last_played else ""
         if "" < last < self._since("firstaired", self._rewatch_days):
             return unwatched, None
