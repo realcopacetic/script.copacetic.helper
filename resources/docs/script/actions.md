@@ -720,8 +720,9 @@ and selected once more.
 A script starts a moment after the key press (an interpreter start). Pass
 `from=$INFO[System.CurrentControlId]`, which Kodi fills in at the press, so that a key
 that moves focus to another control meanwhile (Back, Up or Down to another rail, or the
-same key's earlier call landing first) isn't undone. A key that moves within the same control, such as Right
-along the rail, leaves focus where it was, so the call still runs.
+same key's earlier call landing first) isn't undone. A key that moves within the same
+control, such as Right along the rail, leaves focus where it was, so the call still
+runs.
 
 Example from Copacetic: select a menu item by its `runtime_id`, then focus its
 widget list:
