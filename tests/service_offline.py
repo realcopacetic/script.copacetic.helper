@@ -9,9 +9,10 @@ follow, while audio plays. played_version moves only for a counted play. Subtitl
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
-as a skin string's does, and trailer_info is read whole. A clashing add-on's feature
-turned on or off queues the clashes check. A skin switch, update or reload drops the
-loaded fonts. A template edited without a version bump rebuilds on the next start.
+as a skin string's does; trailer_info and item_info are read whole, and read empty
+leave trailer and item. A clashing add-on's feature turned on or off queues the
+clashes check. A skin switch, update or reload drops the loaded fonts. A template
+edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
 
@@ -1089,13 +1090,20 @@ class TrailerUnderAModal(unittest.TestCase):
 
 
 class TrailerFromAnInfoLabel(unittest.TestCase):
-    """trailer_info is read by the action: RunScript's parsing never sees the path."""
+    """trailer_info and item_info are read by the action, RunScript's parsing never
+    sees them; read empty (a busy dialog topmost), trailer and item stand."""
 
     PATH = '\\\\NAS\\Trailers\\Heat, "1995"\\'
+    LABEL = 'Heat "1995" \\\\'
     INFO = "Container(9000).ListItem.Trailer"
+    ITEM = "Container(9000).ListItem.Label"
+    BOTH = {"trailer_info": INFO, "item_info": ITEM}
+    # The skin's "trailer=$INFO[…]" and "item=$INFO[…]", a \ and a " short
+    PARSED = {"trailer": '\\NAS\\Trailers\\Heat, 1995"\\', "item": 'Heat 1995" \\'}
 
-    def request(self, action, **kwargs) -> tuple:
-        props, flights = {self.INFO: self.PATH}, []
+    def request(self, action, read: bool = True, **kwargs) -> tuple:
+        props = {self.INFO: self.PATH, self.ITEM: self.LABEL} if read else {}
+        flights = []
         with (
             patch.object(actions, "condition", lambda c: False),
             patch.object(
@@ -1110,26 +1118,49 @@ class TrailerFromAnInfoLabel(unittest.TestCase):
             ),
             patch.object(actions, "start_flight", flights.append),
         ):
-            action(trailer_info=self.INFO, item="Heat", **kwargs)
-        return props["trailer_request"], props["trailer_fullscreen"], flights
-
-    def test_play_trailer_reads_the_info_label(self):
-        self.assertEqual(
-            self.request(actions.play_trailer, window="videos"),
-            (self.PATH, "", [self.PATH]),
+            action(**kwargs)
+        return (
+            props["trailer_request"],
+            props["trailer_item"],
+            props["trailer_fullscreen"],
+            flights,
         )
 
-    def test_trailer_fullscreen_passes_it_on(self):
+    def test_play_trailer_reads_the_info_labels(self):
         self.assertEqual(
-            self.request(actions.trailer_fullscreen, window="infoscreen"),
-            (self.PATH, "true", [self.PATH]),
+            self.request(actions.play_trailer, window="videos", **self.BOTH),
+            (self.PATH, self.LABEL, "", [self.PATH]),
         )
 
-    def test_the_parser_keeps_the_token(self):
+    def test_the_info_labels_win_over_the_parsed_values(self):
+        self.assertEqual(
+            self.request(
+                actions.play_trailer, window="videos", **self.BOTH, **self.PARSED
+            ),
+            (self.PATH, self.LABEL, "", [self.PATH]),
+        )
+
+    def test_read_empty_the_parsed_values_stand(self):
+        parsed = self.PARSED["trailer"]
+        self.assertEqual(
+            self.request(
+                actions.play_trailer, False, window="videos", **self.BOTH, **self.PARSED
+            ),
+            (parsed, self.PARSED["item"], "", [parsed]),
+        )
+
+    def test_trailer_fullscreen_passes_them_on(self):
+        self.assertEqual(
+            self.request(actions.trailer_fullscreen, window="infoscreen", **self.BOTH),
+            (self.PATH, self.LABEL, "true", [self.PATH]),
+        )
+
+    def test_the_parser_keeps_the_tokens(self):
         argv = ["script", "action=play_trailer", f"trailer_info={self.INFO}"]
+        argv.append(f"item_info={self.ITEM}")
         self.assertEqual(
             parse_params(argv, mode="script"),
-            {"action": "play_trailer", "trailer_info": self.INFO},
+            {"action": "play_trailer", **self.BOTH},
         )
 
 

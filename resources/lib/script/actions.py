@@ -873,17 +873,22 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     already playing for the same item and window plays on. None starts under a modal.
 
     :param trailer: Player path or plugin URL to play.
-    :param trailer_info: Optional info label to read the trailer from instead, unparsed.
+    :param trailer_info: Optional info label to read the trailer from, else trailer.
     :param item: Item label captured skin-side; a start for another item is stale.
+    :param item_info: Optional info label to read the item label from, else item.
     :param focus_ids: Optional comma-separated control ids that must keep focus.
     :param viewport: Optional "WxH" trailer region; enables aspect zoom.
     :param source_prefix: Optional container id or infolabel prefix of the item.
     :param window: Optional name of the window or page the trailer plays in.
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
     """
-    # Read here: RunScript's SplitParams and the parser's %-decoding never see it
+    item, window = kwargs.get("item", ""), kwargs.get("window", "")
+    # Read here, RunScript's SplitParams and the parser's %-decoding never see them.
+    # Empty when a busy dialog opened since the skin asked: the skin's values stand
     if info := kwargs.get("trailer_info"):
-        trailer = infolabel(info)
+        trailer = infolabel(info) or trailer
+    if info := kwargs.get("item_info"):
+        item = infolabel(info) or item
     if not trailer:
         return
     # A plugin trailer whose add-on isn't enabled: Kodi would offer to install it
@@ -895,7 +900,6 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         and not condition(f"System.AddonIsEnabled({url.netloc})")
     ):
         return
-    item, window = kwargs.get("item", ""), kwargs.get("window", "")
     if ("playing", trailer, item, window) == tuple(
         infolabel(f"Window(home).Property(trailer_{key})")
         for key in ("state", "request", "item", "window")

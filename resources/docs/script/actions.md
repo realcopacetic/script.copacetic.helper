@@ -1113,8 +1113,9 @@ watches it:
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `trailer` | path or `plugin://` URL | required, or `trailer_info` | The trailer to play. Empty does nothing. |
-| `trailer_info` | an info label, such as `Container(50).ListItem.Trailer` | none | Read the trailer from this info label instead of `trailer`. Kodi's `RunScript` takes a `\` before a `\` or `"` as an escape, so `"trailer=$INFO[…]"` loses one from a UNC path (`\\NAS\…`) or a name with `"`, and the helper %-decodes every param; read here, the path arrives whole. It is read when the action runs, a moment after the skin's `<onfocus>`: if focus has moved on by then, the `item` check treats the trailer as out of date. |
+| `trailer_info` | an info label, such as `Container(50).ListItem.Trailer` | none | Read the trailer from this info label; when it reads a value it wins over `trailer`. Kodi's `RunScript` takes a `\` before a `\` or `"` as an escape, so `"trailer=$INFO[…]"` loses one from a UNC path (`\\NAS\…`) or a name with `"`, and the helper %-decodes every param; read here, the path arrives whole. It is read when the action runs, a moment after the skin's `<onfocus>`, from the topmost dialog as `$INFO` is: a busy dialog opened since then makes it read empty, so pass `trailer` as well, which is used then. |
 | `item` | text | none | The focused item's label when the request was made. If the item under `source_prefix` has a different label when playback starts, the trailer is treated as out of date. |
+| `item_info` | an info label, such as `Container(50).ListItem.Label` | none | Read `item` from this info label, as `trailer_info` reads the trailer: it wins when it reads a value, else `item` stands, so pass both. Read with `trailer_info`, the two always name the same item. |
 | `focus_ids` | control ids, comma separated | none | If none of these has focus when playback starts, the trailer is treated as out of date |
 | `source_prefix` | container id, or an infolabel prefix such as `Container(50).ListItem` | none | Where to read the current item's label for the `item` check. A plain number means `Container(<id>).ListItem`. |
 | `viewport` | `WxH`, in skin coordinates, with a lower-case `x` | none | Size of the area the trailer is shown in. Turns on zoom to fill it. Not checked: see [Zoom](../service/trailers.md#zoom). |
@@ -1126,18 +1127,20 @@ watches it:
 | Property | Value |
 |---|---|
 | `trailer_state` | `pending` when requested. The service changes it to `playing`, `fullscreen`, or `orphaned` once paused and hidden. Cleared when playback stops. |
-| `trailer_item`, `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen` | The values passed |
-| `trailer_request` | The `trailer` param, or what `trailer_info` read |
+| `trailer_item` | What `item_info` read, else the `item` param |
+| `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen` | The values passed |
+| `trailer_request` | What `trailer_info` read, else the `trailer` param |
 | `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it |
 
 For example, show your `videowindow` only while
 `String.IsEqual(Window(home).Property(trailer_state),playing)`.
 
 Example from Copacetic (simplified). The whole `key=value` pairs are quoted because
-titles can contain commas; the trailer is read by the helper (`trailer_info`):
+titles and paths can contain commas. The helper reads the trailer and the label itself
+(`trailer_info`, `item_info`), and falls back to the values passed:
 
 ```xml
-<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,"item=$INFO[Container(3200).ListItem.Label]","focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080)</onfocus>
+<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,"trailer=$INFO[Container(3200).ListItem.Trailer]",item_info=Container(3200).ListItem.Label,"item=$INFO[Container(3200).ListItem.Label]","focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080)</onfocus>
 ```
 
 ---
@@ -2018,7 +2021,7 @@ hop: the trail survives and the window underneath stays covered until the reopen
 the service rewinds and stops a full-screen trailer.
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=trailer_fullscreen,trailer_info=Container(9000).ListItem.Trailer,"item=$INFO[Container(9000).ListItem.Label]",focus_ids=4611,source_prefix=ListItem,viewport=16x9,window=infoscreen)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=trailer_fullscreen,trailer_info=Container(9000).ListItem.Trailer,"trailer=$INFO[Container(9000).ListItem.Trailer]",item_info=Container(9000).ListItem.Label,"item=$INFO[Container(9000).ListItem.Label]",focus_ids=4611,source_prefix=ListItem,viewport=16x9,window=infoscreen)</onclick>
 ```
 
 ---
