@@ -1737,6 +1737,23 @@ class FitTest(unittest.TestCase):
             [(10025, "row_short", "true"), (10025, "row_fit", props["row_fit"])],
         )
 
+    def test_an_error_after_its_number_never_writes_over_a_measure(self) -> None:
+        props = self.bind()
+        self.held[9010] = props["bind"]
+        word = self.bind(list_id=9030, fit=False)
+        self.held[9030] = word["bind"]
+        self.labels[6914] = "Your #1 album"
+        serve._refit(10025, 9030)
+        own, refit = self.threads
+        self.threads.clear()
+        refit[0](*refit[1])  # the pill's late word measured first: "true"
+        with patch.object(serve, "row_width", Mock(side_effect=ValueError)):
+            own[0](*own[1])  # numbered after it, then fails: writes nothing
+        self.assertEqual(
+            self.writes,
+            [(10025, "row_short", "true"), (10025, "row_fit", props["row_fit"])],
+        )
+
 
 class GuardTest(unittest.TestCase):
     def test_superseded_is_the_first_test(self) -> None:
