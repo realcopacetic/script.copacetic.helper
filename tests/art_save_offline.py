@@ -172,7 +172,8 @@ class ArtSaveTest(unittest.TestCase):
         )
         self.assertEqual(art.safe("Brueghel the Elder."), "Brueghel the Elder")
         # a title made safe to nothing: its Q-id in its place, as for no label
-        for title in ("?", "...", "“”", "*:", ""):
+        dots = "." * 300 + " Canal"  # cut to its dots alone
+        for title in ("?", "...", "“”", "*:", "", "‘.’", ".‘", "‘ . ’", dots):
             with self.subTest(title=title):
                 self.assertEqual(
                     art.save_name("J. M. W. Turner", title, "", "Q5"),
