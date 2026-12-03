@@ -474,7 +474,7 @@ not touched. Also in the helper's settings, under *Library*.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `type` | `artists`, `albums` | empty | Which list; empty asks |
-| `online_only` | `true`, `false` | empty | `true` removes only web artwork, so new files in the folders take its place on the refresh and only the remaining gaps are filled online; empty asks |
+| `online_only` | `true`, `false` | empty | `true` removes only web artwork, so new files in the folders take its place on the refresh and only the remaining gaps are filled online; empty asks. `1`, `yes` and `on` count as `true`; any other value as `false` |
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=clear_art,type=artists)</onclick>
@@ -486,7 +486,7 @@ not touched. Also in the helper's settings, under *Library*.
 
 After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and resets
 its artwork lookup database. It also empties the saved answers from web services
-(TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB) and the daily mix cards' kept mixes, so they are
+(TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata) and the daily mix cards' kept mixes, so they are
 worked out again, and the saved text truncations,
 then compacts the database file. A notification shows how much space was saved.
 Images are made again the next time they are needed.
@@ -745,8 +745,8 @@ moved to another control meanwhile:
 
 Replaces the open info dialog with the info of a library item, for clicks inside an
 info dialog: Kodi has no builtin that opens info for another item there. The helper
-force-closes the open info dialogs (`movieinformation`, `musicinformation` and
-`songinformation`) and opens the item's info with `xbmcgui.Dialog().info()`.
+force-closes the open info dialogs (`movieinformation`, `musicinformation`,
+`songinformation` and `addoninformation`) and opens the item's info with `xbmcgui.Dialog().info()`.
 
 Before closing anything, the helper looks up video items and songs in the library.
 Albums and artists are opened by their `musicdb://` path without a lookup.
@@ -1102,6 +1102,9 @@ watches it:
   `trailer_played_item` if that names its `item`, so the item can ask again on its next
   focus or listing refresh (closing the dialog alone doesn't refocus it). The info
   dialog's own trailer (`window=infoscreen`) is exempt.
+- A `plugin://` trailer whose add-on isn't enabled does nothing, as Kodi would offer
+  to install the add-on over the view. Only a request with `fullscreen` set to `true`
+  (or `1`, `yes`, `on`), such as a press, goes ahead and lets Kodi ask.
 - If the user starts a film or song while the trailer is still on its way, that
   plays instead (a film full screen) and the request is dropped.
 - With `viewport`, the service zooms the video to fill that area.
@@ -2085,7 +2088,7 @@ until it next opens.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `enabled` | `true`, anything else | required | On or off |
+| `enabled` | `true`, anything else | required | On or off. `1`, `yes` and `on` (any case) count as `true` too |
 
 From a builder radiobutton, `{waveform_background}` is the field's new value:
 
