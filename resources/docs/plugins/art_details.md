@@ -228,6 +228,14 @@ One item, labelled with the artist's English name, its portrait (Wikidata's imag
 1280 pixels wide from Wikimedia Commons) as `thumb`. Until its answer lands, a blank
 item with no properties.
 
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `qid` | an artist's Wikidata id | required | The artist |
+| `story_bio` | `true`, `false` | `false` | Also return the Biography line (`wikidata_member_of`) and band (below) |
+| `based_on_font`, `based_on_width` | a font in your `Font.xml`, pixels | — | With `story_bio`: cut `wikidata_member_of` to one line of that width, as [metadata](metadata.md#parameters) cuts Based on |
+| `story_width`, `story_chip_font`, `story_chip_padding`, `story_chip_max`, `story_chip_upper`, `story_gap`, `story_chip_gap`, `story_scroll`, `story_caption_font`, `story_caption_known_for`, `story_caption_genre`, `story_caption_worked_in` | as [metadata](metadata.md#parameters)'s | as there | With `story_bio`: fit the band, as the metadata serve fits its story band; no band without `story_width` and `story_chip_font` |
+| `heading_font`, `heading_width` | a font in your `Font.xml`, pixels | — | Return `heading_lines` for the artist's name |
+
 | Property | Value |
 |---|---|
 | `art_name` | The artist's English name |
