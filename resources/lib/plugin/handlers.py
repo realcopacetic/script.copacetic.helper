@@ -2015,8 +2015,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         if not (run := rewatch_pass(played)):
             return None
-        # The run's last play, or the next one's part-play, which moves its lastplayed
-        latest = max(ep["lastplayed"] for ep in played[: run + 1])
+        # The run's last play, or its part-played last's: the run holds every later one
+        latest = max(ep["lastplayed"] for ep in played)
         stopped = rewatch_stops().get(str(show_id), "")
         if latest < self._since("lastplayed", self._rewatch_days) or latest <= stopped:
             return None

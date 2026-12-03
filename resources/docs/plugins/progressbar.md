@@ -303,14 +303,13 @@ call (`lastplayed`, `resume`, `runtime`) before the bar moves, as the value can 
 pass's (with episodes left, the unwatched call is made then too, to see that only
 specials are left). The Specials season is never a rewatch and makes no call.
 
-The pass so far is the run from the first episode whose last plays never go back in
-time (a part-played episode, whose last play has just moved, ends it), every one of
-them later than every episode's after the run (but a part-played next one's). It is
-a rewatch when the run stops short of the last episode. So a show watched through in
-order, or all marked watched at once, is none; a favourite played again mid-show is
-none, nor is a first episode played twice in the first viewing; playing the first
-episode again after an abandoned pass starts afresh at 1 of N. Play counts aren't
-read. Then:
+The pass so far is every episode played at or after the first episode's last play,
+in any order, when they are a run from the first episode that stops short of the
+last; a part-played episode at the run's end is its next, not counted. So a show
+watched through, or all marked watched at once, is none; a favourite played again
+mid-show is none, nor is a first episode played twice in the first viewing, nor a
+pass that skips an episode; playing the first episode again after an abandoned pass
+starts afresh at 1 of N. Play counts aren't read. Then:
 
 - the value is the run's share of the episodes, `unwatchedepisodes` the episodes left
   in the pass, `next_episode` the first after the run and `next_runtime` its runtime,
