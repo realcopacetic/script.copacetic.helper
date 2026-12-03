@@ -36,6 +36,7 @@ from resources.lib.shared.utilities import (
     file_clean_name,
     infolabel,
     json_call,
+    parse_bool,
     session_salt,
     song_version,
     split_random,
@@ -801,7 +802,7 @@ class PlayerMonitor(Player):
         elif waiting != path:  # a later rest's request: this one makes way
             self._pause_session()
             start_flight(waiting)
-        elif infolabel("Window(home).Property(trailer_fullscreen)"):
+        elif parse_bool(infolabel("Window(home).Property(trailer_fullscreen)")):
             enter_fullscreen()
         else:
             window_property("trailer_state", value="playing")
