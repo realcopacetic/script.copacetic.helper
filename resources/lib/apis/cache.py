@@ -69,9 +69,9 @@ _unanswered = ContextVar("busy_unanswered", default=None)
 @contextmanager
 def busy_unanswered() -> Iterator[list[str]]:
     """
-    While held, a call cached skips for a busy queue, drops after its slot's wait, or
-    leaves to a 429's hold answers None, not a stale answer, its key noted in the list
-    given: for a caller that waits and asks again only what was left unasked.
+    While held, a call cached skips for a busy queue or leaves to a 429's hold answers
+    None, not a stale answer, its key noted in the list given, for a caller that asks
+    again only those; one dropped for Kodi's exit or a stopped look-up, None unnoted.
     """
     token = _unanswered.set(unasked := [])
     try:
@@ -142,8 +142,11 @@ def cached(
             home().setProperty(queue, f"{slot + 1}")
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
-            if Monitor().waitForAbort(slot - now) or held(queue) or not _live.get()():
-                # Kodi's exit, a 429's hold, or a look-up since stopped
+            if Monitor().waitForAbort(slot - now) or not _live.get()():
+                # Kodi's exit or a look-up since stopped: None under busy_unanswered,
+                # not noted, so its caller stops rather than asking again
+                return None if _unanswered.get() is not None else payload
+            if held(queue):  # a 429's hold meanwhile: asked again once it passes
                 return _unasked(key, payload)
             payload, fresh = cache.get(key) or (payload, False)
             if fresh:  # another plugin call fetched it while this one waited
