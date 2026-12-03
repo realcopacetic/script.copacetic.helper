@@ -362,6 +362,50 @@ class Playlists(Browser):
         )
 
 
+class XspTypes(unittest.TestCase):
+    """An .xsp's type as Kodi loads it (CSmartPlaylist::readName, Reset)."""
+
+    XSP = {  # file name: (its XML, the type Kodi loads, the media that lists it)
+        "music.xsp": ('<smartplaylist type="music"/>', "songs", {"music"}),
+        "video.xsp": ('<smartplaylist type="video"/>', "musicvideos", {"video"}),
+        "untyped.xsp": (
+            "<smartplaylist><name>A</name></smartplaylist>",
+            "songs",
+            {"music"},
+        ),
+        "capital.xsp": ('<SmartPlaylist type="movies"/>', "movies", {"video"}),
+        "mixed.xsp": ('<smartplaylist type="mixed"/>', "mixed", {"video", "music"}),
+        "other.xsp": ('<playlist type="movies"/>', "unknown", set()),
+    }
+
+    def test_each_file_reads_and_lists_as_kodi_loads_it(self):
+        class Xsp:
+            """xbmcvfs.File over XSP, read whole as text."""
+
+            def __init__(self, path):
+                self.data = self.xsp[path.rsplit("/", 1)[-1]][0]
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self):
+                return self.data
+
+        Xsp.xsp = self.XSP
+        with (
+            patch.object(browse.xbmcvfs, "File", Xsp),
+            patch.object(browse.xbmcvfs, "translatePath", str),
+        ):
+            for name, (_, kind, media) in self.XSP.items():
+                path = "special://skin/extras/playlists/" + name
+                self.assertEqual(browse._read_xsp_type(path), kind, name)
+                listed = {m for m in ("video", "music") if browse._suits_media(path, m)}
+                self.assertEqual(listed, media, name)
+
+
 class Favourites(Browser):
     MENU = {"mode": "menu"}
     FAVOURITES = 9  # Favourites in menu mode's top list
