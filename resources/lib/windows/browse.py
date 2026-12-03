@@ -431,11 +431,16 @@ _FAVOURITE_TYPE = {
 
 # An & that starts no XML entity, which CXBMCTinyXML2::ParseHelper escapes
 _BARE_AMP = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#x[a-fA-F0-9]{1,4}|#[0-9]{1,5});)")
-# A start tag, a quoted attribute value in one, and the whitespace an XML parser
-# makes a space there (tinyxml2 keeps it, a line break as LF)
-_START_TAG = re.compile(r"""<[^\s<>/!?][^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*>""")
+# A comment, a CDATA section or (group 1) a start tag; a quoted attribute value in
+# a start tag; and the whitespace an XML parser makes a space there, which tinyxml2
+# keeps, a line break (CR LF, LF CR, CR or LF) as one LF (StrPair::GetStr)
+_MARKUP = re.compile(
+    r"""<!--.*?-->|<!\[CDATA\[.*?\]\]>"""
+    r"""|(<[^\s<>/!?][^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*>)""",
+    re.DOTALL,
+)
 _ATTR_VALUE = re.compile(r""""[^"]*"|'[^']*'""")
-_ATTR_BREAK = re.compile(r"\r\n?|\n|\t")
+_ATTR_BREAK = re.compile(r"\r\n?|\n\r?|\t")
 
 # Paths where "Use this path" is suppressed in widget mode.
 _NO_USE_PATH = {
@@ -889,15 +894,22 @@ def _browse_static_list(
     return action, label, icon
 
 
-def _keep_breaks(value: re.Match) -> str:
+def _keep_breaks(markup: re.Match) -> str:
     """
-    A quoted attribute value with each tab and line break (CR LF and CR read as LF,
-    as both parsers do) written as a character reference.
+    A start tag with each tab and line break in its attribute values written as a
+    character reference, as tinyxml2 reads them; a comment or CDATA as it is.
 
-    :param value: The quoted value's match.
-    :return: The value, escaped.
+    :param markup: A _MARKUP match.
+    :return: The markup, escaped.
     """
-    return _ATTR_BREAK.sub(lambda m: "&#9;" if m[0] == "\t" else "&#10;", value[0])
+    if not markup[1]:
+        return markup[0]
+    return _ATTR_VALUE.sub(
+        lambda value: _ATTR_BREAK.sub(
+            lambda m: "&#9;" if m[0] == "\t" else "&#10;", value[0]
+        ),
+        markup[1],
+    )
 
 
 def _read_favourites() -> list[tuple[str, str, str | None]]:
@@ -920,7 +932,7 @@ def _read_favourites() -> list[tuple[str, str, str | None]]:
         text = _BARE_AMP.sub("&amp;", data.decode("utf-8", errors="replace"))
         # tinyxml2 keeps a tab or line break in a name or thumb, which ElementTree
         # would read as a space: as a character reference it stays
-        text = _START_TAG.sub(lambda tag: _ATTR_VALUE.sub(_keep_breaks, tag[0]), text)
+        text = _MARKUP.sub(_keep_breaks, text)
         try:
             root = ETree.fromstring(text)
         except ETree.ParseError as error:
@@ -966,7 +978,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     """
     The file's favourites that Favourites.GetFavourites lists too: Kodi leaves
     out one whose media source is locked while the master lock is on, and one
-    whose builtin has no parameters (CFavouritesURL::Parse). If the call fails, all.
+    whose builtin has no parameters (CFavouritesURL::Parse).
 
     :return: (action, label, thumb) tuples, in Kodi's order.
     """
@@ -977,9 +989,6 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
         properties=["path", "thumbnail", "windowparameter"],
         parent="browse_favourites",
     )
-    if "result" not in response:
-        log.warning(f"browse → Favourites.GetFavourites failed: {response}")
-        return favourites
     listed = Counter(
         (
             _as_read(row["title"]),
@@ -987,7 +996,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
             row["type"],
             _as_read(row.get("path") or row.get("windowparameter", "")),
         )
-        for row in response["result"].get("favourites") or []
+        for row in response.get("result", {}).get("favourites") or []  # none: hide all
     )
     keys = [_favourite_key(*favourite) for favourite in favourites]
     # More in the file than Kodi lists under one key (two path-less favourites alike,
