@@ -307,14 +307,22 @@ does a show last played more than `rewatch_days` days ago, which can hold no pas
 its `ListItem.LastPlayed` (its episodes' latest play, specials too, as a date) is
 read in the region's short date format (`xbmc.getRegion("dateshort")`); one it can't
 read (a month's name in another language) counts as recent. A season has no last
-played, so it always makes the call.
+played, so it always makes the call. On a library shared by several devices, the skip
+trusts the show's `ListItem.LastPlayed` as this device's list holds it, which Kodi
+only refreshes when this device plays something itself: a pass started on another
+device shows here once this device plays something.
 
 The pass so far is every episode played at or after the first episode's last play,
 in any order, when they are a run from the first episode that reaches the second
 (started is enough) and stops short of the last; a part-played episode at the run's
-end is its next, not counted. So the first episode played again alone (started for a
-few seconds by mistake, or shown to a visitor) is none, while the first and part of
-the second is 1 of N, the second next. A show watched through, or all marked watched
+end is its next, not counted. Part-played means with a resume point, which Kodi keeps
+only for a stop past `video` `ignoresecondsatstart` in advancedsettings (180 seconds
+by default). So the first episode played again alone (started for a few seconds by
+mistake, or shown to a visitor) is none, while the first and part of the second is 1
+of N, the second next. A start of the second shorter than that leaves no resume point
+and counts as watched (2 of N, the third next), so Play next carrying a visitor's
+pilot into the second episode, or a two-part pilot in one file, can still start a
+pass. A show watched through, or all marked watched
 at once, is none; a favourite played again mid-show is none, nor is a first episode
 played twice in the first viewing, nor a pass that skips an episode; playing the
 first episode again after an abandoned pass, then starting the second, starts afresh
