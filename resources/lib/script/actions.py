@@ -873,20 +873,24 @@ def playlist_goto(position: str, **kwargs: str) -> None:
 
 
 @action
-def play_trailer(trailer: str, **kwargs: str) -> None:
+def play_trailer(trailer: str = "", **kwargs: str) -> None:
     """
     Request a trailer, stamping the item it is for so a stale start is parked.
     It plays at once, or when the trailer still resolving ahead of it lands; one
     already playing for the same item and window plays on. None starts under a modal.
 
     :param trailer: Player path or plugin URL to play.
-    :param item: Item label captured skin-side, atomic with the trailer URL.
+    :param trailer_info: Optional info label to read the trailer from instead, unparsed.
+    :param item: Item label captured skin-side; a start for another item is stale.
     :param focus_ids: Optional comma-separated control ids that must keep focus.
     :param viewport: Optional "WxH" trailer region; enables aspect zoom.
     :param source_prefix: Optional container id or infolabel prefix of the item.
     :param window: Optional name of the window or page the trailer plays in.
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
     """
+    # Read here: RunScript's SplitParams and the parser's %-decoding never see it
+    if info := kwargs.get("trailer_info"):
+        trailer = infolabel(info)
     if not trailer:
         return
     # A plugin trailer whose add-on isn't enabled: Kodi would offer to install it
@@ -923,7 +927,7 @@ def play_trailer(trailer: str, **kwargs: str) -> None:
 
 
 @action
-def trailer_fullscreen(trailer: str, **kwargs: str) -> None:
+def trailer_fullscreen(trailer: str = "", **kwargs: str) -> None:
     """
     Take a window's trailer full screen: at once while it plays there, else as
     soon as it starts, requesting it first when it isn't already on its way.

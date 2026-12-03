@@ -9,9 +9,9 @@ follow, while audio plays. played_version moves only for a counted play. Subtitl
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
-as a skin string's does. A clashing add-on's feature turned on or
-off queues the clashes check. A skin switch, update or reload drops the loaded fonts.
-A template edited without a version bump rebuilds on the next start.
+as a skin string's does, and trailer_info is read whole. A clashing add-on's feature
+turned on or off queues the clashes check. A skin switch, update or reload drops the
+loaded fonts. A template edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
 
@@ -62,6 +62,7 @@ from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor, trailer  # noqa: E402
 from resources.lib.shared import utilities  # noqa: E402
+from resources.lib.shared.parser import parse_params  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     resolver_cache_path,
     runtime_state_path,
@@ -1117,8 +1118,53 @@ class TrailerUnderAModal(unittest.TestCase):
             )
 
 
+class TrailerFromAnInfoLabel(unittest.TestCase):
+    """trailer_info is read by the action: RunScript's parsing never sees the path."""
+
+    PATH = '\\\\NAS\\Trailers\\Heat, "1995"\\'
+    INFO = "Container(9000).ListItem.Trailer"
+
+    def request(self, action, **kwargs) -> tuple:
+        props, flights = {self.INFO: self.PATH}, []
+        with (
+            patch.object(actions, "condition", lambda c: False),
+            patch.object(
+                actions,
+                "infolabel",
+                lambda label: props.get(
+                    label.removeprefix("Window(home).Property(").removesuffix(")"), ""
+                ),
+            ),
+            patch.object(
+                actions, "window_property", lambda k, value="": props.update({k: value})
+            ),
+            patch.object(actions, "start_flight", flights.append),
+        ):
+            action(trailer_info=self.INFO, item="Heat", **kwargs)
+        return props["trailer_request"], props["trailer_fullscreen"], flights
+
+    def test_play_trailer_reads_the_info_label(self):
+        self.assertEqual(
+            self.request(actions.play_trailer, window="videos"),
+            (self.PATH, "", [self.PATH]),
+        )
+
+    def test_trailer_fullscreen_passes_it_on(self):
+        self.assertEqual(
+            self.request(actions.trailer_fullscreen, window="infoscreen"),
+            (self.PATH, "true", [self.PATH]),
+        )
+
+    def test_the_parser_keeps_the_token(self):
+        argv = ["script", "action=play_trailer", f"trailer_info={self.INFO}"]
+        self.assertEqual(
+            parse_params(argv, mode="script"),
+            {"action": "play_trailer", "trailer_info": self.INFO},
+        )
+
+
 class TrailerPathQuoted(unittest.TestCase):
-    """A trailer path and a skin string reach their builtin whole, as Paramify quotes."""
+    """A trailer path and a skin string reach their builtin whole (Paramify)."""
 
     PATH = '\\\\NAS\\Trailers\\Heat, "1995".mp4'
     QUOTED = '"\\\\\\\\NAS\\\\Trailers\\\\Heat, \\"1995\\".mp4"'
