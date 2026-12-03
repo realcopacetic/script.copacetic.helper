@@ -417,6 +417,8 @@ _FAVOURITES_XML = (
     "special://xbmc/system/favourites.xml",
     "special://profile/favourites.xml",
 )
+# An & that starts no XML entity, which CXBMCTinyXML2::ParseHelper escapes
+_BARE_AMP = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#x[a-fA-F0-9]{1,4}|#[0-9]{1,5});)")
 
 # Paths where "Use this path" is suppressed in widget mode.
 _NO_USE_PATH = {
@@ -802,9 +804,12 @@ def _read_favourites() -> list[tuple[str, str, str | None]]:
             data = bytes(file.readBytes())
         if not data:
             continue
+        # Kodi takes the bytes as UTF-8 unchecked and escapes a bare & first
+        text = _BARE_AMP.sub("&amp;", data.decode("utf-8", errors="replace"))
         try:
-            root = ETree.fromstring(data)
-        except ETree.ParseError:
+            root = ETree.fromstring(text)
+        except ETree.ParseError as error:
+            log.debug(f"browse → could not read {path}: {error}")
             continue
         for fav in root.findall("favourite"):
             action = (fav.text or "").strip()
