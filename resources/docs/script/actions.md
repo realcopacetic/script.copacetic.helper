@@ -1590,8 +1590,8 @@ not the encoded text [`set_search_query`](#set_search_query) writes. A letter or
 in any alphabet, needs no encoding in a search path's xsp, and a space only needs its
 quotes kept. Keep key values to those characters (Copacetic's key editor uses
 `plain_text`, see [Controls → edit](../builders/06-controls.md#edit--free-text)): `"`
-breaks the keys' `SetProperty` and this action's, and `&`, `+`, `%` and `|` change a
-library path's options.
+breaks the keys' `SetProperty` (this action escapes `"` and `\` in its own), and `&`,
+`+`, `%` and `|` change a library path's options.
 
 Clear `search_log` whenever you clear `search_query` by other means, and clear a
 `search_query` that has no log, so the two always agree.

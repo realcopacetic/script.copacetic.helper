@@ -1571,7 +1571,9 @@ def search_backspace(**kwargs: str) -> None:
     while (logged := home().getProperty("search_log")) != keys:
         keys = logged
         query = reduce(_key, keys, "")
-        log.execute(f'SetProperty(search_query,"{query}",home)', wait=True)
+        # escaped as windows/browse.py _paramify: SplitParams reads \" and \\
+        value = query.replace("\\", "\\\\").replace('"', '\\"')
+        log.execute(f'SetProperty(search_query,"{value}",home)', wait=True)
     _ring_search(kwargs.get("ring"))
 
 
