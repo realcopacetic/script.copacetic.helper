@@ -108,7 +108,9 @@ interrupted. In order:
 2. The service attaches the player monitor, which handles playback from now on (see
    [Player properties](player.md) and [Play next](playnext.md)). It sets the
    [speed dial](../plugins/speed_dial.md#window-properties) pinned-item properties and,
-   if something is already playing, that file's player properties. It then blurs each
+   if something is already playing, that file's player properties. It starts
+   listening for the skin's [served list](serve.md) rings, and serves the load ring
+   left in `serve_load` (or `serve_load_dialog`) once it can hear them. It then blurs each
    profile's picture for a login screen, in the background (see
    [`bake_profiles`](../script/actions.md#bake_profiles)).
 3. It sets `helper_active`, which shows the helper's
@@ -129,7 +131,7 @@ disabled), the service releases what it set. It clears `helper_active` and
 `helper_speed_dial`, so the context menu items hide. It stops the trailer it started,
 whether it is playing, paused or full screen (rewound first, so nothing is marked
 watched), clears the trailer,
-player, lyrics, speed dial and slideshow properties, and detaches the player monitor. If the
+player, lyrics, speed dial and slideshow properties, stops serving lists, and detaches the player monitor. If the
 new skin opts in, everything [starts again](#when-a-skin-that-opts-in-becomes-active)
 for it; otherwise the add-ons the helper switched off for
 [clashing](#add-ons-that-clash) are switched back on, and nothing else runs until a
@@ -156,7 +158,7 @@ Each pass it:
    focus is no longer on a speed dial item (see
    [Speed dial](../plugins/speed_dial.md#plays-dont-reload-a-focused-list));
 7. once a day, starting with the first pass, deletes saved TMDB, ListenBrainz,
-   Deezer, TheIntroDB and LRCLIB answers in the add-on's `_lookup.db` that expired
+   Deezer, TheIntroDB, LRCLIB and Wikidata answers in the add-on's `_lookup.db` that expired
    more than 30 days ago. If the database is busy, it tries again an hour later;
 8. when a feature an add-on clashes with is turned on or off, or one of those
    add-ons is switched on or off or updated, applies the answers again and, if one
@@ -220,8 +222,16 @@ would become part of the node or file name and the list would fail to load. Both
 cleared just before each `ReloadSkin()` the helper runs, and when the service starts (a
 profile load restarts services and reloads the skin): the reloaded lists start empty,
 and a number left set would make each fetch twice. Kodi's other reloads (a change of
-language, theme, colours or fonts, or of the keymaps) leave them set, so after a scan
-each list on that reloaded skin fetches twice, once.
+language, theme, colours or fonts) leave them set, so after a scan each list on that
+reloaded skin fetches twice, once.
+
+### On video library updates
+
+While a skin that opts in is active, a library video update outside a scan
+(`VideoLibrary.OnUpdate` for an item with a database id and no `transaction`: a watched
+toggle, a play's saved state), and the end of a video library scan or clean, serve
+again the lists the window on top last served with the progress bar and metadata, one
+second after the last of a burst. See [Served lists](serve.md#the-services-own-news).
 
 ### On playback events
 
@@ -303,7 +313,7 @@ back with the next play, speed dial change or slide.
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |
 | `playlist_revision` | Songs are added to, removed from or cleared out of the music queue (`Playlist.OnAdd`, `OnRemove`, `OnClear` for playlist 0), or it is shuffled or unshuffled (`Player.OnPropertyChanged` `shuffled`, player 0), while a skin that opts in is active. A move announces nothing: bump it from the skin where songs are moved. Not while the helper itself refills the queue (`playlist_replacing`, set by its play actions until the songs are in): the play that follows refetches the lists | A number that changes each time: put it in a queue list's path (`playlistmusic://?revision=…`), as Kodi's list providers refresh on play, resume and stop, not when the queue changes | Never | [On music queue edits](#on-music-queue-edits) |
-| `progress_version` | Half a second after the last of a burst of library song updates outside a scan (`AudioLibrary.OnUpdate`, type `song`, no `transaction`) or library song closes (a song's stop, end, or the next song's start: Kodi saves the play count only once the song has drained, so a close waits the crossfade plus 2 seconds, which an update meanwhile doesn't cut), unless, when it fires, container 9010 on top (the topmost dialog's, else the active window's) serves a bar for something other than an album (its item has a `plugin://` path and no `ListItem.Property(album)`): a song heard, however it was queued, a Like, [`mark_album`](../script/actions.md#mark_album) | A number that changes each time | Never | [Progress bar: albums](../plugins/progressbar.md#albums) |
+| `progress_version` | Half a second after the last of a burst of library song updates outside a scan (`AudioLibrary.OnUpdate`, type `song`, no `transaction`) or library song closes (a song's stop, end, or the next song's start: Kodi saves the play count only once the song has drained, so a close waits the crossfade plus 2 seconds, which an update meanwhile doesn't cut), unless, when it fires, the bar on top (the list the topmost window last [served](serve.md) its progress bar in, else container 9010 of the topmost dialog, else of the active window) serves a bar for something other than an album (its item has a `plugin://` path and no `ListItem.Property(album)`): a song heard, however it was queued, a Like, [`mark_album`](../script/actions.md#mark_album) | A number that changes each time | Never | [Progress bar: albums](../plugins/progressbar.md#albums) |
 | `played_version` | When `progress_version` is due (whether or not it is set), if a library song closed since the last time has a play count other than the one Player.GetItem gave at its start: Kodi counted the play (past `playcountminimumpercent`, 90 by default) | A number that changes each time | Never | [On song updates](#on-song-updates) |
 | `scan_version_video`, `scan_version_music` | A video or music library scan ends (`OnScanFinished`), while a skin that opts in is active: that library's | A number that changes each time | Just before each `ReloadSkin()` the helper runs, and when the service starts | [On library scans](#on-library-scans) |
 | `trailer_state` | A trailer starts, goes stale, nears its end or is retired | `playing`, `orphaned`, `fullscreen` | Playback stops, ends or fails; a real video starts, or the user's own media starts during a request | [Trailers](trailers.md) |
@@ -350,11 +360,14 @@ back with the next play, speed dial change or slide.
 | `slideshow_title` | Each slide | Item label | The slide has no title | [Slideshow](slideshow.md) |
 | `slideshow_clearlogo_a`, `slideshow_clearlogo_b`, `slideshow_title_a`, `slideshow_title_b` | Each slide, one slot at a time | As `slideshow_clearlogo` and `slideshow_title` | As those | [Slideshow](slideshow.md) |
 | `slideshow_slot` | Each slide | `a` or `b`, the slot just written | Only when the active skin changes or the service stops | [Slideshow](slideshow.md) |
+| `slideshow_empty` | A fetch finds nothing to show | `true` | The next slide; the active skin changes or the service stops | [Slideshow](slideshow.md) |
 
 The service also clears the trailer request properties that `action=play_trailer`
 sets (`trailer_request`, `trailer_item`, `trailer_source`, `trailer_focus_ids`,
 `trailer_window`, `trailer_fullscreen`, `trailer_viewport`)
 when a trailer session ends. It clears `trailer_fullscreen` as the trailer goes full screen, too.
+It also clears `player_skip_dismissed`, a property your skin may set when the user
+dismisses a skip button, as described under [Skip segments](player.md#skip-segments).
 
 ### What the service reads from the skin
 
@@ -386,7 +399,10 @@ when a trailer session ends. It clears `trailer_fullscreen` as the trailer goes 
 | `slideshow_start`, `slideshow2_start` | Skin string | Each poll, when `slideshow2` is on | [Slideshow](slideshow.md) |
 | `slideshow_interval` | Skin string | After each slide | [Slideshow](slideshow.md) |
 | `slideshow_artwork_params` | Window property | Before each slide | [Slideshow](slideshow.md) |
+| `serve_load`, `serve_load_dialog` | Window property | When the service starts listening for rings | [Served lists](serve.md#the-service-starting) |
+| `serve?…` rings | `NotifyAll` message | When the skin sends one; the lists and probes it names are read then | [Served lists](serve.md) |
 
 The service expects no control ids of its own but the lyric lists' (`3510`, `3511`,
-see [Lyrics](player.md#lyrics)). The trailer feature uses the control ids your skin
-passes in `focus_ids`.
+see [Lyrics](player.md#lyrics)) and a plugin progress bar's container (`9010`, read
+for `progress_version`). The trailer feature uses the control ids your skin passes
+in `focus_ids`, and served lists the ids your skin passes in each ring.

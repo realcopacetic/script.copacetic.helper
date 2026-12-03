@@ -56,7 +56,7 @@ of four things:
 | Probe text | The service |
 |---|---|
 | empty | skips the list (not mounted here) |
-| `info=<handler>&…` | runs that handler with those params, as a plugin path would (a `plugin://script.copacetic.helper/?` prefix is dropped) |
+| `info=<handler>&…` | runs that handler with those params, as a plugin path would (a `plugin://script.copacetic.helper/?` prefix is dropped). An unknown handler, or one that raises an error (logged), binds the blank item, as `none` does |
 | `none` | binds one blank item: nothing for this item, but the list answered |
 | `wait` | looks again every 100 ms while the ring is the newest, and holds the lists after it; after 5 s it counts as `none` (the net serves it once the probe says more, see [the net](#the-net)) |
 
@@ -101,7 +101,8 @@ quote, which Kodi's builtin parser acts on:
 | `echo` | text bound back as `Property(echo)` (an info dialog's open token on its rails' rings) |
 
 With no `lists`, the ring serves the window's last request again under its own mark (an
-info dialog closing back to its window). Bare, `serve` is [the net](#the-net).
+info dialog closing back to its window). With no `mark` (bare `serve`), the ring is
+[the net](#the-net), whatever else it carries.
 
 ### Two rings in one dialog
 
