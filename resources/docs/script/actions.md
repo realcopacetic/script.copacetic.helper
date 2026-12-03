@@ -713,9 +713,10 @@ matches a value. If no item matches, nothing happens — focus does not move eit
 
 The three `select_` parameters work only together. Focus already on `target` ends the
 call without another `SetFocus`, so a select that focuses it (`select_container` is
-`target`) runs the control's focus actions once. If the selected item doesn't match
-after the select (an item above it showed or hid meanwhile), the item is looked up
-and selected once more.
+`target`) runs the control's focus actions once. If an item above the matched one
+showed or hid between the lookup and the select, so the item has moved, it is
+selected again once focus has landed, without focusing: the focus actions don't run
+again, and a key pressed meanwhile isn't undone.
 
 A script starts a moment after the key press (an interpreter start). Pass
 `from=$INFO[System.CurrentControlId]`, which Kodi fills in at the press, so that a key
