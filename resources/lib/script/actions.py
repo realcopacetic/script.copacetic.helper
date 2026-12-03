@@ -602,6 +602,9 @@ def dynamic_settings_window(**kwargs: str) -> None:
     controls_from = [
         m.strip() for m in kwargs.get("controls_from", "").split(",") if m.strip()
     ]
+    optional_buttons = {
+        b.strip() for b in kwargs.get("optional_buttons", "reset,close").split(",")
+    }
     name = kwargs.get("name", "dynamic_window")
     host = kwargs.get("host")
     host_focus = kwargs.get("host_focus")
@@ -623,6 +626,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.host_focus = host_focus
     myWindow.focus_item = focus_item
     myWindow.controls_from = controls_from
+    myWindow.optional_buttons = optional_buttons
     myWindow.ring = ring
     rebuilt = written = False
     try:

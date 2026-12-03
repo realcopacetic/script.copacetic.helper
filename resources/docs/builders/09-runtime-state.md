@@ -178,7 +178,7 @@ The right-hand controls work the same in both: each edits one setting on the hig
 | Your controls | as declared | IDs matching each control template's `id`. A sliderex also needs its button at the id + a trailing `0`. |
 | Colour labels | 420 / 421 | Optional. Hidden labels whose *text* names your focused / unfocused colours; used to tint sliderex value text. White / 50% white if absent. |
 | Mutation buttons | 410–413 | Required in an editable list: all four. Without an Add control they are never attached, and not hidden either. |
-| Reset / Close | 414–415 | Optional in every editor window. Reset returns settings to defaults; Close ends the session (Back from the list does too; in a hosted window it goes to `host_focus` first, and Back there closes). Kodi logs a 'Non-Existent Control' line for each one a window leaves out. |
+| Reset / Close | 414–415 | Optional in every editor window. Reset returns settings to defaults; Close ends the session (Back from the list does too; in a hosted window it goes to `host_focus` first, and Back there closes). Kodi logs a 'Non-Existent Control' line for each one the editor looks up and can't find: a window without both passes [`optional_buttons`](../script/actions.md#dynamic_settings_window) naming those it has (`none` for neither). |
 
 | Button | ID | Does |
 |---|---|---|

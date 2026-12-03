@@ -46,6 +46,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.focus_item = None
         self.controls_from = []
         self.ring = None
+        self.optional_buttons = {"reset", "close"}
 
         self.runtime_manager = RuntimeStateManager.from_templates()
         # Snapshot here, not in onInit — the post-doModal rebuild comparison
@@ -175,20 +176,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             ctrl.get("role") in ("item_picker", "add_action")
             for ctrl in self.dynamic_controls.values()
         )
-        self._mgmt_buttons = []
-        self._mgmt_ids = set()
-        for entry in self._mgmt_map.values():
-            if entry["mutation"]:
-                if not self._has_governor:
-                    continue
-                entry["btn"] = self.getControl(entry["id"])
-                self._mgmt_ids.add(entry["id"])
-            else:
-                try:
-                    entry["btn"] = self.getControl(entry["id"])
-                except RuntimeError:
-                    continue
-            self._mgmt_buttons.append(entry["btn"])
+        self._attach_mgmt_buttons()
 
         # Attach handlers to dynamic controls
         for control_id, control in self.dynamic_controls.items():
@@ -233,6 +221,30 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             # Delete stays off on a one-entry list from the start, not only once moved
             self._update_mgmt_buttons()
             self._refresh_ui(update_row=False)
+
+    def _attach_mgmt_buttons(self) -> None:
+        """
+        Look up the management buttons: Add, Move and Delete in a governed window,
+        and the optional Reset and Close the skin says it has (``optional_buttons``).
+        """
+        self._mgmt_buttons = []
+        self._mgmt_ids = set()
+        for key, entry in self._mgmt_map.items():
+            if entry["mutation"]:
+                if not self._has_governor:
+                    continue
+                entry["btn"] = self.getControl(entry["id"])
+                self._mgmt_ids.add(entry["id"])
+            else:
+                # Kodi logs a missing control as an EXCEPTION before raising
+                # (PythonSwig.cpp.template), so look up only those the skin names
+                if key.removeprefix("btn_") not in self.optional_buttons:
+                    continue
+                try:
+                    entry["btn"] = self.getControl(entry["id"])
+                except RuntimeError:
+                    continue
+            self._mgmt_buttons.append(entry["btn"])
 
     def _scan_controls(self) -> None:
         """
