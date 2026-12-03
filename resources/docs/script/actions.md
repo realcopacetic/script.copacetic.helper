@@ -302,10 +302,11 @@ network share are left out (`< > : " ? *`, control characters) or become a hyphe
 between spaces in the artist's name, are left out too, so the name reads back as
 written. A name ending in a dot or space loses it. An artist's name over 150 bytes
 is cut, in the file's name and its folder's alike, so the title keeps about 75 bytes
-and `Untitled` always fits whole; the cut name is no longer Wikidata's, so the file
-matches back only if the artist search finds the painter from it. A title too long
-for a 255-byte file name (the longest most file systems and shares take) is cut. Both
-cuts fall at a word where that keeps more than half of what fits.
+and `Untitled` always fits whole; the id still matches it back, the creator's label
+cut the same way. A work of such an artist saved before the cut sits in a folder
+under the whole name, where **Already in your pictures** doesn't look. A title too
+long for a 255-byte file name (the longest most file systems and shares take) is cut.
+Both cuts fall at a word where that keeps more than half of what fits.
 
 **Saving…** shows for a second first, as making the folder can wait on a sleeping
 share; the toasts after it queue. The folder is made next: if it still isn't there (a
