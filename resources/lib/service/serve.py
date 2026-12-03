@@ -747,6 +747,10 @@ class Server:
                     break
                 # A started line binds under a dialog too: its item holds no reads
                 if line or topmost_window_id() == window_id:
+                    # A late answer: an again, or one owed to this arrival's next ring
+                    late = request.again or (
+                        self.owed.get((window_id, list_id)) == request.value
+                    )
                     self._bind(
                         window_id,
                         list_id,
@@ -755,9 +759,9 @@ class Server:
                         item,
                         request.echo,
                         params,
-                        again=request.again,
+                        again=late,
                     )
-                    if request.again:  # a late answer can change a measured row
+                    if late:  # a late answer can change a measured row
                         _refit(window_id, list_id)
                     with self.lock:
                         self.binds += 1
