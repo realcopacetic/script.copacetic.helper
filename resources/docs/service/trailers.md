@@ -98,20 +98,22 @@ full action reference.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `trailer` | Player path or plugin URL | *(required, or `trailer_info`)* | The trailer to play. Nothing happens if empty. |
-| `trailer_info` | An info label, e.g. `Container(50).ListItem.Trailer` | empty | Read the trailer from this info label, so `RunScript`'s escapes can't change the path (`\\NAS\…`, a `"` in a name). It wins over `trailer` when it reads a value; pass both, as a busy dialog opened since the request makes it read empty. |
+| `trailer_info` | An info label, e.g. `Container(50).ListItem.Trailer` | empty | Read the trailer from this info label, so `RunScript`'s escapes can't change the path (`\\NAS\…`, a `"` in a name). It wins over `trailer` when it reads a value; pass both, as a busy dialog opened since the request, or focus moved to an item with no trailer, makes it read empty, and then `trailer` and `item` are used. |
 | `item` | Any text, usually `$INFO[ListItem.Label]` | empty | Label of the item the trailer is for. Used to detect that focus moved to another item. |
-| `item_info` | An info label, e.g. `Container(50).ListItem.Label` | empty | Read `item` from this info label, as `trailer_info` reads the trailer; pass both. |
+| `item_info` | An info label, e.g. `Container(50).ListItem.Label` | empty | Read `item` from this info label, only when `trailer_info` reads a value: both read or both passed, so they name one item. Name the container `trailer_info` reads. |
 | `focus_ids` | Comma-separated control ids | empty | Controls that must keep focus while the trailer plays. Empty means no focus check. |
 | `source_prefix` | A container id (e.g. `50`) or an infolabel prefix (e.g. `ListItem`) | empty | Where to read the item's label and aspect ratio. A number becomes `Container(<id>).ListItem`. |
 | `viewport` | `WxH` in skin coordinates, e.g. `1088x612` | empty | Size of the video window the trailer plays in. Turns on zoom. |
 | `window` | Any name, e.g. `home` | empty | The window or page the trailer plays in, so your skin can show it only there. |
 | `fullscreen` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`): the trailer goes full screen as soon as it starts. |
 
-Quote any `key=value` token whose value can contain a comma, such as titles and paths.
+Quote any `key=value` token whose value can contain a comma, such as titles and paths,
+and put those last: a `"` in the value, or a path ending in `\`, leaves the quote open
+and Kodi joins every later token into it.
 
 ```xml
 <control type="button" id="5100">
-  <onfocus condition="!Player.HasMedia + !String.IsEmpty(ListItem.Trailer)">RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(50).ListItem.Trailer,"trailer=$INFO[Container(50).ListItem.Trailer]",item_info=Container(50).ListItem.Label,"item=$INFO[Container(50).ListItem.Label]",focus_ids=50,source_prefix=50,viewport=1088x612)</onfocus>
+  <onfocus condition="!Player.HasMedia + !String.IsEmpty(ListItem.Trailer)">RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(50).ListItem.Trailer,item_info=Container(50).ListItem.Label,focus_ids=50,source_prefix=50,viewport=1088x612,"trailer=$INFO[Container(50).ListItem.Trailer]","item=$INFO[Container(50).ListItem.Label]")</onfocus>
 </control>
 ```
 
@@ -121,7 +123,7 @@ The action sets these properties, which the service reads:
 |---|---|
 | `trailer_state` | `pending` |
 | `trailer_request` | What `trailer_info` read, else the `trailer` param |
-| `trailer_item` | What `item_info` read, else the `item` param |
+| `trailer_item` | What `item_info` read when `trailer_info` read a value, else the `item` param |
 | `trailer_source` | The `source_prefix` param |
 | `trailer_focus_ids` | The `focus_ids` param |
 | `trailer_viewport` | The `viewport` param |
