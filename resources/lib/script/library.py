@@ -147,19 +147,18 @@ def _details(type: str, dbid: int, *properties: str) -> dict:
     )["result"][f"{type}details"]
 
 
-def api_patterns(type: str, dbid: int) -> list[str]:
+def api_rows(type: str, dbid: int) -> tuple[list[str], list[str]]:
     """
-    LIKE patterns for an item's api_cache rows: a movie's TMDb and TheIntroDB rows; a
-    show's, season's or episode's show, seasons (TMDb) and episodes (TheIntroDB); an
-    artist's ListenBrainz and Deezer rows; a song's LRCLIB lyrics; Wikidata's (below).
+    An item's api_cache rows: LIKE patterns for a movie's TMDb and TheIntroDB rows, a
+    show's (a season's or episode's), seasons' (TMDb) and episodes' (TheIntroDB), an
+    artist's ListenBrainz and Deezer rows, a song's LRCLIB lyrics; Wikidata's keys.
 
     :param type: A DETAILS key.
     :param dbid: The item's library id.
-    :return: Patterns, none when the item has no id the APIs know it by.
+    :return: (patterns, keys), none when the item has no id the APIs know it by.
     """
-    # Wikidata's: a film's, show's (a season's or episode's), artist's or album's
-    # details and the answers they were built from (wikidata_details.built_from);
-    # exact keys, which hold no % or _
+    # Wikidata's, exactly: a film's, show's (a season's or episode's), artist's or
+    # album's details and the answers they were built from (wikidata_details.built_from)
     from resources.lib.shared.wikidata_details import built_from, video_key
 
     if type == "artist":
@@ -170,21 +169,21 @@ def api_patterns(type: str, dbid: int) -> list[str]:
         key = deezer.artist_key(mbid, artist["artist"])
         brainz = [f"listenbrainz:%:{mbid}"] if mbid else []
         wiki = built_from(("artist", mbid) if mbid else None)
-        return [*brainz, *deezer.patterns(key), *wiki]
+        return [*brainz, *deezer.patterns(key)], wiki
     if type == "album":
         album = _details(type, dbid, "musicbrainzreleasegroupid")
         group = album["musicbrainzreleasegroupid"]  # "" when untagged
-        return built_from(("album", group) if group else None)
+        return [], built_from(("album", group) if group else None)
     if type == "song":
         from resources.lib.apis import lrclib
         from resources.lib.service import lyrics
 
         song = _details(type, dbid, *lyrics.KEY_FIELDS)
-        return [lrclib.song_key(*lyrics.library_song(song))]
+        return [lrclib.song_key(*lyrics.library_song(song))], []
     if type in ("season", "episode"):
         type, dbid = "tvshow", _details(type, dbid, "tvshowid")["tvshowid"]
     if type not in ("movie", "tvshow"):
-        return []
+        return [], []
     ids = _details(type, dbid, "uniqueid")["uniqueid"]
     tmdb = ids.get("tmdb")
     from resources.lib.apis.theintrodb import IDS
@@ -193,9 +192,9 @@ def api_patterns(type: str, dbid: int) -> list[str]:
     times = [f"theintrodb:{media}:{k}:{v}:%" for k in IDS if (v := ids.get(k))]
     wiki = built_from(video_key(type, ids))
     if type == "movie":
-        return [*([f"tmdb:movie:{tmdb}:%"] if tmdb else []), *times, *wiki]
+        return [*([f"tmdb:movie:{tmdb}:%"] if tmdb else []), *times], wiki
     shows = [f"tmdb:{kind}:{tmdb}:%" for kind in ("tvshow", "season_%")] if tmdb else []
-    return shows + times + wiki
+    return shows + times, wiki
 
 
 def remove_textures(urls: Iterable[str] = (), prefixes: Iterable[str] = ()) -> int:
@@ -245,7 +244,9 @@ def refresh_cached(type: str, dbid: int) -> int:
     """
     from resources.lib.shared.sqlite import ApiCacheHandler, ArtworkCacheHandler
 
-    count = ApiCacheHandler().expire(*api_patterns(type, dbid))
+    patterns, keys = api_rows(type, dbid)
+    cache = ApiCacheHandler()
+    count = cache.expire(*patterns) + cache.expire_keys(keys)
     art = [
         url
         for name, url in _details(type, dbid, "art")["art"].items()

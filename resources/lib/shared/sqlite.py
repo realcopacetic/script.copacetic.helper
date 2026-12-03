@@ -434,6 +434,23 @@ class ApiCacheHandler(SQLiteHandler):
                 (int(time.time()) - 1, *patterns),
             ).rowcount
 
+    def expire_keys(self, keys: Collection[str]) -> int:
+        """
+        Mark the rows of exactly these keys stale, as expire does: one IN on the key's
+        index, where a LIKE pattern a key would read the whole table for each.
+
+        :param keys: Cache keys, exactly.
+        :return: How many rows were marked.
+        """
+        if not keys:
+            return 0
+        with self._conn as conn:
+            return conn.execute(
+                f"UPDATE {self.TABLE_NAME} SET expires_at = ? "
+                f"WHERE key IN ({', '.join('?' * len(keys))})",
+                (int(time.time()) - 1, *keys),
+            ).rowcount
+
     def expire_held(self, key: str, payload: Any) -> bool:
         """
         Mark key's row stale while it still holds payload, so an answer another call

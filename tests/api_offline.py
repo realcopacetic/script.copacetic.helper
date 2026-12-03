@@ -2184,7 +2184,7 @@ class DeezerTest(Base):
         self.cache.put(f"listenbrainz:top-recordings:{QOTSA}", [], DAY)
         details = {"artist": "Queens of the Stone Age", "musicbrainzartistid": [QOTSA]}
         patch(self, (library, "_details", lambda *args: details))
-        patterns = library.api_patterns("artist", 4)
+        patterns, keys = library.api_rows("artist", 4)
         self.assertEqual(
             patterns,
             [
@@ -2192,10 +2192,12 @@ class DeezerTest(Base):
                 f"deezer:match:{QOTSA}",
                 "deezer:top:1177",
                 "deezer:related:1177",
-                # none kept: its details' key and the first search's
-                f"wikidata:details:2:artist:{QOTSA}",
-                f"wikidata:having:P434={QOTSA}",
             ],
+        )
+        # none kept: its Wikidata details' key and the first search's
+        self.assertEqual(
+            keys,
+            [f"wikidata:details:2:artist:{QOTSA}", f"wikidata:having:P434={QOTSA}"],
         )
         self.assertEqual(self.cache.expire(*patterns), 3)
         self.net.answers = [URLError("offline"), URLError("offline")]
@@ -2319,7 +2321,7 @@ class QotsaRailsTest(Base):
         details = {"artist": "Queens of the Stone Age", "musicbrainzartistid": [""]}
         patch(self, (library, "_details", lambda *args: details))
         self.assertEqual(
-            library.api_patterns("artist", 4), ["deezer:match:queensofthestoneage"]
+            library.api_rows("artist", 4), (["deezer:match:queensofthestoneage"], [])
         )
 
     def test_discography_album_artists_only(self):
@@ -3883,7 +3885,7 @@ class TheIntroDbTest(Base):
         self.lookup()
         details = {"tvshowid": 3, "uniqueid": SHOW}
         patch(self, (library, "_details", lambda *args: details))
-        patterns = library.api_patterns("episode", 9)
+        patterns, keys = library.api_rows("episode", 9)
         self.assertEqual(
             patterns,
             [
@@ -3892,22 +3894,28 @@ class TheIntroDbTest(Base):
                 "theintrodb:episode:tmdb:1396:%",
                 "theintrodb:episode:tvdb:81189:%",
                 "theintrodb:episode:imdb:tt0903747:%",
-                # the show's Wikidata details, none kept: their key, the first search's
-                "wikidata:details:2:tvshow:1396:tt0903747",
-                "wikidata:having:P4983=1396",
             ],
+        )
+        # the show's Wikidata details, none kept: their key, the first search's
+        self.assertEqual(
+            keys,
+            ["wikidata:details:2:tvshow:1396:tt0903747", "wikidata:having:P4983=1396"],
         )
         self.assertEqual(self.cache.expire(*patterns), 1)
         details["uniqueid"] = {"tmdb": "299534", "imdb": "tt4154796"}
         self.assertEqual(
-            library.api_patterns("movie", 5),
-            [
-                "tmdb:movie:299534:%",
-                "theintrodb:movie:tmdb:299534:%",
-                "theintrodb:movie:imdb:tt4154796:%",
-                "wikidata:details:2:movie:299534:tt4154796",
-                "wikidata:having:P4947=299534",
-            ],
+            library.api_rows("movie", 5),
+            (
+                [
+                    "tmdb:movie:299534:%",
+                    "theintrodb:movie:tmdb:299534:%",
+                    "theintrodb:movie:imdb:tt4154796:%",
+                ],
+                [
+                    "wikidata:details:2:movie:299534:tt4154796",
+                    "wikidata:having:P4947=299534",
+                ],
+            ),
         )
         dialog = mock.Mock(**{"return_value.yesno.return_value": True})
         patch(
@@ -4066,8 +4074,8 @@ class LrclibTest(Base):
         found = self.lookup()
         details = dict(zip(("displayartist", "title", "album", "duration"), SONG))
         patch(self, (library, "_details", lambda *args: details))
-        patterns = library.api_patterns("song", 7)
-        self.assertEqual(patterns, [self.key()])
+        patterns, keys = library.api_rows("song", 7)
+        self.assertEqual((patterns, keys), ([self.key()], []))  # no Wikidata details
         self.assertEqual(self.cache.expire(*patterns), 1)
         self.assertEqual(lrclib.saved(*SONG), (found, False))
 

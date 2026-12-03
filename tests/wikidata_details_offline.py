@@ -2410,10 +2410,7 @@ class RefreshTest(WikidataCase):
         before = self.rows()
         self.assertTrue(all(before.values()))
         # the film's: its details, its searches, its item, its links' and labels
-        self.assertEqual(
-            {p for p in library.api_patterns("movie", 5) if p.startswith("wikidata:")},
-            film_rows,
-        )
+        self.assertEqual(set(library.api_rows("movie", 5)[1]), film_rows)
         self.assertIn(f"wikidata:having:P9899={DUNE_ITEM}", film_rows)
         self.assertEqual(library.refresh_cached("movie", 5), len(film_rows))
         self.assertEqual(
@@ -2443,14 +2440,26 @@ class RefreshTest(WikidataCase):
 
     def test_no_id_no_details(self):
         self.library["artist"]["musicbrainzartistid"] = [""]  # untagged
-        self.assertEqual(library.api_patterns("artist", 4), ["deezer:match:daftpunk"])
+        self.assertEqual(library.api_rows("artist", 4), (["deezer:match:daftpunk"], []))
         self.library["movie"]["uniqueid"] = {}
-        self.assertEqual(library.api_patterns("movie", 5), [])
+        self.assertEqual(library.api_rows("movie", 5), ([], []))
         # an item not yet looked up: its details' key and the first search's
         self.library["album"] = {"musicbrainzreleasegroupid": "rg-940"}
         self.assertEqual(
-            library.api_patterns("album", 3),
-            ["wikidata:details:2:album:rg-940", "wikidata:having:P436=rg-940"],
+            library.api_rows("album", 3),
+            ([], ["wikidata:details:2:album:rg-940", "wikidata:having:P436=rg-940"]),
+        )
+
+    def test_exact_keys(self):
+        # one IN on the keys: a key alike but for case stays fresh, which a LIKE
+        # pattern (case-blind for ASCII) would mark too
+        api = ApiCacheHandler()
+        for key in ("wikidata:labels:Q90", "wikidata:labels:q90"):
+            api.put(key, ["Paris"], cache.DAY)
+        self.assertEqual(api.expire_keys(["wikidata:labels:Q90"]), 1)
+        self.assertEqual(api.expire_keys([]), 0)
+        self.assertEqual(
+            self.rows(), {"wikidata:labels:Q90": False, "wikidata:labels:q90": True}
         )
 
 
