@@ -183,7 +183,7 @@ state (`art_details_marked`, `art_details_unmarked`); until it has, neither show
 `creator` property holds the artist's Wikidata id, and whose path starts
 `plugin://script.copacetic.helper/art_rail/`; the artists on the other rails have no
 `creator`. They pass the item's path, which names the artist and the work. A work
-with no English label saves under its Wikidata id where the title would go.
+with no English label saves as `Untitled`, its Wikidata id still in brackets.
 
 ---
 
@@ -284,8 +284,9 @@ all is asked of Wikidata.
 - **Save to Pictures** saves into the artist's folder under the **Save artworks to**
   setting (`art_save_folder`), made if missing:
   `<folder>/<Artist>/<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
-  ` (<Year>)` for a work with no year, and its Wikidata id as `<Title>` for one with
-  no English label, or none left once made safe (below). While the setting is empty,
+  ` (<Year>)` for a work with no year, and `Untitled` as `<Title>` for one with no
+  English label, or none left once made safe (below): the id in brackets still tells
+  two untitled works apart and matches each back. While the setting is empty,
   Kodi's folder browser asks for it (writable sources: your picture sources and
   local drives) and the choice is kept; a cancel saves nothing.
 - **Save to…** opens the folder browser at that folder, then the keyboard with that
@@ -310,7 +311,7 @@ folder that is read-only fails at the write instead. A file already at that path
 left as it is and nothing is fetched: the toast says **Already in your pictures**.
 Otherwise the download runs, then **Saved to Pictures**, or, should anything fail,
 **Couldn't save the picture** and the error with its traceback in Kodi's log. Each
-toast's line is the work's title. The picture is written to a part file of its own
+toast's line is the work's title (`Untitled` for one with none). The picture is written to a part file of its own
 beside it, named by a short random token (`<random>.part`, so a name at the length
 limit still fits), and renamed in only while the path is still free, so a failure,
 or a second press saving the same work, leaves no torn file: the one that finds the

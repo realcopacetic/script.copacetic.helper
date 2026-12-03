@@ -257,7 +257,7 @@ def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) 
     year = min(work.get("inception", [0])) or (name.years and name.years[0])
     return {
         "qid": qid,
-        "title": first("title") or name.title,
+        "title": first("title") or _untitled(name.title, name.qid),
         "artist": artist["label"] or name.artist,
         "artist_qid": artist["qid"],
         "year": str(year or ""),
@@ -269,6 +269,22 @@ def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) 
         "summary": text,
         "enwiki": first("enwiki"),
     }
+
+
+def _untitled(title: str, qid: str) -> str:
+    """
+    A match's title as shown: UNTITLED for none, or for its own Q-id, the title a work
+    with no English label was saved under before it saved as Untitled.
+    """
+    return UNTITLED if title.upper() in ("", qid) else title
+
+
+def _kept(fields: dict[str, Any]) -> dict[str, Any]:
+    """
+    A kept verdict's fields, titled as fields titles them: a match kept before works
+    saved as Untitled may hold its Q-id as its title.
+    """
+    return fields and fields | {"title": _untitled(fields["title"], fields["qid"])}
 
 
 def _mtime(path: str) -> int:
@@ -290,7 +306,7 @@ def verdict(path: str) -> dict[str, Any] | None:
     """
     row = ApiCacheHandler().get(_key(path))
     if row and row[0] and row[0]["mtime"] == _mtime(path):
-        return row[0]["fields"]
+        return _kept(row[0]["fields"])
     return None
 
 
@@ -403,7 +419,7 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
     found = []
     prefix = _key("")
     for key, kept in ApiCacheHandler().starting(prefix):
-        path, fields = key.removeprefix(prefix), kept["fields"]
+        path, fields = key.removeprefix(prefix), _kept(kept["fields"])
         if not (is_picture(path) and covers(folders, path)):
             continue
         if (tier := rank(path, fields)) is None:
@@ -701,6 +717,9 @@ def _labels(found: dict[str, Any], kind: str) -> list[str]:
 
 SAVE = 3840  # the width a work is saved at, a 4K screen's; a narrower one comes whole
 NAME_BYTES = 255  # the longest file name most file systems and shares take, in UTF-8
+# A work's title where it has none, in its saved name and so its details, which read
+# the name back: English, as the labels every saved name holds
+UNTITLED = "Untitled"
 # Characters a file name can't hold on Windows or an SMB share: left out, a tab or
 # line break a space, a slash or bar a hyphen
 _UNSAFE = str.maketrans(
@@ -734,26 +753,26 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     for NAME_BYTES with ".jpg" cut at a word.
 
     :param artist: The artist's name.
-    :param title: The work's title; one made safe to nothing gives way to qid.
+    :param title: The work's title; one made safe to nothing is UNTITLED.
     :param year: Its first inception year; "" for none, and no "(Year)".
     :param qid: Its Wikidata id.
     :return: The name.
     """
     artist, year = save_artist(artist), f" ({year})" if year else ""
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
-    if len((title := _unquote(safe(title))).encode()) > room:
+    if len((title := _unquote(safe(title)) or UNTITLED).encode()) > room:
         cut = title.encode()[:room].decode(errors="ignore")  # no half character
         head = cut.rpartition(" ")[0]  # at a word, unless that loses half of it
         title = head if len(head) > len(cut) // 2 else cut
     # Cleaned again: a cut, or a quote mark gone, can leave an edge safe drops
-    return f"{artist} - '{_unquote(safe(title)) or qid}'{year} [{qid}]"
+    return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year} [{qid}]"
 
 
 def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     """
     A work on an artist's gallery rail as it saves: the kept answers, whatever their
     age (the page showed them), asked only when none is kept. A work with no English
-    label is titled by its Q-id.
+    label is UNTITLED; its Q-id still ends its saved name.
 
     :param artist: The artist's Q-id.
     :param qid: The work's Q-id.
@@ -766,7 +785,7 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     if not (found and (name := next(iter((page or {}).get("name", [])), ""))):
         return None
     _, title, image, year = found
-    return name, title or qid, year, commons(image, SAVE)
+    return name, title or UNTITLED, year, commons(image, SAVE)
 
 
 def save_path(directory: str, name: str) -> str | None:

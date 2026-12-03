@@ -126,7 +126,7 @@ yet, an unmarked folder, the setting off) it carries none.
 
 | Property | Value |
 |---|---|
-| `art_title` | The painting's English title |
+| `art_title` | The painting's English title, else the file's; `Untitled` for none, and for a file titled by its own Wikidata id (`'Q910202' [Q910202]`, as [Save to Pictures](../script/actions.md#art_save) once named a work with no English label) |
 | `art_artist` | The artist's English name |
 | `art_year` | The earliest inception year, else the file's |
 | `art_medium` | Paint on its surface, as `Oil on canvas` from *oil paint* and *canvas* (the painting surface, or a support such as canvas, panel, wood or paper); else the materials in turn |
