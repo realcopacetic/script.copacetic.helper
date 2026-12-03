@@ -361,11 +361,13 @@ class ListenBrainzTest(Base):
             return cache.cached(key, lambda: ["fetched"], (DAY, DAY), queue)
 
         self.assertEqual(ask(), ["stale"])
-        with cache.busy_unanswered():
+        with cache.busy_unanswered() as unasked:
             self.assertIsNone(ask())
+            self.assertEqual(unasked, [key])  # noted: the caller asks again
             self.cache.put(key, ["fresh"], DAY)
             self.assertEqual(ask(), ["fresh"])
-        self.assertFalse(cache._unanswered.get())  # released
+            self.assertEqual(unasked, [key])
+        self.assertIsNone(cache._unanswered.get())  # released
         self.assertEqual(self.net.requests, [])
 
     def test_busy_unanswered_drops_with_none(self):
@@ -386,9 +388,35 @@ class ListenBrainzTest(Base):
 
         patch(self, (self, "tick", hold))
         self.assertEqual(ask(), ["stale"])
-        with cache.busy_unanswered():
+        with cache.busy_unanswered() as unasked:
             self.assertIsNone(ask())
-        self.assertEqual(fetched, [])
+        self.assertEqual((fetched, unasked), ([], [key]))
+
+    def test_busy_unanswered_429_with_none(self):
+        # this call's own 429 holds the queue and keeps no row: its stale answer, or
+        # None under busy_unanswered (taken, it would rebuild what reads it from it);
+        # a failure is asked, so it isn't noted and keeps its stale answer either way
+        window, queue = sys.modules["xbmcgui"].Window(), listenbrainz.NEXT_CALL
+        key = "listenbrainz:x:1"
+        self.addCleanup(window.clearProperty, f"{queue}.held")
+
+        def ask(failure):
+            window.setProperty(queue, "0")
+            self.cache.put(key, ["stale"], -10)
+
+            def fetch():
+                raise failure
+
+            return cache.cached(key, fetch, (DAY, DAY), queue)
+
+        self.assertEqual(ask(http.HttpError(429, 30)), ["stale"])
+        with cache.busy_unanswered() as unasked:
+            self.assertIsNone(ask(http.HttpError(429, 30)))
+            self.assertEqual(unasked, [key])
+            unasked.clear()
+            self.assertEqual(ask(http.HttpError(503)), ["stale"])
+            self.assertEqual(unasked, [])
+        self.assertEqual(self.cache.get(key), (["stale"], True))  # 503: kept 5 min
 
     def test_429_waits_reset_in(self):
         self.net.answers = [http_error(429, {"X-RateLimit-Reset-In": "30"}), FIXTURE]
