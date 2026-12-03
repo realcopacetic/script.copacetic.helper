@@ -412,13 +412,11 @@ _GAME_SCHEME = "game://"
 # A script add-on in an add-on source, a file too: Kodi runs it (CExecString::Parse).
 _SCRIPT_SCHEME = "script://"
 
-# Favourite type (Favourites.GetFavourites) → the builtin whose first parameter is
-# its path; a window favourite gives its window and path apart
-_FAVOURITE_BUILTIN = {
-    "media": "PlayMedia",
-    "script": "RunScript",
-    "androidapp": "StartAndroidActivity",
-}
+# Kodi's favourites files, read in this order (CFavouritesService::ReInit)
+_FAVOURITES_XML = (
+    "special://xbmc/system/favourites.xml",
+    "special://profile/favourites.xml",
+)
 
 # Paths where "Use this path" is suppressed in widget mode.
 _NO_USE_PATH = {
@@ -788,52 +786,51 @@ def _browse_static_list(
     return action, label, icon
 
 
+def _read_favourites() -> list[tuple[str, str, str | None]]:
+    """
+    Kodi's favourites as CFavouritesService loads them: each named <favourite> in
+    the system file then the profile's, its text the whole action Kodi runs, a
+    repeated action listed once.
+
+    :return: (action, label, thumb) tuples.
+    """
+    favourites = {}
+    for path in _FAVOURITES_XML:
+        try:
+            root = ETree.parse(xbmcvfs.translatePath(path)).getroot()
+        except (OSError, ETree.ParseError):
+            continue
+        for fav in root.findall("favourite"):
+            action = (fav.text or "").strip()
+            if action and "name" in fav.attrib:
+                favourites.setdefault(
+                    action, (action, fav.get("name"), fav.get("thumb"))
+                )
+    return list(favourites.values())
+
+
 def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
     """
-    Show user's Kodi favourites as selectable shortcuts, each saved with its
-    favourite's builtin.
+    Show user's Kodi favourites as selectable shortcuts, each saved with the
+    action Kodi runs for it.
 
     :param heading: Dialog heading.
     :return: (action, label, icon) tuple, or None if cancelled.
     """
     s = _get_strings()
-    result = json_call(
-        "Favourites.GetFavourites",
-        properties=["path", "window", "windowparameter", "thumbnail"],
-        parent="browse_favourites",
-    )
-    favourites = result.get("result", {}).get("favourites") or []
+    favourites = _read_favourites()
     if not favourites:
         Dialog().notification(heading, s["no_favourites_found"], time=2000)
         return None
 
-    labels = [s["back"]] + [fav.get("title", "") for fav in favourites]
+    labels = [s["back"]] + [label for _, label, _ in favourites]
     idx = Dialog().select(heading, labels)
 
     if idx < 1:
         return None  # cancel or ".." — back to top level
 
-    fav = favourites[idx - 1]
-    fav_type = fav.get("type", "")
-    fav_label = fav.get("title", "")
-    fav_icon = fav.get("thumbnail", "DefaultFavourites.png") or "DefaultFavourites.png"
-
-    if fav_type == "window":
-        window = fav.get("window", "")
-        param = fav.get("windowparameter", "")
-        action = (
-            f"ActivateWindow({window},{_paramify(param)},return)"
-            if param
-            else f"ActivateWindow({window})"
-        )
-        return action, fav_label, fav_icon
-
-    # Kodi gives the path unquoted (CFavouritesURL::Parse DeParamifies it)
-    if builtin := _FAVOURITE_BUILTIN.get(fav_type):
-        return f"{builtin}({_paramify(fav['path'])})", fav_label, fav_icon
-
-    # An unknown favourite (RunAddon, ShowPicture, …) comes without its path
-    return fav.get("path", ""), fav_label, fav_icon
+    action, label, thumb = favourites[idx - 1]
+    return action, label, thumb or "DefaultFavourites.png"
 
 
 # ---------------------------------------------------------------------------
