@@ -16,7 +16,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Callable, Collection, Iterable, Mapping, NamedTuple
 
-from xbmc import Monitor
+from xbmc import Monitor, getRegion
 from xbmcgui import Window
 
 from resources.lib.apis.cache import cached
@@ -818,10 +818,27 @@ def stop_rewatch(show_id: int) -> None:
     replace_file(REWATCH_STOPS, json.dumps(stops, indent=1).encode())
 
 
+def region_date(label: str) -> str:
+    """
+    A date label as Kodi prints it, in the region's short date (ListItem.LastPlayed),
+    as an ISO date; "" for none, or one it can't read (a month in another language).
+
+    :param label: The label, e.g. "3/12/2026".
+    :return: E.g. "2026-12-03"; "" when not read.
+    """
+    # getRegion gives the format as strftime's, Kodi's D and M as %-d and %-m: %d and
+    # %m read a day or month with or without its zero
+    fmt = getRegion("dateshort").replace("%-", "%")
+    try:
+        return time.strftime("%Y-%m-%d", time.strptime(label, fmt))
+    except ValueError:
+        return ""
+
+
 class ShowItem(NamedTuple):
     """
     A library show or season on the bar: its own id, its show's (0 for a plugin's
-    item), its season (None for a show or "* All seasons") and episode counts.
+    item), its season (None for a show or "* All seasons"), episode counts, last play.
     """
 
     dbtype: str
@@ -831,6 +848,7 @@ class ShowItem(NamedTuple):
     watched: int
     started: bool  # an episode watched or part-watched
     left: int
+    last_played: str  # a show's (region_date); "" for a season, which has none
 
     @property
     def done(self) -> bool:
