@@ -1617,9 +1617,11 @@ Clear `search_log` whenever you clear `search_query` by other means, and clear a
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
+| `hold` | a Home property name | none | Written with each query, in the same pass of Kodi's main thread, when it equals the query at that moment: a property the skin compares with `search_query` stays equal through the delete. Clear it in the click to let it go |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent once the query is written, as [`set_search_query`](#set_search_query)'s |
 
-**Sets:** `Window(home).Property(search_query)`, then sends `ring` if given.
+**Sets:** `Window(home).Property(search_query)` (and `hold`'s property, as above), then
+sends `ring` if given.
 
 Examples from Copacetic:
 

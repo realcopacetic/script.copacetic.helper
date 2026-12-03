@@ -248,7 +248,8 @@ python tests/text_offline.py [../skin.copacetic2]
 
 # The on-screen keys' delete (script/actions.py search_backspace) with Kodi's
 # SetProperty run on a fake Home, split as Omega's SplitParams splits it: the query
-# from the key log, a key pressed meanwhile, quotes and backslashes kept
+# from the key log, a key pressed meanwhile, quotes and backslashes kept; hold's
+# property written with it in the same pass, only while it equals the query
 python tests/search_keys_offline.py
 
 # Builder passes (builders/modules.py): an item's `also` metadata gives a pass more per
