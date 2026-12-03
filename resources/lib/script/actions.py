@@ -1578,10 +1578,13 @@ def search_backspace(**kwargs: str) -> None:
         query = reduce(_key, keys, "")
         # escaped as windows/browse.py _paramify: SplitParams reads \" and \\
         value = query.replace("\\", "\\\\").replace('"', '\\"')
+        held = f'SetProperty({hold},"{value}",home)'
+        written = f'SetProperty(search_query,"{value}",home)'
+        log.log(f"search_backspace: {written}")
         if hold and home().getProperty(hold) == home().getProperty("search_query"):
-            # queued unwaited just ahead of the query's write, so one pass runs both
-            log.execute(f'SetProperty({hold},"{value}",home)')
-        log.execute(f'SetProperty(search_query,"{value}",home)', wait=True)
+            # back to back, unwaited then waited: almost always the same frame
+            xbmc.executebuiltin(held)
+        xbmc.executebuiltin(written, True)
     _ring_search(kwargs.get("ring"))
 
 

@@ -2,7 +2,7 @@
 Offline checks for the on-screen keys' delete (script/actions.py search_backspace)
 with Kodi's builtins run on a fake Home, split by plugin/favourites.py's port of
 Omega's SplitParams: the query rewritten from the key log, quotes and backslashes
-kept; hold's property written with it, in the same pass, only while it equals the
+kept; hold's property written back to back with it, only while it equals the
 query. Run from the helper root:
 python tests/search_keys_offline.py
 """
@@ -40,9 +40,9 @@ class KeysTest(unittest.TestCase):
         window = mock.Mock(getProperty=lambda key: self.props.get(key, ""))
         for target, name, value in (
             (actions, "home", lambda: window),
-            (actions.log, "execute", self.execute),
+            (actions.xbmc, "executebuiltin", self.execute),
         ):
-            patcher = mock.patch.object(target, name, value)
+            patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
             self.addCleanup(patcher.stop)
 
@@ -53,7 +53,7 @@ class KeysTest(unittest.TestCase):
         key, value, window = _split_params(rest[:-1])
         self.assertEqual((function, window), ("SetProperty", "home"))
         self.props[key] = value
-        if wait and self.on_write:  # a click lands only between Kodi's passes
+        if wait and self.on_write:  # a click after the pair (almost always, in Kodi)
             self.on_write, hook = None, self.on_write
             hook()
 
@@ -89,7 +89,7 @@ class KeysTest(unittest.TestCase):
         self.props.update(search_query="abc", held="abc")
         self.assertEqual(self.backspace("abc←", hold="held"), "ab")
         self.assertEqual(self.props["held"], "ab")
-        # queued unwaited ahead of the query's waited write, so Kodi runs both in one pass
+        # unwaited, back to back ahead of the query's waited write: almost always one frame
         self.assertEqual(
             self.calls,
             [
