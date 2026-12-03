@@ -293,7 +293,8 @@ def _kept(path: str, fields: dict[str, Any]) -> dict[str, Any]:
     """
     if not fields:
         return fields
-    # A match's name parsed when kept; a later parse may read an old one otherwise
+    # The file's own Q-id: a merged match keeps the id it went into as qid. A match's
+    # name parsed when kept, but a later parse may not read an old one
     given = name.qid if (name := parse(path)) else ""
     return fields | {"title": _untitled(fields["title"], given)}
 
