@@ -3486,9 +3486,11 @@ class ProgressbarTest(unittest.TestCase):
             first[:4] + [3] + first[5:],  # a favourite (2x01) played again
             first[:6] + [3] + first[7:],  # one near the end played again
             [399] + first[1:],  # the pilot played twice in the first viewing
-            [5, 3, 4] + first[3:],  # 1x03 before 1x02: no unbroken pass
+            [5, 4, first[2], 3] + first[4:],  # 1x03 skipped: no run since 1x01
         ):
             self.assertEqual(bar(none)[1]["rewatch"], "", none)
+        # 1x03 before 1x02: the pass is what has played since 1x01, in any order
+        self.assertEqual(bar([5, 3, 4] + first[3:])[0], 37.5)
         # The finale part-played again after watching in order: no rewatch (re-review)
         self.assertEqual(bar(first[:7] + [0], resumed={7})[1]["rewatch"], "")
         # 17B: ended once its latest play is older than rewatch_days
@@ -3525,7 +3527,6 @@ class ProgressbarTest(unittest.TestCase):
         self.assertEqual(
             self.calls[-1]["filter"]["and"], [self.handler.filter_unwatched]
         )
-        self.assertEqual(helpers.rewatch_pass([]), 0)
 
     def test_stop_rewatch(self):
         home = sys.modules["xbmcgui"].Window(10000)

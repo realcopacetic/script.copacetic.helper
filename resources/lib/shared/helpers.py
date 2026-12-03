@@ -855,28 +855,18 @@ class Rewatch(NamedTuple):
 
 def rewatch_pass(episodes: list[dict]) -> int:
     """
-    How far a rewatch has got (15A): the run from the first episode played in order,
-    each later than every play after it but a part-played next one's; 0 for none, a
-    show watched in order, or a part-played finale alone after it (a replay reads so).
+    How far a rewatch has got (15A): the episodes played since the first one last was,
+    when they are a run from it short of the last, in any order; a part-played last
+    one isn't counted. 0 for none, or every episode played since (watched through).
 
     :param episodes: A watched show's or season's regular episodes, in order.
     :return: The run's length; 0 when it is no rewatch.
     """
-    run = next(
-        (
-            i
-            for i, ep in enumerate(episodes)
-            if ep["resume"]["position"]
-            or (i and ep["lastplayed"] < episodes[i - 1]["lastplayed"])
-        ),
-        len(episodes),
-    )
-    if not 0 < run < len(episodes):
-        return 0
-    # A part-play moves its episode's lastplayed: the next one, so, isn't held against it
-    rest = episodes[run + bool(episodes[run]["resume"]["position"]) :]
     first = episodes[0]["lastplayed"]
-    return run if rest and all(ep["lastplayed"] < first for ep in rest) else 0
+    run = next((i for i, ep in enumerate(episodes) if ep["lastplayed"] < first), 0)
+    if not run or any(ep["lastplayed"] >= first for ep in episodes[run:]):
+        return 0
+    return run - bool(episodes[run - 1]["resume"]["position"])
 
 
 class ProgressBarManager:
