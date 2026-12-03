@@ -3,7 +3,8 @@ Offline checks for the content browser's folders (resources/lib/windows/browse.p
 menu mode's Media sources (Videos, Music, Pictures, each source's folders opening in
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
-typeless folder (local, Windows or a URL) asking which window opens it.
+typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
+each saved as the builtin Kodi runs it with, its path quoted.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -40,8 +41,25 @@ FOLDERS = {  # what Files.GetDirectory lists in each source: one subfolder
 }
 
 
+# Favourites.GetFavourites' rows: each type's path unquoted, as CFavouritesURL keeps it
+FAVOURITES = [
+    {"type": "media", "title": "Film", "path": 'D:\\Films\\Heat, "1995".mkv'},
+    {
+        "type": "window",
+        "title": "Folder",
+        "window": "videos",
+        "windowparameter": "smb://nas/Films, old/",
+    },
+    {"type": "window", "title": "Weather", "window": "weather"},
+    {"type": "script", "title": "Script", "path": "script.foo"},
+    {"type": "androidapp", "title": "Netflix", "path": "com.netflix.ninja"},
+]
+
+
 def fake_json(method, params=None, **kwargs):
-    """Files.GetSources answers from SOURCES."""
+    """Files.GetSources answers from SOURCES, Favourites.GetFavourites FAVOURITES."""
+    if method == "Favourites.GetFavourites":
+        return {"result": {"favourites": FAVOURITES}}
     return {"result": {"sources": SOURCES.get(params["media"], [])}}
 
 
@@ -167,6 +185,34 @@ class CustomPath(Browser):
         result, calls = self.run_browser({}, [5], "smb://nas/art/")
         self.assertEqual(result["path"], "smb://nas/art/")
         self.assertEqual(len(calls), 1)
+
+
+class Favourites(Browser):
+    MENU = {"mode": "menu"}
+    FAVOURITES = 9  # Favourites in menu mode's top list
+
+    def test_favourites_sit_where_expected(self):
+        self.assertEqual(
+            self.run_browser(self.MENU, [-1])[1][0][1][self.FAVOURITES], "1036  >"
+        )
+
+    def test_each_favourite_runs_as_kodi_runs_it(self):
+        # Paths quoted whole and escaped, so commas, quotes and D:\…\ survive
+        expected = [
+            'PlayMedia("D:\\\\Films\\\\Heat, \\"1995\\".mkv")',
+            'ActivateWindow(videos,"smb://nas/Films, old/",return)',
+            "ActivateWindow(weather)",
+            'RunScript("script.foo")',
+            'StartAndroidActivity("com.netflix.ninja")',
+        ]
+        for pick, action in enumerate(expected, start=1):
+            result, _ = self.run_browser(self.MENU, [self.FAVOURITES, pick])
+            self.assertEqual(
+                (result["type"], result["action"], result["window"]),
+                ("command", action, ""),
+            )
+            self.assertEqual(result["label"], FAVOURITES[pick - 1]["title"])
+            self.assertEqual(result["icon"], "DefaultFavourites.png")
 
 
 if __name__ == "__main__":
