@@ -135,6 +135,8 @@ RPC = {
 def fake_json(method, params=None, **kwargs):
     """Files.GetSources answers from SOURCES, Favourites.GetFavourites RPC."""
     if method == "Favourites.GetFavourites":
+        if "error" in RPC:
+            return {"error": RPC["error"], "id": 1, "jsonrpc": "2.0"}
         return {"result": RPC}
     return {"result": {"sources": SOURCES.get(params["media"], [])}}
 
@@ -418,6 +420,18 @@ class Favourites(Browser):
             result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
         self.assertEqual(calls[1][1], ["..", "Tag"])
         self.assertEqual(result["action"], "RunScript(script.x,\"<a b='1\t2'>\")")
+
+    def test_when_kodi_cant_answer_none_are_offered(self):
+        # Never on Omega (GetFavourites always answers OK); if it did, a locked
+        # favourite could not be told apart, so none is offered, with a warning
+        error = {"code": -32603, "message": "Internal error."}
+        with (
+            patch.dict(RPC, {"error": error}),
+            patch.object(browse.log, "warning") as warning,
+        ):
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1])
+        self.assertEqual(len(calls), 2)  # a notification, then the top list again
+        warning.assert_called_once()
 
     def test_a_missing_or_broken_file_is_skipped(self):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):

@@ -989,6 +989,8 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
         properties=["path", "thumbnail", "windowparameter"],
         parent="browse_favourites",
     )
+    if "result" not in response:  # nothing to check against: none, so none locked
+        log.warning(f"browse → Favourites.GetFavourites failed: {response}")
     listed = Counter(
         (
             _as_read(row["title"]),
@@ -996,7 +998,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
             row["type"],
             _as_read(row.get("path") or row.get("windowparameter", "")),
         )
-        for row in response.get("result", {}).get("favourites") or []  # none: hide all
+        for row in response.get("result", {}).get("favourites") or []
     )
     keys = [_favourite_key(*favourite) for favourite in favourites]
     # More in the file than Kodi lists under one key (two path-less favourites alike,
