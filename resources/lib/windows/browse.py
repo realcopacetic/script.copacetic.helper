@@ -879,13 +879,12 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
         )
         for row in response.get("result", {}).get("favourites") or []
     )
-    favourites = []
-    for favourite in _read_favourites():
-        key = _favourite_key(*favourite)
-        if listed[key]:
-            listed[key] -= 1
-            favourites.append(favourite)
-    return favourites
+    favourites = _read_favourites()
+    keys = [_favourite_key(*favourite) for favourite in favourites]
+    # More in the file than Kodi lists under one key (two path-less favourites alike,
+    # one locked): which one Kodi hid can't be told, so all of them stay hidden
+    in_file = Counter(keys)
+    return [fav for fav, key in zip(favourites, keys) if in_file[key] <= listed[key]]
 
 
 def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
