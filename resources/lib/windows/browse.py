@@ -2,12 +2,14 @@
 
 import re
 import xml.etree.ElementTree as ETree
+from collections import Counter
 from functools import cache
 
 import xbmc
 import xbmcvfs
 from xbmcgui import Dialog, DialogProgress
 
+from resources.lib.plugin.favourites import split_exec
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, json_call
 
@@ -417,6 +419,15 @@ _FAVOURITES_XML = (
     "special://xbmc/system/favourites.xml",
     "special://profile/favourites.xml",
 )
+# Favourites.GetFavourites' type for a builtin and the parameter it gives as the
+# path or windowparameter (FavouritesOperations.cpp); any other builtin is unknown
+_FAVOURITE_TYPE = {
+    "activatewindow": ("window", 1),
+    "playmedia": ("media", 0),
+    "runscript": ("script", 0),
+    "startandroidactivity": ("androidapp", 0),
+}
+
 # An & that starts no XML entity, which CXBMCTinyXML2::ParseHelper escapes
 _BARE_AMP = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#x[a-fA-F0-9]{1,4}|#[0-9]{1,5});)")
 
@@ -815,9 +826,55 @@ def _read_favourites() -> list[tuple[str, str, str | None]]:
             action = (fav.text or "").strip()
             if action and "name" in fav.attrib:
                 favourites.setdefault(
-                    action, (action, fav.get("name"), fav.get("thumb"))
+                    action, (action, fav.get("name"), fav.get("thumb", ""))
                 )
     return list(favourites.values())
+
+
+def _favourite_key(action: str, label: str, thumb: str) -> tuple[str, str, str, str]:
+    """
+    What Favourites.GetFavourites tells of a favourite: its title, thumb, type
+    and target (FavouritesOperations.cpp), read from its whole action.
+
+    :param action: The favourite's whole action.
+    :param label: Its name.
+    :param thumb: Its thumb, "" for none.
+    :return: (title, thumbnail, type, path or windowparameter).
+    """
+    function, params = split_exec(action)
+    kind, index = _FAVOURITE_TYPE.get(function, ("unknown", None))  # unknown: no path
+    target = params[index] if index is not None and index < len(params) else ""
+    return label, thumb, kind, target
+
+
+def _listed_favourites() -> list[tuple[str, str, str]]:
+    """
+    The file's favourites that Favourites.GetFavourites lists too: Kodi leaves
+    out one whose media source is locked while the master lock is on.
+
+    :return: (action, label, thumb) tuples, in Kodi's order.
+    """
+    response = json_call(
+        "Favourites.GetFavourites",
+        properties=["path", "thumbnail", "windowparameter"],
+        parent="browse_favourites",
+    )
+    listed = Counter(
+        (
+            row["title"],
+            row.get("thumbnail", ""),
+            row["type"],
+            row.get("path") or row.get("windowparameter", ""),
+        )
+        for row in response.get("result", {}).get("favourites") or []
+    )
+    favourites = []
+    for favourite in _read_favourites():
+        key = _favourite_key(*favourite)
+        if listed[key]:
+            listed[key] -= 1
+            favourites.append(favourite)
+    return favourites
 
 
 def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
@@ -829,7 +886,7 @@ def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
     :return: (action, label, icon) tuple, or None if cancelled.
     """
     s = _get_strings()
-    favourites = _read_favourites()
+    favourites = _listed_favourites()
     if not favourites:
         Dialog().notification(heading, s["no_favourites_found"], time=2000)
         return None

@@ -76,6 +76,17 @@ def _split_params(text: str) -> list[str]:
     return [*params, param.strip()]
 
 
+def split_exec(exec_string: str) -> tuple[str, list[str]]:
+    """
+    An exec string's builtin and parameters, as Kodi's CExecString reads them.
+
+    :param exec_string: The whole action, e.g. a favourite's.
+    :return: (builtin in lower case, its parameters unquoted).
+    """
+    function, _, rest = exec_string.partition("(")
+    return function.strip().lower(), _split_params(rest.rpartition(")")[0])
+
+
 def favourite_target(path: str) -> str:
     """
     The media path a favourite runs: PlayMedia's first parameter or
@@ -84,10 +95,8 @@ def favourite_target(path: str) -> str:
     :param path: The favourite's ListItem.FileNameAndPath, URL-decoded.
     :return: The target, or "" for any other action.
     """
-    exec_string = path.removeprefix("favourites://").rstrip("/")
-    function, _, rest = exec_string.partition("(")
-    params = _split_params(rest.rpartition(")")[0])
-    index = _TARGET_PARAM.get(function.strip().lower())
+    function, params = split_exec(path.removeprefix("favourites://").rstrip("/"))
+    index = _TARGET_PARAM.get(function)
     return params[index] if index is not None and index < len(params) else ""
 
 
