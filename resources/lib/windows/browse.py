@@ -412,6 +412,14 @@ _GAME_SCHEME = "game://"
 # A script add-on in an add-on source, a file too: Kodi runs it (CExecString::Parse).
 _SCRIPT_SCHEME = "script://"
 
+# Favourite type (Favourites.GetFavourites) → the builtin whose first parameter is
+# its path; a window favourite gives its window and path apart
+_FAVOURITE_BUILTIN = {
+    "media": "PlayMedia",
+    "script": "RunScript",
+    "androidapp": "StartAndroidActivity",
+}
+
 # Paths where "Use this path" is suppressed in widget mode.
 _NO_USE_PATH = {
     "library://video/",
@@ -592,6 +600,14 @@ def _is_action_string(path: str) -> bool:
     return not _PATH_RE.match(path) or path.startswith((_GAME_SCHEME, _SCRIPT_SCHEME))
 
 
+def _paramify(value: str) -> str:
+    """
+    Quote a builtin parameter whole, as Kodi's StringUtils::Paramify does: SplitParams
+    reads \\" as a quote, so each backslash and quote is escaped and D:\\Films\\ closes.
+    """
+    return '"%s"' % value.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def _fetch_raw(path: str, limit: int | None = None) -> list[dict] | None:
     """
     Fetch a directory listing (its first limit items) without a progress dialog.
@@ -733,14 +749,13 @@ def _build_result(
     }
 
     if mode == "menu":
-        # Kodi's SplitParams reads \" as a quote, so D:\Films\ must close: escape both
-        quoted = path.replace("\\", "\\\\").replace('"', '\\"')
+        quoted = _paramify(path)
         result.update(
             {
                 "type": content_type,
                 "window": window,
-                "action": 'ActivateWindow(%s,"%s",return)' % (window, quoted),
-                "update": 'Container.Update("%s")' % quoted,
+                "action": "ActivateWindow(%s,%s,return)" % (window, quoted),
+                "update": "Container.Update(%s)" % quoted,
             }
         )
 
@@ -775,10 +790,10 @@ def _browse_static_list(
 
 def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
     """
-    Show user's Kodi favourites as selectable shortcuts.
+    Show user's Kodi favourites as selectable shortcuts, each run as Kodi runs it.
 
     :param heading: Dialog heading.
-    :return: (path_or_action, label, icon) tuple, or None if cancelled.
+    :return: (action, label, icon) tuple, or None if cancelled.
     """
     s = _get_strings()
     result = json_call(
@@ -806,13 +821,17 @@ def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
         window = fav.get("window", "")
         param = fav.get("windowparameter", "")
         action = (
-            f"ActivateWindow({window},{param},return)"
+            f"ActivateWindow({window},{_paramify(param)},return)"
             if param
             else f"ActivateWindow({window})"
         )
         return action, fav_label, fav_icon
 
-    # media and script types use the path directly
+    # Kodi gives the path unquoted (CFavouritesURL::Parse DeParamifies it)
+    if builtin := _FAVOURITE_BUILTIN.get(fav_type):
+        return f"{builtin}({_paramify(fav['path'])})", fav_label, fav_icon
+
+    # An unknown favourite (RunAddon, ShowPicture, …) comes without its path
     return fav.get("path", ""), fav_label, fav_icon
 
 
