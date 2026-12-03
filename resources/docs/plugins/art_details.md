@@ -74,7 +74,9 @@ numerals (`Composition Seven` is *Composition VII*):
   0.1 for one further off;
 - equal scores go to the work with the most Wikipedia sitelinks, the famous version.
 
-A score of 0.8 or more is a match; anything less shows nothing.
+A score of 0.8 or more is a match; anything less shows nothing. A title of `Untitled`
+alone matches no work, as an artist may have dozens labelled so: such a file matches
+only by the id in brackets, as Save to Pictures names it.
 
 ## When it asks
 

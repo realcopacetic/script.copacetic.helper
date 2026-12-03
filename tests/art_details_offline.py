@@ -379,6 +379,33 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art.year_score((1823, 1829), [1830]), art.YEAR_NEAR)
         self.assertEqual(art.year_score(None, [1830]), 0)
 
+    def test_untitled_alone_matches_no_work(self):
+        # a saved Untitled renamed without its [Q-id], or any file titled so: none
+        works = [
+            ["Q1", 9, [1950], ["Untitled"]],
+            ["Q2", 3, [1949], ["Untitled (Black on Grey)"]],
+        ]
+        for title in ("Untitled", "'Untitled'", "UNTITLED."):
+            with self.subTest(title=title):
+                name = art.Name("Mark Rothko", title, (1950, 1950))
+                self.assertIsNone(art.match(name, works))
+        # more words than Untitled are a title as any other
+        name = art.Name("Mark Rothko", "Untitled (Black on Grey)", (1949, 1949))
+        self.assertEqual(art.match(name, works), ("Q2", 1.15))  # its year too
+        # by look-up: the painter found, his Untitled not taken; by its id, it is
+        rothko = {"qid": "Q900520", "label": "Mark Rothko", "works": works}
+        with mock.patch.dict(
+            FIXTURE["artists"], {"Mark Rothko": rothko}
+        ), mock.patch.dict(PAINTERS, {"Q900520": rothko}), mock.patch.dict(
+            ENTITIES, {"Q1": ("Untitled", ("Q900520",))}
+        ):
+            self.assertEqual(
+                art.look_up(f"{FOLDER}Mark Rothko - Untitled (1950).jpg", ALIVE), {}
+            )
+            self.assertIn("works Q900520", self.asked)
+            path = f"{FOLDER}Mark Rothko - 'Untitled' (1950) [Q1].jpg"
+            self.assertEqual(art.look_up(path, ALIVE)["qid"], "Q1")
+
     def test_fields(self):
         path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
         found = art.look_up(path, ALIVE)
