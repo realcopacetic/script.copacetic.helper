@@ -72,6 +72,7 @@ GENERIC = frozenset({"interlude", "intro", "outro", "prelude", "skit", "untitled
 SINGLE = 4  # a release with fewer different songs yields to a same-year album
 # Music info's word for how popular an item is, never a raw number (N13, Ash 14 Nov)
 PLACES = 10  # "#2 song", "Your #3 artist": only within the first ten
+ARTIST_PLACES = "library:artist-places"  # artist_places' cache key: a music scan's end
 POPULAR = 1_000_000  # Deezer fans an artist needs to read "Popular"
 _MOVES = {-1: 13332, 1: 13333}  # Move up, Move down
 # Speed dial rows above the Move rows: (action, addon string, types without it)
@@ -530,7 +531,7 @@ def library_artist_ids(
 def artist_places(parent: str) -> list[int]:
     """
     The library's most played artists, by their songs' summed play counts (a duet
-    counts for each); worked out once a day.
+    counts for each); worked out once a day, or afresh after a music scan or clean.
 
     :param parent: Caller name for logging.
     :return: Up to PLACES library artist ids, most played first.
@@ -546,7 +547,7 @@ def artist_places(parent: str) -> list[int]:
             plays.update(dict.fromkeys(song["artistid"], song["playcount"]))
         return [artistid for artistid, _ in plays.most_common(PLACES)]
 
-    return cached("library:artist-places", count, (DAY, DAY))
+    return cached(ARTIST_PLACES, count, (DAY, DAY))
 
 
 def play_place(plays: Counter, key: int | str) -> int:

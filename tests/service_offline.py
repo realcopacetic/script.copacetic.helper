@@ -796,9 +796,12 @@ class PlayedVersion(unittest.TestCase):
             for end in ("OnScanFinished", "OnCleanFinished"):  # music's: no video bump
                 service.onNotification("xbmc", f"AudioLibrary.{end}", "null")
             self.assertEqual(service._video_update.call_count, 2)
-        # each end, inactive too, drops the genre ids genre_paths caches
+        # each end, inactive too, drops the genre ids genre_paths caches; music's, the
+        # artists' places too
+        genres, places = "library:genres:%", "library:artist-places"
         self.assertEqual(
-            cache.return_value.clear.call_args_list, [call("library:genres:%")] * 5
+            cache.return_value.clear.call_args_list,
+            [call(genres)] * 3 + [call(genres, places)] * 2,
         )
         with patch.object(monitor, "ApiCacheHandler") as cache:
             cache.return_value.clear.side_effect = sqlite3.OperationalError("locked")
@@ -826,6 +829,25 @@ class PlayedVersion(unittest.TestCase):
             ["scan_version_video", "scan_version_music"],
         )
 
+    def test_a_one_item_refresh_drops_its_librarys_genre_ids(self):
+        service = object.__new__(monitor.Monitor)
+        service.player_monitor = None  # dropped whether active or not
+        updates = (
+            '{"item": {"type": "movie", "id": 6}, "added": true}',  # a refresh's
+            '{"item": {"type": "episode", "id": 5}, "added": true}',
+            '{"item": {"type": "movie", "id": 6}, "added": true, "transaction": true}',
+            '{"item": {"type": "episode", "id": 5}, "playcount": 1}',  # watched
+            '{"item": {"type": "unknown"}, "added": true}',  # no library of genres
+        )
+        with patch.object(monitor, "ApiCacheHandler") as cache:
+            for update in updates:
+                service.onNotification("xbmc", "VideoLibrary.OnUpdate", update)
+        self.assertEqual(
+            cache.return_value.drop.call_args_list,
+            [call("library:genres:movie"), call("library:genres:tvshow")],
+        )
+        cache.return_value.clear.assert_not_called()  # a scan's end drops them all
+
     def test_a_video_update_drops_the_items_kept_tmdb_id(self):
         from resources.lib.apis.tmdb import context
 
@@ -835,7 +857,8 @@ class PlayedVersion(unittest.TestCase):
         context._TMDB_IDS.update(ids)
         self.addCleanup(context._TMDB_IDS.clear)
         refresh = '{"item": {"type": "tvshow", "id": 3}, "added": true}'
-        service.onNotification("xbmc", "VideoLibrary.OnUpdate", refresh)
+        with patch.object(monitor, "ApiCacheHandler"):  # its genre ids (above)
+            service.onNotification("xbmc", "VideoLibrary.OnUpdate", refresh)
         service.onNotification("xbmc", "VideoLibrary.OnUpdate", '{"type": "movie"}')
         kept = {("tvshow", 4): "1400", ("movie", 3): "603"}  # others, and a bare id
         self.assertEqual(context._TMDB_IDS, kept)
