@@ -875,7 +875,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     :param trailer: Player path or plugin URL to play.
     :param trailer_info: Optional info label to read the trailer from, else trailer.
     :param item: Item label captured skin-side; a start for another item is stale.
-    :param item_info: Optional info label to read the item label from, else item.
+    :param item_info: Optional info label to read item from, with trailer_info only.
     :param focus_ids: Optional comma-separated control ids that must keep focus.
     :param viewport: Optional "WxH" trailer region; enables aspect zoom.
     :param source_prefix: Optional container id or infolabel prefix of the item.
@@ -884,11 +884,12 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     # Read here, RunScript's SplitParams and the parser's %-decoding never see them.
-    # Empty when a busy dialog opened since the skin asked: the skin's values stand
-    if info := kwargs.get("trailer_info"):
-        trailer = infolabel(info) or trailer
-    if info := kwargs.get("item_info"):
-        item = infolabel(info) or item
+    # As a pair, so both name one item; the trailer read empty (a busy dialog opened
+    # since the skin asked, or focus moved to an item with none) keeps both passed
+    if (info := kwargs.get("trailer_info")) and (read := infolabel(info)):
+        trailer = read
+        if info := kwargs.get("item_info"):
+            item = infolabel(info)
     if not trailer:
         return
     # A plugin trailer whose add-on isn't enabled: Kodi would offer to install it

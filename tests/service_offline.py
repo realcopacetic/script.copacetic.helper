@@ -1091,7 +1091,8 @@ class TrailerUnderAModal(unittest.TestCase):
 
 class TrailerFromAnInfoLabel(unittest.TestCase):
     """trailer_info and item_info are read by the action, RunScript's parsing never
-    sees them; read empty (a busy dialog topmost), trailer and item stand."""
+    sees them; the trailer read empty (a busy dialog topmost, or an item with no
+    trailer), trailer and item stand together."""
 
     PATH = '\\\\NAS\\Trailers\\Heat, "1995"\\'
     LABEL = 'Heat "1995" \\\\'
@@ -1101,9 +1102,9 @@ class TrailerFromAnInfoLabel(unittest.TestCase):
     # The skin's "trailer=$INFO[…]" and "item=$INFO[…]", a \ and a " short
     PARSED = {"trailer": '\\NAS\\Trailers\\Heat, 1995"\\', "item": 'Heat 1995" \\'}
 
-    def request(self, action, read: bool = True, **kwargs) -> tuple:
-        props = {self.INFO: self.PATH, self.ITEM: self.LABEL} if read else {}
-        flights = []
+    def request(self, action, read: tuple = (INFO, ITEM), **kwargs) -> tuple:
+        labels = {self.INFO: self.PATH, self.ITEM: self.LABEL}
+        props, flights = {label: labels[label] for label in read}, []
         with (
             patch.object(actions, "condition", lambda c: False),
             patch.object(
@@ -1142,12 +1143,17 @@ class TrailerFromAnInfoLabel(unittest.TestCase):
 
     def test_read_empty_the_parsed_values_stand(self):
         parsed = self.PARSED["trailer"]
-        self.assertEqual(
-            self.request(
-                actions.play_trailer, False, window="videos", **self.BOTH, **self.PARSED
-            ),
-            (parsed, self.PARSED["item"], "", [parsed]),
-        )
+        for read in ((), (self.ITEM,)):  # the label alone read: still the passed pair
+            self.assertEqual(
+                self.request(
+                    actions.play_trailer,
+                    read,
+                    window="videos",
+                    **self.BOTH,
+                    **self.PARSED,
+                ),
+                (parsed, self.PARSED["item"], "", [parsed]),
+            )
 
     def test_trailer_fullscreen_passes_them_on(self):
         self.assertEqual(
