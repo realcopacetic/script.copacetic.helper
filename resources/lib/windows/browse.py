@@ -146,17 +146,21 @@ def _get_addon_sources() -> list[tuple[str, str]]:
 
 # Playlist source paths per media type.
 # "my"   — user playlists (flat, single directory)
-# "skin" — skinner-provided playlists (walked recursively)
+# "skin" — skinner-provided playlists (walked recursively); C1 and C2 keep theirs
+#          in extras/playlists/
 _PLAYLIST_SOURCES = {
     "video": {
         "my": ["special://videoplaylists/"],
-        "skin": ["special://skin/playlists/", "special://skin/extras/"],
+        "skin": ["special://skin/extras/"],
     },
     "music": {
         "my": ["special://musicplaylists/"],
-        "skin": ["special://skin/playlists/", "special://skin/extras/"],
+        "skin": ["special://skin/extras/"],
     },
 }
+
+# The widgets' placeholder smart playlist, which lists nothing: never offered
+_PLACEHOLDER_PLAYLISTS = {"special://skin/extras/playlists/empty.xsp"}
 
 # ---------------------------------------------------------------------------
 # Menu-mode static shortcut sources
@@ -650,11 +654,13 @@ def _get_directory(path: str, heading: str):
 
 def _walk_playlists(path: str):
     """
-    Recursively collect .xsp and .m3u items from *path*.
+    Recursively collect .xsp and .m3u items from *path*, but no placeholder.
     """
     items = []
     for item in _fetch_raw(path) or []:
         f = item["file"]
+        if f in _PLACEHOLDER_PLAYLISTS:
+            continue
         if f.endswith((".xsp", ".m3u")):
             items.append(item)
         elif item["filetype"] == "directory" and not f.endswith((".xml/", ".xml")):
