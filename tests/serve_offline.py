@@ -857,6 +857,7 @@ class ServeTest(unittest.TestCase):
         server.bound = {i: dict(held) for i in (9000, 9300, 9030, 9010)}
         self._dialog(server, ITEM._replace())  # the tabs' return: what was owed alone
         self.assertEqual([c.args[1] for c in server._bind.call_args_list], [9300])
+        self.assertTrue(server._bind.call_args.kwargs["again"])  # a new row_fit token
         self.assertEqual(server.owed, {})
 
     def test_a_dialogs_item_answers_late_while_its_rails_have_focus(self) -> None:
