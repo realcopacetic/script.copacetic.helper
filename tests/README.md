@@ -92,7 +92,8 @@ python tests/multiart_offline.py
 # reload drops the loaded fonts; a library video update (not a scan's, nor a file's)
 # serves the bar and details again, metadata first, as does a scan's or clean's end,
 # and drops the item's kept TMDb id; a closed song's play count bumps played_version;
-# a trailer's path reaches PlayMedia escaped, as a skin string's does
+# a trailer's path reaches PlayMedia escaped, as a skin string's does, and
+# play_trailer and trailer_fullscreen read trailer_info whole
 python tests/service_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;

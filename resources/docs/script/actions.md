@@ -1112,7 +1112,8 @@ watches it:
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `trailer` | path or `plugin://` URL | required | The trailer to play. Empty does nothing. |
+| `trailer` | path or `plugin://` URL | required, or `trailer_info` | The trailer to play. Empty does nothing. |
+| `trailer_info` | an info label, such as `Container(50).ListItem.Trailer` | none | Read the trailer from this info label instead of `trailer`. Kodi's `RunScript` takes a `\` before a `\` or `"` as an escape, so `"trailer=$INFO[…]"` loses one from a UNC path (`\\NAS\…`) or a name with `"`, and the helper %-decodes every param; read here, the path arrives whole. It is read when the action runs, a moment after the skin's `<onfocus>`: if focus has moved on by then, the `item` check treats the trailer as out of date. |
 | `item` | text | none | The focused item's label when the request was made. If the item under `source_prefix` has a different label when playback starts, the trailer is treated as out of date. |
 | `focus_ids` | control ids, comma separated | none | If none of these has focus when playback starts, the trailer is treated as out of date |
 | `source_prefix` | container id, or an infolabel prefix such as `Container(50).ListItem` | none | Where to read the current item's label for the `item` check. A plain number means `Container(<id>).ListItem`. |
@@ -1126,17 +1127,17 @@ watches it:
 |---|---|
 | `trailer_state` | `pending` when requested. The service changes it to `playing`, `fullscreen`, or `orphaned` once paused and hidden. Cleared when playback stops. |
 | `trailer_item`, `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen` | The values passed |
-| `trailer_request` | The `trailer` param |
+| `trailer_request` | The `trailer` param, or what `trailer_info` read |
 | `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it |
 
 For example, show your `videowindow` only while
 `String.IsEqual(Window(home).Property(trailer_state),playing)`.
 
 Example from Copacetic (simplified). The whole `key=value` pairs are quoted because
-titles and paths can contain commas:
+titles can contain commas; the trailer is read by the helper (`trailer_info`):
 
 ```xml
-<onfocus>RunScript(script.copacetic.helper,action=play_trailer,"trailer=$INFO[ListItem.Trailer]","item=$INFO[ListItem.Label]","focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080)</onfocus>
+<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,"item=$INFO[Container(3200).ListItem.Label]","focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080)</onfocus>
 ```
 
 ---
@@ -2017,7 +2018,7 @@ hop: the trail survives and the window underneath stays covered until the reopen
 the service rewinds and stops a full-screen trailer.
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=trailer_fullscreen,"trailer=$INFO[Container(9000).ListItem.Trailer]","item=$INFO[Container(9000).ListItem.Label]",focus_ids=4611,source_prefix=ListItem,viewport=16x9,window=infoscreen)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=trailer_fullscreen,trailer_info=Container(9000).ListItem.Trailer,"item=$INFO[Container(9000).ListItem.Label]",focus_ids=4611,source_prefix=ListItem,viewport=16x9,window=infoscreen)</onclick>
 ```
 
 ---

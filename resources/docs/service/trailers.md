@@ -97,7 +97,8 @@ full action reference.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `trailer` | Player path or plugin URL | *(required)* | The trailer to play. Nothing happens if empty. |
+| `trailer` | Player path or plugin URL | *(required, or `trailer_info`)* | The trailer to play. Nothing happens if empty. |
+| `trailer_info` | An info label, e.g. `Container(50).ListItem.Trailer` | empty | Read the trailer from this info label instead, so `RunScript`'s escapes can't change the path (`\\NAS\…`, a `"` in a name). |
 | `item` | Any text, usually `$INFO[ListItem.Label]` | empty | Label of the item the trailer is for. Used to detect that focus moved to another item. |
 | `focus_ids` | Comma-separated control ids | empty | Controls that must keep focus while the trailer plays. Empty means no focus check. |
 | `source_prefix` | A container id (e.g. `50`) or an infolabel prefix (e.g. `ListItem`) | empty | Where to read the item's label and aspect ratio. A number becomes `Container(<id>).ListItem`. |
@@ -109,7 +110,7 @@ Quote any `key=value` token whose value can contain a comma, such as titles and 
 
 ```xml
 <control type="button" id="5100">
-  <onfocus condition="!Player.HasMedia + !String.IsEmpty(ListItem.Trailer)">RunScript(script.copacetic.helper,action=play_trailer,"trailer=$INFO[ListItem.Trailer]","item=$INFO[ListItem.Label]",focus_ids=50,source_prefix=50,viewport=1088x612)</onfocus>
+  <onfocus condition="!Player.HasMedia + !String.IsEmpty(ListItem.Trailer)">RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(50).ListItem.Trailer,"item=$INFO[ListItem.Label]",focus_ids=50,source_prefix=50,viewport=1088x612)</onfocus>
 </control>
 ```
 
@@ -118,7 +119,7 @@ The action sets these properties, which the service reads:
 | Property | Value |
 |---|---|
 | `trailer_state` | `pending` |
-| `trailer_request` | The `trailer` param |
+| `trailer_request` | The `trailer` param, or what `trailer_info` read |
 | `trailer_item` | The `item` param |
 | `trailer_source` | The `source_prefix` param |
 | `trailer_focus_ids` | The `focus_ids` param |
