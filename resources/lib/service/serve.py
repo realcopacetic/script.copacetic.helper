@@ -1123,7 +1123,7 @@ class Server:
         )
         # Tokens before Kodi has the item: bind names this bind, for a fit to see it land;
         # row_fit the measure the skin compares, kept over a re-serve of the same item
-        # whose text can't have changed (the net's): an again's is a late answer's
+        # (the net's), whose text seldom changes: an again's is a late answer's
         key, fit = (window_id, list_id), None
         with _FIT_LOCK:
             bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"

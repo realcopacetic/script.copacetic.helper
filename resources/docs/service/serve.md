@@ -262,7 +262,7 @@ and says on the window whether the row fits. Any handler's probe can carry it; t
 
 | Read | Value |
 |---|---|
-| `Container(id).ListItem.Property(row_fit)` | A token naming this item's measure, set before Kodi has it. The net's re-serve of the same item (same probe text, `is` and item), whose text can't have changed, keeps the last one, so a row already measured doesn't wait again (it is measured again all the same, and keeps its measure if that fails); a late answer's (an again: TMDb's, a song heard) always takes a new one, as its text can |
+| `Container(id).ListItem.Property(row_fit)` | A token naming this item's measure, set before Kodi has it. A re-serve of the same item that isn't an again (same probe text, `is` and item: the net's, when the list doesn't hold that bind: not yet landed, or lost) keeps the last one. Its handler runs again, so its text is the same unless what that reads changed meanwhile. Once a measure was written under the token, the row shows at once with it and is measured again, keeping it if that fails; until one was, it waits as a new item's does. A late answer's (an again: TMDb's, a song heard) always takes a new one, as its text can change |
 | `Window.Property(row_fit)` | The token last measured in this window: equal to the item's once its row is measured |
 | `Window.Property(row_short)` | `true` when that row is wider than `row_width`, else empty; written before `row_fit` |
 
