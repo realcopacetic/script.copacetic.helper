@@ -44,47 +44,97 @@ _FILE_TYPES = {dbtype for _, dbtype in _FILE_LIBRARIES}
 _TARGET_PARAM = {"playmedia": 0, "activatewindow": 1}  # CFavouritesURL::Parse
 
 
+def _unquote(param: str) -> str:
+    """
+    Trim a parameter's wrapping quotes as SplitParams does, or its name="value"
+    style's (which Omega cuts back to name=: std::string::erase(pos) erases the rest).
+
+    :param param: A parameter as split, its quote characters kept.
+    :return: The parameter.
+    """
+    if len(param) > 1 and param[0] == '"' and param[-1] == '"':
+        return param[1:-1]
+    if len(param) > 3 and param[-1] == '"':
+        quote = param.find('"')
+        if 1 < quote < len(param) - 1 and param[quote - 1] == "=":
+            return param[:quote]
+    return param
+
+
 def _split_params(text: str) -> list[str]:
     """
-    Split an exec string's parameters at top-level commas as Kodi's SplitParams
-    does: quotes group, a backslash escapes a quote or itself, brackets nest.
+    Kodi's SplitParams (Omega ExecString.cpp:62-157), line for line: commas split
+    outside quotes and brackets, \\ escapes only " and \\, quote characters stay
+    but a wrapping pair, spaces trim only outside quotes.
 
     :param text: The text between the function's brackets.
-    :return: Each parameter, trimmed and unquoted.
+    :return: The parameters.
     """
-    params, param, quoted, depth, escaped = [], "", False, 0, False
-    for ch in text:
-        if escaped:
-            escaped = False
-            if ch in '"\\':
-                param = param[:-1] + ch
+    in_quotes, last_escaped, in_function, white_space_pos = False, False, 0, 0
+    parameter, parameters = "", []
+    for pos, ch in enumerate(text):
+        escaped = pos > 0 and text[pos - 1] == "\\" and not last_escaped
+        last_escaped = escaped
+        if in_quotes:
+            if ch == '"' and not escaped:
+                in_quotes = False
+        else:
+            if ch == '"' and not escaped:
+                in_quotes = True
+            if in_function and ch == ")":
+                in_function -= 1
+            if ch == "(":
+                in_function += 1
+            if not in_function and ch == ",":
+                if white_space_pos:
+                    parameter = parameter[:white_space_pos]
+                parameters.append(_unquote(parameter))
+                parameter, white_space_pos = "", 0
                 continue
-        elif ch == "\\":
-            escaped = True
-        elif ch == '"':
-            quoted = not quoted
+        if ch in '"\\' and escaped:
+            parameter = parameter[:-1] + ch
             continue
-        elif not quoted and ch == "(":
-            depth += 1
-        elif not quoted and ch == ")" and depth:
-            depth -= 1
-        elif not quoted and ch == "," and not depth:
-            params.append(param.strip())
-            param = ""
-            continue
-        param += ch
-    return [*params, param.strip()]
+        if ch == " " and not in_quotes:
+            if not parameter:
+                continue
+            if not white_space_pos:
+                white_space_pos = len(parameter)
+        else:
+            white_space_pos = 0
+        parameter += ch
+    if white_space_pos:
+        parameter = parameter[:white_space_pos]
+    parameter = _unquote(parameter)
+    return [*parameters, parameter] if parameter or parameters else parameters
+
+
+def deparamify(param: str) -> str:
+    """
+    Kodi's StringUtils::DeParamify: a parameter still wrapped in quotes loses them
+    and its \\" and \\\\ escapes, as CFavouritesURL::Parse reads a favourite's target.
+
+    :param param: A parameter as SplitParams gives it.
+    :return: The parameter.
+    """
+    if len(param) > 1 and param[0] == '"' and param[-1] == '"':
+        return param[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+    return param
 
 
 def split_exec(exec_string: str) -> tuple[str, list[str]]:
     """
-    An exec string's builtin and parameters, as Kodi's CExecString reads them.
+    An exec string's builtin and parameters, as Kodi's SplitExecFunction reads
+    them (ExecString.cpp:159-179), the builtin lower case as CExecString keeps it.
 
     :param exec_string: The whole action, e.g. a favourite's.
-    :return: (builtin in lower case, its parameters unquoted).
+    :return: (builtin, its parameters).
     """
-    function, _, rest = exec_string.partition("(")
-    return function.strip().lower(), _split_params(rest.rpartition(")")[0])
+    start, end = exec_string.find("("), exec_string.rfind(")")
+    if start < 0 or end < 0:
+        return exec_string.strip().lower(), []
+    # Omega's substr takes the rest when the ) comes first
+    params = exec_string[start + 1 : end] if end > start else exec_string[start + 1 :]
+    return exec_string[:start].strip().lower(), _split_params(params)
 
 
 def favourite_target(path: str) -> str:
@@ -97,7 +147,9 @@ def favourite_target(path: str) -> str:
     """
     function, params = split_exec(path.removeprefix("favourites://").rstrip("/"))
     index = _TARGET_PARAM.get(function)
-    return params[index] if index is not None and index < len(params) else ""
+    if index is None or index >= len(params):
+        return ""
+    return deparamify(params[index])
 
 
 def listed_path(path: str) -> str:

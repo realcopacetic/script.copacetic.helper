@@ -21,6 +21,7 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 vars(sys.modules["xbmc"]).update(getLocalizedString=str)  # a string is its id
 sys.path.insert(0, str(HELPER))
 
+from resources.lib.plugin import favourites  # noqa: E402
 from resources.lib.windows import browse  # noqa: E402
 
 SOURCES = {
@@ -349,6 +350,80 @@ class Favourites(Browser):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):
             _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
             self.assertEqual(calls[1][1][1:3], ["Weather", "Film"])
+
+    def test_kodis_parameter_rules_keep_a_favourite_listed(self):
+        # Each matches its GetFavourites row only when split as Kodi splits it
+        hand = rb"""<favourites>
+            <favourite name="Movies">ActivateWindow(Videos,D:\Movies\,return)</favourite>
+            <favourite name="NAS">ActivateWindow(10025,\\NAS\Films\,return)</favourite>
+            <favourite name="Query">PlayMedia(plugin://plugin.video.x/?q={&quot;k&quot;:&quot;v&quot;})</favourite>
+            <favourite name="Spaced">ActivateWindow(Videos,&quot;  smb://nas/x/  &quot;,return)</favourite>
+        </favourites>"""
+        rows = [
+            {"title": "Movies", "type": "window", "windowparameter": "D:\\Movies\\"},
+            {"title": "NAS", "type": "window", "windowparameter": "\\NAS\\Films\\"},
+            {
+                "title": "Query",
+                "type": "media",
+                "path": 'plugin://plugin.video.x/?q={"k":"v"}',
+            },
+            {
+                "title": "Spaced",
+                "type": "window",
+                "windowparameter": "  smb://nas/x/  ",
+            },
+        ]
+        rows = [row | {"thumbnail": ""} for row in rows]
+        with (
+            patch.dict(FILES, {SYSTEM: hand, PROFILE: b""}),
+            patch.dict(RPC, {"favourites": rows}),
+        ):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, 1])
+        self.assertEqual(calls[1][1], ["..", "Movies", "NAS", "Query", "Spaced"])
+        self.assertEqual(result["action"], "ActivateWindow(Videos,D:\\Movies\\,return)")
+
+
+class KodiParams(unittest.TestCase):
+    """plugin/favourites.py's port of Omega's SplitParams and DeParamify."""
+
+    def test_reviewers_cases_split_as_omega_does(self):
+        # Expected: Omega's ExecString.cpp:62-179 compiled and run on each case
+        cases = {
+            "ActivateWindow(Videos,D:\\Movies\\,return)": [
+                "Videos",
+                "D:\\Movies\\",
+                "return",
+            ],
+            "ActivateWindow(10025,\\\\NAS\\Films\\,return)": [
+                "10025",
+                "\\NAS\\Films\\",
+                "return",
+            ],
+            'PlayMedia(plugin://plugin.video.x/?q={"k":"v"})': [
+                'plugin://plugin.video.x/?q={"k":"v"}'
+            ],
+            'ActivateWindow(Videos,"  smb://nas/x/  ",return)': [
+                "Videos",
+                "  smb://nas/x/  ",
+                "return",
+            ],
+            'PlayMedia("x",playlist_type_hint="1")': ["x", "playlist_type_hint="],
+            "SetFocus(50, 0 , absolute )": ["50", "0", "absolute"],
+            "X(f(a,b),c)": ["f(a,b)", "c"],
+            "ReloadSkin()": [],
+        }
+        for action, params in cases.items():
+            self.assertEqual(favourites.split_exec(action)[1], params, action)
+
+    def test_a_target_is_deparamified_as_kodi_reads_it(self):
+        self.assertEqual(favourites.deparamify('"a \\"b\\" \\\\c"'), 'a "b" \\c')
+        self.assertEqual(favourites.deparamify('x"y"'), 'x"y"')
+        self.assertEqual(
+            favourites.favourite_target(
+                'favourites://ActivateWindow(Videos,"  smb://nas/x/  ",return)/'
+            ),
+            "  smb://nas/x/  ",
+        )
 
 
 if __name__ == "__main__":
