@@ -356,6 +356,17 @@ def expand_localize(text: str) -> str:
     return LOCALIZE_TOKEN.sub(lambda m: xbmc.getLocalizedString(int(m[1])), text)
 
 
+def paramify(value: str) -> str:
+    """
+    Quote a builtin parameter whole, as Kodi's StringUtils::Paramify does: SplitParams
+    reads \\" as a quote, so each backslash and quote is escaped and D:\\Films\\ closes.
+
+    :param value: The parameter, as the builtin should receive it.
+    :return: The parameter, quoted and escaped.
+    """
+    return '"%s"' % value.replace("\\", "\\\\").replace('"', '\\"')
+
+
 def skin_string(key: str, value: str | bool = False) -> None:
     """
     Sets or clears a Kodi skin string with optional logging.
@@ -365,8 +376,7 @@ def skin_string(key: str, value: str | bool = False) -> None:
     :param value: Value to assign; False or empty clears the string.
     """
     if value:
-        value = str(value).replace("\\", "\\\\").replace('"', '\\"')
-        log.execute(f'Skin.SetString({key},"{value}")')
+        log.execute(f"Skin.SetString({key},{paramify(str(value))})")
     else:
         log.execute(f"Skin.SetString({key},)")
 
