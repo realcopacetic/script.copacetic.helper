@@ -131,7 +131,9 @@ def install_stubs(
         getCondVisibility=lambda condition: False,
         getInfoLabel=lambda label: "",
         getLocalizedString=lambda string_id: f"#{string_id}",  # windows/browse.py
-        getRegion={"dateshort": "%-d/%-m/%Y", "time": "%H:%M:%S"}.get,
+        getRegion=lambda key: {"dateshort": "%-d/%-m/%Y", "time": "%H:%M:%S"}.get(
+            key, ""  # Kodi's for an unknown key
+        ),
         executebuiltin=lambda action, wait=False: log(f"builtin: {action}"),
     )
     _module("xbmcaddon", Addon=Addon)
