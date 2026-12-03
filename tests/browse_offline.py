@@ -522,7 +522,6 @@ class LibraryNodes(Browser):
         expected = {
             "library://video/movies/genres.xml/": "videodb://movies/genres/",
             "library://video/tvshows/genres.xml/": "videodb://tvshows/genres/",
-            "library://video/movies/sets.xml/": "videodb://movies/sets/",
             "library://video/musicvideos/artists.xml/": "videodb://musicvideos/artists/",
             "library://music/genres.xml/": "musicdb://genres/",
             "library://music/years.xml/": "musicdb://years/",
@@ -593,6 +592,20 @@ class LibraryNodes(Browser):
                 f"videodb://{content}/genres/",
                 visible,
             )
+        # Kodi's music genres, gated by Music
+        self.assertEqual(
+            browse._db_path("library://music/genres.xml/"), "musicdb://genres/"
+        )
+        # MovieSets is false while every set holds one movie (HasSets: HAVING c>1),
+        # but the list of sets shows those with single-movie sets on: Kodi's node kept
+        path = "library://video/movies/sets.xml/"
+        self.assertEqual(browse._db_path(path), path)
+        self.override(
+            "profile",
+            "video/movies/sets.xml",
+            node("movies", "sets", visible="Library.HasContent(Movies)"),
+        )
+        self.assertEqual(browse._db_path(path), "videodb://movies/sets/")
 
     def test_the_profiles_folder_wins_whole(self):
         # Its node is read instead of Kodi's; a node it lacks is missing, as Kodi
