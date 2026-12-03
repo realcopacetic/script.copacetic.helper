@@ -313,6 +313,8 @@ played, so it always makes the call. On a library shared by several devices, the
 trusts the show's `ListItem.LastPlayed` as this device's list holds it, which Kodi
 refreshes only when this device reads the list again (the view opened again, or a
 play or library change here): a pass started on another device can show late here.
+A list that took Kodi over a second to load is saved to disc and shown from that copy
+when the view opens again, so reopening it does not always refresh it.
 
 The pass so far is every episode played at or after the first episode's last play,
 in any order, when they are a run from the first episode that reaches the second
