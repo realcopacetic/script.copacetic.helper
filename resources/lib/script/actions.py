@@ -988,7 +988,7 @@ def focus(target: str, **kwargs: str) -> None:
             return
         remaining -= 1
     # A row above can show or hide between the read and the select: select again,
-    # without focus, so the focus actions don't re-run and a later key stands
+    # without focus, so the focus actions don't re-run and a key on the right row stands
     if position is None:
         return
     if infolabel(f"Container({container}).ListItem.Property({prop})") == value:
