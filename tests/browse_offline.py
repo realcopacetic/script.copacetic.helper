@@ -4,7 +4,7 @@ menu mode's Media sources (Videos, Music, Pictures, each source's folders openin
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
 typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
-each saved with its favourite's builtin, its path quoted.
+read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -41,25 +41,34 @@ FOLDERS = {  # what Files.GetDirectory lists in each source: one subfolder
 }
 
 
-# Favourites.GetFavourites' rows: each type's path unquoted, as CFavouritesURL keeps it
-FAVOURITES = [
-    {"type": "media", "title": "Film", "path": 'D:\\Films\\Heat, "1995".mkv'},
-    {
-        "type": "window",
-        "title": "Folder",
-        "window": "videos",
-        "windowparameter": "smb://nas/Films, old/",
-    },
-    {"type": "window", "title": "Weather", "window": "weather"},
-    {"type": "script", "title": "Script", "path": "script.foo"},
-    {"type": "androidapp", "title": "Netflix", "path": "com.netflix.ninja"},
-]
+# favourites.xml as Kodi writes it (Persist copies the system file's favourites in):
+# each action as the UI or a hand edit made it, XML-escaped
+SYSTEM_XML = """<favourites>
+    <favourite name="Weather" thumb="special://skin/weather.png">ActivateWindow(Weather)</favourite>
+</favourites>"""
+PROFILE_XML = r"""<?xml version="1.0" encoding="UTF-8"?>
+<favourites>
+    <favourite name="Weather" thumb="special://skin/weather.png">ActivateWindow(Weather)</favourite>
+    <favourite name="Film">PlayMedia(&quot;D:\\Films\\Heat, \&quot;1995\&quot;.mkv&quot;)</favourite>
+    <favourite name="Folder">ActivateWindow(10025,&quot;smb://nas/Films, old/&quot;,return)</favourite>
+    <favourite name="Skin window">ActivateWindow(1105)</favourite>
+    <favourite name="YouTube">RunAddon(&quot;plugin.video.youtube&quot;)</favourite>
+    <favourite name="Sun">ShowPicture(&quot;/storage/Pictures/Art &amp; Co/sun.jpg&quot;)</favourite>
+    <favourite name="Plugin">RunPlugin(&quot;plugin://plugin.video.foo/?mode=list&amp;id=1&quot;)</favourite>
+    <favourite name="Script">RunScript(script.foo,mode=menu,&quot;a, b&quot;)</favourite>
+    <favourite name="Netflix">StartAndroidActivity(&quot;com.netflix.ninja&quot;,android.intent.action.VIEW,,&quot;https://www.netflix.com/title/1&quot;)</favourite>
+    <favourite thumb="music.png">ActivateWindow(Music)</favourite>
+</favourites>"""
+FAVOURITES_XML = {  # special:// path → file
+    "special://xbmc/system/favourites.xml": STAGE / "system_favourites.xml",
+    "special://profile/favourites.xml": STAGE / "favourites.xml",
+}
+FAVOURITES_XML["special://xbmc/system/favourites.xml"].write_text(SYSTEM_XML, "utf-8")
+FAVOURITES_XML["special://profile/favourites.xml"].write_text(PROFILE_XML, "utf-8")
 
 
 def fake_json(method, params=None, **kwargs):
-    """Files.GetSources answers from SOURCES, Favourites.GetFavourites FAVOURITES."""
-    if method == "Favourites.GetFavourites":
-        return {"result": {"favourites": FAVOURITES}}
+    """Files.GetSources answers from SOURCES."""
     return {"result": {"sources": SOURCES.get(params["media"], [])}}
 
 
@@ -191,28 +200,69 @@ class Favourites(Browser):
     MENU = {"mode": "menu"}
     FAVOURITES = 9  # Favourites in menu mode's top list
 
+    def setUp(self):
+        files = {path: str(file) for path, file in FAVOURITES_XML.items()}
+        patcher = patch.object(browse.xbmcvfs, "translatePath", files.get)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_favourites_sit_where_expected(self):
         self.assertEqual(
             self.run_browser(self.MENU, [-1])[1][0][1][self.FAVOURITES], "1036  >"
         )
 
-    def test_each_favourite_is_saved_with_its_builtin(self):
-        # Paths quoted whole and escaped, so commas, quotes and D:\…\ survive
+    def test_favourites_list_as_kodi_loads_them(self):
+        # System file first, a repeated action once, a nameless favourite left out
+        _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+        self.assertEqual(
+            calls[1][1],
+            [".."]
+            + ["Weather", "Film", "Folder", "Skin window", "YouTube", "Sun", "Plugin"]
+            + ["Script", "Netflix"],
+        )
+
+    def test_each_favourite_is_saved_with_its_whole_action(self):
+        # The action Kodi runs, as written: add-ons, pictures, plugins, a window by
+        # its id, a script's arguments and an app's intent all kept
         expected = [
-            'PlayMedia("D:\\\\Films\\\\Heat, \\"1995\\".mkv")',
-            'ActivateWindow(videos,"smb://nas/Films, old/",return)',
-            "ActivateWindow(weather)",
-            'RunScript("script.foo")',
-            'StartAndroidActivity("com.netflix.ninja")',
+            ("ActivateWindow(Weather)", "special://skin/weather.png"),
+            ('PlayMedia("D:\\\\Films\\\\Heat, \\"1995\\".mkv")', None),
+            ('ActivateWindow(10025,"smb://nas/Films, old/",return)', None),
+            ("ActivateWindow(1105)", None),
+            ('RunAddon("plugin.video.youtube")', None),
+            ('ShowPicture("/storage/Pictures/Art & Co/sun.jpg")', None),
+            ('RunPlugin("plugin://plugin.video.foo/?mode=list&id=1")', None),
+            ('RunScript(script.foo,mode=menu,"a, b")', None),
+            (
+                'StartAndroidActivity("com.netflix.ninja",android.intent.action.VIEW,,'
+                '"https://www.netflix.com/title/1")',
+                None,
+            ),
         ]
-        for pick, action in enumerate(expected, start=1):
-            result, _ = self.run_browser(self.MENU, [self.FAVOURITES, pick])
+        for pick, (action, thumb) in enumerate(expected, start=1):
+            result, calls = self.run_browser(self.MENU, [self.FAVOURITES, pick])
             self.assertEqual(
                 (result["type"], result["action"], result["window"]),
                 ("command", action, ""),
             )
-            self.assertEqual(result["label"], FAVOURITES[pick - 1]["title"])
-            self.assertEqual(result["icon"], "DefaultFavourites.png")
+            self.assertEqual(result["label"], calls[1][1][pick])
+            self.assertEqual(result["icon"], thumb or "DefaultFavourites.png")
+
+    def test_a_missing_or_broken_file_is_skipped(self):
+        broken = STAGE / "broken_favourites.xml"
+        broken.write_text("<favourites><favourite name=", "utf-8")
+        profile = "special://profile/favourites.xml"
+        files = {
+            "special://xbmc/system/favourites.xml": str(broken),
+            profile: str(STAGE / "missing.xml"),
+        }
+        with patch.object(browse.xbmcvfs, "translatePath", files.get):
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1])
+            # No favourites: a notification, then the top list again
+            self.assertEqual(len(calls), 2)
+            files[profile] = str(FAVOURITES_XML[profile])
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+            self.assertEqual(calls[1][1][1:3], ["Weather", "Film"])
 
 
 if __name__ == "__main__":
