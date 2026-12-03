@@ -1565,14 +1565,19 @@ def search_backspace(**kwargs: str) -> None:
     on Kodi's main thread between clicks, until the log is unchanged after the
     write: keys pressed meanwhile and runs in any order end on the log's text.
 
+    :param hold: A Home property kept equal to the query, at each write it equals.
     :param ring: A served ring to send once it is written (serve.md), with no is.
     """
+    hold = kwargs.get("hold")
     keys = None
     while (logged := home().getProperty("search_log")) != keys:
         keys = logged
         query = reduce(_key, keys, "")
         # escaped as windows/browse.py _paramify: SplitParams reads \" and \\
         value = query.replace("\\", "\\\\").replace('"', '\\"')
+        if hold and home().getProperty(hold) == home().getProperty("search_query"):
+            # queued unwaited just ahead of the query's write, so one pass runs both
+            log.execute(f'SetProperty({hold},"{value}",home)')
         log.execute(f'SetProperty(search_query,"{value}",home)', wait=True)
     _ring_search(kwargs.get("ring"))
 

@@ -2,7 +2,8 @@
 Offline checks for the on-screen keys' delete (script/actions.py search_backspace)
 with Kodi's builtins run on a fake Home, split by plugin/favourites.py's port of
 Omega's SplitParams: the query rewritten from the key log, quotes and backslashes
-kept. Run from the helper root:
+kept; hold's property written with it, in the same pass, only while it equals the
+query. Run from the helper root:
 python tests/search_keys_offline.py
 """
 
@@ -52,7 +53,7 @@ class KeysTest(unittest.TestCase):
         key, value, window = _split_params(rest[:-1])
         self.assertEqual((function, window), ("SetProperty", "home"))
         self.props[key] = value
-        if self.on_write:
+        if wait and self.on_write:  # a click lands only between Kodi's passes
             self.on_write, hook = None, self.on_write
             hook()
 
@@ -83,6 +84,44 @@ class KeysTest(unittest.TestCase):
         self.on_write = key
         self.assertEqual(self.backspace("abc←"), "abd")
         self.assertEqual([wait for _, wait in self.calls], [True, True])
+
+    def test_hold_follows_the_query(self):
+        self.props.update(search_query="abc", held="abc")
+        self.assertEqual(self.backspace("abc←", hold="held"), "ab")
+        self.assertEqual(self.props["held"], "ab")
+        # queued unwaited ahead of the query's waited write, so Kodi runs both in one pass
+        self.assertEqual(
+            self.calls,
+            [
+                ('SetProperty(held,"ab",home)', False),
+                ('SetProperty(search_query,"ab",home)', True),
+            ],
+        )
+
+    def test_hold_escaped(self):
+        self.props.update(search_query='a"\\c', held='a"\\c')
+        self.backspace('a"\\c←', hold="held")
+        self.assertEqual(self.props["held"], 'a"\\')
+
+    def test_hold_left_when_it_differs(self):
+        self.props.update(search_query="abc", held="")
+        self.assertEqual(self.backspace("abc←", hold="held"), "ab")
+        self.assertEqual(self.props["held"], "")
+        self.assertEqual(len(self.calls), 1)
+
+    def test_hold_through_a_key_meanwhile(self):
+        def key(cleared):  # a letter key between the writes: its XML, then the log
+            self.props["search_query"] += "d"
+            self.props["held"] = "" if cleared else self.props["search_query"]
+            self.props["search_log"] += "d"
+
+        for cleared, held in ((False, "abd"), (True, "")):
+            with self.subTest(cleared=cleared):
+                self.calls.clear()
+                self.props.update(search_query="abc", held="abc")
+                self.on_write = lambda: key(cleared)
+                self.assertEqual(self.backspace("abc←", hold="held"), "abd")
+                self.assertEqual(self.props["held"], held)
 
 
 if __name__ == "__main__":
