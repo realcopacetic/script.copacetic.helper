@@ -2468,12 +2468,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         found, fresh = art.page(kind, qid)
         if not fresh and self.again:
             art.PAGES.ask((kind, qid), self.again, found)
-        # A work's artist, which the context menu's save items test
+        # A work's artist, which the context menu's save items test; a work with no
+        # English label is Untitled, as it saves
         creator = {"creator": qid} if kind == "gallery" else {}
+        untitled = art.UNTITLED if kind == "gallery" else ""
         return set_items(
             {
                 "file": plugin_path(f"art_rail/{qid}/{item}"),
-                "label": label,
+                "label": label or untitled,
                 "label2": year,
                 "art": {"thumb": art.commons(image, art.TILE)},
                 # Kodi's Add to favourites would keep a helper path that opens nothing
