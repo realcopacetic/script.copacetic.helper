@@ -985,6 +985,11 @@ def focus(target: str, **kwargs: str) -> None:
     if position is not None:
         # Waited for, so the check below sees a select that focused the target
         log.execute(f"SetFocus({container},{position},absolute)", wait=True)
+        # A row above can show or hide between the read and the select: once more
+        if infolabel(f"Container({container}).ListItem.Property({prop})") != value:
+            position = container_position(container, prop, value)
+            if position is not None:
+                log.execute(f"SetFocus({container},{position},absolute)", wait=True)
     monitor = xbmc.Monitor()
     remaining = max(to_int(kwargs.get("timeout", "500"), 500) // 20, 1)
     while remaining:
