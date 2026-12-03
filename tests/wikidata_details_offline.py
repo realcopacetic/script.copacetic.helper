@@ -670,8 +670,8 @@ class DetailsTest(WikidataCase):
         self.assertEqual(self.asked, [])
 
     def test_stopped_during_the_last_wait_keeps_nothing(self):
-        # the setting turns off while the last call waits: its stale row comes back,
-        # but the details built from it are not kept
+        # the setting turns off while the last call waits, and stays off: that call
+        # is dropped, not asked again, and no details are kept
         wd.details(DUNE, ALIVE)
         rows = [*ApiCacheHandler().starting("wikidata:")]
         home, queue, waits = cache.home(), "test.wikidata_next", []
@@ -679,7 +679,7 @@ class DetailsTest(WikidataCase):
         def wait(monitor, seconds=0):
             waits.append(seconds)
             home.setProperty(queue, f"{time.time() + 0.5}")  # the next call waits too
-            self.setting = len(waits) != last
+            self.setting = not last or len(waits) < last
             return False
 
         def run():
@@ -837,6 +837,57 @@ class DetailsTest(WikidataCase):
             ):
                 found = wd.details(DUNE, ALIVE)
             self.assertEqual(found["music_by"], ["Hans Zimmer"])
+
+    def test_a_429_on_a_stale_row_is_asked_again(self):
+        # after a refresh: the 429 keeps no row and its stale answer isn't taken, so
+        # the details aren't kept 30 days with that row still stale (N288 review)
+        wd.details(DUNE, ALIVE)
+        for key, payload in [*ApiCacheHandler().starting("wikidata:")]:
+            ApiCacheHandler().put(key, payload, -10)
+        home, queue = cache.home(), "test.wikidata_next"
+        self.addCleanup(home.clearProperty, queue)
+        self.addCleanup(home.clearProperty, f"{queue}.held")
+        home.setProperty(queue, "0")
+        refused = iter([HttpError(429, 30)])
+
+        def answer(*args, **kwargs):
+            if failure := next(refused, None):
+                raise failure
+            return self.answer(*args, **kwargs)
+
+        def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
+            home.setProperty(queue, "0")
+            home.setProperty(f"{queue}.held", "0")
+            return False
+
+        self.asked = []
+        with (
+            mock.patch.object(wikidata, "API_NEXT", queue),
+            mock.patch.object(Monitor, "waitForAbort", free),
+            mock.patch.object(wikidata.http, "get_json", answer),
+        ):
+            self.assertEqual(wd.details(DUNE, ALIVE)["music_by"], ["Hans Zimmer"])
+        self.assertEqual(self.asked[0], "having P4947=438631")  # asked after the 429
+        rows = ApiCacheHandler().starting("wikidata:")
+        self.assertTrue(all(ApiCacheHandler().get(key)[1] for key, _ in rows))
+
+    def test_a_failure_while_the_queue_looks_busy_is_not_asked_again(self):
+        # the queue reads busy before the first ask, then frees as cached reads it: a
+        # real failure is not taken for a skip, so the batch isn't sent again (M618)
+        calls, busy = [], iter([True])
+
+        def refuse(*args, **kwargs):
+            calls.append(args)
+            raise HttpError(None)
+
+        with (
+            mock.patch.object(wikidata.http, "get_json", refuse),
+            mock.patch.object(wd, "busy", lambda queue: next(busy, False)),
+            mock.patch.object(Monitor, "waitForAbort", lambda m, s=0: False),
+            self.assertRaises(wd.Unanswered),
+        ):
+            wd.answer(ALIVE, wikidata.items, ["Q1", "Q2", "Q3"])
+        self.assertEqual(len(calls), 1)
 
     def test_the_setting(self):
         self.assertEqual(wd.linked(DUNE), {})  # kept only: never asked

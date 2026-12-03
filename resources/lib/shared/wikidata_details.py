@@ -595,8 +595,8 @@ def built_from(key: tuple[str, ...] | None) -> list[str]:
 def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     """
     A request's answer, while the look-up is live: asked at once (a fresh one needs
-    no queue), then only once a busy queue it was skipped for is waited out a second
-    at a time, and once more after a 429; raises Unanswered otherwise.
+    no queue), then, only if cached left it unasked, once the queue is waited out a
+    second at a time, and once more after a 429; raises Unanswered otherwise.
 
     :param live: Tested before each try; False stops the wait.
     :param call: The request, a cached fetch: None when not answered.
@@ -604,17 +604,18 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     :return: Its answer.
     """
     tries, queue, first = 2, wikidata.queue(call), True
-    with busy_unanswered():  # a skip answers None, not a stale answer
+    # unasked: a skip, drop or 429 answers None, not a stale answer, its key noted
+    with busy_unanswered() as unasked:
         while tries and live():
-            was = busy(queue)  # a skip's queue may free below MAX_WAIT just after
-            if first or not was:
+            if first or not busy(queue):
                 first, last = False, hold(queue)
+                unasked.clear()
                 if (found := call(*args)) is not None:
                     return found
+                if not unasked:  # refused, failed or timed out: asked
+                    break
                 if hold(queue) != last:  # a 429 held the queue meanwhile
                     tries -= 1
-                elif not (was or busy(queue)):  # refused, failed or timed out
-                    break
             if Monitor().waitForAbort(1):
                 break
     raise Unanswered

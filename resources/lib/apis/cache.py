@@ -61,21 +61,37 @@ def while_live(live: Callable[[], bool]) -> Iterator[None]:
         _live.reset(token)
 
 
-# busy_unanswered holds it: per thread, as _offline is
-_unanswered = ContextVar("busy_unanswered", default=False)
+# busy_unanswered holds the keys cached left unasked meanwhile: per thread, as _offline
+# is; None while not held
+_unanswered = ContextVar("busy_unanswered", default=None)
 
 
 @contextmanager
-def busy_unanswered() -> Iterator[None]:
+def busy_unanswered() -> Iterator[list[str]]:
     """
-    While held, a call cached skips for a busy queue, or drops after its slot's wait,
-    answers None, not a stale answer: for a caller that waits and asks again.
+    While held, a call cached skips for a busy queue, drops after its slot's wait, or
+    leaves to a 429's hold answers None, not a stale answer, its key noted in the list
+    given: for a caller that waits and asks again only what was left unasked.
     """
-    token = _unanswered.set(True)
+    token = _unanswered.set(unasked := [])
     try:
-        yield
+        yield unasked
     finally:
         _unanswered.reset(token)
+
+
+def _unasked(key: str, payload: Any) -> Any:
+    """
+    A call left unasked: None, its key noted, under busy_unanswered; else the payload.
+
+    :param key: api_cache key.
+    :param payload: The answer as kept; None for none.
+    :return: None or the payload.
+    """
+    if (unasked := _unanswered.get()) is None:
+        return payload
+    unasked.append(key)
+    return None
 
 
 # A failed request, or an answer of another shape than the fetch expects
@@ -109,7 +125,7 @@ def cached(
     :param fetch: Returns the shaped payload; raises HttpError.
     :param ttl: Seconds an answer stays fresh: (answer, empty answer).
     :param queue: Home property holding the epoch of the next free slot; "" for none.
-    :return: The payload; None when unknown, or skipped or dropped (busy_unanswered).
+    :return: The payload; None when unknown, or left unasked (busy_unanswered).
     """
     cache = ApiCacheHandler()
     payload, fresh = cache.get(key) or (None, False)
@@ -122,13 +138,13 @@ def cached(
             slot = max(now, float(home().getProperty(queue) or 0))
             if slot - now > MAX_WAIT:
                 log.debug(f"{source} → busy for {slot - now:.0f}s, skipped {key}")
-                return None if _unanswered.get() else payload
+                return _unasked(key, payload)
             home().setProperty(queue, f"{slot + 1}")
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
             if Monitor().waitForAbort(slot - now) or held(queue) or not _live.get()():
                 # Kodi's exit, a 429's hold, or a look-up since stopped
-                return None if _unanswered.get() else payload
+                return _unasked(key, payload)
             payload, fresh = cache.get(key) or (payload, False)
             if fresh:  # another plugin call fetched it while this one waited
                 return payload
@@ -155,8 +171,9 @@ def cached(
             return row[0]
         # The queue holds this key with the rest: no row, so a call waiting the queue
         # out asks again once it frees, not a row that outlives the slot
-        if not holding:
-            cache.put(key, payload, wait)  # keeps a stale answer, else a negative one
+        if holding:
+            return _unasked(key, payload)
+        cache.put(key, payload, wait)  # keeps a stale answer, else a negative one
         return payload
     cache.put(key, payload, ttl[0] if payload else ttl[1])
     return payload
