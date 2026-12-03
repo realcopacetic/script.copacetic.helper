@@ -250,6 +250,12 @@ class ArtSaveTest(unittest.TestCase):
         )
         # a name that fits is as before: no cut
         self.assertEqual(art.save_artist("J. M. W. Turner"), "J. M. W. Turner")
+        # nor one that fits once its spaced dashes close up, measured as saved
+        for parts in (["A" * 74, "B" * 75], ["Abcdefghijklmnopqrst"] * 7):
+            with self.subTest(parts=len(parts)):
+                label = " - ".join(parts)
+                self.assertGreater(len(label.encode()), art.ARTIST_BYTES)
+                self.assertEqual(art.save_artist(label), "-".join(parts))
 
     def test_a_255_byte_name_saves(self):
         # the longest name a folder takes, its part file beside it named by a token
