@@ -17,7 +17,7 @@ from typing import Any, Callable
 from xbmc import Monitor
 
 from resources.lib.apis import wikidata
-from resources.lib.apis.cache import Asides, busy, hold, while_live
+from resources.lib.apis.cache import Asides, busy, busy_unanswered, hold, while_live
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDON, fold, named
 
@@ -563,27 +563,28 @@ def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
 
 def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     """
-    A request's answer, while the look-up is live: asked only once its queue isn't
-    busy (a busy one, which cached would skip with a stale answer, is waited out a
-    second at a time), and once more after a 429; raises Unanswered otherwise.
+    A request's answer, while the look-up is live: asked at once (a fresh one needs
+    no queue), then only once a busy queue it was skipped for is waited out a second
+    at a time, and once more after a 429; raises Unanswered otherwise.
 
     :param live: Tested before each try; False stops the wait.
     :param call: The request, a cached fetch: None when not answered.
     :param args: Its arguments.
     :return: Its answer.
     """
-    tries, queue = 2, wikidata.queue(call)
-    while tries and live():
-        if not busy(queue):
-            last = hold(queue)
-            if (found := call(*args)) is not None:
-                return found
-            if hold(queue) != last:  # a 429 held the queue meanwhile
-                tries -= 1
-            elif not busy(queue):  # refused, failed or timed out
+    tries, queue, first = 2, wikidata.queue(call), True
+    with busy_unanswered():  # a skip answers None, not a stale answer
+        while tries and live():
+            if first or not busy(queue):
+                first, last = False, hold(queue)
+                if (found := call(*args)) is not None:
+                    return found
+                if hold(queue) != last:  # a 429 held the queue meanwhile
+                    tries -= 1
+                elif not busy(queue):  # refused, failed or timed out
+                    break
+            if Monitor().waitForAbort(1):
                 break
-        if Monitor().waitForAbort(1):
-            break
     raise Unanswered
 
 

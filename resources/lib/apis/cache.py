@@ -61,6 +61,23 @@ def while_live(live: Callable[[], bool]) -> Iterator[None]:
         _live.reset(token)
 
 
+# busy_unanswered holds it: per thread, as _offline is
+_unanswered = ContextVar("busy_unanswered", default=False)
+
+
+@contextmanager
+def busy_unanswered() -> Iterator[None]:
+    """
+    While held, a call cached skips for a busy queue answers None, not a stale
+    answer: for a caller that waits the queue out and asks again.
+    """
+    token = _unanswered.set(True)
+    try:
+        yield
+    finally:
+        _unanswered.reset(token)
+
+
 # A failed request, or an answer of another shape than the fetch expects
 FAILURES = (HttpError, LookupError, TypeError, AttributeError, ValueError)
 
@@ -92,7 +109,7 @@ def cached(
     :param fetch: Returns the shaped payload; raises HttpError.
     :param ttl: Seconds an answer stays fresh: (answer, empty answer).
     :param queue: Home property holding the epoch of the next free slot; "" for none.
-    :return: The payload, None when unknown or not fetched.
+    :return: The payload, None when unknown, not fetched or skipped (busy_unanswered).
     """
     cache = ApiCacheHandler()
     payload, fresh = cache.get(key) or (None, False)
@@ -105,7 +122,7 @@ def cached(
             slot = max(now, float(home().getProperty(queue) or 0))
             if slot - now > MAX_WAIT:
                 log.debug(f"{source} → busy for {slot - now:.0f}s, skipped {key}")
-                return payload
+                return None if _unanswered.get() else payload
             home().setProperty(queue, f"{slot + 1}")
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
