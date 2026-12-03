@@ -87,18 +87,27 @@ def tmdb_lookup(
     cache_only: bool,
     aside: Asker | None,
     follow: Asker | None = None,
+    masked: bool = False,
 ) -> tuple[dict[str, Any], bool]:
     """
     tmdb_to_canonical's item (the same arguments) and whether it was asked aside,
-    missing or stale: known as it asks, however soon that fetch ends. Missing or
-    stale, follow joins another serve's fetch of it (art or not): True if it did.
+    missing or stale, known as it asks (masked: aside, masking its wait, is told on
+    any answer). Missing or stale, follow joins another serve's fetch: True if it did.
     """
     if tmdb_id <= 0:
         log.debug(f"tmdb_to_canonical → invalid {tmdb_id=} for {kind=}")
         return {}, False
     if kind == "episode":  # no episode lookup: never the show's Title or Plot
         show, asked = tmdb_lookup(
-            "tvshow", tmdb_id, None, language, append_artwork, cache_only, aside, follow
+            "tvshow",
+            tmdb_id,
+            None,
+            language,
+            append_artwork,
+            cache_only,
+            aside,
+            follow,
+            masked,
         )
         return {key: show[key] for key in EPISODE_KEYS if key in show}, asked
 
@@ -128,7 +137,7 @@ def tmdb_lookup(
         if aside:  # a served call: the network never holds the pipeline
             args = kind, tmdb_id, season_number, language, append_artwork
             # A copy: the caller changes the answer it is handed (metadata's trailers)
-            ASIDES.ask(args, aside, deepcopy(full or payload or {}))
+            ASIDES.ask(args, aside, deepcopy(full or payload or {}), masked)
             return full or payload or {}, True
         # A fetch that ended since the read isn't joined: no re-serve, nothing to mask
         joined = bool(follow) and any(

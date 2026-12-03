@@ -566,6 +566,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         aside: Asker | None = None,
         show: bool = False,
         follow: Asker | None = None,
+        masked: bool = False,
     ) -> tuple[dict[str, Any] | None, bool]:
         """Resolve TMDb canonical item for the current listitem.
 
@@ -575,6 +576,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param aside: Read the cache, fetching on a thread that calls this on news.
         :param show: A season's or episode's show entry, in place of its own.
         :param follow: Missing or stale: told when another serve's fetch of it ends.
+        :param masked: aside masks its wait (tmdb_pending): called on any answer too.
         :return: The canonical item or None, and whether it was asked aside or followed.
         """
         from resources.lib.apis.tmdb.client import tmdb_token
@@ -596,6 +598,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             cache_only=cache_only,
             aside=aside,
             follow=follow,
+            masked=masked,
         )
         if not item:
             log.debug(
@@ -1321,9 +1324,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if enrich_with_tmdb:
             # tmdb_art: the one request also caches the art-bearing entry (a superset)
             # that the artwork serve's get_extra_multiart reads. Served, a stale entry
-            # is fetched aside, and its news serves this list again (decision 2A)
+            # is fetched aside, and its news serves this list again (decision 2A);
+            # masked (tmdb_pending, below), any answer does, so the mask clears (M494)
+            masked = self.dbtype == "tvshow" or bool(wants_language)
             tmdb_item, asked = self._get_tmdb_item(
-                append_artwork=tmdb_art, aside=self.again
+                append_artwork=tmdb_art, aside=self.again, masked=masked
             )
             tmdb_found, tmdb_read = tmdb_item, self.dbtype != "season"
             if tmdb_item:
@@ -1355,20 +1360,21 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             # A show's TMDb details (tagline, creators, genres, network) asked aside,
             # missing or stale: the skin can mask their re-serve, as wikidata_pending;
             # a film's too when its original language joins the band
-            if asked and (self.dbtype == "tvshow" or wants_language):
+            if asked and masked:
                 data["properties"]["tmdb_pending"] = "true"
         # A season's show entry, asked aside when missing or stale: its creators, and
         # with enrich_with_tmdb its season bars' airing renewed (11A, 12A's follow)
         creators = parse_bool(self.params.get("show_creators"))
         if self.dbtype == "season" and (creators or enrich_with_tmdb or wants_language):
+            masked = creators or bool(wants_language)
             show, asked = self._get_tmdb_item(
-                append_artwork=False, aside=self.again, show=True
+                append_artwork=False, aside=self.again, show=True, masked=masked
             )
             tmdb_found, tmdb_read = show, True  # its original language: the show's
             if creators:  # Kodi keeps no writers for a season: its show's, alone
                 data["Writers"] = data["Writers"] or (show or {}).get("Writers", [])
             # its creators or language re-served: masked as a show's (tmdb_pending)
-            if asked and (creators or wants_language):
+            if asked and masked:
                 data["properties"]["tmdb_pending"] = "true"
         # Omega's library keeps no show tagline (Kodi 22 scrapes one): TMDb's, if any
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
@@ -1380,6 +1386,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     append_artwork=False,
                     aside=self.again,
                     show=self.dbtype in SHOW_PARTS,
+                    masked=True,
                 )
                 if asked:
                     data["properties"]["tmdb_pending"] = "true"
