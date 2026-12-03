@@ -557,7 +557,7 @@ def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
     cache = ApiCacheHandler()
     if found := cache.get(_key(key)):
         return found
-    older = (cache.get(f"wikidata:{kind}:{':'.join(key)}") for kind in OLDER)
+    older = (cache.get(_key(key, kind)) for kind in OLDER)
     return next(((row[0], False) for row in older if row), (None, False))
 
 
