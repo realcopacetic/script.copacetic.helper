@@ -247,9 +247,9 @@ Note `dependent_fields`: the art options react to the chosen layout ([Configs �
 
 ## 4. Shared cascades — one template, per-item differences
 
-**Builders:** variables + expressions. **Mappings:** Copacetic's `regions` (static), borrowed alongside `widgets`, `search`, `views`.
+**Builders:** variables + expressions. **Mappings:** Copacetic's `regions` (static), borrowed alongside `widgets`, `search`, `infoscreen`, `views`.
 
-The skin has several places that show "the current item": the media view (**primary**), the secondary strip (**secondary**), the home screen's widgets, and the search lists. They need the same cascades — which clearlogo, is the container updating, is the typewriter ready — but each one addresses its list differently. Writing four copies of every cascade is the maintenance trap `templates_from` exists for; a static mapping (here called `regions`, key `{region}`) is where the per-place differences live.
+The skin has several places that show "the current item": the media view (**primary**), the secondary strip (**secondary**), the home screen's widgets, and the search lists. They need the same cascades — which clearlogo, does the list have focus, is the typewriter ready — but each one addresses its list differently. Writing four copies of every cascade is the maintenance trap `templates_from` exists for; a static mapping (here called `regions`, key `{region}`) is where the per-place differences live.
 
 ### The mapping
 
@@ -264,8 +264,8 @@ The skin has several places that show "the current item": the media view (**prim
     "texture_prefix": "{region}"
   },
   "metadata": {
-    "primary":   { "listitem": "ListItem",                 "updating": "$EXP[container_updating_views]", "window": "videos" },
-    "secondary": { "listitem": "Container(3100).ListItem", "hasfocus": "Control.HasFocus(3100) | Control.HasFocus(4100) | Control.HasFocus(4605)", "updating": "Container(3100).IsUpdating" }
+    "primary":   { "listitem": "ListItem",                 "hasfocus": "$EXP[container_hasfocus_views] | $EXP[jumpbar_hasfocus]", "window": "videos" },
+    "secondary": { "listitem": "Container(3100).ListItem", "hasfocus": "Control.HasFocus(3100) | Control.HasFocus(4100) | Control.HasFocus(4605)" }
   }
 }
 ```
@@ -293,7 +293,7 @@ What comes out:
 | infoscreen | the token `"infoscreen"` | `container_hasfocus_infoscreen` = one per info dialog rail, ORed |
 | views | the token `"views"` | `container_hasfocus_views` = `Control.HasFocus(50) | … | Control.HasFocus(57) | …` |
 
-The last row is the trick worth learning: the views mapping's key is `layout`, so its passes have no `{region}` — it sets `"region": "views"` as a *token*, so all eight view containers land under one name and `append` rolls them up. The rollup falls out of the same rule as everyone else's — no separate template — and primary's metadata simply points at it.
+The last row is the trick worth learning: the views mapping's key is `layout`, so its passes have no `{region}` — it sets `"region": "views"` as a *token*, so all eleven view containers land under one name and `append` rolls them up. The rollup falls out of the same rule as everyone else's — no separate template — and primary's metadata simply points at it.
 
 ### The same for variables
 
