@@ -265,6 +265,58 @@ class CustomPath(Browser):
         self.assertEqual(len(calls), 1)
 
 
+class SkinPlaylists(Browser):
+    """Skin playlists walk extras/ (C1 and C2 keep them there), not a playlists/."""
+
+    SKIN = 2  # Skin playlists under My playlists
+    EXTRAS = "special://skin/extras/"
+    PLAYLISTS, TEMPLATES = EXTRAS + "playlists/", EXTRAS + "templates/"
+    TREE = {  # Files.GetDirectory gives special:// paths; it lists an .xsp as a folder
+        EXTRAS: [
+            {"label": "playlists", "file": PLAYLISTS},
+            {"label": "templates", "file": TEMPLATES},
+        ],
+        PLAYLISTS: [
+            {"label": "Empty", "file": PLAYLISTS + "empty.xsp"},
+            {"label": "New movies", "file": PLAYLISTS + "new_movies.xsp"},
+        ],
+        TEMPLATES: [],
+    }
+
+    def walk(self, picks):
+        """
+        Run the widget browser over TREE (a path it lacks fails, as Kodi's does).
+        :return: (result, the select dialog's calls, the paths fetched).
+        """
+        fetched = []
+
+        def fetch(path, limit=None):
+            fetched.append(path)
+            rows = self.TREE.get(path)
+            return rows and [dict(row, filetype="directory") for row in rows]
+
+        with (
+            patch.object(browse, "_fetch_raw", fetch),
+            patch.object(browse, "DialogProgress"),
+            patch.object(browse, "_read_xsp_type", lambda path: "movies"),
+        ):
+            result, calls = self.run_browser({}, picks)
+        return result, calls, fetched
+
+    def test_only_extras_is_walked_and_the_placeholder_is_left_out(self):
+        for media in (2, 3):  # Video playlists, Music playlists
+            _, calls, fetched = self.walk([media, self.SKIN, -1, -1])
+            self.assertEqual(calls[2][1], ["..", "New movies"])
+            self.assertEqual(fetched, list(self.TREE))
+
+    def test_a_skin_playlist_is_picked_by_its_path(self):
+        result, _, _ = self.walk([2, self.SKIN, 1])
+        self.assertEqual(
+            (result["path"], result["label"], result["target"]),
+            (self.PLAYLISTS + "new_movies.xsp", "New movies", "videos"),
+        )
+
+
 class Favourites(Browser):
     MENU = {"mode": "menu"}
     FAVOURITES = 9  # Favourites in menu mode's top list
