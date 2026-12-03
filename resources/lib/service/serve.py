@@ -196,7 +196,7 @@ class _Fit(NamedTuple):
     bind: str  # that list's bind token: the fit stands while it is the list's latest
     token: str  # the row_fit it writes: the item's, kept over a re-serve of the same
     fields: dict[str, str]  # the probe's params
-    prior: str  # the same item's last token: kept, or one a late answer's replaces
+    item: tuple[str, str, str]  # what it measures: its probe text, is and item
 
 
 # Every bind's token by (window, list), the newest only; a window's last fit; a list's
@@ -208,16 +208,17 @@ _FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
 # A run's own tokens: a counter, after a prefix no earlier run of the service shares
 _RUN, _BIND_IDS = secrets.token_hex(3), count(1)
 # Measures numbered as they read the labels; a list's last written (bind, number,
-# token, row_short)
+# token, row_short, item)
 _MEASURES = count(1)
-_WRITTEN: dict[tuple[int, int], tuple[str, int, str, str]] = {}
+_WRITTEN: dict[tuple[int, int], tuple[str, int, str, str, tuple]] = {}
 
 
 def _fit(fit: _Fit, land: tuple[int, str]) -> None:
     """
     A row's fit: once its list and land's hold their binds, its labels measured as the
-    window's row_short and row_fit, if its bind is the list's latest and no measure
-    of it read later wrote first. A wait out or an error fails open an unwritten token.
+    window's row_short and row_fit, if its bind is the list's latest and no measure of
+    it read later wrote first. A wait out or an error writes an unwritten token on the
+    row's own bind: fitting, or its item's last measure; a re-measure's writes nothing.
 
     :param fit: The row, as its bind asked it.
     :param land: The list and bind to wait for: the row's, or a late answer's (_refit).
@@ -254,15 +255,14 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
         # The latest bind only, and of its measures the last to read: an older thread
         # never writes over a newer (a failure's 0 never over a measure)
         with _FIT_LOCK:
-            bind, last, token, was = _WRITTEN.get(key, ("", 0, "", ""))
-            # A failure keeps a written token's measure; one never written (a new
-            # item, or a kept one whose first measure was cut) fails open on the row's
-            # own bind only: a refit's leaves it to that measure, still to write. A late
-            # answer's new token takes the same item's last measure instead
+            bind, last, token, was, item = _WRITTEN.get(key, ("", 0, "", "", ()))
+            # A failure keeps a written token's measure; one never written fails open
+            # on the row's own bind only, or takes the same item's last measure (a late
+            # answer's); a refit's leaves it to that measure, still to write
             if short is None and token != fit.token and land[0] == fit.list_id:
-                short = was if token == fit.prior else ""
+                short = was if item == fit.item else ""
             if short is not None and latest() and (bind != fit.bind or measure >= last):
-                _WRITTEN[key] = (fit.bind, measure, fit.token, short)
+                _WRITTEN[key] = (fit.bind, measure, fit.token, short, fit.item)
                 window = Window(fit.window_id)
                 window.setProperty("row_short", short)
                 window.setProperty("row_fit", fit.token)  # last: row_short is its now
@@ -1132,12 +1132,12 @@ class Server:
         with _FIT_LOCK:
             bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"
             if "row_texts=" in params:
-                same, last = (params, current, item), _FIT_KEYS.get(key)
-                prior = last[3] if last and last[:3] == same else ""
-                token = prior if prior and not again else bind
+                same = (params, current, item)
+                kept = None if again else _FIT_KEYS.get(key)
+                token = kept[3] if kept and kept[:3] == same else bind
                 _FIT_KEYS[key] = (*same, token)
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
-                fit = _Fit(window_id, list_id, bind, token, fields, prior)
+                fit = _Fit(window_id, list_id, bind, token, fields, same)
                 _FITS[window_id] = fit
                 listitems[0].setProperty("row_fit", token)
         listitems[0].setProperty("bind", bind)

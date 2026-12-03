@@ -1785,6 +1785,18 @@ class FitTest(unittest.TestCase):
             [(10025, "row_short", ""), (10025, "row_fit", other["row_fit"])],
         )
 
+    def test_late_answers_cut_then_failing_keep_the_items_measure(self) -> None:
+        self.labels[6914] = "New episodes"
+        self.measured()  # "true"
+        self.bind(again=True)  # cut by the next: never written
+        again = self.bind(again=True)
+        with patch.object(serve, "FIT_WAIT", 0):
+            self.run_threads()
+        self.assertEqual(
+            self.writes[-2:],
+            [(10025, "row_short", "true"), (10025, "row_fit", again["row_fit"])],
+        )
+
     def test_a_refit_never_fails_open(self) -> None:
         self.labels[6914] = "Your #1 album"  # 20 + 71 + 10 + 130 + 50: "true"
         props = self.bind()
