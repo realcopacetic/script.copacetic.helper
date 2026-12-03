@@ -367,11 +367,6 @@ class Monitor(xbmc.Monitor):
             data = json.loads(data)
             item = data.get("item", data)  # an announced item's, or AnnounceUpdate's
             forget_tmdb_id(item.get("type"), item.get("id"))  # a rescrape's new id
-            # A one-item refresh's scrape ends no scan (VideoInfoScanner.cpp AddVideo):
-            # its library's genre ids go now, as a scan's end drops them all
-            kind = GENRE_LIBRARIES.get(item.get("type"))
-            if data.get("added") and "transaction" not in data and kind:
-                ApiCacheHandler().drop(f"{GENRE_IDS}:{kind}")
             # A plugin list refetches itself; a served one is rebound only on an
             # arrival, and the rebuilt listing's ring repeats its visit (same second).
             # A library item's only: a file's saved state announces id -1
@@ -381,6 +376,11 @@ class Monitor(xbmc.Monitor):
                 and "transaction" not in data
             ):
                 self._video_update()
+            # A one-item refresh's scrape ends no scan (VideoInfoScanner.cpp AddVideo):
+            # its library's genre ids go now, as a scan's end drops them all
+            kind = GENRE_LIBRARIES.get(item.get("type"))
+            if data.get("added") and "transaction" not in data and kind:
+                ApiCacheHandler().drop(f"{GENRE_IDS}:{kind}")
             return
         if method in LIBRARY_ENDS:
             # A scan's or clean's updates carry transaction, a watched toggle's too
