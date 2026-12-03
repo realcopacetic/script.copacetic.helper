@@ -2977,7 +2977,6 @@ class ProgressbarTest(unittest.TestCase):
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (helpers, "infolabel", self.label),
             (handlers, "infolabel", self.label),
-            (helpers, "getRegion", {"dateshort": "%-d/%-m/%Y"}.get),
             (helpers, "condition", lambda expr: self.watched),
             (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
             (handlers, "set_items", lambda items, **kwargs: items),

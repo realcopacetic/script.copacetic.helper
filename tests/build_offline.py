@@ -131,7 +131,7 @@ def install_stubs(
         getCondVisibility=lambda condition: False,
         getInfoLabel=lambda label: "",
         getLocalizedString=lambda string_id: f"#{string_id}",  # windows/browse.py
-        getRegion=lambda key: {"time": "%H:%M:%S"}.get(key, ""),
+        getRegion={"dateshort": "%-d/%-m/%Y", "time": "%H:%M:%S"}.get,
         executebuiltin=lambda action, wait=False: log(f"builtin: {action}"),
     )
     _module("xbmcaddon", Addon=Addon)
