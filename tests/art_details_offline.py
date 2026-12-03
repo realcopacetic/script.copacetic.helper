@@ -1261,7 +1261,9 @@ class ArtDetailsTest(unittest.TestCase):
                 "creator": TURNER,  # a work: the context menu's save items show
             },
         )
-        self.assertEqual(untitled["label"], "")  # no English label: art only
+        # no English label: Untitled, as it saves; its save items still show
+        self.assertEqual((untitled["label"], untitled["label2"]), ("Untitled", ""))
+        self.assertEqual(untitled["properties"]["creator"], TURNER)
         art._ask(("similar", TURNER), ALIVE)
         art._ask(("influenced", TURNER), ALIVE)
         self.assertEqual([i["label"] for i in self.rail("similar")], ["John Constable"])

@@ -272,8 +272,9 @@ until they are asked again.
   occupation and a painting let in a writer who also painted), by sitelinks;
 - `influenced`: those whose *influenced by* names the artist, by sitelinks.
 
-Up to 30 items, each labelled with its English name (a work may have none; an artist
-always has one), `label2` a
+Up to 30 items, each labelled with its English name (a work with none is `Untitled`,
+as [Save to Pictures](../script/actions.md#art_save) names it; an artist always has
+one), `label2` a
 work's earliest inception year, its picture 1280 pixels wide as `thumb`, a path of the
 artist's own (`art_rail/<artist>/<item>`, so a list doesn't follow its selected item
 into another artist's rail), and:
