@@ -279,12 +279,20 @@ def _untitled(title: str, qid: str) -> str:
     return UNTITLED if title.upper() in ("", qid) else title
 
 
-def _kept(fields: dict[str, Any]) -> dict[str, Any]:
+def _kept(path: str, fields: dict[str, Any]) -> dict[str, Any]:
     """
     A kept verdict's fields, titled as fields titles them: a match kept before works
-    saved as Untitled may hold its Q-id as its title.
+    saved as Untitled may hold its file's Q-id, merged since or not, as its title.
+
+    :param path: The picture's path.
+    :param fields: Its kept fields; {} for a miss.
+    :return: The fields as served.
     """
-    return fields and fields | {"title": _untitled(fields["title"], fields["qid"])}
+    if not fields:
+        return fields
+    # A match's name parsed when kept; a later parse may read an old one otherwise
+    given = name.qid if (name := parse(path)) else ""
+    return fields | {"title": _untitled(fields["title"], given)}
 
 
 def _mtime(path: str) -> int:
@@ -306,7 +314,7 @@ def verdict(path: str) -> dict[str, Any] | None:
     """
     row = ApiCacheHandler().get(_key(path))
     if row and row[0] and row[0]["mtime"] == _mtime(path):
-        return _kept(row[0]["fields"])
+        return _kept(path, row[0]["fields"])
     return None
 
 
@@ -419,7 +427,8 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
     found = []
     prefix = _key("")
     for key, kept in ApiCacheHandler().starting(prefix):
-        path, fields = key.removeprefix(prefix), _kept(kept["fields"])
+        path = key.removeprefix(prefix)
+        fields = _kept(path, kept["fields"])
         if not (is_picture(path) and covers(folders, path)):
             continue
         if (tier := rank(path, fields)) is None:
