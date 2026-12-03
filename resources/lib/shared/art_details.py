@@ -362,9 +362,7 @@ def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
     if not (creators := item["claims"].get("P170")):
         return None
     labels, artist = ask(wikidata.labels, creators), fold(name.artist)
-    if not artist or not (
-        found := [qid for qid in creators if fold(labels[qid]) == artist]
-    ):
+    if not (found := [qid for qid in creators if fold(labels[qid]) == artist]):
         return None
     # Its label, not the file's spelling: the same name, Wikidata's case and accents
     return item.get("merged", name.qid), {"qid": found[0], "label": labels[found[0]]}
