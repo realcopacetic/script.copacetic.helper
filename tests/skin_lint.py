@@ -139,6 +139,9 @@ ACCEPTED = {  # (rule, file, message start): why it stands
         " every layout; a storyboard mounts only the small ones"
         for art in ("fanart", "poster", "square")
     },
+    ("texture-clear", "media/logos/deezer.png", "not white under"): "Deezer's"
+    " official logo, kept byte for byte (skin N172); drawn on the modal's dark fill,"
+    " where its black clear pixels darken only the edges",
     ("window-property", "resources/lib/service/monitor.py", "progress_version:"): "the"
     " helper's public bump for another skin's plugin bar URL"
     " (docs/plugins/progressbar.md); C2's bars are served",
