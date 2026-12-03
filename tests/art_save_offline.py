@@ -65,6 +65,14 @@ class File:
         return True
 
 
+def listdir(path):
+    """xbmcvfs.listdir on the local disk: its folders' and files' names."""
+    children = [*Path(path).iterdir()]
+    return [c.name for c in children if c.is_dir()], [
+        c.name for c in children if c.is_file()
+    ]
+
+
 def stat(path):
     """xbmcvfs.Stat on the local disk: a file's mtime, 0 for none."""
     return SimpleNamespace(
@@ -105,6 +113,7 @@ class ArtSaveTest(unittest.TestCase):
         for target, name, value in (
             (art.http, "get_bytes", self.get_bytes),
             (art.xbmcvfs, "File", File),
+            (art.xbmcvfs, "listdir", listdir),
             (art.xbmcvfs, "Stat", stat),
             (art.xbmcvfs, "rename", lambda old, new: os.rename(old, new) or True),
             (actions.xbmcgui, "Dialog", lambda: dialog),
@@ -344,6 +353,32 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.fetched, [])  # nothing fetched
         self.assertEqual(path.read_bytes(), b"Ash's own")  # nor overwritten
         self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
+
+    def test_saved_before_under_another_title(self):
+        # its Q-id's file in the artist's folder, under an older label or the id
+        # itself (as helper #293 named a work with no label): the work is there
+        folder = self.root / "J. M. W. Turner"
+        folder.mkdir()
+        for old in ("'Dido' (1815)", f"'{DIDO}'"):
+            with self.subTest(old=old):
+                path = folder / f"J. M. W. Turner - {old} [{DIDO.lower()}].JPG"
+                path.write_bytes(b"saved before")
+                self.toasts = []
+                actions.art_save(path=RAIL_PATH)
+                self.assertEqual(self.fetched, [])
+                self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
+                self.assertEqual([*folder.iterdir()], [path])  # no second copy
+                path.unlink()
+        # another id ending the same way, or a PNG of its own: not the work
+        for other in (f"x [{DIDO}1].jpg", f"x [{DIDO}].png", f"x [{DIDO}].jpg.txt"):
+            (folder / other).write_bytes(b"")
+        actions.art_save(path=RAIL_PATH)
+        self.assertIn(f"{NAME}.jpg", self.saved(folder))
+        # Save to… names its own file: the old one beside it isn't tested
+        (folder / f"{NAME}.jpg").rename(folder / f"Dido [{DIDO}].jpg")
+        self.browse, self.typed = f"{folder}/", None
+        actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertIn(f"{NAME}.jpg", self.saved(folder))
 
     def test_a_second_press(self):
         # another save takes the path while this one downloads: its part is dropped
