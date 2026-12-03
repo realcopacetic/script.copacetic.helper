@@ -752,7 +752,8 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
 def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     """
     A work on an artist's gallery rail as it saves: the kept answers, whatever their
-    age (the page showed them), asked only when none is kept.
+    age (the page showed them), asked only when none is kept. A work with no English
+    label is titled by its Q-id.
 
     :param artist: The artist's Q-id.
     :param qid: The work's Q-id.
@@ -765,7 +766,7 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     if not (found and (name := next(iter((page or {}).get("name", [])), ""))):
         return None
     _, title, image, year = found
-    return name, title, year, commons(image, SAVE)
+    return name, title or qid, year, commons(image, SAVE)
 
 
 def save_path(directory: str, name: str) -> str | None:
