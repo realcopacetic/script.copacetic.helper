@@ -432,8 +432,8 @@ msgstr "Classe Titres phares et la Discographie (Popularité) selon ce qui est �
 #. "Play next" is the skin's own label. Keep theintrodb.org as it is.
 #: /resources/settings.xml
 msgctxt "#32140"
-msgid "Where a library movie's or episode's intro, recap and credits are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
-msgstr "Où se trouvent l'intro, le récap et le générique d'un film ou d'un épisode de la médiathèque, pour le bouton de saut et Lire ensuite de l'habillage. Les horaires viennent de TheIntroDB (theintrodb.org), qui reçoit les identifiants du film ou de la série et le numéro de l'épisode ; aucun compte requis. Désactivé : rien n'est envoyé, et seuls les chapitres sont utilisés."
+msgid "Where a library movie's or episode's intro, recap, credits and preview are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
+msgstr "Où se trouvent l'intro, le récap, le générique et l'aperçu d'un film ou d'un épisode de la médiathèque, pour le bouton de saut et Lire ensuite de l'habillage. Les horaires viennent de TheIntroDB (theintrodb.org), qui reçoit les identifiants du film ou de la série et le numéro de l'épisode ; aucun compte requis. Désactivé : rien n'est envoyé, et seuls les chapitres sont utilisés."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
