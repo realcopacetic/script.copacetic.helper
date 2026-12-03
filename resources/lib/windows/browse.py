@@ -565,7 +565,8 @@ _FILTER_GROUPS = {
 }
 
 # A node's visible condition that only hides a list that would be empty: the
-# Library.HasContent of its own content (movie sets for a list of sets)
+# Library.HasContent of its own content. Not MovieSets: false while every set holds
+# one movie (HasSets), which a list of sets still shows with single-movie sets on
 _LIBRARY_GATE = re.compile(r"Library\.HasContent\((\w+)\)", re.IGNORECASE)
 _CONTENT_GATE = dict.fromkeys(("artists", "albums", "songs"), "music") | {
     "movies": "movies",
@@ -684,8 +685,7 @@ def _db_path(path: str) -> str:
         return path
     if visible := root.get("visible", ""):
         gate = _LIBRARY_GATE.fullmatch(visible)
-        sets = "moviesets" if (content, group.text) == ("movies", "sets") else None
-        if not gate or gate[1].lower() not in (_CONTENT_GATE[content], sets):
+        if not gate or gate[1].lower() != _CONTENT_GATE[content]:
             return path
     return f"{base}{group.text}/"
 
