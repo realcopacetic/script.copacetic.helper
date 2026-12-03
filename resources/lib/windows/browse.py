@@ -146,21 +146,18 @@ def _get_addon_sources() -> list[tuple[str, str]]:
 
 # Playlist source paths per media type.
 # "my"   — user playlists (flat, single directory)
-# "skin" — skinner-provided playlists (walked recursively); C1 and C2 keep theirs
-#          in extras/playlists/
+# "skin" — skinner-provided playlists (walked recursively); a skin may have either
+#          folder, and one it lacks is skipped
 _PLAYLIST_SOURCES = {
     "video": {
         "my": ["special://videoplaylists/"],
-        "skin": ["special://skin/extras/"],
+        "skin": ["special://skin/playlists/", "special://skin/extras/"],
     },
     "music": {
         "my": ["special://musicplaylists/"],
-        "skin": ["special://skin/extras/"],
+        "skin": ["special://skin/playlists/", "special://skin/extras/"],
     },
 }
-
-# The widgets' placeholder smart playlist, which lists nothing: never offered
-_PLACEHOLDER_PLAYLISTS = {"special://skin/extras/playlists/empty.xsp"}
 
 # ---------------------------------------------------------------------------
 # Menu-mode static shortcut sources
@@ -654,13 +651,11 @@ def _get_directory(path: str, heading: str):
 
 def _walk_playlists(path: str):
     """
-    Recursively collect .xsp and .m3u items from *path*, but no placeholder.
+    Recursively collect .xsp and .m3u items from *path*.
     """
     items = []
     for item in _fetch_raw(path) or []:
         f = item["file"]
-        if f in _PLACEHOLDER_PLAYLISTS:
-            continue
         if f.endswith((".xsp", ".m3u")):
             items.append(item)
         elif item["filetype"] == "directory" and not f.endswith((".xml/", ".xml")):
@@ -1036,10 +1031,16 @@ def _browse_playlist_list(playlist_items, heading: str):
     return item["file"], item["label"]
 
 
-def _browse_playlists(media: str, heading: str) -> tuple[str, str] | None:
+def _browse_playlists(
+    media: str, heading: str, hidden: list[str]
+) -> tuple[str, str] | None:
     """
     Show a 'My Playlists / Skin Playlists' sub-picker, then a flat playlist list.
-    Returns (path, label), or None.
+
+    :param media: ``video`` or ``music``.
+    :param heading: Dialog heading.
+    :param hidden: Playlist paths never offered (``hide_playlists``).
+    :return: ``(path, label)``, or None.
     """
     s = _get_strings()
     sources = _PLAYLIST_SOURCES[media]
@@ -1059,9 +1060,14 @@ def _browse_playlists(media: str, heading: str) -> tuple[str, str] | None:
 
         progress = DialogProgress()
         progress.create(heading, s["finding_playlists"])
-        playlist_items = []
-        for path in paths:
-            playlist_items.extend(_walk_playlists(path))
+        playlist_items = [
+            item
+            for path in paths
+            # Kodi logs an error for a folder it can't list; a skin lacks one or both
+            if xbmcvfs.exists(path)
+            for item in _walk_playlists(path)
+            if item["file"] not in hidden
+        ]
         progress.close()
 
         if not playlist_items:
@@ -1208,6 +1214,7 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     heading = cfg.get("heading", s["select_content"])
     mode = cfg.get("mode", "widget")
     menu = mode == "menu"
+    hidden_playlists = cfg.get("hide_playlists", [])
     clear = [(s["none"], None)] if cfg.get("clearable") else []
     # Pictures is a widget's opt-in; Media sources (every media) is the menu's
     hidden = {
@@ -1234,9 +1241,9 @@ def browse_content(cfg) -> dict[str, str] | str | None:
         origin = None
 
         if label == s["video_playlists"]:
-            result = _browse_playlists("video", heading)
+            result = _browse_playlists("video", heading, hidden_playlists)
         elif label == s["music_playlists"]:
-            result = _browse_playlists("music", heading)
+            result = _browse_playlists("music", heading, hidden_playlists)
         elif label == s["pictures"]:
             result = _browse_sources("pictures", heading)
             origin = ("pictures", _TYPE_ICON)

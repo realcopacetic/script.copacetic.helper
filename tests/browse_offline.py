@@ -1,5 +1,7 @@
 """
 Offline checks for the content browser's folders (resources/lib/windows/browse.py):
+Video and Music playlists (a skin folder the skin lacks never listed,
+hide_playlists' paths left out);
 menu mode's Media sources (Videos, Music, Pictures, each source's folders opening in
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
@@ -257,55 +259,100 @@ class CustomPath(Browser):
         self.assertEqual(len(calls), 1)
 
 
-class SkinPlaylists(Browser):
-    """Skin playlists walk extras/ (C1 and C2 keep them there), not a playlists/."""
+class Playlists(Browser):
+    """
+    Video and Music playlists: a playlist folder the skin lacks is never listed,
+    hide_playlists hides paths.
+    """
 
-    SKIN = 2  # Skin playlists under My playlists
+    VIDEO, MUSIC, MY, SKIN = 2, 3, 1, 2  # top-list rows, then the My / Skin rows
+    SKIN_OWN = "special://skin/playlists/"
     EXTRAS = "special://skin/extras/"
-    PLAYLISTS, TEMPLATES = EXTRAS + "playlists/", EXTRAS + "templates/"
+    FOLDER, TEMPLATES = EXTRAS + "playlists/", EXTRAS + "templates/"
+    EMPTY = FOLDER + "empty.xsp"
     TREE = {  # Files.GetDirectory gives special:// paths; it lists an .xsp as a folder
+        "special://videoplaylists/": [
+            {"label": "Mine", "file": "special://videoplaylists/mine.xsp"}
+        ],
         EXTRAS: [
-            {"label": "playlists", "file": PLAYLISTS},
+            {"label": "playlists", "file": FOLDER},
             {"label": "templates", "file": TEMPLATES},
         ],
-        PLAYLISTS: [
-            {"label": "Empty", "file": PLAYLISTS + "empty.xsp"},
-            {"label": "New movies", "file": PLAYLISTS + "new_movies.xsp"},
+        FOLDER: [
+            {"label": "Empty", "file": EMPTY},
+            {"label": "New movies", "file": FOLDER + "new_movies.xsp"},
+            {"label": "New songs", "file": FOLDER + "new_songs.xsp"},
+            {"label": "Party", "file": FOLDER + "party.xsp"},
+            {"label": "Radio", "file": FOLDER + "radio.m3u"},
+            {"label": "Broken", "file": FOLDER + "broken.xsp"},
         ],
         TEMPLATES: [],
     }
+    XSP_TYPES = {  # each .xsp's <smartplaylist type>; broken.xsp can't be read
+        "special://videoplaylists/mine.xsp": "songs",
+        EMPTY: "musicvideos",
+        FOLDER + "new_movies.xsp": "movies",
+        FOLDER + "new_songs.xsp": "songs",
+        FOLDER + "party.xsp": "mixed",
+    }
 
-    def walk(self, picks):
+    def walk(self, picks, cfg=None, tree=None):
         """
-        Run the widget browser over TREE (a path it lacks fails, as Kodi's does).
-        :return: (result, the select dialog's calls, the paths fetched).
+        Run the widget browser over a tree (TREE by default): Kodi's VFS has only
+        its folders, and Files.GetDirectory fails on any other path.
+        :return: (result, the select dialog's calls, folders asked, folders listed).
         """
-        fetched = []
+        tree = tree or self.TREE
+        asked, fetched = [], []
+
+        def exists(path):
+            asked.append(path)
+            return path in tree
 
         def fetch(path, limit=None):
             fetched.append(path)
-            rows = self.TREE.get(path)
+            rows = tree.get(path)
             return rows and [dict(row, filetype="directory") for row in rows]
 
         with (
             patch.object(browse, "_fetch_raw", fetch),
             patch.object(browse, "DialogProgress"),
-            patch.object(browse, "_read_xsp_type", lambda path: "movies"),
+            patch.object(browse.xbmcvfs, "exists", exists, create=True),
+            patch.object(
+                browse,
+                "_read_xsp_type",
+                lambda path: self.XSP_TYPES.get(path, "unknown"),
+            ),
         ):
-            result, calls = self.run_browser({}, picks)
-        return result, calls, fetched
+            result, calls = self.run_browser(cfg or {}, picks)
+        return result, calls, asked, fetched
 
-    def test_only_extras_is_walked_and_the_placeholder_is_left_out(self):
-        for media in (2, 3):  # Video playlists, Music playlists
-            _, calls, fetched = self.walk([media, self.SKIN, -1, -1])
-            self.assertEqual(calls[2][1], ["..", "New movies"])
-            self.assertEqual(fetched, list(self.TREE))
+    def rows(self, media, cfg=None, tree=None):
+        """The rows Skin playlists lists for a media."""
+        return self.walk([media, self.SKIN, -1, -1], cfg, tree)[1][2][1]
+
+    def test_a_missing_skin_folder_is_never_listed(self):
+        for media in (self.VIDEO, self.MUSIC):
+            _, _, asked, fetched = self.walk([media, self.SKIN, -1, -1])
+            self.assertEqual(asked, [self.SKIN_OWN, self.EXTRAS])
+            self.assertEqual(fetched, [self.EXTRAS, self.FOLDER, self.TEMPLATES])
+
+    def test_a_skins_own_playlists_folder_still_lists(self):
+        tree = {self.SKIN_OWN: [{"label": "Top", "file": self.SKIN_OWN + "top.m3u"}]}
+        self.assertEqual(self.rows(self.VIDEO, tree=tree), ["..", "Top"])
+
+    def test_hide_playlists_hides_those_paths(self):
+        cfg = {"hide_playlists": [self.EMPTY, self.FOLDER + "party.xsp"]}
+        self.assertEqual(
+            self.rows(self.VIDEO, cfg),
+            ["..", "New movies", "New songs", "Radio", "Broken"],
+        )
 
     def test_a_skin_playlist_is_picked_by_its_path(self):
-        result, _, _ = self.walk([2, self.SKIN, 1])
+        result, _, _, _ = self.walk([self.VIDEO, self.SKIN, 2])
         self.assertEqual(
             (result["path"], result["label"], result["target"]),
-            (self.PLAYLISTS + "new_movies.xsp", "New movies", "videos"),
+            (self.FOLDER + "new_movies.xsp", "New movies", "videos"),
         )
 
 
