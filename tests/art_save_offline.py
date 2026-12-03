@@ -189,11 +189,6 @@ class ArtSaveTest(unittest.TestCase):
                     art.save_name("J. M. W. Turner", title, "", "Q5"),
                     "J. M. W. Turner - 'Untitled' [Q5]",
                 )
-        # Untitled counts in the room: an artist leaving it just enough fills 255
-        artist = "A" * (art.NAME_BYTES - len(" - 'Untitled' (1815) [Q910202].jpg"))
-        name = art.save_name(artist, "?", "1815", "Q910202")
-        self.assertEqual(name, f"{artist} - 'Untitled' (1815) [Q910202]")
-        self.assertEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
         # a saved file's artist folds as its label: the look-up's [Q-id] test holds
         for label in ('Master of the "Small" Passion: Circle / Workshop?', "A - B."):
             with self.subTest(label=label):
@@ -214,6 +209,38 @@ class ArtSaveTest(unittest.TestCase):
                 self.assertTrue(title.startswith(parsed.title))
                 self.assertGreater(len(parsed.title.encode()), 150)
                 self.assertEqual((parsed.years, parsed.qid), ((1815, 1815), DIDO))
+
+    def test_long_artists_fit(self):
+        # an artist cut at ARTIST_BYTES, at a word, in the name and its folder alike:
+        # Untitled whole, a long title keeping what is left, the Q-id always there
+        qid = "Q1234567890"  # longer than any Wikidata id yet
+        for artist in (
+            "Master of the Legend of Saint Ursula and Workshop " * 6,  # at a word
+            "歌川広重" * 30,  # no spaces, three bytes a character
+            "Atelier. " * 20,  # a cut ending in a dot
+        ):
+            cut = art.save_artist(artist)
+            self.assertLessEqual(len(cut.encode()), art.ARTIST_BYTES)
+            self.assertEqual(cut, art.safe(cut))  # no edge Windows drops
+            for title in ("?", "Dido Building Carthage", "富嶽三十六景" * 40):
+                with self.subTest(artist=artist[:8], title=title[:8]):
+                    name = art.save_name(artist, title, "1815", qid)
+                    self.assertLessEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
+                    parsed = art.parse(f"{name}.jpg")
+                    self.assertEqual((parsed.artist, parsed.qid), (cut, qid))
+                    if title == "?":
+                        self.assertEqual(parsed.title, "Untitled")  # whole
+                    else:  # whole, or cut keeping at least 70 bytes
+                        self.assertTrue(title.startswith(parsed.title))
+                        self.assertGreaterEqual(
+                            len(parsed.title.encode()), min(len(title.encode()), 70)
+                        )
+        self.assertEqual(
+            art.save_name("Master of " * 20, "?", "", "Q1"),
+            ("Master of " * 15).rstrip() + " - 'Untitled' [Q1]",  # at a word
+        )
+        # a name that fits is as before: no cut
+        self.assertEqual(art.save_artist("J. M. W. Turner"), "J. M. W. Turner")
 
     def test_a_255_byte_name_saves(self):
         # the longest name a folder takes, its part file beside it named by a token

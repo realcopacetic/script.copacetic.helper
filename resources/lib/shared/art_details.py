@@ -729,6 +729,9 @@ def _labels(found: dict[str, Any], kind: str) -> list[str]:
 
 SAVE = 3840  # the width a work is saved at, a 4K screen's; a narrower one comes whole
 NAME_BYTES = 255  # the longest file name most file systems and shares take, in UTF-8
+# An artist's name at most, in a saved name and its folder: with " - ''", a year, a
+# Q-id and ".jpg" (about 30), the title keeps about 75, Untitled whole
+ARTIST_BYTES = 150
 # A work's title where it has none, in its saved name and so its details, which read
 # the name back: English, as the labels every saved name holds
 UNTITLED = "Untitled"
@@ -750,12 +753,23 @@ def safe(text: str) -> str:
     return " ".join(text.translate(_UNSAFE).split()).rstrip(". ")
 
 
+def _cut(text: str, size: int) -> str:
+    """Text in at most size UTF-8 bytes, cut at a word unless that loses half of it."""
+    if len(text.encode()) <= size:
+        return text
+    cut = text.encode()[:size].decode(errors="ignore")  # no half character
+    head = cut.rpartition(" ")[0]
+    return head if len(head) > len(cut) // 2 else cut
+
+
 def save_artist(name: str) -> str:
     """
     An artist's name as a saved file's and its folder's: safe, with no quote mark
-    parse would drop, nor a dash between spaces, which ends the name in parse.
+    parse would drop, nor a dash between spaces, which ends the name in parse; one
+    over ARTIST_BYTES cut, at a word.
     """
-    return _unquote(re.sub(r"\s+([-–—])\s+", r"\1", safe(name)))
+    name = _cut(_unquote(re.sub(r"\s+([-–—])\s+", r"\1", safe(name))), ARTIST_BYTES)
+    return safe(name)  # a cut can leave an edge safe drops
 
 
 def save_name(artist: str, title: str, year: str, qid: str) -> str:
@@ -772,11 +786,9 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     """
     artist, year = save_artist(artist), f" ({year})" if year else ""
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
-    if len((title := _unquote(safe(title)) or UNTITLED).encode()) > room:
-        cut = title.encode()[:room].decode(errors="ignore")  # no half character
-        head = cut.rpartition(" ")[0]  # at a word, unless that loses half of it
-        title = head if len(head) > len(cut) // 2 else cut
-    # Cleaned again: a cut, or a quote mark gone, can leave an edge safe drops
+    title = _cut(_unquote(safe(title)) or UNTITLED, room)
+    # Cleaned again: a cut, or a quote mark gone, can leave an edge safe drops; the
+    # artist's cut leaves room for UNTITLED whole
     return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year} [{qid}]"
 
 
