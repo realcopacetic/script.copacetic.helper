@@ -19,7 +19,8 @@ a row, a radio's state, a management button, an edit's text and the description
 aren't written again unchanged (a Select forgets a radio's state, whether focus was
 on it or came with the press), an edit shows what it saved, and entry substitutions
 are cached until the state changes; the editor looks up only the optional Reset and
-Close the skin names (optional_buttons; both by default), skipping a missing one.
+Close the skin names (optional_buttons; both by default), skipping a missing one, and
+only a button it found responds to a press.
 Run from the helper root: python tests/editor_offline.py
 """
 
@@ -27,6 +28,7 @@ import json
 import sys
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
@@ -408,7 +410,7 @@ class Unchanged(unittest.TestCase):
             host_focus=None,
             _prev_focus_id=211,
             _mgmt_ids=set(),
-            _mgmt_buttons=[],
+            _mgmt_map={},
             _handler_by_focus_id={211: before, 300: radio},
             handlers={"before": before, "radio": radio},
             current_listitem="a",
@@ -599,9 +601,13 @@ class Clicks(unittest.TestCase):
             host=None,
             _prev_focus_id=415,
             _mgmt_ids=set(),
-            _mgmt_buttons=[Mock()],
             _mgmt_map={
-                "btn_close": {"id": 415, "action": close, "needs_selection": False}
+                "btn_close": {
+                    "id": 415,
+                    "action": close,
+                    "btn": Mock(),
+                    "needs_selection": False,
+                }
             },
             _handler_by_focus_id={},
             handlers={},
@@ -639,7 +645,7 @@ class Back(unittest.TestCase):
             host_focus=None,
             _prev_focus_id=211,
             _mgmt_ids=set(),
-            _mgmt_buttons=[],
+            _mgmt_map={},
             _handler_by_focus_id={211: handler},
             handlers={"slider": handler},
             current_listitem="a",
@@ -661,7 +667,7 @@ class Back(unittest.TestCase):
             host_focus=None,
             _prev_focus_id=211,
             _mgmt_ids=set(),
-            _mgmt_buttons=[],
+            _mgmt_map={},
             _handler_by_focus_id={211: handler},
             handlers={"slider": handler},
             current_listitem=None,
@@ -692,7 +698,7 @@ class Back(unittest.TestCase):
                 host_focus=None,
                 _prev_focus_id=300,
                 _mgmt_ids=set(),
-                _mgmt_buttons=[],
+                _mgmt_map={},
                 _handler_by_focus_id={300: handler},
                 handlers={"edit": handler},
                 current_listitem="a",
@@ -733,11 +739,13 @@ class HeldSlider(unittest.TestCase):
 
 
 class OptionalButtons(unittest.TestCase):
-    def attach(self, governed: bool, *optional: str) -> DynamicEditor:
-        """An editor over a window without Close (415), its buttons attached."""
+    def attach(
+        self, governed: bool, *optional: str, missing: tuple = (415,)
+    ) -> DynamicEditor:
+        """An editor over a window without ``missing`` (Close), its buttons attached."""
 
         def get_control(cid: int) -> Mock:
-            if cid == 415:
+            if cid in missing:
                 raise RuntimeError(f"Non-Existent Control {cid}")
             return Mock(id=cid)
 
@@ -753,10 +761,34 @@ class OptionalButtons(unittest.TestCase):
         """Ids the editor asked Kodi for."""
         return [c.args[0] for c in ed.getControl.call_args_list]
 
+    def pressed(self, ed: DynamicEditor) -> list[int]:
+        """Ids whose action runs when Select is pressed on Reset, then Close."""
+        ran = []
+        for entry in ed._mgmt_map.values():
+            entry["action"] = partial(ran.append, entry["id"])
+        ed.__dict__.update(
+            listitems={},
+            _handler_by_focus_id={},
+            _list_container=Mock(**{"getId.return_value": 100}),
+            _set_description=Mock(),
+        )
+        for focus in (414, 415):
+            ed.getFocusId = lambda: focus
+            ed.onAction(Mock(**{"getId.return_value": xbmcgui.ACTION_SELECT_ITEM}))
+        return ran
+
     def test_by_default_both_are_looked_up_and_a_missing_one_skipped(self):
         ed = self.attach(False)
         self.assertEqual(self.looked_up(ed), [414, 415])
-        self.assertEqual([b.id for b in ed._mgmt_buttons], [414])
+        self.assertEqual(
+            [k for k, e in ed._mgmt_map.items() if e["btn"]], ["btn_reset"]
+        )
+
+    def test_only_a_named_button_responds(self):
+        self.assertEqual(self.pressed(self.attach(False, missing=())), [414, 415])
+        self.assertEqual(self.pressed(self.attach(False, "reset", missing=())), [414])
+        self.assertEqual(self.pressed(self.attach(False, "close", missing=())), [415])
+        self.assertEqual(self.pressed(self.attach(False, "none", missing=())), [])
 
     def test_only_the_named_ones_are_looked_up(self):
         self.assertEqual(self.looked_up(self.attach(False, "reset")), [414])
