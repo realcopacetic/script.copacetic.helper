@@ -37,6 +37,7 @@ from resources.lib.shared.helpers import (
     gui_scale,
     hours_minutes,
     merge_metadata,
+    region_date,
     reposition_control,
     rewatch_pass,
     rewatch_stops,
@@ -1915,6 +1916,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         labels = labels | get_infolabels(
             self.target_item,
             [
+                "LastPlayed",
                 "Property(InProgressEpisodes)",
                 "Property(WatchedEpisodes)",
                 "Property(tvshowid)",
@@ -1942,6 +1944,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             watched=watched,
             started=bool(watched or to_int(labels["Property(InProgressEpisodes)"])),
             left=to_int(labels["Property(UnwatchedEpisodes)"]),
+            last_played=region_date(labels["LastPlayed"]),
         )
 
     def _read_ahead(
@@ -1950,15 +1953,19 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         With rewatch_days, a show's or season's episodes read before the bar moves: its
         unwatched ones while any are left, and its regular ones (_played) once each
-        is watched, unwatched specials or not. None for each not read here.
+        is watched, unwatched specials or not, but a show not played within it.
 
         :param show: The focused show or season.
-        :return: Its unwatched episodes and its played ones.
+        :return: Its unwatched episodes and its played ones; None for each not read.
         """
         if not (self._rewatch_days and show.show_id) or show.season == 0:
             return None, None  # off, a plugin's item, or the Specials season: none
         unwatched = self._unwatched(show) if show.left else None
         if not show.watched or any(ep["season"] for ep in unwatched or ()):
+            return unwatched, None
+        # A show's last play (its episodes' latest, a date) before rewatch_days: no
+        # pass can count. A season's is "", as is one region_date can't read: read
+        if "" < show.last_played < self._since("firstaired", self._rewatch_days):
             return unwatched, None
         return unwatched, self._played(show)
 

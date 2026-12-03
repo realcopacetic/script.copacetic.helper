@@ -196,9 +196,9 @@ for them too. The library calls they add, per focus:
 | Focused item | Calls | Which |
 |---|---|---|
 | Show or season with episodes left, started or not (a favourite's season and the Specials season too) | 1 to 2 | `GetEpisodes`; `GetTVShowDetails` for the show's TMDB id, only with a TMDB token and no `UniqueID(tmdb)` (a season has none), once per show until Kodi restarts: the id found is kept, for the metadata serve too |
-| Fully watched show | 0 to 2 | `GetTVShowDetails` for its TMDB id, as above; `GetEpisodes` for the newest episode, only when TMDB's cached data has a last aired episode within `new_days`. With `rewatch_days`: `GetEpisodes` for its episodes outside the specials instead, always, before the bar moves ([rewatches](#rewatches)) |
+| Fully watched show | 0 to 2 | `GetTVShowDetails` for its TMDB id, as above; `GetEpisodes` for the newest episode, only when TMDB's cached data has a last aired episode within `new_days`. With `rewatch_days`, when it was last played within that many days: `GetEpisodes` for its episodes outside the specials instead, before the bar moves ([rewatches](#rewatches)) |
 | Fully watched season | 0 to 2 | `GetTVShowDetails` for its show's TMDB id, as above; with `rewatch_days` (not the Specials season), `GetEpisodes` for its episodes, before the bar moves |
-| Show or season with only specials left, with `rewatch_days` | 2 to 3 | Its unwatched `GetEpisodes` and its played one, both before the bar moves; `GetTVShowDetails`, as above |
+| Show or season with only specials left, with `rewatch_days` | 1 to 3 | Its unwatched `GetEpisodes` and its played one (a show's only when it was last played within `rewatch_days` days), both before the bar moves; `GetTVShowDetails`, as above |
 | Unwatched film (no resume point, no play count) | 1 | `GetMovieDetails` (`dateadded`) |
 | Unwatched episode (no resume point, no play count) | 1 | `GetEpisodeDetails` (`firstaired`) |
 | Album none of whose songs has played | 1 | `GetAlbumDetails` (`dateadded`) |
@@ -206,7 +206,8 @@ for them too. The library calls they add, per focus:
 
 A movie set's value itself costs one `GetMovieSetDetails` call (rule 3 above), an
 album's one `GetSongs` call, and a fully watched show's or season's its `GetEpisodes`
-call, all made before the bar moves.
+call (with `rewatch_days`; none for a show not played within that many days), all
+made before the bar moves.
 
 To see the cost on your device, turn on *Troubleshooting → Enable extra debug logs*
 in the add-on's settings and look for `PluginHandlers → progressbar took … seconds`
@@ -301,7 +302,12 @@ With `rewatch_days`, a TV show or season whose every regular episode is watched
 specials, in season and episode order, are read with one `VideoLibrary.GetEpisodes`
 call (`lastplayed`, `resume`, `runtime`) before the bar moves, as the value can be the
 pass's (with episodes left, the unwatched call is made then too, to see that only
-specials are left). The Specials season is never a rewatch and makes no call.
+specials are left). The Specials season is never a rewatch and makes no call. Nor
+does a show last played more than `rewatch_days` days ago, which can hold no pass:
+its `ListItem.LastPlayed` (its episodes' latest play, specials too, as a date) is
+read in the region's short date format (`xbmc.getRegion("dateshort")`); one it can't
+read (a month's name in another language) counts as recent. A season has no last
+played, so it always makes the call.
 
 The pass so far is every episode played at or after the first episode's last play,
 in any order, when they are a run from the first episode that stops short of the

@@ -2977,6 +2977,7 @@ class ProgressbarTest(unittest.TestCase):
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (helpers, "infolabel", self.label),
             (handlers, "infolabel", self.label),
+            (helpers, "getRegion", {"dateshort": "%-d/%-m/%Y"}.get),
             (helpers, "condition", lambda expr: self.watched),
             (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
             (handlers, "set_items", lambda items, **kwargs: items),
@@ -3468,6 +3469,26 @@ class ProgressbarTest(unittest.TestCase):
         self.handler.params["rewatch_days"] = "120"
         self.assertEqual(bar([95, 94, 93] + first[3:])[1]["rewatch"], "true")
         self.handler.params["rewatch_days"] = "90"
+
+        # A show's last play (ListItem.LastPlayed, a date in the region's short date)
+        # before rewatch_days: no pass can count, so no episode read
+        def played_on(days):  # as Kodi prints it with getRegion's "%-d/%-m/%Y"
+            day = date.today() - timedelta(days=days)
+            return {"LastPlayed": f"{day.day}/{day.month}/{day.year}"}
+
+        calls = len(self.calls)
+        props = bar([95, 94, 93] + first[3:], **played_on(93))[1]
+        self.assertEqual((props["rewatch"], len(self.calls)), ("", calls))
+        bar([92, 91, 90] + first[3:], **played_on(90))  # rewatch_days' first day
+        self.assertEqual(len(self.calls), calls + 1)
+        self.handler.params["rewatch_days"] = "120"
+        props = bar([95, 94, 93] + first[3:], **played_on(93))[1]
+        self.assertEqual((props["rewatch"], len(self.calls)), ("true", calls + 2))
+        self.handler.params["rewatch_days"] = "90"
+        # A date its format can't read (a month's name): read as today
+        props = bar([9, 8, 7, 6, 5] + first[5:], LastPlayed="3 déc. 2026")[1]
+        self.assertEqual(props["rewatch"], "true")
+        self.assertEqual(helpers.region_date("03/12/2026"), "2026-12-03")
         # 16A: news rows stay served; the skin lets a browsing bar's rewatch win
         self.handler._get_tmdb_item = lambda **kwargs: (
             {"properties": {"tmdb_next_air_date": str(date.today())}},
