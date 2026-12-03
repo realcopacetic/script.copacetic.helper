@@ -18,7 +18,8 @@ that changes no row's visibility writes no flag, as evaluating one writes nothin
 a row, a radio's state, a management button, an edit's text and the description
 aren't written again unchanged (a Select forgets a radio's state, whether focus was
 on it or came with the press), an edit shows what it saved, and entry substitutions
-are cached until the state changes.
+are cached until the state changes; the editor looks up only the optional Reset and
+Close the skin names (optional_buttons; both by default), skipping a missing one.
 Run from the helper root: python tests/editor_offline.py
 """
 
@@ -81,6 +82,7 @@ for name in ("Button", "Edit", "Label", "RadioButton", "Slider"):
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
+from resources.lib.script import actions  # noqa: E402
 from resources.lib.windows.controls import (  # noqa: E402
     BaseControlHandler,
     EditHandler,
@@ -728,6 +730,54 @@ class HeldSlider(unittest.TestCase):
         slider.getInt.return_value = 2
         handler.update_value()
         slider.setInt.assert_called_once_with(1, 0, 1, 2)
+
+
+class OptionalButtons(unittest.TestCase):
+    def attach(self, governed: bool, *optional: str) -> DynamicEditor:
+        """An editor over a window without Close (415), its buttons attached."""
+
+        def get_control(cid: int) -> Mock:
+            if cid == 415:
+                raise RuntimeError(f"Non-Existent Control {cid}")
+            return Mock(id=cid)
+
+        ed = DynamicEditor("", "", "", "")
+        if optional:
+            ed.optional_buttons = set(optional)
+        ed._has_governor = governed
+        ed.getControl = Mock(side_effect=get_control)
+        ed._attach_mgmt_buttons()
+        return ed
+
+    def looked_up(self, ed: DynamicEditor) -> list[int]:
+        """Ids the editor asked Kodi for."""
+        return [c.args[0] for c in ed.getControl.call_args_list]
+
+    def test_by_default_both_are_looked_up_and_a_missing_one_skipped(self):
+        ed = self.attach(False)
+        self.assertEqual(self.looked_up(ed), [414, 415])
+        self.assertEqual([b.id for b in ed._mgmt_buttons], [414])
+
+    def test_only_the_named_ones_are_looked_up(self):
+        self.assertEqual(self.looked_up(self.attach(False, "reset")), [414])
+        self.assertEqual(self.looked_up(self.attach(False, "none")), [])
+
+    def test_a_governed_window_still_looks_up_its_mutation_buttons(self):
+        ed = self.attach(True, "none")
+        self.assertEqual(self.looked_up(ed), [410, 411, 412, 413])
+        self.assertEqual(ed._mgmt_ids, {410, 411, 412, 413})
+
+    def test_the_action_passes_the_named_ones(self):
+        with patch.object(dynamiceditor, "DynamicEditor") as window:
+            window.return_value.doModal.side_effect = RuntimeError("stop")
+            for kwargs, expected in (
+                ({}, {"reset", "close"}),
+                ({"optional_buttons": "close"}, {"close"}),
+                ({"optional_buttons": "reset, close"}, {"reset", "close"}),
+            ):
+                with self.assertRaises(RuntimeError):
+                    actions.dynamic_settings_window(mapping="menu", **kwargs)
+                self.assertEqual(window.return_value.optional_buttons, expected)
 
 
 if __name__ == "__main__":
