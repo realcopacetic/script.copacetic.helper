@@ -194,13 +194,16 @@ def title_score(title: list[str], labels: list[str], floor: float = 0) -> float:
 def match(name: Name, works: list[list]) -> tuple[str, float] | None:
     """
     The file's work among an artist's: the best title and year score, ties to the
-    work with the most sitelinks (the famous version), at THRESHOLD or above.
+    work with the most sitelinks (the famous version), at THRESHOLD or above; a
+    title of Untitled alone matches none.
 
     :param name: The file's name.
     :param works: The artist's works, as wikidata.works gives them.
     :return: The work's Q-id and its score; None below the threshold.
     """
-    if not (title := words(name.title)):
+    # Untitled alone names no work: an artist may have dozens labelled so, and a
+    # saved one renamed without its [Q-id] would match the first
+    if not (title := words(name.title)) or title == words(UNTITLED):
         return None
     floor = THRESHOLD - YEAR_SAME  # no title under this reaches the threshold
 
