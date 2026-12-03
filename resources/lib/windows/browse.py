@@ -790,7 +790,8 @@ def _browse_static_list(
 
 def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
     """
-    Show user's Kodi favourites as selectable shortcuts, each run as Kodi runs it.
+    Show user's Kodi favourites as selectable shortcuts, each saved with its
+    favourite's builtin.
 
     :param heading: Dialog heading.
     :return: (action, label, icon) tuple, or None if cancelled.

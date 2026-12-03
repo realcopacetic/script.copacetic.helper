@@ -4,7 +4,7 @@ menu mode's Media sources (Videos, Music, Pictures, each source's folders openin
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
 typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
-each saved as the builtin Kodi runs it with, its path quoted.
+each saved with its favourite's builtin, its path quoted.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -196,7 +196,7 @@ class Favourites(Browser):
             self.run_browser(self.MENU, [-1])[1][0][1][self.FAVOURITES], "1036  >"
         )
 
-    def test_each_favourite_runs_as_kodi_runs_it(self):
+    def test_each_favourite_is_saved_with_its_builtin(self):
         # Paths quoted whole and escaped, so commas, quotes and D:\…\ survive
         expected = [
             'PlayMedia("D:\\\\Films\\\\Heat, \\"1995\\".mkv")',
