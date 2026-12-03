@@ -342,6 +342,29 @@ class Favourites(Browser):
             _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
         self.assertNotIn("Film", calls[1][1])
 
+    def test_alike_favourites_kodi_lists_fewer_of_all_stay_hidden(self):
+        # A locked picture and an add-on, both "Art" with no thumb: JSON-RPC gives
+        # neither a path, and lists one row, so which one Kodi hid can't be told
+        hand = b"""<favourites>
+            <favourite name="Art">ShowPicture("smb://nas/Locked/a.jpg")</favourite>
+            <favourite name="Art">RunAddon("plugin.image.art")</favourite>
+            <favourite name="Sun">ShowPicture("/storage/sun.jpg")</favourite>
+        </favourites>"""
+        rows = [
+            {"title": title, "thumbnail": "", "type": "unknown"}
+            for title in ("Art", "Sun")
+        ]
+        with (
+            patch.dict(FILES, {SYSTEM: hand, PROFILE: b""}),
+            patch.dict(RPC, {"favourites": rows}),
+        ):
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+            self.assertEqual(calls[1][1], ["..", "Sun"])
+            # Both listed when Kodi lists both
+            with patch.dict(RPC, {"favourites": [rows[0], *rows]}):
+                _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+            self.assertEqual(calls[1][1], ["..", "Art", "Art", "Sun"])
+
     def test_a_missing_or_broken_file_is_skipped(self):
         with patch.dict(FILES, {SYSTEM: b"<favourites><favourite name="}):
             del FILES[PROFILE]
