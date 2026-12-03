@@ -684,6 +684,27 @@ class DetailsTest(WikidataCase):
         self.assertEqual(self.asked, [])
         self.assertFalse(ApiCacheHandler().get("wikidata:having:P4947=438631")[1])
 
+    def test_a_batch_unasked_ends_the_items_ask(self):
+        # past BATCH stale ids, two batches: the look-up stops while the first waits
+        # its slot, so the second takes no slot and waits for none (N288 review 3)
+        home, queue, waits = cache.home(), "test.wikidata_next", []
+        self.addCleanup(home.clearProperty, queue)
+        home.setProperty(queue, f"{time.time() + 2}")
+        live = iter([True])  # answer's first test; stopped from the slot's wait on
+
+        def alive():
+            return next(live, False)
+
+        with (
+            mock.patch.object(wikidata, "API_NEXT", queue),
+            mock.patch.object(Monitor, "waitForAbort", lambda m, s=0: waits.append(s)),
+            cache.while_live(alive),
+            self.assertRaises(wd.Unanswered),
+        ):
+            qids = [f"Q{n}" for n in range(1, wikidata.BATCH + 2)]
+            wd.answer(alive, wikidata.items, qids)
+        self.assertEqual((len(waits), self.asked), (1, []))
+
     def test_stopped_during_the_wait_sends_nothing(self):
         # the setting turns off while a look-up's call waits its slot: no request
         home, queue = cache.home(), "test.wikidata_next"
