@@ -94,9 +94,9 @@ Every request waits its turn, a second apart, in its host's queue: the Wikidata 
 service's, the wiki's API's (an id in brackets) or Wikipedia's (the summary). The query
 service limits clients hard when it is busy: a `429` holds that host's requests for its
 `Retry-After`, while the info screens' [Wikidata details](metadata.md), asked of the
-wiki's API, go on. A request whose cached answer is still fresh waits for nothing;
-another waits a busy queue out before asking, a second at a time while its list is
-still wanted, and asks once more after a `429`'s hold. A look-up stopped, or refused,
+wiki's API, go on. A request with a fresh answer cached waits for nothing; any other
+waits a busy queue out before asking, a second at a time while its list is still
+wanted, and asks once more after a `429`'s hold. A look-up stopped, or refused,
 keeps no verdict, so the next visit asks again. A
 [refresh](../script/actions.md#art_details_refresh) waits for nothing: pressed while a
 queue is busy, it leaves the verdict as it is. Requests carry the helper's contact
