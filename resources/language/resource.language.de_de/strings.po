@@ -463,10 +463,11 @@ msgctxt "#32148"
 msgid "Artist, year, medium, collection, size and a summary for paintings in your picture folders, from Wikidata and Wikipedia; for movies, TV shows, artists and albums in your library, details such as who wrote the music, the book a story is based on, record labels and producers. Paintings only in folders you choose: Look up art details in a folder's context menu. A file is matched by its name, as Artist - Title (Year), when you first rest on it; the name is sent to Wikidata. A library item is found by its TMDB, IMDb or MusicBrainz id, which is sent when the skin shows its details. No account needed. Off: nothing sent."
 msgstr "Künstler, Jahr, Technik, Sammlung, Maße und eine Zusammenfassung für Gemälde in deinen Bilderordnern, aus Wikidata und Wikipedia; für Filme, Serien, Interpreten und Alben in deiner Bibliothek Details wie die Komponisten der Musik, das Buch, auf dem eine Geschichte beruht, Plattenlabels und Produzenten. Gemälde nur in Ordnern, die du auswählst: Kunstdetails nachschlagen im Kontextmenü eines Ordners. Eine Datei wird beim ersten Verweilen anhand ihres Namens zugeordnet, als Künstler - Titel (Jahr); der Name wird an Wikidata gesendet. Ein Bibliothekseintrag wird über seine TMDB-, IMDb- oder MusicBrainz-ID gefunden, die gesendet wird, wenn der Skin seine Details anzeigt. Kein Konto nötig. Aus: Es wird nichts gesendet."
 
+#. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32149"
-msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown."
-msgstr "Vergisst jede gespeicherte Wikidata-Antwort (zugeordnete und nicht zugeordnete Gemälde), sodass jedes Bild beim nächsten Anzeigen neu nachgeschlagen wird."
+msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown. One movie, TV show, artist or album: Refresh cached data in its context menu."
+msgstr "Vergisst jede gespeicherte Wikidata-Antwort (zugeordnete und nicht zugeordnete Gemälde), sodass jedes Bild beim nächsten Anzeigen neu nachgeschlagen wird. Für einen einzelnen Film, eine Serie, einen Interpreten oder ein Album: „Cache-Daten aktualisieren“ im Kontextmenü."
 
 #. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
 #: /resources/settings.xml

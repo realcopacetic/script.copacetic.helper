@@ -124,7 +124,10 @@ one served.
 
 Wikidata names a label in English, else in its multilingual label, else in any
 language it has. Each `wikidata_*` property is empty when Wikidata has no such value;
-the details are kept for 30 days (an item Wikidata lacks, 7).
+the details are kept for 30 days (an item Wikidata lacks, 7). **Refresh cached
+data** on an item (a season or episode: its show) marks its details and the answers
+they were built from out of date, so its next open asks again
+([`refresh_cached`](../script/actions.md#refresh_cached)).
 
 The random pick is fixed per item (`type`, `id` and label) for the Kodi session, so a
 refire, for example after closing an info dialog, gives the same director and genre.

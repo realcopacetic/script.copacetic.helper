@@ -463,10 +463,11 @@ msgctxt "#32148"
 msgid "Artist, year, medium, collection, size and a summary for paintings in your picture folders, from Wikidata and Wikipedia; for movies, TV shows, artists and albums in your library, details such as who wrote the music, the book a story is based on, record labels and producers. Paintings only in folders you choose: Look up art details in a folder's context menu. A file is matched by its name, as Artist - Title (Year), when you first rest on it; the name is sent to Wikidata. A library item is found by its TMDB, IMDb or MusicBrainz id, which is sent when the skin shows its details. No account needed. Off: nothing sent."
 msgstr "Artista, año, técnica, colección, tamaño y un resumen de las pinturas de tus carpetas de imágenes, desde Wikidata y Wikipedia; para películas, series, artistas y álbumes de tu biblioteca, detalles como quién compuso la música, el libro en que se basa una historia, sellos discográficos y productores. Pinturas solo en las carpetas que elijas: Buscar detalles de arte en el menú contextual de una carpeta. Cada archivo se identifica por su nombre, como Artista - Título (Año), la primera vez que te detienes en él; el nombre se envía a Wikidata. Un elemento de la biblioteca se encuentra por su id de TMDB, IMDb o MusicBrainz, que se envía cuando el skin muestra sus detalles. No requiere cuenta. Apagado: no se envía nada."
 
+#. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32149"
-msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown."
-msgstr "Olvida todas las respuestas guardadas de Wikidata (pinturas encontradas o no), para que cada imagen se vuelva a buscar la próxima vez que se muestre."
+msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown. One movie, TV show, artist or album: Refresh cached data in its context menu."
+msgstr "Olvida todas las respuestas guardadas de Wikidata (pinturas encontradas o no), para que cada imagen se vuelva a buscar la próxima vez que se muestre. Para una sola película, serie, artista o álbum: Actualizar datos en caché en su menú contextual."
 
 #. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
 #: /resources/settings.xml

@@ -11,13 +11,21 @@ band's and the Biography bands' fitting.
 """
 
 import re
+from contextlib import suppress
 from functools import partial
 from typing import Any, Callable
 
 from xbmc import Monitor
 
 from resources.lib.apis import wikidata
-from resources.lib.apis.cache import Asides, busy, busy_unanswered, hold, while_live
+from resources.lib.apis.cache import (
+    Asides,
+    busy,
+    busy_unanswered,
+    cache_only,
+    hold,
+    while_live,
+)
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDON, fold, named
 
@@ -559,6 +567,29 @@ def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
         return found
     older = (cache.get(f"wikidata:{kind}:{':'.join(key)}") for kind in OLDER)
     return next(((row[0], False) for row in older if row), (None, False))
+
+
+def built_from(key: tuple[str, ...] | None) -> list[str]:
+    """
+    The api_cache keys of an item's details and of each answer its look-up reads,
+    shared ones too: the look-up replayed from the cache alone, so nothing is asked.
+
+    :param key: As kept takes it; None for an item with no id.
+    :return: The keys, the details' first; none for no item.
+    """
+    if not key:
+        return []
+    read = [_key(key)]
+
+    def ask(call: Callable, *args: Any) -> Any:
+        read.extend(wikidata.keys(call, *args))
+        if (found := call(*args)) is None:  # not kept: the look-up read no further
+            raise Unanswered
+        return found
+
+    with suppress(Unanswered), cache_only():
+        LOOK_UPS[key[0]](ask, *key[1:])
+    return [*dict.fromkeys(read)]
 
 
 def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:

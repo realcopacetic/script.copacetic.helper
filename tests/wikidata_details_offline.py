@@ -15,7 +15,8 @@ heading's lines (heading_*); a collection's short name (set_suffix); Music by; a
 show's creators where TMDb names none, a season's by its show's ids; an artist's
 labels (+N), place and instruments, and its years active (years_present); an
 album's producers and awards; details and items kept by an older helper asked
-again; a compilation's track artists from the
+again; Refresh cached data on a film and an artist (their details and answers
+stale, another item's kept); a compilation's track artists from the
 library; a served item's details kept, missing ones asked aside; a call with none of
 those params given nothing of them; the soundtrack id link both ways and the
 composer tie-break, and the title matching alone with the setting off or Wikidata
@@ -67,6 +68,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.apis import cache, wikidata  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.plugin import handlers, music  # noqa: E402
+from resources.lib.script import library  # noqa: E402
 from resources.lib.shared import helpers  # noqa: E402
 from resources.lib.shared import wikidata_details as wd  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -2313,6 +2315,92 @@ class SoundtracksTest(WikidataCase):
         self.assertEqual(self.listing("movie", 1), [10])
         self.assertIsNone(self.listing("movie", 3))
         self.assertEqual(self.listing("album", 10)[0][0], "movie 1")
+
+
+class RefreshTest(WikidataCase):
+    """
+    Refresh cached data (script/library.py refresh_cached) on a film and an artist:
+    their details and every answer they were built from marked stale, not deleted.
+    """
+
+    def setUp(self):
+        super().setUp()
+        # A singer born in Paris, as Daft Punk formed there: a label both read
+        self.entities |= {
+            "Q911": item("Q911", "Singer", P434=["m-911"], P19=["Q90"], P264=["Q54860"])
+        }
+        self.library = {
+            "movie": {"uniqueid": {"tmdb": DUNE[1]}},
+            "artist": {"artist": "Daft Punk", "musicbrainzartistid": [DAFT_PUNK]},
+        }
+        self.methods = []
+
+        def json_call(method, properties=None, params=None, parent=None, **kwargs):
+            self.methods.append(method)
+            kind = next(iter(params)).removesuffix("id")
+            return {"result": {f"{kind}details": self.library[kind] | {"art": {}}}}
+
+        patcher = mock.patch.object(library, "json_call", json_call)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    @staticmethod
+    def rows():
+        """Every kept Wikidata row's key, and whether it is fresh."""
+        cache = ApiCacheHandler()
+        return {key: cache.get(key)[1] for key, _ in cache.starting("wikidata:")}
+
+    def test_a_film_and_an_artist(self):
+        film = wd.details(DUNE, ALIVE)
+        film_rows = set(self.rows())
+        wd.details(("artist", DAFT_PUNK), ALIVE)
+        artist_rows = set(self.rows()) - film_rows
+        singer = wd.details(("artist", "m-911"), ALIVE)
+        before = self.rows()
+        self.assertTrue(all(before.values()))
+        # the film's: its details, its searches, its item, its links' and labels
+        self.assertEqual(
+            {p for p in library.api_patterns("movie", 5) if p.startswith("wikidata:")},
+            film_rows,
+        )
+        self.assertIn(f"wikidata:having:P9899={DUNE_ITEM}", film_rows)
+        self.assertEqual(library.refresh_cached("movie", 5), len(film_rows))
+        self.assertEqual(
+            self.rows(), {key: key not in film_rows for key in before}  # none deleted
+        )
+        self.assertEqual(wd.kept(DUNE), (film, False))  # shown until asked again
+        library.refresh_cached("artist", 4)
+        stale = {key for key, fresh in self.rows().items() if not fresh}
+        self.assertEqual(stale, film_rows | artist_rows)
+        # Paris, a label the singer read too, is asked again; the singer's own stay
+        self.assertIn("wikidata:labels:Q90", artist_rows)
+        self.assertEqual(wd.kept(("artist", "m-911")), (singer, True))
+        self.assertTrue(self.rows()["wikidata:having:P434=m-911"])
+        # nothing written to the library: details read alone
+        self.assertEqual({m.partition(".")[2][:3] for m in self.methods}, {"Get"})
+        # the next open asks Wikidata again; down, the old answer still shows
+        self.refuse = HttpError(None)
+        self.assertEqual(wd.details(DUNE, ALIVE), film)
+        self.refuse = None
+        library.refresh_cached("movie", 5)
+        self.asked.clear()
+        self.assertEqual(wd.details(DUNE, ALIVE), film)
+        self.assertEqual(
+            self.asked[:2], ["having P4947=438631", f"labels|claims {DUNE_ITEM}"]
+        )
+        self.assertEqual(wd.kept(DUNE), (film, True))
+
+    def test_no_id_no_details(self):
+        self.library["artist"]["musicbrainzartistid"] = [""]  # untagged
+        self.assertEqual(library.api_patterns("artist", 4), ["deezer:match:daftpunk"])
+        self.library["movie"]["uniqueid"] = {}
+        self.assertEqual(library.api_patterns("movie", 5), [])
+        # an item not yet looked up: its details' key and the first search's
+        self.library["album"] = {"musicbrainzreleasegroupid": "rg-940"}
+        self.assertEqual(
+            library.api_patterns("album", 3),
+            ["wikidata:details:2:album:rg-940", "wikidata:having:P436=rg-940"],
+        )
 
 
 if __name__ == "__main__":
