@@ -3522,6 +3522,9 @@ class ProgressbarTest(unittest.TestCase):
         props = bar([9, 8, 7, 6, 5] + first[5:], LastPlayed="3 déc. 2026")[1]
         self.assertEqual(props["rewatch"], "true")
         self.assertEqual(helpers.region_date("03/12/2026"), "2026-12-03")
+        windows = {"dateshort": "%#d/%#m/%Y"}  # getRegion's %- on Windows
+        with mock.patch.object(helpers, "getRegion", windows.get):
+            self.assertEqual(helpers.region_date("3/12/2026"), "2026-12-03")
         # 16A: news rows stay served; the skin lets a browsing bar's rewatch win
         self.handler._get_tmdb_item = lambda **kwargs: (
             {"properties": {"tmdb_next_air_date": str(date.today())}},
