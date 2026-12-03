@@ -554,6 +554,13 @@ class DetailsTest(WikidataCase):
         self.assertIn(f"labels|claims {DUNE_ITEM}", self.asked)
         found, fresh = wd.kept(DUNE)  # the new ones win
         self.assertEqual((found["music_by"], fresh), (["Hans Zimmer"], True))
+        # and the old row goes (M494): a new empty one, once pruned, never brings
+        # back an item's old details
+        self.assertIsNone(cache.get("wikidata:details:movie:438631:"))
+        cache.put("wikidata:details:movie:999:", {"music_by": ["Old"]}, 3600)
+        self.assertEqual(wd.details(("movie", "999", ""), ALIVE), {})
+        cache.drop(f"wikidata:{wd.DETAILS}:movie:999:")  # as prune would
+        self.assertEqual(wd.kept(("movie", "999", "")), (None, False))
 
     def test_film_awards(self):
         # a film's or show's (N260), AWARDS in the story's labels request

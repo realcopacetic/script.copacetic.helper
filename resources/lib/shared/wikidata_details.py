@@ -549,9 +549,9 @@ LOOK_UPS = {
 }
 
 
-def _key(key: tuple[str, ...]) -> str:
-    """The api_cache key of an item's details: DETAILS, its kind and ids."""
-    return f"wikidata:{DETAILS}:{':'.join(key)}"
+def _key(key: tuple[str, ...], kind: str = DETAILS) -> str:
+    """An item's details' api_cache key under a cache kind: DETAILS, else an OLDER."""
+    return f"wikidata:{kind}:{':'.join(key)}"
 
 
 def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
@@ -642,7 +642,11 @@ def details(key: tuple[str, ...], live: Callable[[], bool]) -> dict[str, Any] | 
     if not live():  # stopped: a stale answer keeps no details
         return None
     ttl = wikidata.TTL_HIT if found else wikidata.TTL_EMPTY
-    ApiCacheHandler().put(_key(key), found, ttl)
+    cache = ApiCacheHandler()
+    cache.put(_key(key), found, ttl)
+    # an older helper's row goes: it outlives a new empty one, read once that's pruned
+    for kind in OLDER:
+        cache.drop(_key(key, kind))
     return found
 
 
