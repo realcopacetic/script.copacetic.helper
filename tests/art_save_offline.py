@@ -171,6 +171,13 @@ class ArtSaveTest(unittest.TestCase):
             NAME,
         )
         self.assertEqual(art.safe("Brueghel the Elder."), "Brueghel the Elder")
+        # a title made safe to nothing: its Q-id in its place, as for no label
+        for title in ("?", "...", "“”", "*:", ""):
+            with self.subTest(title=title):
+                self.assertEqual(
+                    art.save_name("J. M. W. Turner", title, "", "Q5"),
+                    "J. M. W. Turner - 'Q5' [Q5]",
+                )
         # a saved file's artist folds as its label: the look-up's [Q-id] test holds
         for label in ('Master of the "Small" Passion: Circle / Workshop?', "A - B."):
             with self.subTest(label=label):

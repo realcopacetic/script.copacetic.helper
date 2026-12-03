@@ -736,14 +736,14 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     for NAME_BYTES with ".jpg" cut at a word.
 
     :param artist: The artist's name.
-    :param title: The work's title.
+    :param title: The work's title; one made safe to nothing gives way to qid.
     :param year: Its first inception year; "" for none, and no "(Year)".
     :param qid: Its Wikidata id.
     :return: The name.
     """
     artist, year = save_artist(artist), f" ({year})" if year else ""
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
-    if len((title := safe(title)).encode()) > room:
+    if len((title := _unquote(safe(title)) or qid).encode()) > room:
         cut = title.encode()[:room].decode(errors="ignore")  # no half character
         head = cut.rpartition(" ")[0]  # at a word, unless that loses half of it
         title = head if len(head) > len(cut) // 2 else cut
