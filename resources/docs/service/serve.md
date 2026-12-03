@@ -281,13 +281,14 @@ What the skin drops on a short row is its own choice. Only the list's latest bin
 writes: a measure that ends after a newer bind into the same list writes nothing, and
 a wait stops as soon as one comes; of one bind's measures, the one that read last
 wins. Measure what the row would show whole: a label the skin shortens on
-`row_short` must not be the one it names, or the next measure finds it fitting. A row that can't be measured is written as fitting
-(`row_short` empty), so a skin that waits for it never waits for ever: the bind not
-seen within 3 s (a menu or a dialog opened over the window, as Python's reads take
-the topmost dialog's), or an error. A late answer bound into the same window (an
-again: a popularity word the row's pill shows) measures the window's last row again,
-under its token, once that bind lands; it keeps the last measure if it can't. A
-service that stops mid-wait writes nothing: the row waits for the next bind. Plugin
+`row_short` must not be the one it names, or the next measure finds it fitting. A row
+that can't be measured (the bind not seen within 3 s, as a menu or a dialog opened over
+the window makes Python's reads take the topmost dialog's; or an error) keeps the last
+measure written under its token, or, if none was, is written as fitting (`row_short`
+empty), so a skin that waits for it never waits for ever. A late answer bound into the
+same window (an again: a popularity word the row's pill shows) measures the window's
+last row again, under its token, once that bind lands, the same way. A service that
+stops mid-wait writes nothing: the row waits for the next bind. Plugin
 paths (`<content>`) bind in Kodi, so they can't be measured: served lists only.
 
 ## Under a dialog

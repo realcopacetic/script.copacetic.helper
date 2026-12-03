@@ -1754,6 +1754,26 @@ class FitTest(unittest.TestCase):
             [(10025, "row_short", "true"), (10025, "row_fit", props["row_fit"])],
         )
 
+    def test_a_kept_token_never_written_fails_open(self) -> None:
+        first = self.bind()  # never lands: the net serves the same item again
+        with patch.object(serve, "FIT_WAIT", 0):  # and that one is covered
+            kept = self.bind()
+            self.run_threads()  # the first stops (bound again), the kept one waits out
+        self.assertEqual(kept["row_fit"], first["row_fit"])
+        self.assertEqual(
+            self.writes,
+            [(10025, "row_short", ""), (10025, "row_fit", first["row_fit"])],
+        )
+
+    def test_a_refit_overtaken_writes_nothing(self) -> None:
+        self.bind()  # its own measure still waits: never written
+        self.bind(list_id=9030, fit=False)
+        serve._refit(10025, 9030)
+        self.bind(list_id=9030, fit=False)  # a newer late word: its refit measures
+        self.threads[:] = self.threads[1:]  # the first refit alone
+        self.run_threads()
+        self.assertEqual(self.writes, [])
+
 
 class GuardTest(unittest.TestCase):
     def test_superseded_is_the_first_test(self) -> None:
