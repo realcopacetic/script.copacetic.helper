@@ -194,34 +194,34 @@ python tests/picture_bar_offline.py
 # Art details (shared/art_details.py, apis/wikidata.py, info=art_details, the
 # art_details_folder and _refresh actions): the file name's parse; the 25 Nov filename
 # test's 16 files matched or left empty (similarity, a label's words in the title, the
-# year, ties to sitelinks, the threshold), and the review's short labels in long titles
-# left empty; a given Q-id the match by id when a creator is the file's artist (a
-# namesake, a sculptor, two creators, an anonymous one, a label in another language, a
-# merged id, a refresh), else as one of the searched painter's works or ignored; a
-# match's fields (unknown and unlabelled values, a bare canvas, no title Untitled, as
-# one kept titled by its own Q-id); the
-# verdict kept by path and mtime, a miss kept, none kept unanswered, a 429 holding the
-# queue, a refresh's exact delete; nothing sent with the setting off or the folder
+# year, ties to sitelinks, the threshold, Untitled alone matching no work), and the
+# review's short labels in long titles left empty; a given Q-id the match by id when a
+# creator is the file's artist (a namesake, a sculptor, two creators, an anonymous one,
+# a label in another language, a merged id, a refresh), else as one of the searched
+# painter's works or ignored; a match's fields (unknown and unlabelled values, a bare
+# canvas, no title Untitled, as one kept titled by its own Q-id, merged since or not);
+# the verdict kept by path and mtime, a miss kept, none kept unanswered, a 429 holding
+# the queue, a refresh's exact delete; nothing sent with the setting off or the folder
 # unmarked; plugin calls cache-only; pictures only; marked folders, archives refused,
 # their Home properties; chips fitted to a row; the summary cut at a sentence. The
 # artist page (info=art_artist, info=art_rail, the art_artist action): its fields,
 # kept answers served and stale ones asked aside, the setting tested before each
 # request, the first country's demonym, a death year alone, a refresh marking the page
-# stale, the rails, the Back history, quick presses' steps all taken, in turn, by the
-# service. The search (info=art_search): kept verdicts in
-# marked folders only, ranked title, artist, details, file name, never a request
-# (Wikidata's and Wikipedia's answers stubbed
-# from tests/fixtures)
+# stale, the rails (a work with no label Untitled), the Back history, quick presses'
+# steps all taken, in turn, by the service. The search (info=art_search): kept verdicts
+# in marked folders only, ranked title, artist, details, file name, never a request
+# (Wikidata's and Wikipedia's answers stubbed from tests/fixtures)
 python tests/art_details_offline.py
 
 # Saving an artwork (the art_save action, shared/art_details.py's saving,
 # http.get_bytes): the file name made safe and read back by parse, its Q-id included,
-# a work with no title Untitled (two told apart by their Q-ids);
-# Save to Pictures into the artist's folder (the folder asked once), Save to… into a
-# folder and name picked; a file already there not fetched; a PNG converted to JPEG; a
-# failure toasted and logged, no file left; the file's verdict kept at once by path
-# and mtime, read under a marked folder; the context items on works only (Wikidata
-# as art_details_offline stubs it, Commons and Kodi's dialogs stubbed)
+# a work with no title Untitled (two told apart by their Q-ids); Save to Pictures into
+# the artist's folder (the folder asked once), Save to… into a folder and name picked;
+# a file already there not fetched, nor the work under another title by its Q-id; a
+# PNG converted to JPEG; a failure toasted and logged, no file left; the file's
+# verdict kept at once by path and mtime, read under a marked folder; the context
+# items on works only (Wikidata as art_details_offline stubs it, Commons and Kodi's
+# dialogs stubbed)
 python tests/art_save_offline.py
 
 # Wikidata details (apis/wikidata.py having/items/labels, shared/wikidata_details.py,
