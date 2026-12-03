@@ -247,6 +247,7 @@ def _fit(fit: _Fit, land: tuple[int, str], fail_open: bool = True) -> None:
         log.debug(f"Server → {fit.list_id} row: {width} of {room}")
     except Exception:
         log.exception(f"Server → {fit.list_id} row fit")
+        short, measure = "" if fail_open else None, 0  # a failure, numbered or not
     finally:
         # The latest bind only, and of its measures the last to read: an older thread
         # never writes over a newer (a failure's 0 never over a measure)
