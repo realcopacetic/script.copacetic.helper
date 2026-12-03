@@ -819,9 +819,9 @@ def region_date(label: str) -> str:
     :param label: The label, e.g. "3/12/2026".
     :return: E.g. "2026-12-03"; "" when not read.
     """
-    # getRegion gives the format as strftime's, Kodi's D and M as %-d and %-m: %d and
-    # %m read a day or month with or without its zero
-    fmt = getRegion("dateshort").replace("%-", "%")
+    # getRegion gives the format as strftime's, Kodi's D and M as %-d and %-m (%#d and
+    # %#m on Windows): %d and %m read a day or month with or without its zero
+    fmt = re.sub(r"%[-#]", "%", getRegion("dateshort"))
     try:
         return time.strftime("%Y-%m-%d", time.strptime(label, fmt))
     except ValueError:
@@ -841,7 +841,7 @@ class ShowItem(NamedTuple):
     watched: int
     started: bool  # an episode watched or part-watched
     left: int
-    last_played: str  # a show's (region_date); "" for a season, which has none
+    last_played: str  # a show's ListItem.LastPlayed; "" for a season, which has none
 
     @property
     def done(self) -> bool:

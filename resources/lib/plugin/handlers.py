@@ -1944,7 +1944,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             watched=watched,
             started=bool(watched or to_int(labels["Property(InProgressEpisodes)"])),
             left=to_int(labels["Property(UnwatchedEpisodes)"]),
-            last_played=region_date(labels["LastPlayed"]),
+            last_played=labels["LastPlayed"],
         )
 
     def _read_ahead(
@@ -1964,8 +1964,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not show.watched or any(ep["season"] for ep in unwatched or ()):
             return unwatched, None
         # A show's last play (its episodes' latest, a date) before rewatch_days: no
-        # pass can count. A season's is "", as is one region_date can't read: read
-        if "" < show.last_played < self._since("firstaired", self._rewatch_days):
+        # pass can count. A season has none, and a date region_date can't read is "":
+        # both read
+        last = region_date(show.last_played) if show.last_played else ""
+        if "" < last < self._since("firstaired", self._rewatch_days):
             return unwatched, None
         return unwatched, self._played(show)
 
