@@ -269,7 +269,9 @@ python tests/games_offline.py [../skin.copacetic2]
 # path kept; a menu's typeless folder, local, Windows or URL, asking for its window),
 # and Favourites (read from favourites.xml as Kodi loads it, a bare & and a non-UTF-8
 # byte too, each saved with its whole action: add-ons, pictures, plugins, a window by
-# id, a script's arguments; only those GetFavourites lists, so a locked one stays hidden)
+# id, a script's arguments; only those GetFavourites lists, so a locked one stays hidden,
+# alike ones Kodi lists fewer of all hidden), and plugin/favourites.py's port of Kodi's
+# SplitParams and DeParamify (the reviewers' cases, as Omega's compiled code splits them)
 python tests/browse_offline.py
 ```
 
