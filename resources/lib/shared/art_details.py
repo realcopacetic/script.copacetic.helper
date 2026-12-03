@@ -775,10 +775,11 @@ def save_artist(name: str) -> str:
     parse would drop, nor a dash between spaces, which ends the name in parse; one
     over ARTIST_BYTES cut, at a word.
     """
-    # Quote marks out first: one gone can leave a dash between spaces
-    name = re.sub(r"\s+([-–—])\s+", r"\1", _unquote(safe(name)))
-    # Cleaned again, as save_name's title: a cut can end on a quote mark or an edge
-    return safe(_unquote(_cut(name, ARTIST_BYTES)))
+    # Cleaned again after the cut, as save_name's title: it can end on a quote mark
+    name = safe(_unquote(_cut(_unquote(safe(name)), ARTIST_BYTES)))
+    # Last, as a quote mark or a dot gone can leave one: a dash after a space, between
+    # words or at the end (" - " follows the artist in the saved name)
+    return re.sub(r"\s+([-–—])(?:\s+|$)", r"\1", name)
 
 
 def save_name(artist: str, title: str, year: str, qid: str) -> str:

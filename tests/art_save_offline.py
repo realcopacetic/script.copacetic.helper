@@ -194,6 +194,9 @@ class ArtSaveTest(unittest.TestCase):
             'Master of the "Small" Passion: Circle / Workshop?',
             "A - B.",
             "A '- B",  # a quote mark gone leaves a dash between spaces
+            "A - '",  # or one at the end, which " - " would follow
+            "x – ’",
+            "A /.’",  # a dot gone after the quote mark: a slash's hyphen at the end
         ):
             with self.subTest(label=label):
                 name = art.save_name(label, "Title", "", "Q1")
