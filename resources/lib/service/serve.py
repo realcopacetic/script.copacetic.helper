@@ -215,10 +215,9 @@ _WRITTEN: dict[tuple[int, int], tuple[str, int, str, str, tuple]] = {}
 
 def _fit(fit: _Fit, land: tuple[int, str]) -> None:
     """
-    A row's fit: once its list and land's hold their binds, its labels measured as the
-    window's row_short and row_fit, if its bind is the list's latest and no measure of
-    it read later wrote first. A wait out or an error writes an unwritten token on the
-    row's own bind: fitting, or its item's last measure; a re-measure's writes nothing.
+    A row's fit once its binds land: row_short and row_fit, if its bind is the list's
+    latest and no later read wrote first. Failing, an unwritten token on the row's own
+    bind writes fitting or its item's last measure; a re-measure's writes nothing.
 
     :param fit: The row, as its bind asked it.
     :param land: The list and bind to wait for: the row's, or a late answer's (_refit).
@@ -270,8 +269,9 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
 
 def _refit(window_id: int, list_id: int) -> None:
     """
-    After a late answer bound into a window (an again), its last fit's row measured
-    again once that bind lands, under the same token: the pill's word can change.
+    After a late answer bound into a window (an again, or one owed to its arrival), its
+    last fit's row measured again once that bind lands, under the same token: the
+    pill's word can change.
 
     :param window_id: The window bound into.
     :param list_id: The list just bound.
@@ -1119,7 +1119,7 @@ class Server:
         :param item: The item served, list/position/dbid/ (or empty), Property(item).
         :param echo: The ring's echo, as Property(echo); empty for none.
         :param params: The probe's text, as Property(params), for the skin's net.
-        :param again: A late answer's bind (an again): its row is measured afresh.
+        :param again: A late answer's bind (an again, or one owed to its arrival).
         """
         listitems = []
         for url, listitem, _ in items:
@@ -1131,7 +1131,8 @@ class Server:
         )
         # Tokens before Kodi has the item: bind names this bind, for a fit to see it land;
         # row_fit the measure the skin compares, kept over a re-serve of the same item
-        # (the net's), whose text seldom changes: an again's is a late answer's
+        # (the net's), whose text seldom changes; not a late answer's (an again, or
+        # one owed to its arrival)
         key, fit = (window_id, list_id), None
         with _FIT_LOCK:
             bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"
