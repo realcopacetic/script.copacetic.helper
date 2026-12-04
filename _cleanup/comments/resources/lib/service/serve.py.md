@@ -28,12 +28,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the window's load ring, without its is: the service's start
   ```
-  → rewritten: The window's load ring, without its is: the service's start.
+  → removed
 - L40:
   ```
   # a dialog's (window=), while it is still open
   ```
-  → rewritten: A dialog's load ring (window=), while it is still open.
+  → removed
 - L41:
   ```
   # a plugin URL's, before its query
@@ -43,12 +43,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a probe's "not yet" and "nothing for this item"
   ```
-  → rewritten: A probe's "not yet" and "nothing for this item".
+  → removed
 - L43:
   ```
   # seconds between looks while a dialog covers the window or a probe waits
   ```
-  → rewritten: Seconds between looks while a dialog covers the window or a probe waits.
+  → removed
 - L44:
   ```
   # Seconds a probe may say wait before it counts as none: a backstop, so a rail that
@@ -72,7 +72,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # Every bind's token by (window, list), the newest only; a window's last fit; a list's
   # last fit's (params, current, item, token), so a re-serve of the same keeps its token
   ```
-  → rewritten: Each list's newest bind token and each window's and list's last fit, for re-serves.
+  → removed
 - L208:
   ```
   # A run's own tokens: a counter, after a prefix no earlier run of the service shares
@@ -83,7 +83,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # Measures numbered as they read the labels; a list's last written (bind, number,
   # token, row_short, item)
   ```
-  → rewritten: Measures are numbered as they read the labels; per list, the last one written.
+  → removed
 
 ## Request
 
@@ -91,7 +91,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # seconds a newer ring may come first: a move's settle
   ```
-  → rewritten: Seconds a newer ring may come first: a move's settle.
+  → removed
 - L77:
   ```
   # The dialogs its lists are in; none: the active window
@@ -101,12 +101,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the container whose item a bind names, read at the serve
   ```
-  → rewritten: The container whose item a bind names, read at the serve.
+  → removed
 - L80:
   ```
   # bound back as Property(echo)
   ```
-  → rewritten: Bound back as Property(echo).
+  → removed
 
 ## Turn
 
@@ -114,12 +114,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the artwork list whose bind handed it
   ```
-  → rewritten: The artwork list whose bind handed it.
+  → removed
 - L125:
   ```
   # the slides list and its probe; empty for none
   ```
-  → rewritten: The slides list and its probe; empty for none.
+  → removed
 
 ## _Fit
 
@@ -127,22 +127,22 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # that list's bind token: the fit stands while it is the list's latest
   ```
-  → rewritten: That list's bind token: the fit stands while it is the list's latest.
+  → removed
 - L197:
   ```
   # the row_fit it writes: the item's, kept over a re-serve of the same
   ```
-  → rewritten: The row_fit it writes: the item's, kept over a re-serve of the same item.
+  → removed
 - L198:
   ```
   # the probe's params
   ```
-  → rewritten: The probe's params.
+  → removed
 - L199:
   ```
   # what it measures: its probe text, is and item
   ```
-  → rewritten: What it measures: its probe text, is and item.
+  → removed
 
 ## _fit
 
@@ -150,32 +150,32 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # what it writes: None until measured
   ```
-  → rewritten: What it writes: None until measured.
+  → removed
 - L229:
   ```
   # its number once it reads the labels: a later read is fresher
   ```
-  → rewritten: Its number once it reads the labels; a later read is fresher.
+  → removed
 - L231:
   ```
   # its own bind lands too
   ```
-  → rewritten: Its own bind lands too.
+  → removed
 - L239:
   ```
   # bound again: that bind measures its own
   ```
-  → rewritten: Bound again: that bind measures its own.
+  → removed
 - L241:
   ```
   # covered (a menu reads instead), or left
   ```
-  → rewritten: Covered (a menu reads instead), or left.
+  → removed
 - L252:
   ```
   # a failure, numbered or not
   ```
-  → rewritten: A failure, numbered or not.
+  → removed
 - L254:
   ```
   # The latest bind only, and of its measures the last to read: an older thread
@@ -206,79 +206,79 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # when the newest request arrived, for the log
   ```
-  → rewritten: When the newest request arrived, for the log.
+  → removed
 - L315:
   ```
   # Where each arrival is kept (_key) → its last arrival, oldest first: a window's
   # one, a dialog's one per mark (its own item and its rails both stand)
   ```
-  → rewritten: Each arrival's place (_key) → its last arrival: one per window, one per dialog mark.
+  → removed
 - L318:
   ```
   # the window the newest arrival was served in
   ```
-  → rewritten: The window the newest arrival was served in.
+  → removed
 - L319:
   ```
   # where an arrival is kept → it, once served whole
   ```
-  → rewritten: Place → its arrival, once served whole.
+  → removed
 - L320:
   ```
   # The running serve's place and its lists not yet started (None: none runs),
   # and by place the lists late answers asked again: served once the worker is free
   ```
-  → rewritten: The running serve's place and unstarted lists, and lists late answers asked again.
+  → removed
 - L323:
   ```
   # a request is waiting, or being served: the net is let be
   ```
-  → rewritten: A request is waiting or being served, so the net is let be.
+  → removed
 - L324:
   ```
   # the net rang: the window on top's arrivals again
   ```
-  → rewritten: The net rang: serve the top window's arrivals again.
+  → removed
 - L325:
   ```
   # (window id, list) → the probe text its handler stopped on
   ```
-  → rewritten: (window id, list) → the probe text its handler stopped on.
+  → removed
 - L326:
   ```
   # (window id, list) → the arrival a late answer was refused for
   ```
-  → rewritten: (window id, list) → the arrival a late answer was refused for.
+  → removed
 - L327:
   ```
   # window id → the list its ongoing handler serves (the line)
   ```
-  → rewritten: Window id → the list its ongoing handler serves (the line).
+  → removed
 - L328:
   ```
   # (window id, handler) → the list it last served
   ```
-  → rewritten: (window id, handler) → the list it last served.
+  → removed
 - L329:
   ```
   # binds so far: a net serve that adds none quiets its window
   ```
-  → rewritten: Binds so far: a net serve that adds none quiets its window.
+  → removed
 - L330:
   ```
   # Window id → its probes' texts when a net bound nothing: let be till one moves
   ```
-  → rewritten: Window id → its probes' texts when a net bound nothing: let be till one moves.
+  → removed
 - L332:
   ```
   # the family last handed, and news
   ```
-  → rewritten: The family last handed, and news of it.
+  → removed
 - L333:
   ```
   # (window id, artwork list) → its last bind's turn, for a repeat
   ```
-  → rewritten: (window id, artwork list) → its last bind's turn, for a repeat.
+  → removed
 
 ## Server.again
 
@@ -296,17 +296,17 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the serve in hand's
   ```
-  → rewritten: The serve in hand is for this place.
+  → removed
 - L370:
   ```
   # a repeat or the net would read them as held
   ```
-  → rewritten: A repeat or the net would read them as held.
+  → removed
 - L374:
   ```
   # else once the worker is free
   ```
-  → rewritten: Otherwise once the worker is free.
+  → removed
 
 ## Server.current
 
@@ -314,7 +314,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # A ring heard, not yet served, naming the list (none: its window's lists)
   ```
-  → rewritten: A ring heard, not yet served, naming the list (none: its window's lists).
+  → removed
 
 ## Server._keep
 
@@ -331,12 +331,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # an again rung, not yet taken
   ```
-  → rewritten: An again rung, not yet taken.
+  → removed
 - L562:
   ```
   # a ring: the net may heal what it binds
   ```
-  → rewritten: A ring: the net may heal what it binds.
+  → removed
 
 ## Server._listen
 
@@ -352,7 +352,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # closed since its load
   ```
-  → rewritten: Closed since its load.
+  → removed
 
 ## Server._work
 
@@ -370,7 +370,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the window on top's arrivals, as they were, newest first
   ```
-  → rewritten: The top window's arrivals as they were, newest first.
+  → removed
 - L627:
   ```
   # before the serve: what it answers
@@ -380,22 +380,22 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # no probe has changed since a net found nothing to bind
   ```
-  → rewritten: No probe has changed since a net found nothing to bind.
+  → removed
 - L630:
   ```
   # A move's settle (not an again's: it keeps its arrival's wait)
   ```
-  → rewritten: A move's settle (not an again's, which keeps its arrival's wait).
+  → removed
 - L633:
   ```
   # still moving: the next ring starts the wait again
   ```
-  → rewritten: Still moving: the next ring restarts the wait.
+  → removed
 - L639:
   ```
   # a ring since has the window
   ```
-  → rewritten: A ring since has the window.
+  → removed
 - L641:
   ```
   # one bad item costs one serve (service-caches finding 1)
@@ -405,17 +405,17 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a serve stopped short has none ahead either
   ```
-  → rewritten: A serve stopped short has none ahead either.
+  → removed
 - L646:
   ```
   # Nothing it can bind: till a probe moves, if none moved during the serve
   ```
-  → rewritten: Nothing it can bind: let be till a probe moves, if none moved meanwhile.
+  → removed
 - L649:
   ```
   # a ring since has the window
   ```
-  → rewritten: A ring since has the window.
+  → removed
 
 ## Server._serve
 
@@ -423,43 +423,43 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # its late answers current again (a dialog closed with no ring)
   ```
-  → rewritten: Its late answers are current again (a dialog closed with no ring).
+  → removed
 - L679:
   ```
   # an again or the net serves a kept arrival
   ```
-  → rewritten: An again or the net serves a kept arrival.
+  → removed
 - L682:
   ```
   # lists that already held their answer
   ```
-  → rewritten: Lists that already held their answer.
+  → removed
 - L688:
   ```
   # not mounted in this window
   ```
-  → rewritten: Not mounted in this window.
+  → removed
 - L691:
   ```
   # a line types on past its answer
   ```
-  → rewritten: A line types on past its answer.
+  → removed
 - L692:
   ```
   # An again always serves, a line only once it no longer stands
   ```
-  → rewritten: An again always serves; a line only once it no longer stands.
+  → removed
 - L697:
   ```
   # It holds its family too: turned again if its turn ended meanwhile
   # (a ring of a dialog over it), kept if it still turns
   ```
-  → rewritten: It holds its family too: turned again if its turn ended, kept if it turns.
+  → removed
 - L705:
   ```
   # its handler stopped on this text: the net lets it be
   ```
-  → rewritten: Its handler stopped on this text, so the net lets it be.
+  → removed
 - L709:
   ```
   # A late answer came while the line waited (a tagline): those
@@ -470,7 +470,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # beside the probe: the item it was read for
   ```
-  → rewritten: Beside the probe: the item it was read for.
+  → removed
 - L717:
   ```
   # A line types on past its serve: only the service's stop ends it here,
@@ -481,7 +481,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a move came: a ring follows
   ```
-  → rewritten: A move came, so a ring follows.
+  → removed
 - L737:
   ```
   # Its guard or reads met a dialog (a menu, or one that flashed
@@ -493,7 +493,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # Stopped twice on this text: the net lets it be, and goes on to
   # the lists after it, for which no ring follows
   ```
-  → rewritten: Stopped twice on this text: the net lets it be and goes on.
+  → removed
 - L748:
   ```
   # A started line binds under a dialog too: its item holds no reads
@@ -503,17 +503,17 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # A late answer: an again, or one owed to this arrival's next ring
   ```
-  → rewritten: A late answer: an again, or one owed to this arrival's next ring.
+  → removed
 - L764:
   ```
   # a late answer can change a measured row
   ```
-  → rewritten: A late answer can change a measured row.
+  → removed
 - L768:
   ```
   # its probes moved on
   ```
-  → rewritten: Its probes moved on.
+  → removed
 - L773:
   ```
   # <list>:<probe>
@@ -524,7 +524,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # Its arrival served whole (an again's or the net's too): its next again
   # serves only the lists asked
   ```
-  → rewritten: Its arrival served whole, so its next again serves only the lists asked.
+  → removed
 
 ## Server._answers
 
@@ -540,12 +540,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # closed
   ```
-  → rewritten: The dialog closed.
+  → removed
 - L844:
   ```
   # a newer ring: rung stays set for the worker
   ```
-  → rewritten: A newer ring: rung stays set for the worker.
+  → removed
 
 ## Server._item
 
@@ -553,7 +553,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # no visit: a kept item matches
   ```
-  → rewritten: No visit, so a kept item matches.
+  → removed
 
 ## Server._turn
 
@@ -571,12 +571,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # left, or the dialog closed
   ```
-  → rewritten: Left, or the dialog closed.
+  → removed
 - L912:
   ```
   # a newer ring: rung stays set for the worker
   ```
-  → rewritten: A newer ring: rung stays set for the worker.
+  → removed
 
 ## Server._handle
 
@@ -609,17 +609,17 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a dialog answered the read: no slide this beat
   ```
-  → rewritten: A dialog answered the read: no slide this beat.
+  → removed
 - L1025:
   ```
   # its params moved on (the rail no longer focused)
   ```
-  → rewritten: Its params moved on (the rail is no longer focused).
+  → removed
 - L1036:
   ```
   # ended or failed: the same family handed again turns
   ```
-  → rewritten: Ended or failed: the same family handed again turns.
+  → removed
 
 ## Server._slide
 
@@ -627,7 +627,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a dialog that opened during the reads answered them
   ```
-  → rewritten: A dialog that opened during the reads answered them.
+  → removed
 - L1086:
   ```
   # A skin drawing no blur asks slide_check=open: the slide opens, unprocessed
@@ -637,7 +637,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # it wouldn't open: the slide on screen holds
   ```
-  → rewritten: It wouldn't open: the slide on screen holds.
+  → removed
 
 ## Server._bind
 

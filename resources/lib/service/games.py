@@ -25,7 +25,6 @@ from resources.lib.shared.utilities import (
 EMULATORS = f"{TEMPLATES}/mappings/mappings_emulators.json"
 # Kodi keeps saves in a folder per game file, each save with a picture beside it.
 SAVES = "special://home/saves/"
-# Start of the blur's file name in BLURS; the picture's time follows.
 BLUR = "game_"
 BLUR_OPTS = ArtOpts.from_params({"background_blur": "true"}, "background")
 
@@ -51,7 +50,6 @@ def identity(client: str, path: str) -> dict[str, str]:
     :param path: The playing file.
     :return: player_emulator and player_system; the system empty when unmapped.
     """
-    # Empty in a skin without the mapping.
     mapping = JSONHandler(skin_path(EMULATORS)).data
     cores = next(iter(mapping.values()))["emulators"]["metadata"] if mapping else {}
     core = cores.get(client, {})
@@ -82,7 +80,6 @@ def autosave_blur(editor: ImageEditor, path: str) -> str:
         # A save deleted between the listing and the read.
         return ""
     blur = Path(BLURS, f"{BLUR}{stamp}.jpg")
-    # Already made: the OSD opened again before the next autosave.
     if blur.exists():
         return str(blur)
     # Imported only when a new picture needs blurring.

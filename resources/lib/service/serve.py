@@ -30,14 +30,10 @@ from resources.lib.shared.utilities import (
 )
 
 VERB = "serve"
-# The window's load ring, without its is: the service's start.
 LOAD = "serve_load"
-# A dialog's load ring (window=), while it is still open.
 LOAD_DIALOG = "serve_load_dialog"
 PLUGIN = "plugin://script.copacetic.helper/?"
-# A probe's "not yet" and "nothing for this item".
 WAIT, NONE = "wait", "none"
-# Seconds between looks while a dialog covers the window or a probe waits.
 POLL = 0.1
 # Seconds a probe may say wait before it counts
 # as none, so a lost rail isn't watched forever.
@@ -69,13 +65,10 @@ class Request(NamedTuple):
     lists: tuple[tuple[int, int], ...] = ()
     mark: str = ""
     value: str = ""
-    # Seconds a newer ring may come first: a move's settle.
     wait: float = 0.0
     # The dialogs its lists are in; empty means the active window.
     windows: tuple[int, ...] = ()
-    # The container whose item a bind names, read at the serve.
     item: str = ""
-    # Bound back as Property(echo).
     echo: str = ""
     again: bool = False
 
@@ -120,9 +113,7 @@ class Turn(NamedTuple):
 
     request: Request
     window_id: int
-    # The artwork list whose bind handed it.
     list_id: int
-    # The slides list and its probe; empty for none.
     slides: tuple[int, ...]
     identity: str
     family: tuple[str, ...]
@@ -194,24 +185,18 @@ class _Fit(NamedTuple):
 
     window_id: int
     list_id: int
-    # That list's bind token: the fit stands while it is the list's latest.
     bind: str
-    # The row_fit it writes: the item's, kept over a re-serve of the same item.
     token: str
-    # The probe's params.
     fields: dict[str, str]
-    # What it measures: its probe text, is and item.
     item: tuple[str, str, str]
 
 
-# Each list's newest bind token and each window's and list's last fit, for re-serves.
 _FIT_LOCK = Lock()
 _BINDS: dict[tuple[int, int], str] = {}
 _FITS: dict[int, _Fit] = {}
 _FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
 # A run's own tokens: a counter after a prefix no earlier service run shares.
 _RUN, _BIND_IDS = secrets.token_hex(3), count(1)
-# Measures are numbered as they read the labels; per list, the last one written.
 _MEASURES = count(1)
 _WRITTEN: dict[tuple[int, int], tuple[str, int, str, str, tuple]] = {}
 
@@ -228,12 +213,9 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
     key = (fit.window_id, fit.list_id)
     latest = lambda: _BINDS.get(key) == fit.bind
     landed = lambda: _BINDS.get((fit.window_id, land[0])) == land[1]
-    # What it writes: None until measured.
     short = None
-    # Its number once it reads the labels; a later read is fresher.
     measure = 0
     try:
-        # Its own bind lands too.
         held = {fit.list_id: fit.bind, land[0]: land[1]}
         reads = {
             f"Container({i}).ListItemAbsolute(0).Property(bind)": t
@@ -242,10 +224,8 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
         until = time.monotonic() + FIT_WAIT
         while any(infolabel(read) != token for read, token in reads.items()):
             if not (latest() and landed()):
-                # Bound again: that bind measures its own.
                 return
             if time.monotonic() > until:
-                # Covered (a menu reads instead), or left.
                 return
             time.sleep(FIT_POLL)
         with _FIT_LOCK:
@@ -257,7 +237,6 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
         log.debug(f"Server → {fit.list_id} row: {width} of {room}")
     except Exception:
         log.exception(f"Server → {fit.list_id} row fit")
-        # A failure, numbered or not.
         short, measure = None, 0
     finally:
         # Only the latest bind's last-read measure writes, never an older thread's.
@@ -320,37 +299,20 @@ class Server:
         self.request, self.rung, self.stopped = Request(), Event(), False
         # Guards again's test and ring against the listener's ring.
         self.lock = RLock()
-        # When the newest request arrived, for the log.
         self.heard = 0.0
-        # Each arrival's place (_key) → its last
-        # arrival: one per window, one per dialog mark.
         self.last = {}
-        # The window the newest arrival was served in.
         self.window = 0
-        # Place → its arrival, once served whole.
         self.finished = {}
-        # The running serve's place and unstarted
-        # lists, and lists late answers asked again.
         self.ahead, self.asked = None, {}
-        # A request is waiting or being served, so the net is let be.
         self.busy = False
-        # The net rang: serve the top window's arrivals again.
         self.net = False
-        # (window id, list) → the probe text its handler stopped on.
         self.failed = {}
-        # (window id, list) → the arrival a late answer was refused for.
         self.owed = {}
-        # Window id → the list its ongoing handler serves (the line).
         self.lines = {}
-        # (window id, handler) → the list it last served.
         self.infos = {}
-        # Binds so far: a net serve that adds none quiets its window.
         self.binds = 0
-        # Window id → its probes' texts when a net bound nothing: let be till one moves.
         self.quiet = {}
-        # The family last handed, and news of it.
         self.turn, self.handed = None, Event()
-        # (window id, artwork list) → its last bind's turn, for a repeat.
         self.kept = {}
         Thread(target=self._listen, daemon=True).start()
         Thread(target=self._work, daemon=True).start()
@@ -385,16 +347,13 @@ class Server:
             place, arrival = owner
             # The line follows, as a late answer can change its label (a tagline).
             asked = {list_id, *({self.lines.get(window_id)} & {*arrival.ids})}
-            # The serve in hand is for this place.
             if (ahead := self.ahead) and ahead[0] == place:
                 reached = asked & {*ahead[1]}
                 asked -= reached
-                # A repeat or the net would read them as held.
                 if not ahead[2]:
                     self.owed.update({(window_id, i): arrival.value for i in reached})
             if asked:
                 self.asked.setdefault(place, set()).update(asked)
-            # Otherwise once the worker is free.
             if not (self.busy or self.rung.is_set()):
                 self._again()
 
@@ -411,7 +370,6 @@ class Server:
         with self.lock:
             owner = self._owner(window_id, list_id)
             pending = self.request
-            # A ring heard, not yet served, naming the list (none: its window's lists).
             taken = (
                 pending.value != value
                 and not pending.again
@@ -580,11 +538,9 @@ class Server:
                     self.heard, self.net = time.perf_counter(), True
                     self.rung.set()
                 return
-            # An again rung, not yet taken.
             if self.rung.is_set() and not self.net:
                 self._requeue(self.request, 0)
             self.request, self.heard, self.net = request, time.perf_counter(), False
-            # A ring: the net may heal what it binds.
             self.quiet.clear()
             self.rung.set()
 
@@ -623,7 +579,6 @@ class Server:
         if dialog and not any(
             condition(f"Window.IsActive({w})") for w in dialog.windows
         ):
-            # Closed since its load.
             dialog = None
         if window and dialog:
             with self.lock:
@@ -647,7 +602,6 @@ class Server:
                 if self.stopped:
                     return
                 request, net, self.net = self.request, self.net, False
-                # The top window's arrivals as they were, newest first.
                 if net:
                     window_id = topmost_window_id()
                     requests = [arrival for _, arrival in self._arrivals(window_id)]
@@ -658,19 +612,15 @@ class Server:
             # Before the serve: what it answers.
             texts = net and self._texts(requests)
             if net and self.quiet.get(window_id) == texts:
-                # No probe has changed since a net found nothing to bind.
                 continue
-            # A move's settle (not an again's, which keeps its arrival's wait).
             moving = not (net or request.again) and request.wait
             if moving and self.rung.wait(request.wait):
-                # Still moving: the next ring restarts the wait.
                 continue
             binds = self.binds
             for request in requests:
                 if net:
                     with self.lock:
                         if self.rung.is_set():
-                            # A ring since has the window.
                             break
                         self.request = request
                 try:
@@ -678,12 +628,9 @@ class Server:
                     self._serve(request, net)
                 except Exception:
                     log.exception(f"{self.__class__.__name__} → serve {request}")
-                # A serve stopped short has none ahead either.
                 self.ahead = None
-            # Nothing it can bind: let be till a probe moves, if none moved meanwhile.
             if net and self.binds == binds and self._texts(requests) == texts:
                 with self.lock:
-                    # A ring since has the window.
                     if not self.rung.is_set():
                         log.debug(f"{self.__class__.__name__} → net let be: {texts}")
                         self.quiet[window_id] = texts
@@ -712,40 +659,31 @@ class Server:
             request = arrival._replace(lists=newest.lists)
         place = self._key(window_id, request)
         with self.lock:
-            # Its late answers are current again (a dialog closed with no ring).
             if net:
                 self.window = window_id
             elif not request.again:
-                # An again or the net serves a kept arrival.
                 self._keep(place, request)
         stale = lambda: self.request is not arrival or not request.live()
-        # Lists that already held their answer.
         held = []
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
                 if not params:
-                    # Not mounted in this window.
                     break
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
                 info = fields.get("info", "")
-                # A line types on past its answer.
                 line = runs_on(info)
-                # An again always serves; a line only once it no longer stands.
                 if (line or not request.again) and self._answers(
                     request, window_id, list_id, params, line
                 ):
                     held.append(list_id)
-                    # It holds its family too: turned again
-                    # if its turn ended, kept if it turns.
                     if fields.get("slides") and (
                         kept := self.kept.get((window_id, list_id))
                     ):
                         self._hand(kept._replace(request=request))
                     break
                 if net and self.failed.get((window_id, list_id)) == params:
-                    # Its handler stopped on this text, so the net lets it be.
                     break
                 if line:
                     with self.lock:
@@ -756,7 +694,6 @@ class Server:
                             self.asked[place].add(list_id)
                     if late:
                         break
-                # Beside the probe: the item it was read for.
                 item = self._item(request)
                 again = Again(self, list_id, request.value, window_id)
                 # A line outlives its serve: only the service's stop ends it here.
@@ -776,7 +713,6 @@ class Server:
                 handled = time.perf_counter()
                 if stale():
                     self._cut(request, i)
-                    # A move came, so a ring follows.
                     return
                 if items is None and not retried:
                     # Its guard or reads met a dialog and
@@ -784,14 +720,12 @@ class Server:
                     retried = True
                     continue
                 if items is None:
-                    # Stopped twice on this text: the net lets it be and goes on.
                     self.failed[(window_id, list_id)] = params
                     if not net:
                         return
                     break
                 # A started line binds under a dialog too, as its item holds no reads.
                 if line or topmost_window_id() == window_id:
-                    # A late answer: an again, or one owed to this arrival's next ring.
                     late = request.again or (
                         self.owed.get((window_id, list_id)) == request.value
                     )
@@ -805,12 +739,10 @@ class Server:
                         params,
                         again=late,
                     )
-                    # A late answer can change a measured row.
                     if late:
                         _refit(window_id, list_id)
                     with self.lock:
                         self.binds += 1
-                        # Its probes moved on.
                         self.quiet.pop(window_id, None)
                         self.failed.pop((window_id, list_id), None)
                         self.owed.pop((window_id, list_id), None)
@@ -842,7 +774,6 @@ class Server:
             )
         with self.lock:
             self.ahead = None
-            # Its arrival served whole, so its next again serves only the lists asked.
             self.finished[place] = self.last.get(place)
 
     def _answers(
@@ -885,10 +816,8 @@ class Server:
             if (top := getCurrentWindowDialogId()) in arrival.windows:
                 return top
             if not any(condition(f"Window.IsActive({w})") for w in arrival.windows):
-                # The dialog closed.
                 return 0
             if self.rung.wait(POLL):
-                # A newer ring: rung stays set for the worker.
                 return 0
         return 0
 
@@ -904,7 +833,6 @@ class Server:
         """
         if not request.item:
             head, slash, _ = request.value.rpartition("/")
-            # No visit, so a kept item matches.
             return head + slash
         if not (list_id := request.item.partition("/")[0]):
             return ""
@@ -958,10 +886,8 @@ class Server:
                     log.debug(f"{self.__class__.__name__} → {probe} waited out: none")
                     return NONE
             elif not self._open(window_id):
-                # Left, or the dialog closed.
                 return None
             if self.rung.wait(POLL):
-                # A newer ring: rung stays set for the worker.
                 return None
         return None
 
@@ -1074,10 +1000,8 @@ class Server:
                     if on_top:
                         params = infolabel(f"Control.GetLabel({probe})")
                         if topmost_window_id() != turn.window_id:
-                            # A dialog answered the read: no slide this beat.
                             continue
                         if params != slide[1]:
-                            # Its params moved on (the rail is no longer focused).
                             break
                         self._bind(
                             turn.window_id, slides, slide[0], turn.request.value, ""
@@ -1089,7 +1013,6 @@ class Server:
             except Exception:
                 log.exception(f"{self.__class__.__name__} → turn {turn.request}")
             if self.turn is turn:
-                # Ended or failed: the same family handed again turns.
                 self.turn = None
 
     def _waited(self, until: float, turn: Turn) -> bool:
@@ -1139,7 +1062,6 @@ class Server:
         params = parse_plugin_argv(["", "", query], raw=ART_URLS)
         art = slide_art(params | read_art_urls(params, infolabel, True), url)
         if topmost_window_id() != turn.window_id:
-            # A dialog that opened during the reads answered them.
             return None
         # A skin drawing no blur asks slide_check=open: the slide opens unprocessed.
         if params.get("slide_check") == "open":
@@ -1147,7 +1069,6 @@ class Server:
         else:
             opened = "background" in art
         if not opened:
-            # It wouldn't open: the slide on screen holds.
             return None
         item = {
             "file": plugin_path("artwork"),

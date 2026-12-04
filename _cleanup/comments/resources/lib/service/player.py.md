@@ -14,17 +14,17 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # The endless queue: on, and Kodi isn't refilling or looping the queue itself
   ```
-  → rewritten: The endless queue: on, and Kodi isn't refilling or looping the queue itself.
+  → removed
 - L54:
   ```
   # it grows once fewer songs than this follow the playing one
   ```
-  → rewritten: It grows once fewer songs than this follow the playing one.
+  → removed
 - L55:
   ```
   # songs it adds then
   ```
-  → rewritten: Songs added each time.
+  → removed
 
 ## PlayerMonitor.__init__
 
@@ -32,42 +32,42 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the playing library song: (id, play count at its start)
   ```
-  → rewritten: The playing library song: (id, play count at its start).
+  → removed
 - L165:
   ```
   # (queue key, mark) taken at a start, until AV
   ```
-  → rewritten: (queue key, mark) taken at a start, until its AV start.
+  → removed
 - L166:
   ```
   # the flight's path, from its start until its AV start
   ```
-  → rewritten: The flight's path, from its start until its AV start.
+  → removed
 - L167:
   ```
   # the user's media dropped one: full screen it
   ```
-  → rewritten: The user's media dropped a flight, so it goes full screen.
+  → removed
 - L168:
   ```
   # a hung flight was cancelled: start the next
   ```
-  → rewritten: A hung flight was cancelled, so the next one starts.
+  → removed
 - L169:
   ```
   # the last seek's time; 0 clears one left by a restart
   ```
-  → rewritten: The last seek's time; 0 clears one left by a restart.
+  → removed
 - L170:
   ```
   # the file Play next queued after this episode
   ```
-  → rewritten: The file Play next queued after this episode.
+  → removed
 - L171:
   ```
   # the open game OSD's blur is published
   ```
-  → rewritten: The open game OSD's blur is published.
+  → removed
 - L172:
   ```
   # the playing video's skip segments
@@ -93,22 +93,22 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # music queue key, its song ids
   ```
-  → rewritten: The music queue's key and its song ids.
+  → removed
 - L180:
   ```
   # the endless queue is fetching its next songs
   ```
-  → rewritten: The endless queue is fetching its next songs.
+  → removed
 - L181:
   ```
   # (queue key, album id), queue is the album
   ```
-  → rewritten: The queue key and whether that queue is one album.
+  → removed
 - L185:
   ```
   # entered mid-playback: no start label
   ```
-  → rewritten: Entered mid-playback, so no start label.
+  → removed
 
 ## PlayerMonitor.release
 
@@ -126,12 +126,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # it will never land now
   ```
-  → rewritten: It will never land now.
+  → removed
 - L206:
   ```
   # a flight still out is stopped when it lands
   ```
-  → rewritten: A flight still out is stopped when it lands.
+  → removed
 
 ## PlayerMonitor.onAVStarted
 
@@ -139,7 +139,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # The user's media, started inside the flight's wait (onPlayBackStarted)
   ```
-  → rewritten: The user's media, started inside the flight's wait (onPlayBackStarted).
+  → removed
 - L219:
   ```
   # A game opens full screen in its own window, and counts as video too
@@ -149,7 +149,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # took the flight's windowed start
   ```
-  → rewritten: It took the flight's windowed start.
+  → removed
 - L226:
   ```
   # first: a game has video and audio too
@@ -178,12 +178,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the last song's stay up until this one's AV start
   ```
-  → rewritten: The last song's lyrics stay up until this one's AV start.
+  → removed
 - L262:
   ```
   # the user's media supersedes the request
   ```
-  → rewritten: The user's media supersedes the request.
+  → removed
 - L263:
   ```
   # Ends the busy dialog's wait; Kodi stalls until the script stops
@@ -196,7 +196,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since isPlayingVideo
   ```
-  → rewritten: Stopped since isPlayingVideo.
+  → removed
 
 ## PlayerMonitor.watch_lyrics
 
@@ -204,7 +204,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since isPlayingAudio
   ```
-  → rewritten: Stopped since isPlayingAudio.
+  → removed
 
 ## PlayerMonitor.onPlayBackError
 
@@ -212,7 +212,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # else _cleanup hands on to request
   ```
-  → rewritten: Otherwise _cleanup hands on to request.
+  → removed
 
 ## PlayerMonitor._handle_game_start
 
@@ -220,7 +220,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the last episode's: Play next has nothing to drop
   ```
-  → rewritten: The last episode's; Play next has nothing to drop.
+  → removed
 - L387:
   ```
   # An OSD up at the start (Kodi's own, at launch) opens for this game
@@ -230,7 +230,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since the AV start
   ```
-  → rewritten: Stopped since the AV start.
+  → removed
 - L394:
   ```
   # Published empty, so a stop clears what the OSD's opening writes later
@@ -240,7 +240,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a song's, kept up to this start
   ```
-  → rewritten: A song's lyrics stay up until this start.
+  → removed
 
 ## PlayerMonitor.watch_game_osd
 
@@ -267,22 +267,22 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the skin's video_start timer clears it
   ```
-  → rewritten: The skin's video_start timer clears it.
+  → removed
 - L436:
   ```
   # what TheIntroDB is asked by: a film, or a show's id
   ```
-  → rewritten: What TheIntroDB is asked by: a film, or a show's id.
+  → removed
 - L471:
   ```
   # a song's, kept up to this start
   ```
-  → rewritten: A song's lyrics stay up until this start.
+  → removed
 - L473:
   ```
   # Next with either up
   ```
-  → rewritten: Next with either window up.
+  → removed
 - L476:
   ```
   # after the props: a lookup's wait never holds them back
@@ -311,7 +311,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since the AV start
   ```
-  → rewritten: Stopped since the AV start.
+  → removed
 
 ## PlayerMonitor._picks
 
@@ -347,7 +347,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the last song's, if the setting went off since its pass
   ```
-  → rewritten: The last song's, if the setting went off since its pass.
+  → removed
 - L619:
   ```
   # Player.GetItem answered
@@ -357,12 +357,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since isPlayingAudio
   ```
-  → rewritten: Stopped since isPlayingAudio.
+  → removed
 - L628:
   ```
   # the next song published its own while the queue grew
   ```
-  → rewritten: The next song published its own while the queue grew.
+  → removed
 - L629:
   ```
   # The lookup asked for the next song then: ask again only for a new one
@@ -380,7 +380,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # The album is read once per album in a queue
   ```
-  → rewritten: The album is read once per album in a queue.
+  → removed
 - L652:
   ```
   # else a single's songs are left out
@@ -404,7 +404,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # A genre or daily mix's songs carry its genres (JSON), and so do their growths
   ```
-  → rewritten: A genre or daily mix's songs carry its genres (JSON), and so do their growths.
+  → removed
 - L705:
   ```
   # a ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here
@@ -414,7 +414,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a song with no artist ids
   ```
-  → rewritten: A song with no artist ids.
+  → removed
 - L717:
   ```
   # Another queue started while it drew (a mix, an album): it isn't this one's
@@ -446,12 +446,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # left, or given up on: nobody wants it
   ```
-  → rewritten: Left, or given up on: nobody wants it.
+  → removed
 - L802:
   ```
   # a later rest's request: this one makes way
   ```
-  → rewritten: A later rest's request: this one makes way.
+  → removed
 
 ## PlayerMonitor._pause_session
 
@@ -459,7 +459,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # 1 = video player
   ```
-  → rewritten: Player 1 is the video player.
+  → removed
 
 ## PlayerMonitor.watch_trailer_session
 
@@ -472,7 +472,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped during the pause
   ```
-  → rewritten: Stopped during the pause.
+  → removed
 - L874:
   ```
   # Swallowed skin pause (queued toggles cancelling out)
@@ -482,12 +482,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since _is_trailer_playback
   ```
-  → rewritten: Stopped since _is_trailer_playback.
+  → removed
 - L882:
   ```
   # a reap or a replacing trailer closes it here
   ```
-  → rewritten: A reap or a replacing trailer closes it here.
+  → removed
 
 ## PlayerMonitor._watch_flight
 
@@ -500,7 +500,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # ends the busy dialog's wait
   ```
-  → rewritten: Ends the busy dialog's wait.
+  → removed
 
 ## PlayerMonitor._trailer_ending
 
@@ -508,7 +508,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # stopped since _is_trailer_playback
   ```
-  → rewritten: Stopped since _is_trailer_playback.
+  → removed
 
 ## PlayerMonitor._cleanup
 
@@ -516,12 +516,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the last file's jump
   ```
-  → rewritten: Clears the last file's jump.
+  → removed
 - L992:
   ```
   # the flight stopped before its AV start
   ```
-  → rewritten: The flight stopped before its AV start.
+  → removed
 - L995:
   ```
   # A pending state belongs to a newer request that superseded the

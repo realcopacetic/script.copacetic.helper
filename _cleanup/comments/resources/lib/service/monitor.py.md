@@ -55,7 +55,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # wall-clock time of the next API cache prune
   ```
-  → rewritten: Wall-clock time of the next API cache prune.
+  → removed
 - L102:
   ```
   # served focus calls (serve.py)
@@ -65,22 +65,22 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a pending album bar re-serve
   ```
-  → rewritten: A pending album bar re-serve.
+  → removed
 - L104:
   ```
   # a pending bar and details re-serve
   ```
-  → rewritten: A pending bar and details re-serve.
+  → removed
 - L105:
   ```
   # songs closed since the last bump: id → start play count
   ```
-  → rewritten: Songs closed since the last bump: id → play count at its start.
+  → removed
 - L106:
   ```
   # clashes.features() after the last apply
   ```
-  → rewritten: What clashes.features() returned after the last apply.
+  → removed
 - L107:
   ```
   # A profile load restarts services and reloads the skin (LangInfo.cpp
@@ -112,7 +112,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # An update may add or drop speed dial.
   ```
-  → rewritten: An update may add or drop speed dial.
+  → removed
 
 ## Monitor._activate
 
@@ -133,7 +133,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the check handing answers over asked the rest
   ```
-  → rewritten: The check handing answers over asked the rest.
+  → removed
 
 ## Monitor._check_outputs
 
@@ -147,7 +147,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # One turned on outside a builder skin, or before this helper: only a
   # check that can use it claims it.
   ```
-  → rewritten: Only a check that can use it claims one turned on elsewhere or before this helper.
+  → removed
 - L246:
   ```
   # Fresh ids, or a resolver cache that is missing or stale: full
@@ -177,7 +177,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the reloaded lists start empty
   ```
-  → rewritten: The reloaded lists start empty.
+  → removed
 
 ## Monitor._settle
 
@@ -190,7 +190,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the last token landed: none pending
   ```
-  → rewritten: The last token landed, so none is pending.
+  → removed
 
 ## Monitor.onNotification
 
@@ -198,7 +198,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the skin left meanwhile: asked again on return
   ```
-  → rewritten: The skin left meanwhile; it is asked again on return.
+  → removed
 - L345:
   ```
   # checked next pass: reads this frame are cached
@@ -213,12 +213,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the action's mark is down
   ```
-  → rewritten: The action's mark is set.
+  → removed
 - L351:
   ```
   # None once the skin has left
   ```
-  → rewritten: None once the skin has left.
+  → removed
 - L355:
   ```
   # Music updates don't reach 9010's video-tagged item (DirectoryProvider.cpp
@@ -229,12 +229,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a close's wait, for its write, bumps them too
   ```
-  → rewritten: A close's wait for its write bumps them too.
+  → removed
 - L368:
   ```
   # an announced item's, or AnnounceUpdate's
   ```
-  → rewritten: An announced item's, or AnnounceUpdate's own.
+  → removed
 - L369:
   ```
   # a rescrape's new id
@@ -269,7 +269,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # genre_paths reads them afresh
   ```
-  → rewritten: genre_paths reads them afresh.
+  → removed
 - L400:
   ```
   # A clean deletes artists, and a new one can take an id: places go too.
@@ -288,7 +288,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # None once the skin has left
   ```
-  → rewritten: None once the skin has left.
+  → removed
 - L463:
   ```
   # a started Timer can't be cancelled
@@ -301,12 +301,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # None once the skin has left
   ```
-  → rewritten: None once the skin has left.
+  → removed
 - L478:
   ```
   # a bar follows metadata's fetch
   ```
-  → rewritten: A bar follows metadata's fetch.
+  → removed
 
 ## Monitor.poller
 
@@ -319,7 +319,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # locked past its timeout
   ```
-  → rewritten: Locked past its timeout.
+  → removed
 - L523:
   ```
   # last: it times the wait

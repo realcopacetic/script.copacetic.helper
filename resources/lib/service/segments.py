@@ -107,17 +107,13 @@ class Segments:
         :param tail: The fraction longer a film's file may be and stay the same cut.
         """
         self.found, self.duration, self.tail = found, duration, tail
-        # Chapter starts by number, read once Kodi has them.
         self.starts = []
-        # Each span is (start, end, kind).
         self.spans = []
         # Where credits run to the end; Play next opens there.
         self.credits = None
         self.chapter = -1
         self.published = {}
-        # The start of the span the playhead is in.
         self.entered = None
-        # The playhead at the last publish.
         self.last = 0.0
 
     def tick(self, now: float) -> None:

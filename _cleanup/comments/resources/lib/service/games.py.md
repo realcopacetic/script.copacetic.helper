@@ -19,7 +19,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the blur's file name in BLURS, before its picture's time
   ```
-  → rewritten: Start of the blur's file name in BLURS; the picture's time follows.
+  → removed
 
 ## identity
 
@@ -27,7 +27,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # none in a skin without one
   ```
-  → rewritten: Empty in a skin without the mapping.
+  → removed
 
 ## autosave_blur
 
@@ -40,7 +40,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the OSD opened again before the next autosave
   ```
-  → rewritten: Already made: the OSD opened again before the next autosave.
+  → removed
 - L80:
   ```
   # a new picture only

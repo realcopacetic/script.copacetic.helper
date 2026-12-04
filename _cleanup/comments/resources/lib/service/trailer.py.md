@@ -17,7 +17,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # wanted again: its 5 s grace counts from now
   ```
-  → rewritten: Wanted again: its 5 s grace restarts now.
+  → removed
 - L42:
   ```
   # the service starts the waiting request when that one lands
@@ -35,7 +35,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # frame-fitting basis; viewport WxH is in skin coords
   ```
-  → rewritten: Frame-fitting basis; the viewport's size is in skin coordinates.
+  → removed
 - L66:
   ```
   # absorb matte variance between trailer encodes and library AR
@@ -48,4 +48,4 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # Prefer trailer AR if YouTube not reporting as 16:9
   ```
-  → rewritten: Prefer the trailer's aspect ratio when YouTube doesn't report 16:9.
+  → removed

@@ -101,18 +101,13 @@ class Monitor(xbmc.Monitor):
         self.idle = False
         self.skin = None, None
         self.reload_due = False
-        # Wall-clock time of the next API cache prune.
         self.prune_due = 0.0
         self.player_monitor = None
         self.slideshow = None
         self.server = None
-        # A pending album bar re-serve.
         self.song_bump = None
-        # A pending bar and details re-serve.
         self.video_bump = None
-        # Songs closed since the last bump: id → play count at its start.
         self.closed = {}
-        # What clashes.features() returned after the last apply.
         self.clash_features = ()
         # A profile load restarts services and reloads
         # the skin: a number left set fetches twice.
@@ -163,7 +158,6 @@ class Monitor(xbmc.Monitor):
         if self.player_monitor:
             log.info(f"{self.__class__.__name__} → Skin updated to version {version}")
             self._builder_elements()
-            # An update may add or drop speed dial.
             window_property(
                 SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true"
             )
@@ -201,7 +195,6 @@ class Monitor(xbmc.Monitor):
         unasked = clashes.apply(answers)
         # After applying, so its own switches don't count as news.
         self.clash_features = clashes.features()
-        # The check handing answers over asked the rest.
         if unasked and not answers:
             log.execute("RunScript(script.copacetic.helper,action=check_clashes)")
 
@@ -236,8 +229,6 @@ class Monitor(xbmc.Monitor):
         adopt_shared_state()
 
         if ADDON.getSettingBool("dev_mode"):
-            # Only a check that can use it claims one
-            # turned on elsewhere or before this helper.
             pin_dev_reset()
             if dev_reset_due():
                 reset_dev_state()
@@ -298,7 +289,6 @@ class Monitor(xbmc.Monitor):
             self.reload_due = False
             # A dev rebuild may have changed a font in place.
             load_font.cache_clear()
-            # The reloaded lists start empty.
             for name in SCAN_VERSIONS.values():
                 window_property(name)
             xbmc.executebuiltin("ReloadSkin()")
@@ -332,7 +322,6 @@ class Monitor(xbmc.Monitor):
                 break
             if self.waitForAbort(0.2):
                 return False
-        # The last token landed, so none is pending.
         window_property(SETTLE_PROPERTY)
         return True
 
@@ -356,7 +345,6 @@ class Monitor(xbmc.Monitor):
         """
         mine = sender == log.ADDON_ID
         if mine and method == f"Other.{clashes.ANSWERS}":
-            # The skin left meanwhile; it is asked again on return.
             if self.player_monitor:
                 self._check_clashes(json.loads(data))
             return
@@ -369,9 +357,7 @@ class Monitor(xbmc.Monitor):
         if mine and method == f"Other.{ARTIST_STEP}":
             step_artist(**json.loads(data))
             return
-        # The action's mark is set.
         if mine and method == f"Other.{REWATCH_STOPPED}":
-            # None once the skin has left.
             server = self.server
             self._serve_bar(server, server.served("progressbar") if server else 0)
             return
@@ -383,14 +369,12 @@ class Monitor(xbmc.Monitor):
                 self.player_monitor
                 and data.get("type") == "song"
                 and "transaction" not in data
-                # A close's wait for its write bumps them too.
                 and not self.closed
             ):
                 self._song_update()
             return
         if method == "VideoLibrary.OnUpdate":
             data = json.loads(data)
-            # An announced item's, or AnnounceUpdate's own.
             item = data.get("item", data)
             # A rescrape may give a new id.
             forget_tmdb_id(item.get("type"), item.get("id"))
@@ -418,7 +402,6 @@ class Monitor(xbmc.Monitor):
             library, _, end = method.partition(".")
             if self.player_monitor and end == "OnScanFinished":
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
-            # genre_paths reads them afresh.
             patterns = [f"{GENRE_IDS}:%"]
             if library == "AudioLibrary":
                 from resources.lib.plugin.music import ARTIST_PLACES
@@ -480,7 +463,6 @@ class Monitor(xbmc.Monitor):
         unless the bar on top shows a film's or show's (no blink); then a new
         played_version if a closed song's play counted (unannounced by real path).
         """
-        # None once the skin has left.
         server = self.server
         served = server.served("progressbar") if server else 0
         bar = served or PLUGIN_BAR
@@ -504,9 +486,7 @@ class Monitor(xbmc.Monitor):
 
     def _video_bump(self) -> None:
         """Timer: the lists the topmost window served its bar and details in, again."""
-        # None once the skin has left.
         if server := self.server:
-            # A bar follows metadata's fetch.
             for info in ("metadata", "progressbar"):
                 if served := server.served(info):
                     server.again(served)
@@ -540,7 +520,6 @@ class Monitor(xbmc.Monitor):
             try:
                 ApiCacheHandler().prune()
             except sqlite3.OperationalError as e:
-                # Locked past its timeout.
                 log.warning(f"{self.__class__.__name__} → API cache prune: {e}")
                 self.prune_due = now + 3600
             else:
