@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The global background slideshow: picks art from the skin's chosen source and
+publishes one set of window properties per slide on an interval. Run by
+service/monitor.py.
+"""
+
 import random
 import time
 from urllib.parse import parse_qsl, quote
@@ -41,10 +47,13 @@ class Slideshow:
     """
 
     BATCH_SIZE = 20
-    CUSTOM_WINDOW = 200  # a listing's limit comes before the art test: sample from more
+    # A listing's limit comes before the art test, so sample from more.
+    CUSTOM_WINDOW = 200
     DEFAULT_INTERVAL = 5
-    LIBRARY_PATHS = ("videodb://", "musicdb://", "library://")  # or .xsp: art per item
-    RETRY_WITHIN = 1  # seconds: a slower failed slide (a dead share) waits the interval
+    # These paths, or an .xsp, have art per item.
+    LIBRARY_PATHS = ("videodb://", "musicdb://", "library://")
+    # Seconds: a slower failed slide (a dead share) waits the full interval.
+    RETRY_WITHIN = 1
 
     LIBRARY_MAP = {"movies": "movies", "tvshows": "tvshows", "music": "artists"}
     TYPE_MAP = {
@@ -52,7 +61,7 @@ class Slideshow:
         "videos": ("movies", "tvshows"),
         "artists": ("music",),
     }
-    # Kodi's own picture extensions, less the archive and feed types
+    # Kodi's own picture extensions, less the archive and feed types.
     PICTURE_EXTENSIONS = (
         ".png",
         ".jpg",
@@ -78,9 +87,11 @@ class Slideshow:
         self.profile = None
         self.next_slide_at = 0.0
         self.slot = infolabel("Window(home).Property(slideshow_slot)") or "b"
-        self.shown = None  # the current slide's (item, fanart)
-        self.query = ""  # the params its darken was measured by
-        self.splash_due = True  # the session's first slide is the next splash's
+        self.shown = None
+        # The params its darken was measured by.
+        self.query = ""
+        # The session's first slide becomes the next splash.
+        self.splash_due = True
 
     def tick(self) -> None:
         """
@@ -121,13 +132,15 @@ class Slideshow:
             self.profile = profile
             self._fetch_batch()
         interval = self._interval()
-        start = time.monotonic()  # after the fetch: a slow source eats no interval
+        # Taken after the fetch, so a slow source eats no interval.
+        start = time.monotonic()
         self.next_slide_at = start + interval
         if not self.art:
-            if changed:  # a new source with nothing to show (e.g. path set to None)
+            if changed:
                 self.clear()
                 self.shown = None
-            window_property("slideshow_empty", value="true")  # the splash needn't wait
+            # Tells the splash it needn't wait.
+            window_property("slideshow_empty", value="true")
             return
         item = self.art.pop(random.randrange(len(self.art)))
         self.seen.add(item["fanart"])
@@ -139,7 +152,7 @@ class Slideshow:
                 if self.splash_due:
                     self.splash_due = not save_splash(self.image_processor, fanart)
             elif (end := time.monotonic()) - start >= self.RETRY_WITHIN:
-                self.next_slide_at = end + interval  # rest a whole interval after it
+                self.next_slide_at = end + interval
             elif self.art:
                 self.next_slide_at = start
 
@@ -208,7 +221,7 @@ class Slideshow:
             self._fetch_library(self._art_types(stype))
         if self.art:
             fresh = [item for item in self.art if item["fanart"] not in self.seen]
-            if not fresh:  # full cycle shown — start over
+            if not fresh:
                 self.seen.clear()
                 fresh = self.art
             self.art = fresh
@@ -269,7 +282,8 @@ class Slideshow:
         for result in query.get("result", {}).get("files", []):
             art, file = result.get("art", {}), result["file"]
             picture = file.lower().endswith(self.PICTURE_EXTENSIONS) and (
-                f"image://{quote(file, safe='')}/"  # wrapped like Kodi's own art
+                # Wrapped like Kodi's own art.
+                f"image://{quote(file, safe='')}/"
             )
             if fanart := art.get("fanart") or art.get("thumb") or picture:
                 self.art.append(
@@ -291,7 +305,7 @@ class Slideshow:
         clearlogo = item.get("clearlogo")
         params = dict(parse_qsl(query))
         params["background_url"] = fanart
-        if "background_blur" not in params:  # declaration absent: plain blur
+        if "background_blur" not in params:
             params["background_blur"] = "true"
         art_opts = {"background": ArtOpts.from_params(params, "background")}
         jobs = {"background": policy.ART_PROCESS_MAP["background"]}
@@ -300,13 +314,14 @@ class Slideshow:
                 {"clearlogo_url": clearlogo, "clearlogo_crop": "true"},
                 "clearlogo",
             )
-            jobs["clearlogo"] = policy.ART_PROCESS_MAP["clearlogo"]  # crop and colour
+            jobs["clearlogo"] = policy.ART_PROCESS_MAP["clearlogo"]
         processed = self.image_processor(jobs=jobs, art_opts=art_opts)
         if not (blur := processed.get("background")):
             return None
         darken = processed.get("background_darken")
         return {
-            "fanart": url_decode_path(fanart),  # a multiimage needs the plain path
+            # A multiimage needs the plain path.
+            "fanart": url_decode_path(fanart),
             "blur": blur,
             "clearlogo": processed.get("clearlogo"),
             "darken": str(darken) if darken is not None else None,

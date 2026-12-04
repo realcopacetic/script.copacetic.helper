@@ -19,7 +19,8 @@ from resources.lib.art.color import (
     to_hex,
 )
 
-GAMMA = 2.2  # fadediffuse multiplies encoded colour: keeping k of it keeps ~k^2.2 light
+# fadediffuse multiplies encoded colour: keeping k of it keeps about k^2.2 light.
+GAMMA = 2.2
 
 
 def solve_darken(lt: float, zone: list[float], ratio: float) -> int:

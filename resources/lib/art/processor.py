@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+PIL transforms for one art: crop, blur and the darken measurement compose reads.
+Built by editor.py, which runs it on a cache miss.
+"""
+
 import json
 from typing import Any
 
@@ -74,12 +79,13 @@ class ImageProcessor:
             image = self._ensure_mode(image, "RGBA")
             thumb_size = self.cfg.crop_target_size
             if image.width > thumb_size[0] or image.height > thumb_size[1]:
-                image = image.copy()  # thumbnail() is in place; measure shares it
+                # thumbnail() works in place, and measure shares the image.
+                image = image.copy()
                 image.thumbnail(thumb_size, Image.BILINEAR)
 
             box = image.getchannel("A").getbbox()
             if not box:
-                return None  # invalid clearlogo
+                return None
 
             cropped = image.crop(box)
             return {
@@ -136,7 +142,8 @@ class ImageProcessor:
         radius = opts.blur_radius if opts.blur_radius else self.cfg.blur_radius
         sigma = radius
         try:
-            if has_alpha(image):  # resized as RGBA: no key colour at its edges
+            # Resized as RGBA, so no key colour bleeds in at its edges.
+            if has_alpha(image):
                 image = self._ensure_mode(image, "RGBA")
             if opts.edge_trim:
                 dx = round(image.width * opts.edge_trim / 100)
@@ -175,11 +182,13 @@ class ImageProcessor:
         :return: Dict with "metadata" or None on failure.
         """
         try:
-            if has_alpha(image):  # resized as RGBA: no key colour at its edges
+            # Resized as RGBA, so no key colour bleeds in at its edges.
+            if has_alpha(image):
                 image = self._ensure_mode(image, "RGBA")
             cover = self._cover(image, self.cfg.blur_target_size)
             seen = cover
-            if opts.darken:  # colours from where the rects sit: the part the skin shows
+            # Colours from where the rects sit: the part the skin shows.
+            if opts.darken:
                 x0, y0, x1, y1 = zip(
                     *self.darken_engine.boxes(
                         cover.size,

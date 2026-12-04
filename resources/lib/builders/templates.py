@@ -1,10 +1,8 @@
 # author: realcopacetic
-"""
-Template loading and caching for the resolver layer.
 
-The build pipeline writes a consolidated cache to disk after a successful
-build. The Dynamic Editor reads it on open instead of walking source
-folders. Falls back to source on cache miss.
+"""
+Template loading for the resolvers: the build writes a consolidated cache, which
+the dynamic editor reads on open, falling back to the source folders on a miss.
 """
 
 from pathlib import Path
@@ -72,7 +70,8 @@ def cache_is_current(stamp: str, outputs: dict[str, str]) -> bool:
     if not handler.exists:
         return False
     cache = next(iter(handler.data.values()), {})
-    built = cache.get("outputs", {})  # none before outputs were recorded
+    # Empty before outputs were recorded.
+    built = cache.get("outputs", {})
     return cache.get("stamp") == stamp and outputs.items() <= built.items()
 
 

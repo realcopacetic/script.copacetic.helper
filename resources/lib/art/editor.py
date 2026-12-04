@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Runs an artwork serve: prepares each art (crop, blur, measure) through the cache,
+then composes its darken, element steps and palette. Used by the artwork area,
+service/player.py, service/games.py, multiart, slideshow and splash.
+"""
+
 from __future__ import annotations
 
 import dataclasses
@@ -33,7 +39,8 @@ if TYPE_CHECKING:
 
     from resources.lib.art.processor import ImageProcessor
 
-PROCESS_SPEC = {  # suffix: the format the process writes, whatever the source's
+# The suffix is the format a process writes, whatever the source's.
+PROCESS_SPEC = {
     "crop": {
         "folder": CROPS,
         "suffix": ".png",
@@ -45,14 +52,17 @@ PROCESS_SPEC = {  # suffix: the format the process writes, whatever the source's
         "match": policy.ART_FIELDS_INPUT["blur"],
         "require": policy.ART_FIELDS_RESULT["blur"],
     },
-    "darken": {  # the measurement row compose reads; named before the two passes
+    # The measurement row compose reads; named before the two passes.
+    "darken": {
         "folder": None,
         "match": policy.ART_FIELDS_INPUT["darken"],
         "require": policy.ART_FIELDS_RESULT["darken"],
-        "version": 1,  # in the row's key: raise it when the measure changes
+        # Part of the row's key: raise it when the measure changes.
+        "version": 1,
     },
     "shape": {"folder": None, "require": policy.ART_FIELDS_RESULT["shape"]},
-    "band": {  # the blur (step 2) or its tinted copy (step 3) with alpha, by compose
+    # The blur (step 2) or its tinted copy (step 3) with alpha, by compose.
+    "band": {
         "folder": BLURS,
         "suffix": ".png",
         "match": (
@@ -61,21 +71,26 @@ PROCESS_SPEC = {  # suffix: the format the process writes, whatever the source's
             policy.ART_FIELD_ELEMENT_COLORS,
         ),
         "require": (policy.ART_FIELD_PROCESSED, policy.ART_FIELD_ELEMENT_COLOR),
-        "version": 4,  # in the band's cache token: raise it when its output changes
+        # Part of the band's cache token: raise it when its output changes.
+        "version": 4,
     },
 }
-ORIENTATION = 0x0112  # EXIF tag Kodi turns a picture upright by, to draw and cache it
-ORIENTED = ("JPEG", "MPO", "WEBP")  # the formats whose tag Kodi's decoder reads
-UPRIGHT = {  # orientation: its Image.transpose method, as Pillow's exif_transpose
-    2: 0,  # FLIP_LEFT_RIGHT
-    3: 3,  # ROTATE_180
-    4: 1,  # FLIP_TOP_BOTTOM
-    5: 5,  # TRANSPOSE
-    6: 4,  # ROTATE_270
-    7: 6,  # TRANSVERSE
-    8: 2,  # ROTATE_90
+# The EXIF tag Kodi turns a picture upright by, to draw and cache it.
+ORIENTATION = 0x0112
+# The formats whose orientation tag Kodi's decoder reads.
+ORIENTED = ("JPEG", "MPO", "WEBP")
+# Orientation to its Image.Transpose value, the table in Pillow's exif_transpose;
+# numbers, so PIL isn't imported here.
+UPRIGHT = {
+    2: 0,
+    3: 3,
+    4: 1,
+    5: 5,
+    6: 4,
+    7: 6,
+    8: 2,
 }
-FULL_SIZE = {"crop", "shape"}  # the processes that read a source at its own size
+FULL_SIZE = {"crop", "shape"}
 
 
 class ImageEditor:
@@ -119,11 +134,11 @@ class ImageEditor:
         :return: Flattened dict of ListItem.Art keys and metadata values.
         """
         art_types = tuple(jobs)
-        images = {}  # opened sources by URL: one open per source per serve
+        images = {}
         try:
             shared = {
                 "images": images,
-                "drafts": self._drafts(jobs, art_opts),  # a bad frame param raises
+                "drafts": self._drafts(jobs, art_opts),
                 "results": {k: {} for k in art_types},
                 "contexts": {},
             }
@@ -146,7 +161,8 @@ class ImageEditor:
         except Exception:
             log.exception(f"{self.__class__.__name__} → Error during image processing")
             return {}
-        finally:  # freed now, not at a plugin's exit: the service lives on (finding 13)
+        finally:
+            # Freed now, not at exit, as the service process lives on.
             for image in images.values():
                 image.close()
 
@@ -169,7 +185,8 @@ class ImageEditor:
             box = map(int, frame.split(",")) if frame else self.cfg.blur_target_size
             side = math.ceil(max(box) / (1 - opts.edge_trim / 50))
             whole = any(p in FULL_SIZE and opts.enabled(p) for p in processes)
-            wanted = drafts.get(opts.url, side)  # another art type's, of this source
+            # Another art type's draft of the same source, if any.
+            wanted = drafts.get(opts.url, side)
             drafts[opts.url] = 0 if whole or not wanted else max(side, wanted)
         return drafts
 
@@ -208,7 +225,8 @@ class ImageEditor:
 
         resolved_url = next(iter(art.values()))
 
-        base_ctx = shared["contexts"][art_type] = next(  # one hash per source per serve
+        # One context, and so one hash, per source per serve.
+        base_ctx = shared["contexts"][art_type] = next(
             (c for c in shared["contexts"].values() if c.source_url == resolved_url),
             None,
         ) or self.cache_manager.prepare(resolved_url)
@@ -236,7 +254,8 @@ class ImageEditor:
                 log.debug(
                     f"{self.__class__.__name__} → Cache hit → {art_type=} → {process=} → {ctx.cache_key=}"
                 )
-                attrs |= {  # a row's key fields are inputs: only its results merge
+                # A row's key fields are inputs: only its results merge.
+                attrs |= {
                     k: v
                     for k, v in cached.items()
                     if k not in (expected or ()) or k in require
@@ -267,7 +286,8 @@ class ImageEditor:
             )
             row = {
                 policy.ART_FIELD_CACHE_KEY: ctx.cache_key,
-                policy.ART_FIELD_SOURCE_URL: base_ctx.decoded_url,  # however passed
+                # Decoded, however the URL was passed in.
+                policy.ART_FIELD_SOURCE_URL: base_ctx.decoded_url,
                 policy.ART_FIELD_PROCESS: process,
                 "cached_file_hash": base_ctx.cached_file_hash,
                 **(expected or {}),
@@ -304,9 +324,11 @@ class ImageEditor:
                 continue
             zones, surface, cap = measure["zones"], opts.darken.surface, opts.darken.max
             sources = []
-            for source in opts.darken.sources:  # "colour:ratio": that rect's own target
+            # Each source is "colour:ratio": that rect's own target.
+            for source in opts.darken.sources:
                 color, _, ratio = source.partition(":")
-                if color == "clearlogo":  # no logo: the default colour and target
+                # With no logo, the rect takes the default colour and target.
+                if color == "clearlogo":
                     color, ratio = (logo, ratio) if logo else (overlay, "")
                 sources.append((color, to_float(ratio, opts.ratio)))
             pct = compose.darken(zones, sources, surface)
@@ -322,7 +344,8 @@ class ImageEditor:
                     pct,
                     self.cfg,
                 )
-                if opts.palette_ratio:  # the accent's floor: logo hue, else art's
+                # The accent's floor: the logo's hue, else the art's.
+                if opts.palette_ratio:
                     out[policy.ART_FIELD_PALETTE_DARKEN] = max(
                         pct,
                         out.get(
@@ -333,7 +356,8 @@ class ImageEditor:
                 attrs |= out
             if opts.element_colors:
                 step, color = compose.element(zones, opts.element_colors, opts.ratio)
-                if step > 1:  # step 3 changes the blur toward each candidate's tint
+                # Step 3 changes the blur toward each candidate's tint.
+                if step > 1:
                     tints = (
                         {
                             c: compose.tint(c, measure["band"])
@@ -367,7 +391,7 @@ class ImageEditor:
         :return: (element colour, path of the band).
         """
         spec = PROCESS_SPEC["band"]
-        # fade and version are in the token: a new band is a new file Kodi loads
+        # Fade and version are in the token, so a new band is a new file Kodi loads.
         expected = {
             **self._expected_from_spec(spec, opts=opts),
             "feather": opts.band_feather,
@@ -386,7 +410,8 @@ class ImageEditor:
                 cached[policy.ART_FIELD_PROCESSED],
             )
 
-        from resources.lib.art.io import write_image  # PIL: a cache miss only
+        # Imported here, as only a cache miss needs PIL.
+        from resources.lib.art.io import write_image
 
         text, image = self.processor.darken_engine.band(
             self._image_open(attrs[policy.ART_FIELD_PROCESSED]).convert("RGB"),
@@ -496,7 +521,8 @@ class ImageEditor:
         process_method = getattr(self.processor, process)
         url = next(iter(art.values()))
 
-        source_path = ""  # only the call that opens the source resolves and deletes it
+        # Only the call that opens the source resolves and deletes it.
+        source_path = ""
         if (image := shared["images"].get(url)) is None:
             if not (source_path := self.cache_manager.source_path(ctx)):
                 return None
@@ -530,7 +556,8 @@ class ImageEditor:
                     f"{self.__class__.__name__} → File processed: "
                     f"{url} → {processed_path}",
                 )
-        finally:  # a temp copy left behind is only a leak: each copy has its own name
+        finally:
+            # A temp copy left behind only leaks: each copy has its own name.
             if Path(source_path).is_relative_to(self.temp_folder):
                 outcome = "deleted" if xbmcvfs.delete(source_path) else "cleanup failed"
                 log.debug(
@@ -580,10 +607,12 @@ class ImageEditor:
 
         try:
             image = Image.open(xbmcvfs.translatePath(url))
-            if draft:  # before the first load; other formats ignore it
+            # Before the first load; formats other than JPEG ignore it.
+            if draft:
                 image.draft("RGB", (draft, draft))
             turn = None
-            with suppress(SyntaxError, struct.error):  # a bad EXIF header: as stored
+            # A bad EXIF header leaves the picture as stored.
+            with suppress(SyntaxError, struct.error):
                 if image.format in ORIENTED:
                     turn = UPRIGHT.get(image.getexif().get(ORIENTATION))
             return image if turn is None else image.transpose(turn)

@@ -1,11 +1,8 @@
 # author: realcopacetic
-"""
-Configs and controls resolvers.
 
-Pure resolution from pre-merged template data — no IO. Loading is the
-caller's responsibility (see templates.py). Resolvers are constructed
-fresh per Dynamic Editor session and discarded with the manager that
-owns them.
+"""
+Configs and controls resolvers for the dynamic editor: pure resolution from
+pre-merged template data (templates.py loads it). Built fresh per editor session.
 """
 
 from resources.lib.builders.logic import RuleEngine
@@ -162,8 +159,8 @@ class ConfigsResolver(_TemplateResolver):
         if merged["filter_mode"] == "exclude":
             items = [item for item in items_list if item not in matched]
         else:
-            # include: rule order is priority order, so a trailing `true`
-            # catch-all behaves as an else branch (resolve_default takes items[0])
+            # Rule order is priority order, so a trailing true catch-all acts as an else
+            # (resolve_default takes items[0]).
             items = list(dict.fromkeys(v for v in matched if v in items_list))
 
         if not items and items_list and merged["filter_mode"] == "include":

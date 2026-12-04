@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+The template builders (expressions, includes, variables): each expands mappings
+into Kodi XML values through BaseBuilder. Picked per folder by builder_config.py.
+"""
+
 import json
 import re
 from collections import Counter, defaultdict
@@ -17,14 +22,13 @@ from resources.lib.builders.substitution import (
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import expand_index
 
-# Tokens Kodi's CGUIInfoLabel::Parse matches literally ($INFO/$ESCINFO/
-# $VAR/$ESCVAR) — must survive URL-encoding to resolve at runtime.
+# Tokens Kodi's CGUIInfoLabel::Parse matches literally must survive URL-encoding.
 XSP_LITERAL_PATTERN = re.compile(r"\$(?:ESC)?(?:INFO|VAR)\[[^\]]*\]")
-# Escaped variants supply their own quotes via CInfoPortion::Get (Paramify),
-# so the JSON string quotes around them must be stripped post-encoding.
+# Escaped variants supply their own quotes (CInfoPortion::Get, Paramify), so the
+# JSON quotes around them are stripped after encoding.
 XSP_ESC_QUOTES_PATTERN = re.compile(r"%22(\$ESC(?:INFO|VAR)\[[^\]]*\])%22")
 
-# A ``true`` conjunct opening a term or closing one.
+# A ``true`` conjunct opening or closing a term.
 _TRUE_TERM = re.compile(
     r"(?:^|(?<=\[)|(?<=\| )|(?<= \+ ))true \+ | \+ true(?=$|\]| \|)"
 )
@@ -112,7 +116,7 @@ class BaseBuilder:
                     {**sub, "index": str(index_start + i)}
                     for i, sub in enumerate(substitutions)
                 ]
-        # An item's ``also`` metadata: a pass more per row, its fields over the item's
+        # An item's ``also`` metadata adds a pass per row, its fields over the item's.
         substitutions = [
             {**sub, **extra}
             for sub in substitutions
@@ -558,7 +562,7 @@ class ExpressionsBuilder(BaseBuilder):
                 value = elide_true(value) or value
 
                 if rule["type"] == "assign":
-                    return [value]  # short-circuit with override
+                    return [value]
                 elif rule["type"] == "append":
                     resolved.append(value)
                 else:
@@ -816,8 +820,8 @@ class VariablesBuilder(BaseBuilder):
         for output_key, name_template in outputs.items():
             projected = self._project_cluster_output(blocks, output_key)
 
-            # With zero subs a name still emits if it needs no row (constant, or
-            # filled by mapping tokens and template items), with token-free rows only.
+            # With no subs a name still emits if it needs no row (a constant, or filled
+            # by mapping tokens and template items), with token-free rows only.
             if substitutions:
                 grouped = defaultdict(list)
                 for sub in substitutions:

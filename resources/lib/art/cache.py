@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Texture-cache paths and processed-art lookups for one artwork URL: Kodi's cached
+thumb, unique output names and the artwork database rows. Used by editor.py.
+"""
+
 import time
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -24,7 +29,8 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-DEAD_SOURCE_TTL = 900  # seconds a failed web source is not asked for again
+# Seconds a failed web source is not asked for again.
+DEAD_SOURCE_TTL = 900
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,9 +77,10 @@ class ArtworkCacheManager:
         cached_thumb = self.get_cached_thumb(decoded_url, suffix)
         cached_image_path = Path(THUMB_DB) / cached_thumb[0] / cached_thumb
         other = ".jpg" if suffix == ".png" else ".png"
-        mtimes = {}  # the URL's suffix first: equal times keep it
+        # The URL's own suffix goes first, so it wins when both copies have equal times.
+        mtimes = {}
         for path in (cached_image_path, cached_image_path.with_suffix(other)):
-            with suppress(FileNotFoundError):  # a copy cleared meanwhile
+            with suppress(FileNotFoundError):
                 mtimes[path] = path.stat().st_mtime
         if mtimes:
             cached_image_path = max(mtimes, key=mtimes.get)
@@ -134,7 +141,7 @@ class ArtworkCacheManager:
         cache_key = f"{key_id}|{process}" + (f"|{token}" if token else "")
         suffix = suffix or base.suffix
 
-        # Only need unique filenames for file-writing processes (folder is not None).
+        # Only file-writing processes (given a folder) need a unique file name.
         if folder and token:
             stem = base.cached_file_hash or Path(base.cached_thumb).stem
             vhash = self.hash_manager.short_hash_str(token, length=8)
@@ -195,9 +202,10 @@ class ArtworkCacheManager:
         if policy.ART_FIELD_PROCESSED in require and not validate_path(processed):
             return None
         cleaned = {k: v for k, v in entry.items() if v is not None}
-        if set(require) - cleaned.keys():  # present and not None
+        if set(require) - cleaned.keys():
             return None
-        return cleaned  # the key holds the source's hash: a changed source misses
+        # The key holds the source's hash, so a changed source misses.
+        return cleaned
 
     def write_lookup(self, meta: dict[str, Any]) -> None:
         """
@@ -219,16 +227,17 @@ class ArtworkCacheManager:
             return
 
         new_path = meta.get(policy.ART_FIELD_PROCESSED)
-        # Every input field, unused ones as None: a row that set more is another variant
+        # Every input field, unused ones as None: a row setting more is another variant.
         variant = {k: meta.get(k) for k in policy.ART_FIELDS_INPUT.get(process, ())}
         for row in self.sqlite.find_variants(source_url, process, variant):
             stale_key = row.get(policy.ART_FIELD_CACHE_KEY)
             if stale_key == cache_key:
-                continue  # Will be replaced by add_entry below
+                # Replaced by add_entry below.
+                continue
             stale_path = row.get(policy.ART_FIELD_PROCESSED)
             if stale_path and stale_path != new_path:
                 try:
-                    # False when Kodi failed, or the file was already gone
+                    # xbmcvfs.delete is False if Kodi failed or the file was gone.
                     kept = not xbmcvfs.delete(stale_path) and xbmcvfs.exists(stale_path)
                     outcome = "could not delete" if kept else "evicted"
                     log.debug(
@@ -243,7 +252,8 @@ class ArtworkCacheManager:
                     )
                     kept = True
                 if kept:
-                    continue  # its row keeps the file known: the next write retries
+                    # Its row keeps the file known, so the next write retries.
+                    continue
             self.sqlite.delete_entry(stale_key)
 
         self.sqlite.add_entry(meta)

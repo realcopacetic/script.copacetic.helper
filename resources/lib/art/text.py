@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Renders wrapped text to a cached white-on-transparent PNG mask that the skin
+colours. Used by the plugin's labels area.
+"""
+
 from pathlib import Path
 
 import xbmcvfs
@@ -12,7 +17,7 @@ from resources.lib.shared.hash import HashManager
 from resources.lib.shared.text import fit_paragraphs, plain_text
 from resources.lib.shared.utilities import TEXTS, create_dir, validate_path
 
-# Bump when the render logic changes so stale cached PNGs are superseded.
+# Bump when the render logic changes, so stale cached PNGs are superseded.
 _RENDER_VERSION = "6"
 
 

@@ -7,7 +7,8 @@ import colorsys
 RGB = tuple[int, int, int]
 HLS = tuple[float, float, float]
 
-W = (0.2126, 0.7152, 0.0722)  # Rec.709 luminance weights
+# Rec.709 luminance weights.
+W = (0.2126, 0.7152, 0.0722)
 
 
 def from_hex(hex_str: str) -> RGB:
@@ -18,7 +19,8 @@ def from_hex(hex_str: str) -> RGB:
     :return: (r, g, b) tuple in 0..255.
     """
     s = hex_str.lstrip("#")
-    if len(s) == 8:  # strip alpha
+    # Kodi colours are AARRGGBB: drop the alpha.
+    if len(s) == 8:
         s = s[2:]
     return tuple(int(s[i : i + 2], 16) for i in (0, 2, 4))
 

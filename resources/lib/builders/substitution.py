@@ -1,9 +1,8 @@
 # author: realcopacetic
-"""
-Shared mapping → substitution expansion.
 
-Used by both the build-time BaseBuilder (with optional per-template items
-for cartesian product) and the runtime resolver layer (no-items case).
+"""
+Mapping-to-substitution expansion, shared by the build-time BaseBuilder (with
+per-template items) and the runtime resolvers (without).
 """
 
 import re

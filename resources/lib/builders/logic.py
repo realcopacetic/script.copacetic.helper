@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+RuleEngine: evaluates template conditions (constants, xml(), focused(), | and +,
+named evaluators) and builds inversion expressions. Used by the builders and
+windows/controls.py.
+"""
+
 import re
 
 from resources.lib.shared import logger as log
@@ -12,7 +18,7 @@ class RuleEngine:
     Supports caching, inversion, and dynamic expression parsing.
     """
 
-    # Regex to match conditions in the form: "[not] EvaluatorKeyword(param1, param2)"
+    # Matches "[not] EvaluatorKeyword(param1, param2)".
     CONDITION_PATTERN = re.compile(r"^(not\s+)?(\w+)\(\s*([^,]+)\s*,\s*([^)]+)\s*\)$")
 
     CONSTANTS = {"true": True, "false": False, "not true": False, "not false": True}
@@ -60,11 +66,10 @@ class RuleEngine:
         :param condition_str: The full condition string to evaluate.
         :return: True if the condition evaluates successfully, else False.
         """
-        # Constants, bare or negated (a token substituted into "not {flag}")
+        # Constants, bare or negated (a token substituted into "not {flag}").
         if (constant := self.CONSTANTS.get(condition_str)) is not None:
             return constant
 
-        # Native Kodi XML boolean expression in format xml()
         if condition_str.lower().startswith("xml("):
             if not condition_str.endswith(")"):
                 log.debug(f"RuleEngine: Malformed xml() condition: {condition_str}")
@@ -73,18 +78,17 @@ class RuleEngine:
             inner = condition_str[4:-1].strip()
             return condition(inner)
 
-        # focused(123) → Control.HasFocus(123) / useful as builders can substitute rules
-        # in the format focused("string") into focused("id") with simple substitution
+        # focused(123) becomes Control.HasFocus(123), so a builder can substitute a name
+        # for the id.
         if condition_str.lower().startswith("focused(") and condition_str.endswith(")"):
             inner = condition_str[8:-1].strip()
             if inner.isdigit():
                 return condition(f"Control.HasFocus({inner})")
 
-            # Non-numeric focused() args (e.g. "movies_item") are resolved
-            # at runtime by the Dynamic Editor, not at build time.
+            # Non-numeric focused() args are resolved at runtime by the dynamic editor.
             return False
 
-        # Compound expressions: '|' (OR) binds looser than '+' (AND).
+        # '|' (OR) binds looser than '+' (AND).
         for operator, combine in (("|", any), ("+", all)):
             if operator in condition_str:
                 return combine(
@@ -92,7 +96,6 @@ class RuleEngine:
                     for part in condition_str.split(operator)
                 )
 
-        # Use regex matching for all other conditions.
         if match := self.CONDITION_PATTERN.match(condition_str):
             is_negative = match.group(1) is not None
             evaluator_keyword = match.group(2).lower()
@@ -114,8 +117,7 @@ class RuleEngine:
         :param values_dict: Dictionary of expression values to invert.
         :return: A Kodi-formatted inversion expression string.
         """
-        # "true" entries are filtered because they represent unconditional visibility;
-        # the fallback system assumes at most one expression per group is "true".
+        # "true" entries mean unconditional, and fallback allows at most one per group.
         values = [v for v in values_dict.values() if v and v != "false" and v != "true"]
 
         return "true" if not values else f"![{ ' | '.join(values) }]"
