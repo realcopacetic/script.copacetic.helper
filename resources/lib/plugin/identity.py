@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+ArtworkIdentity, the item identity the artwork handler's currency handshake passes
+in its wire form.
+"""
+
 from typing import NamedTuple
 
 from resources.lib.shared.utilities import to_int

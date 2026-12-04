@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Deezer, keyless: matches a library artist to its Deezer artist and reads its top
+tracks, related artists and the daily artist chart, cached through apis/cache.
+Rankings for plugin/music.py.
+"""
+
 from operator import itemgetter
 from typing import Any, Callable
 
@@ -11,20 +17,25 @@ from resources.lib.shared.utilities import ADDON, VERSION, fold
 
 API = "https://api.deezer.com/"
 TTL_ARTIST, TTL_NO_ARTIST, TTL_TOP, TTL_NO_TOP = 90 * DAY, 7 * DAY, 7 * DAY, DAY
-CANDIDATES = 3  # same-named artists tried, most followed first
-LEAD = 10  # times the next one's fans the most followed needs, unconfirmed by songs
-FANS = 1000  # and more than these: a following, not the handful a namesake's upload has
-RELATED = 20  # related artists asked for
-CHART = 100  # places in Deezer's artist chart (its default answer is 10)
-# Deezer answers its errors with a 200 and a code: as the HTTP status meaning the same
+CANDIDATES = 3
+# Unconfirmed by songs, the most followed namesake
+# needs LEAD times the next one's fans and over FANS.
+LEAD = 10
+FANS = 1000
+RELATED = 20
+# Deezer's chart answers 10 places unless asked for more.
+CHART = 100
+# Deezer answers errors with a 200 and a code;
+# each maps to the HTTP status meaning the same.
 _STATUS = {
-    4: 429,  # quota
-    501: 400,  # parameter missing
-    600: 400,  # invalid query
-    700: 503,  # service busy
-    800: 404,  # no data
+    4: 429,
+    501: 400,
+    600: 400,
+    700: 503,
+    800: 404,
 }
-TITLE = 500  # characters kept of a title: Deezer's answer is not ours to trust
+# Deezer's titles are untrusted input, so each is cut to this many characters.
+TITLE = 500
 
 
 def enabled() -> bool:
@@ -89,7 +100,8 @@ def _releases(artist: int, folded: str) -> list[str]:
         for row in rows
         if row["record_type"] not in ("single", "compile")
         and isinstance(title := row["title"], str)
-        and fold(VERSION.sub("", title)) != folded  # "Genesis - Live" too
+        # Self-titled releases are skipped, versions such as "Genesis - Live" too.
+        and fold(VERSION.sub("", title)) != folded
     ]
 
 
@@ -105,7 +117,8 @@ def _artist(key: str, name: str, accept: Callable[..., bool | None]) -> tuple:
     :return: ([Deezer id, fans] or None, {id: top rows} fetched by this search).
     """
     accepted = {}
-    if not (folded := fold(name)):  # it would match every such name
+    if not (folded := fold(name)):
+        # A name that folds to nothing would match every such name.
         return None, accepted
 
     def find() -> list[int] | None:
@@ -118,25 +131,24 @@ def _artist(key: str, name: str, accept: Callable[..., bool | None]) -> tuple:
             try:
                 tops[artist] = _top(artist)
             except HttpError as exc:
-                if exc.status == 404:  # no data for this one: try the next
+                if exc.status == 404:
                     continue
-                raise  # the search can't finish: asked again soon
+                # Any other failure ends the search, which is asked again soon.
+                raise
             if verdict := accept(tops[artist]):
                 accepted[artist] = tops[artist]
                 return [artist, int(row["nb_fan"])]
             unsure = verdict is None
         if tops and (artist := int(named[0]["id"])) in tops:
             fans = [row["nb_fan"] for row in named[:2]]
-            # Too few library titles to rule them out: the most followed, if far
-            # ahead; else its releases (read only if a title is shared) may hold a
-            # library album its top 100 misses
+            # Too few titles to tell: take the far-ahead leader,
+            # or look for a library album in its releases.
             if (unsure and fans[0] > max(LEAD * sum(fans[1:]), FANS)) or accept(
                 tops[artist], lambda: _releases(artist, folded)
             ):
                 accepted[artist] = tops[artist]
                 return [artist, int(fans[0])]
 
-    # "match", not the "artist" rows that held the id alone (pruned once expired)
     match = cached(f"deezer:match:{key}", find, (TTL_ARTIST, TTL_NO_ARTIST))
     return match, accepted
 

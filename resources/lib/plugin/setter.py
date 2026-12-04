@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Kodi ListItems from canonical item dicts: video and music info tags, art and
+properties. Used by every plugin listing and the service's served lists.
+"""
+
 from typing import Any, Callable, Iterable
 
 import xbmc
@@ -21,12 +26,8 @@ _STREAM_DETAIL_MAP = {
     "subtitle": ("SubtitleStream", xbmc.SubtitleStreamDetail),
 }
 
-# Maps canonical ListItem/VideoInfoTag names to their value type and the
-# corresponding JSON-RPC source field. Used both by apply_videoinfotag (for
-# setter dispatch and type coercion) and by json_to_canonical (via the
-# _JSON_TO_CANONICAL reverse lookup) to translate raw JSON-RPC responses
-# into canonical metadata. ``json: None`` indicates the value is set by
-# other means (e.g. DbId from the response's *id field).
+# Canonical ListItem names to their value type and
+# JSON-RPC field; json None is set otherwise (DbId).
 TAG_TYPES = {
     "Album": {"type": "str", "json": "album"},
     "Artists": {"type": "list", "json": "artist"},

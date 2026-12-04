@@ -1,11 +1,9 @@
 # author: realcopacetic
 
 """
-Wikidata, keyless: a painter by name, its works and a painting's fields by SPARQL,
-an artist's page and rails, and English Wikipedia summaries; items by an external id
-and their entity data from the wiki's own API, which answered while the query service
-was throttled (25 Nov 2026). Each host's requests wait their turn in a queue of its
-own, a second apart; a 429's Retry-After holds that host's queue alone.
+Wikidata and Wikipedia, keyless: painters, works and paintings by SPARQL, artist pages
+and rails, items by external id from the wiki's API, and article summaries. Each host
+queues its own requests a second apart; a 429 holds only that host.
 """
 
 import re
@@ -21,27 +19,30 @@ from resources.lib.shared.utilities import fold
 SPARQL = "https://query.wikidata.org/sparql"
 API = "https://www.wikidata.org/w/api.php"
 SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/"
-# Home properties, each the epoch of its host's next free slot: the query service's,
-# the wiki's API's and Wikipedia's (a query service 429 holds neither of the others)
+# Each host has its own queue, so a query service 429 holds neither of the others.
 NEXT_CALL = "copacetic.wikidata_next"
 API_NEXT = "copacetic.wikidata_api_next"
 WIKIPEDIA_NEXT = "copacetic.wikipedia_next"
 TTL_HIT, TTL_EMPTY = 30 * DAY, 7 * DAY
-TIMEOUT = 15  # seconds: a longer request would hold Kodi's exit, which waits for it
-API_TIMEOUT = 6  # the wiki's API answers in well under a second: Kodi's exit waits less
+# A longer request would hold Kodi's exit, which waits for it.
+TIMEOUT = 15
+# The wiki's API answers in well under a second, so Kodi's exit waits less.
+API_TIMEOUT = 6
 ENTITY = "http://www.wikidata.org/entity/"
-PAINTER = "Q1028181"  # occupation (P106) the artist search asks for
-PAINTING = "Q3305213"  # instance of (P31) an artist's paintings count
-SURFACE = f"{ENTITY}Q861259"  # painting surface, a material's applies-to-part (P518)
-# Labels and aliases scored against a file's title: the languages paintings are
-# named in, Norwegian under both its codes
+# The painter occupation (P106) the artist search asks for.
+PAINTER = "Q1028181"
+# The painting class (P31) an artist's paintings are counted by.
+PAINTING = "Q3305213"
+# Painting surface, as a material's applies-to-part (P518).
+SURFACE = f"{ENTITY}Q861259"
+# The languages paintings are named in, Norwegian under both its codes.
 LANGUAGES = ", ".join(
     f'"{code}"' for code in ("en", "de", "fr", "es", "it", "ru", "ja", "nl", "no", "nb")
 )
-SEPARATOR = "\t"  # between a work's labels in one answer row: never in a label
-_ITEMS = ("material", "genre", "collection", "depicts")  # kinds whose values are items
-# An artist's kinds whose values are items, kept as [qid, English label]: the page's,
-# then its Biography line's and band's (memberships, notable works, genres, work places)
+# Joins a work's labels in one answer row; never found in a label.
+SEPARATOR = "\t"
+_ITEMS = ("material", "genre", "collection", "depicts")
+# Kept as [qid, English label]: the page's kinds, then its Biography line's and band's.
 _PEOPLE = (
     "birthplace",
     "deathplace",
@@ -54,12 +55,13 @@ _PEOPLE = (
     "genre",
     "worked_in",
 )
-# Kept as [ISO time, precision, calendar]: 9 a year, 10 a month, 11 a day; the
-# calendar's Q-id (an answer kept before calendars has none: Gregorian)
+# Kept as [ISO time, precision (9 year, 10 month,
+# 11 day), calendar]; no calendar is Gregorian.
 _DATES = ("born", "died")
-JULIAN = "Q1985786"  # the calendar model of a date entered as Julian
+# The calendar model of a date entered as Julian.
+JULIAN = "Q1985786"
 
-# The first painter a search finds (srlimit doesn't limit the answer: the ordinal does)
+# The first painter a search finds; srlimit doesn't cap the answer, the ordinal does.
 _SEARCH = """SELECT ?artist ?artistLabel WHERE {
   SERVICE wikibase:mwapi {
     bd:serviceParam wikibase:api "Search"; wikibase:endpoint "www.wikidata.org";
@@ -70,9 +72,8 @@ _SEARCH = """SELECT ?artist ?artistLabel WHERE {
   OPTIONAL { ?artist rdfs:label ?artistLabel FILTER(LANG(?artistLabel) = "en") }
 } ORDER BY ?ordinal LIMIT 1"""
 
-# A painter's works, one row each: sitelinks, every label and alias, each inception
-# year. The painter is bound: joined to the search in one query, the query service
-# read every work of every artist first (504 after 65 s for Van Gogh; bound, 0.9 s)
+# The painter is bound first: joined to the search,
+# the service read every artist's works (504).
 _WORKS = """SELECT ?work ?links
   (GROUP_CONCAT(DISTINCT ?label; separator="\\t") AS ?labels)
   (GROUP_CONCAT(DISTINCT ?year; separator=" ") AS ?years) WHERE {
@@ -83,8 +84,8 @@ _WORKS = """SELECT ?work ?links
   OPTIONAL { ?work wdt:P571 ?date BIND(YEAR(?date) AS ?year) }
 } GROUP BY ?work ?links"""
 
-# One painting's fields, a row per value: its kind, the value, its English label and,
-# for a material, the part it makes. Best-rank statements; a collection left is ended
+# One painting's fields, a row per value, best-rank
+# only; a collection it has left is ended.
 _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
   VALUES ?work { wd:%s }
   { ?work rdfs:label ?value FILTER(LANG(?value) = "en") BIND("title" AS ?kind) }
@@ -104,9 +105,8 @@ _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
   OPTIONAL { ?value rdfs:label ?valueLabel FILTER(LANG(?valueLabel) = "en") }
 }"""
 
-# An artist's page, a row per value as a painting's: dates with their precision and
-# calendar, the nationality as its countries' English demonyms, each with its country
-# and the citizenship's start year (0 for none), and its paintings counted
+# An artist's page, a row per value; nationality
+# as demonyms with country and citizenship year.
 _ARTIST = """SELECT ?kind ?value ?valueLabel ?precision ?calendar ?country ?since
 WHERE {
   VALUES ?artist { wd:%(qid)s }
@@ -139,11 +139,10 @@ WHERE {
   OPTIONAL { ?value rdfs:label ?valueLabel FILTER(LANG(?valueLabel) = "en") }
 }"""
 
-# An artist's rails, each row an item with a picture (P18): its English label, the
-# picture's Commons URL and, for a work, its first inception year. An artist must have
-# an English label, as selecting one opens its page; a work may be art only
+# Rail rows are items with a picture (P18); an
+# artist needs an English label to open its page.
 RAILS = {
-    # Its works: the notable ones (the artist's P800) first, then by sitelinks
+    # Notable works (the artist's P800) first, then by sitelinks.
     "gallery": """SELECT ?item ?links ?notable (SAMPLE(?name) AS ?label)
   (SAMPLE(?picture) AS ?image) (MIN(?made) AS ?year) WHERE {
   VALUES ?artist { wd:%(qid)s }
@@ -152,10 +151,8 @@ RAILS = {
   OPTIONAL { ?item rdfs:label ?name FILTER(LANG(?name) = "en") }
   OPTIONAL { ?item wdt:P571 ?date BIND(YEAR(?date) AS ?made) }
 } GROUP BY ?item ?links ?notable ORDER BY DESC(?notable) DESC(?links) LIMIT 30""",
-    # Painters of its movements born within YEARS of it, the CANDIDATES best known,
-    # with PAINTINGS or more on Wikidata: an occupation and a painting let in a writer
-    # who also painted (E. T. A. Hoffmann, fifth on Turner's rail). In the order
-    # written: counted for every member of Romanticism, the query ran out (504, 65 s)
+    # Movement painters born within YEARS; PAINTINGS keeps
+    # out writers who painted, CANDIDATES avoids a 504.
     "similar": """SELECT ?item ?links (SAMPLE(?name) AS ?label)
   (SAMPLE(?picture) AS ?image) WHERE {
   hint:Query hint:optimizer "None" .
@@ -170,7 +167,7 @@ RAILS = {
   ?work wdt:P170 ?item; wdt:P31 wd:%(painting)s .
 } GROUP BY ?item ?links HAVING(COUNT(DISTINCT ?work) >= %(paintings)s)
 ORDER BY DESC(?links) LIMIT 30""",
-    # Those it influenced: their own influenced by (P737) names it
+    # Those whose own influenced-by (P737) names it.
     "influenced": """SELECT ?item ?links (SAMPLE(?name) AS ?label)
   (SAMPLE(?picture) AS ?image) WHERE {
   VALUES ?artist { wd:%(qid)s }
@@ -178,20 +175,21 @@ ORDER BY DESC(?links) LIMIT 30""",
   ?item rdfs:label ?name FILTER(LANG(?name) = "en")
 } GROUP BY ?item ?links ORDER BY DESC(?links) LIMIT 30""",
 }
-HITS = 10  # items a statement search keeps, best first
-BATCH = 50  # the most ids wbgetentities answers in one request
-# The statements an item is kept with: the details' (wikidata_details.py) and the
-# external ids that lead back to the library
+HITS = 10
+# The most ids wbgetentities answers in one request.
+BATCH = 50
+# The details' statements (wikidata_details.py) and
+# the external ids that lead back to the library.
 CLAIMS = frozenset(
     "P19 P31 P50 P86 P136 P144 P162 P166 P170 P264 P345 P406 P434 P436 P463 P527 "
     "P737 P740 P840 P915 P921 P1303 P1434 P2408 P4947 P4983 P7937 P8345 P9899".split()
 )
-# Kept items' cache kind, its version raised when CLAIMS gains a statement, so an
-# item kept without it is asked again (2: P915, N260)
+# Raise the version when CLAIMS gains a statement,
+# so items kept without it are asked again.
 ITEMS = "items:2"
-YEARS = 35  # the most a similar painter's birth year is from the artist's
-PAINTINGS = 5  # the fewest paintings a similar painter has on Wikidata
-CANDIDATES = 60  # similar painters' paintings counted, the most sitelinks first
+YEARS = 35
+PAINTINGS = 5
+CANDIDATES = 60
 
 
 def sparql(query: str) -> list[dict[str, dict[str, str]]]:
@@ -239,7 +237,8 @@ def works(artist: str, live: Callable[[], bool]) -> dict[str, Any] | None:
             return None
         fuzzy = " ".join(f"{word}~" for word in artist.split())
         painter = _painter(f"wikidata:fuzzy:{fold(artist)}", fuzzy)
-    if not painter:  # {}: none; None: not asked
+    if not painter:
+        # An empty dict is no painter; None is not asked.
         return painter
     if not live() or (found := _works(painter["qid"])) is None:
         return None
@@ -307,7 +306,7 @@ def forget(
     found = [row[0]["qid"] for key in searches if (row := cache.get(key)) and row[0]]
     page = (kept("painter", painter)[0] or {}) if painter else {}
     articles = [article] * bool(article) + page.get("enwiki", [])
-    # Patterns, but folded names, Q-ids and folded titles hold no % or _
+    # expire takes LIKE patterns, but folded names, Q-ids and titles hold no % or _.
     cache.expire(
         *searches,
         *(f"wikidata:works:{searched}" for searched in found),
@@ -339,15 +338,18 @@ def painting(qid: str) -> dict[str, Any] | None:
             if kind in _ITEMS:
                 if _qid(value["value"]):
                     value = label
-                elif kind == "collection":  # unknown: privately owned
+                elif kind == "collection":
+                    # An unknown collection means privately owned.
                     value = None
                 else:
                     continue
-                if value == "":  # a known item with no English label
+                if value == "":
+                    # A known item with no English label is skipped.
                     continue
                 if kind == "material":
                     value = [value, row.get("part", {}).get("value") == SURFACE]
-            elif value["type"] != "literal":  # an unknown date or size: a node
+            elif value["type"] != "literal":
+                # An unknown date or size comes as a node, not a literal.
                 continue
             elif kind == "inception":
                 value = int(re.match(r"-?\d+", value["value"])[0])
@@ -451,10 +453,11 @@ def summary(title: str) -> str | None:
         try:
             page = http.get_json(f"{SUMMARY}{quote(title.replace(' ', '_'), '')}")
         except HttpError as exc:
-            if exc.status == 404:  # renamed or deleted since Wikidata linked it
+            if exc.status == 404:
+                # The article was renamed or deleted since Wikidata linked it.
                 return ""
             raise
-        # One space between words: the extract keeps a dropped aside's ("Kanagawa  is")
+        # Collapses the double space a dropped aside leaves ("Kanagawa  is").
         return " ".join(page.get("extract", "").split())
 
     return cached(
@@ -533,7 +536,8 @@ def _entities(
     stale = [qid for qid, (_, fresh) in rows.items() if not fresh]
     for start in range(0, len(stale), BATCH):
         batch = _batch(stale[start : start + BATCH], keys, params)
-        if None in batch.values():  # unasked or failed: the next batch can't help
+        if None in batch.values():
+            # Unasked or failed: the next batch can't help.
             return None
         found |= batch
     return None if None in found.values() else found
@@ -595,13 +599,14 @@ def _shape(item: dict) -> dict[str, Any]:
                 else value
             )
             for snak in (s["mainsnak"] for s in ranked)
-            if "datavalue" in snak  # an unknown or no value has none
+            # An unknown or no value has no datavalue.
+            if "datavalue" in snak
         ]
         if values:
             claims[prop] = values
     shaped = {"label": label.get("value", ""), "claims": claims}
-    # A merged item's old id: its entity comes keyed by it, with the id it went into
-    # (Wikibase's redirects), which the query service's statements are under
+    # A merged item comes keyed by its old id, with
+    # the id it went into, which the statements use.
     return shaped | ({"merged": item["redirects"]["to"]} if "redirects" in item else {})
 
 

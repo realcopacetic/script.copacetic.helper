@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+The helper's HTTP client: JSON or bytes with a contact User-Agent and size limits,
+every failure raised as one HttpError. Used by every apis/ client.
+"""
+
 import json
 from typing import Any
 from urllib.error import HTTPError
@@ -14,8 +19,9 @@ USER_AGENT = (
 )
 
 
-MAX_BODY = 8_000_000  # bytes read of an answer; a longer one is cut short
-MAX_FILE = 64_000_000  # bytes a file may have: a picture at 3840 wide is 2 to 10 MB
+MAX_BODY = 8_000_000
+# Room for a 3840-wide picture, which runs 2 to 10 MB.
+MAX_FILE = 64_000_000
 
 
 class HttpError(Exception):
@@ -38,7 +44,7 @@ def _error_code(exc: HTTPError) -> str:
     try:
         return str(json.loads(exc.read(MAX_BODY)).get("code") or "")
     except (OSError, ValueError, AttributeError, RecursionError, HTTPException):
-        return ""  # unreadable, not JSON, or not an object
+        return ""
 
 
 def get_json(
@@ -70,7 +76,8 @@ def get_json(
         None if body is None else json.dumps(body).encode(),
     )
     try:
-        return json.loads(answer)  # cut short: bad JSON
+        # A body cut short at MAX_BODY fails here as bad JSON.
+        return json.loads(answer)
     except (ValueError, RecursionError) as exc:
         log.debug(f"get_json → {exc!r} {urlsplit(url).path}")
         raise HttpError(None) from None
@@ -112,8 +119,8 @@ def _read(
     :return: The answer's bytes.
     :raises HttpError: On an HTTP error status, no connection or a body cut short.
     """
-    # Here, not at the top: every plugin call imports this module through apis/cache,
-    # and these bring in ssl and email (about 30 ms), which only a request needs
+    # Imported here, not at the top: they pull in ssl and
+    # email (about 30 ms), which only a request needs.
     from http.client import HTTPException
     from urllib.request import Request, urlopen
 
@@ -123,14 +130,15 @@ def _read(
         with urlopen(request, timeout=timeout) as response:
             log.debug(f"{caller} → {response.status} {path}")
             answer = response.read(limit)
-            if response.length:  # its Content-Length not all read: cut off, or too long
+            if response.length:
+                # Content-Length not all read: the body was cut off or too long.
                 raise HTTPException(f"{response.length} bytes short")
             return answer
-    except HTTPError as exc:  # before OSError: it is one
+    except HTTPError as exc:
+        # HTTPError is an OSError, so it is caught first.
         log.debug(f"{caller} → {exc.code} {path}")
         wait = exc.headers.get("Retry-After") or exc.headers.get("X-RateLimit-Reset-In")
         raise HttpError(exc.code, to_int(wait), _error_code(exc)) from None
     except (OSError, ValueError, HTTPException) as exc:
-        # URLError, timeout; a malformed URL; a body cut short (IncompleteRead too)
         log.debug(f"{caller} → {exc!r} {path}")
         raise HttpError(None) from None

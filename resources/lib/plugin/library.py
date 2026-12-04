@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Video library reads for the plugin: JSON-RPC fetches with filters and seeded random
+order built into directory items, and role credits. Used by the handlers and
+plugin/music.py.
+"""
+
 import json
 import random
 from functools import partial, wraps
@@ -64,7 +70,8 @@ def fetch_raw(
         method,
         properties=properties,
         sort=sort,
-        query_filter={"and": filters} if filters else None,  # "and" needs 1+ rules
+        # An "and" filter needs at least one rule.
+        query_filter={"and": filters} if filters else None,
         params=params,
         limit=limit,
         parent=parent,
@@ -309,7 +316,7 @@ def role_endpoint(
                 field=field,
                 label=self.label,
                 filter_exclude=self.filter_exclude,
-                # type= keeps one media type, e.g. movies only for a movie
+                # type= keeps one media type, such as movies only.
                 sources=[s for s in sources if self.dbtype in ("", s[1])],
                 sort={"method": self.params.get("sort", "year"), "order": "descending"},
                 parent=parent,

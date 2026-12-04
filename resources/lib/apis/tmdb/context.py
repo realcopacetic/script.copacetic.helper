@@ -1,15 +1,19 @@
 # author: realcopacetic
 
+"""
+The TMDb kind and ids for a list item, a library movie's or show's TMDb id read once
+per process. Used by the plugin handlers; the service monitor forgets ids.
+"""
+
 from typing import Any, Mapping
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import infolabel, library_details, to_int
 
-# The library types whose details carry a TMDb uniqueid worth looking up
 _TMDB_KINDS = ("movie", "tvshow")
 
-# A library movie's or show's TMDb id once found, kept for the process until this
-# Kodi's next library update of it: a season's bar and metadata serve look it up once
+# Kept until Kodi next updates the item, so a
+# season's bar and metadata serve look it up once.
 _TMDB_IDS = {}
 
 
@@ -58,7 +62,7 @@ def resolve_tmdb_context(params: Mapping[str, str], target: str) -> dict[str, An
     season_number = to_int(first("season", "Season"), None)
 
     if kind == "season" and season_number is None:
-        # "* All seasons" node: no season number — skip the uniqueid lookup.
+        # The "* All seasons" node has no season number.
         log.debug(
             f"resolve_tmdb_context → season without season number for {dbid=}; "
             f"skipping TMDb lookup"
@@ -72,7 +76,8 @@ def resolve_tmdb_context(params: Mapping[str, str], target: str) -> dict[str, An
             None,
         )
         lookup_kind = "tvshow"
-        if kind == "episode":  # its UniqueID(tmdb) is the episode's: look up the show
+        if kind == "episode":
+            # An episode's UniqueID(tmdb) is its own, not the show's.
             tmdb_id = None
     else:
         lookup_dbid = dbid

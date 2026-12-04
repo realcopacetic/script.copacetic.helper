@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+TheIntroDB skip segments (recap, intro, credits, preview) for a film or episode by
+its TMDb, TVDb or IMDb id, cached and queued through apis/cache. Read by
+service/segments.py.
+"""
+
 from operator import itemgetter
 from typing import Any
 
@@ -9,13 +15,14 @@ from resources.lib.apis.http import HttpError
 from resources.lib.shared.utilities import ADDON
 
 API = "https://api.theintrodb.org/v4/media"
-NEXT_CALL = "copacetic.theintrodb_next"  # home property: epoch of the next free slot
-# Times rarely change: a long life covers rewatches and offline playback; an episode
-# with none yet gains them within days
+NEXT_CALL = "copacetic.theintrodb_next"
+# Segment times rarely change, while an episode with none yet gains them within days.
 TTL_HIT, TTL_EMPTY = 180 * DAY, 3 * DAY
-IDS = ("tmdb", "tvdb", "imdb")  # tried in turn: a TMDb id reads TMDb's numbering
+# Tried in turn; with a TMDb id, seasons follow TMDb's numbering.
+IDS = ("tmdb", "tvdb", "imdb")
 KINDS = ("recap", "intro", "credits", "preview")
-OPEN_ENDED = frozenset({"credits", "preview"})  # a null end runs to the media's end
+# A null end on these runs to the media's end.
+OPEN_ENDED = frozenset({"credits", "preview"})
 
 
 def enabled() -> bool:
@@ -118,7 +125,8 @@ def segments(
         params = {f"{id_type}_id": value}
         if season is not None:
             params |= {"season": season, "episode": episode}
-        params["details"] = "true"  # confidence, and the answering release's length
+        # Adds each segment's confidence and the answering release's length.
+        params["details"] = "true"
         if duration_ms:
             params["duration_ms"] = duration_ms
         found = cached(
@@ -127,6 +135,7 @@ def segments(
             (TTL_HIT, TTL_EMPTY),
             NEXT_CALL,
         )
-        if found != []:  # an answer, or a failure (the other ids would fail alike)
+        if found != []:
+            # An answer or a failure ends the loop: the other ids would fail alike.
             return found or {}
     return {}

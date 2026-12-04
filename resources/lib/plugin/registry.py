@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Plugin handlers by info= name: the metaclass that tags PluginHandlers' public
+methods, and the lookup plugin/main.py and service/serve.py use.
+"""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
@@ -28,7 +33,8 @@ def runs_on(info: str) -> bool:
     :param info: The handler's name, as a probe's info names it.
     :return: True for an ongoing handler.
     """
-    from resources.lib.plugin.handlers import PluginHandlers  # imports this module
+    # Imported here, as handlers imports this module.
+    from resources.lib.plugin.handlers import PluginHandlers
 
     handler = getattr(PluginHandlers, info.strip().lower(), None)
     return getattr(handler, _ONGOING_TAG, False)
@@ -81,7 +87,8 @@ def info_handler(
     :param window: The dialog a served ring named (window=), its dialog serve's; 0: none.
     :return: Bound handler, or None for an unknown info.
     """
-    from resources.lib.plugin.handlers import PluginHandlers  # imports this module
+    # Imported here, as handlers imports this module.
+    from resources.lib.plugin.handlers import PluginHandlers
 
     info = (params.get("info") or "").strip().lower()
     handlers = PluginHandlers(params, superseded, again, query, cursors, window)

@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+A soundtrack album matched to its film or show by its title's wording, seasons and
+release year. Used by the music handlers.
+"""
+
 import re
 import unicodedata
 from typing import Callable, NamedTuple
@@ -32,10 +37,12 @@ SOUNDTRACK = "soundtrack"
 class Claim(NamedTuple):
     """The films or shows a soundtrack album's title can name."""
 
-    titles: tuple[str, ...]  # the whole title, then each shorter run it starts with
-    keys: frozenset[str]  # title_key of each
-    seasons: frozenset[int]  # seasons it names; empty for none
-    medium: str  # "movie" or "tvshow" when its wording says, else ""
+    # The whole title, then each shorter run it starts with.
+    titles: tuple[str, ...]
+    keys: frozenset[str]
+    seasons: frozenset[int]
+    # "movie" or "tvshow" when its wording says, else "".
+    medium: str
 
     def fits(self, keys: set[str], season: int | None) -> bool:
         """
@@ -161,7 +168,9 @@ def owner(
         if claim.keys & {title_key(row["title"]), title_key(row["originaltitle"])}
     ]
     fits = [fit for fit in fits if fit[0] == claim.medium] or fits
-    if len(fits) > 1:  # Dune (1984) and Dune (2021): the one it's linked to or scored
+    if len(fits) > 1:
+        # Same-titled films such as Dune (1984) and
+        # Dune (2021): the linked or scored one wins.
         ranks = [rank(fit) for fit in fits]
         best = max(ranks)
         fits = [fit for fit, ties in zip(fits, ranks) if ties == best]
