@@ -24,12 +24,6 @@ from resources.lib.service.trailer import (
     start_flight,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import (
-    ADDON,
-    DETAILS,
-    INFO_DIALOGS,
-    SKINXML,
-)
 from resources.lib.shared.mix import (
     MIX_SIZE,
     SEED_SHARE,
@@ -45,18 +39,25 @@ from resources.lib.shared.mix import (
     random_songs,
     recheck_similar,
 )
-from resources.lib.shared.speed_dial import SpeedDial
-from resources.lib.shared.speed_dial import entry as dial_entry
-from resources.lib.shared.speed_dial import mark_source, take_source
+from resources.lib.shared.speed_dial import (
+    SpeedDial,
+    entry as dial_entry,
+    mark_source,
+    take_source,
+)
 from resources.lib.shared.streams import (
     iso639_2,
     player_streams,
     preferred_subtitle,
     subtitle_status,
 )
-from resources.lib.shared.utilities import clear_cache as _clear_cache_util
-from resources.lib.shared.utilities import clear_label as _clear_label_util
 from resources.lib.shared.utilities import (
+    ADDON,
+    DETAILS,
+    INFO_DIALOGS,
+    SKINXML,
+    clear_cache as _clear_cache_util,
+    clear_label as _clear_label_util,
     clear_playlists,
     condition,
     container_position,
