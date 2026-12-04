@@ -68,6 +68,8 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.apis import cache, wikidata  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.plugin import handlers, music  # noqa: E402
+
+from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import library  # noqa: E402
 from resources.lib.shared import helpers  # noqa: E402
 from resources.lib.shared import wikidata_details as wd  # noqa: E402
@@ -975,7 +977,7 @@ class ServeTest(WikidataCase):
         )
         for target, name, value in (
             (cache, "Thread", thread),
-            (handlers, "infolabel", lambda label: self.labels.get(label, "")),
+            *area_patches("infolabel", lambda label: self.labels.get(label, "")),
             (helpers, "infolabel", lambda label: self.labels.get(label, "")),
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
         ):
@@ -1087,7 +1089,7 @@ class ServeTest(WikidataCase):
             "Q6607": item("Q6607", "guitar"),
         }
         wd.details(("artist", "m-916"), ALIVE)
-        with mock.patch.object(handlers, "artist_identity", lambda *a: ("", "m-916")):
+        with patch_areas(artist_identity=lambda *a: ("", "m-916")):
             for kind, served in (
                 ("Person", "Guitar"),
                 ("character", "Guitar"),
@@ -1130,7 +1132,8 @@ class ServeTest(WikidataCase):
         self.assertEqual(self.asked, [])
         # TMDb names the show's creators: theirs alone, nothing read or asked
         ApiCacheHandler().clear("wikidata:%")
-        with mock.patch.object(handlers, "library_details") as details:
+        details = mock.MagicMock()
+        with patch_areas(library_details=details):
             self.assertEqual(self.served("season", asker, writers=["Will Smith"]), {})
         details.assert_not_called()
         self.assertEqual(list(wd.ASIDES.queue), [])
@@ -1140,7 +1143,8 @@ class ServeTest(WikidataCase):
         self.labels["ListItem.Property(tvshowid)"] = "7"
         self.assertIn("wikidata_created_by", self.served("season", asker))
         self.labels["ListItem.Property(tvshowid)"] = ""  # no show: none asked for
-        with mock.patch.object(handlers, "library_details") as details:
+        details = mock.MagicMock()
+        with patch_areas(library_details=details):
             self.assertEqual(self.served("season", asker), {})
         details.assert_not_called()
         self.labels["ListItem.TvShowDBID"] = "8"  # a show with no TMDb or IMDb id
@@ -1157,11 +1161,11 @@ class ServeTest(WikidataCase):
             "tvshow", None, based_on_font="description_l", based_on_width=width
         )["wikidata_based_on"]
         # "Slow Horses, novel by Mick Herron" is 330 in TenWide: cut at a word
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             self.assertEqual(served("330"), "Slow Horses, novel by Mick Herron")
             self.assertEqual(served("329"), "Slow Horses, novel by Mick...")
             self.assertEqual(served(""), "Slow Horses, novel by Mick Herron")
-        with mock.patch.object(handlers, "skin_metric", lambda name: None):
+        with patch_areas(skin_metric=lambda name: None):
             self.assertEqual(served("100"), "Slow Horses, novel by Mick Herron")
 
     def test_the_story_band(self):
@@ -1179,7 +1183,7 @@ class ServeTest(WikidataCase):
         )
         # in TenWide, a chip 10 a character and 24: Set in 542, About 382 (the
         # subjects holding "Oppenheimer" go: J. Robert Oppenheimer, the hearing)
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             self.assertEqual(
                 {k: v for k, v in served("1480").items() if k[-1].isdigit()},
                 {
@@ -1208,7 +1212,7 @@ class ServeTest(WikidataCase):
             self.assertNotIn("wikidata_part_of_1", served("1480"))
         # no width, or no chip font: no band
         self.assertNotIn("wikidata_set_in_1", served(""))
-        with mock.patch.object(handlers, "skin_metric", lambda name: None):
+        with patch_areas(skin_metric=lambda name: None):
             self.assertNotIn("wikidata_set_in_1", served("1480"))
 
     def test_part_of_on_a_sparse_band(self):
@@ -1225,7 +1229,7 @@ class ServeTest(WikidataCase):
             "ListItem.Set": "Despicable Me Collection",
         }
         band = {"story_chip_font": "meta", "story_width": "1480"}
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             served = self.served("movie", None, title="Despicable Me 4", **band)
             self.assertEqual(served["wikidata_part_of_1"], "Despicable Me Collection")
             self.assertNotIn("wikidata_universe_1", served)
@@ -1249,7 +1253,7 @@ class ServeTest(WikidataCase):
             "ListItem.UniqueID(tmdb)": "872585",
             "ListItem.Set": "Oppenheimer Collection",
         }
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             served = self.served("movie", None, title="Oppenheimer")
         self.assertEqual(
             served,
@@ -1322,7 +1326,7 @@ class ServeTest(WikidataCase):
     def test_the_biography_band(self):
         self.daft_punk_bio()
         wd.details(("artist", DAFT_PUNK), ALIVE)
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             # a group: its members on the line; its awards by family, the four
             # Grammys one (N260): 144 + 15 + 124 = 283
             self.assertEqual(
@@ -1366,8 +1370,8 @@ class ServeTest(WikidataCase):
         }
         wd.details(("artist", "m-917"), ALIVE)
         self.assertEqual(self.asked[-1].split()[-1].count("Q923"), 0)  # BIO asked
-        with mock.patch.object(handlers, "artist_identity", lambda *a: ("", "m-917")):
-            with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(artist_identity=lambda *a: ("", "m-917")):
+            with patch_areas(skin_metric=lambda name: TenWide):
                 self.assertEqual(
                     self.bio("Person", story_width="1480"),
                     {
@@ -1383,7 +1387,7 @@ class ServeTest(WikidataCase):
             **{qid: item(qid, f"Club {qid[-1]}") for qid in clubs},
         }
         wd.details(("artist", "m-925"), ALIVE)
-        with mock.patch.object(handlers, "artist_identity", lambda *a: ("", "m-925")):
+        with patch_areas(artist_identity=lambda *a: ("", "m-925")):
             self.assertEqual(
                 self.bio("Person")["wikidata_member_of"],
                 "Club 0, Club 1, Club 2, Club 3, Club 4, Club 5",
@@ -1422,9 +1426,7 @@ class ServeTest(WikidataCase):
             {"artistid": 30, "artist": "PRINCE", "musicbrainzartistid": [""]},
             {"artistid": 31, "artist": "Prince", "musicbrainzartistid": [""]},
         ]
-        identity = mock.patch.object(
-            handlers, "artist_identity", lambda *a: ("", "m-917")
-        )
+        identity = patch_areas(artist_identity=lambda *a: ("", "m-917"))
         with identity:
             # its own id first, then the name exactly
             self.assertEqual(
@@ -1491,7 +1493,7 @@ class ServeTest(WikidataCase):
         # wikidata=true and the story band's params without story_bio: nothing new
         self.daft_punk_bio()
         wd.details(("artist", DAFT_PUNK), ALIVE)
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             self.assertEqual(self.bio(story_bio="", story_width="1480"), {})
             served = self.served("artist", None)
         self.assertEqual(served.keys(), {"wikidata_labels", "wikidata_place"})
@@ -1514,8 +1516,8 @@ class ServeTest(WikidataCase):
         plugin = handlers.PluginHandlers(params, again=None)
         album = {"musicbrainzreleasegroupid": "rg-940"} | self.dates
         with (
-            mock.patch.object(handlers, "skin_metric", lambda name: TenWide),
-            mock.patch.object(handlers, "library_details", lambda *a: album),
+            patch_areas(skin_metric=lambda name: TenWide),
+            patch_areas(library_details=lambda *a: album),
         ):
             return plugin._bio(dbtype, plugin._about())
 
@@ -1593,13 +1595,13 @@ class ServeTest(WikidataCase):
         width = lambda **more: handlers.PluginHandlers(
             params | more, again=None
         )._chip_width("story_chip_")
-        with mock.patch.object(handlers, "skin_metric", lambda name: Capitals):
+        with patch_areas(skin_metric=lambda name: Capitals):
             self.assertEqual(width()("Paris"), 60 + 24)  # as written: upper off
             self.assertEqual(width(story_chip_upper="true")("Paris"), 100 + 24)
             self.assertEqual(
                 width(story_chip_upper="true", story_chip_max="100")("Paris"), 100
             )
-        with mock.patch.object(handlers, "skin_metric", lambda name: None):
+        with patch_areas(skin_metric=lambda name: None):
             self.assertIsNone(width())  # no such font
 
     def test_created_by_while_tmdb_is_asked(self):
@@ -1610,7 +1612,7 @@ class ServeTest(WikidataCase):
         self.labels["ListItem.UniqueID(tmdb)"] = "920"
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("set_items", lambda items, **kwargs: items),
             (helpers, "infolabel", lambda path: ""),
         ):
             patcher = mock.patch.object(target, name, value)
@@ -1638,10 +1640,10 @@ class ServeTest(WikidataCase):
         """metadata()'s served item, TMDb's entry stubbed, the read's kwargs kept."""
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("set_items", lambda items, **kwargs: items),
             (helpers, "infolabel", lambda path: ""),
-            (handlers, "skin_metric", lambda name: TenWide if name else None),
-            (handlers, "convertLanguage", lambda code, form: {"ko": "Korean"}[code]),
+            *area_patches("skin_metric", lambda name: TenWide if name else None),
+            *area_patches("convertLanguage", lambda code, form: {"ko": "Korean"}[code]),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -1742,7 +1744,7 @@ class ServeTest(WikidataCase):
         self.entities |= CREATED
         wd.details(("tvshow", "920", ""), ALIVE)
         band = {"story_chip_font": "meta", "story_width": "1480"}
-        with mock.patch.object(handlers, "skin_metric", lambda name: TenWide):
+        with patch_areas(skin_metric=lambda name: TenWide):
             self.labels["ListItem.UniqueID(tmdb)"] = "920"
             show = self.served("tvshow", None, title="Show", **band)
             self.labels["ListItem.UniqueID(tmdb)"] = ""
@@ -1756,7 +1758,8 @@ class ServeTest(WikidataCase):
             # no band: nothing read or asked aside, nothing pending (review)
             ApiCacheHandler().clear("wikidata:%")
             asker = mock.Mock(current=lambda: True)
-            with mock.patch.object(handlers, "library_details") as details:
+            details = mock.MagicMock()
+            with patch_areas(library_details=details):
                 self.assertEqual(self.served("episode", asker), {})
             details.assert_not_called()
             self.assertEqual(list(wd.ASIDES.queue), [])
@@ -2066,11 +2069,11 @@ class HeadingTest(unittest.TestCase):
     def setUp(self):
         self.labels = {}
         for target, name, value in (
-            (handlers, "infolabel", lambda label: self.labels.get(label, "")),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("infolabel", lambda label: self.labels.get(label, "")),
+            *area_patches("set_items", lambda items, **kwargs: items),
             (helpers, "infolabel", lambda label: self.labels.get(label, "")),
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
-            (handlers, "skin_metric", lambda name: TenWide),
+            *area_patches("skin_metric", lambda name: TenWide),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
@@ -2110,7 +2113,7 @@ class HeadingTest(unittest.TestCase):
         self.assertNotIn("heading_lines", self.served("movie", **heading))  # no "0"
         self.assertNotIn("heading_lines", self.served("movie"))
         self.assertNotIn("heading_lines", self.served("movie", heading_font="x"))
-        with mock.patch.object(handlers, "skin_metric", lambda name: None):
+        with patch_areas(skin_metric=lambda name: None):
             self.assertNotIn("heading_lines", self.served("movie", **heading))
         # an artist has no title (Kodi sets none on its tag): its label, its name
         self.labels["ListItem.Label"] = "Daft"
@@ -2334,10 +2337,9 @@ class SoundtracksTest(WikidataCase):
         }
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
-            (handlers, "library_item", lambda album, type: album["albumid"]),
-            (handlers, "set_plugincontent", lambda **kwargs: None),
-            (
-                handlers,
+            *area_patches("library_item", lambda album, type: album["albumid"]),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches(
                 "build_items",
                 lambda rows, type, applier: [
                     (f"{type} {rows[0][f'{type}id']}", mock.Mock(), False)

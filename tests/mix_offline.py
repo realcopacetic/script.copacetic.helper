@@ -599,6 +599,8 @@ class Rail(unittest.TestCase):
 
         from resources.lib.plugin import handlers
 
+        from areas import patch_areas
+
         reads = mock.Mock(return_value={})
 
         def kept(key, seeds, owned):
@@ -607,15 +609,16 @@ class Rail(unittest.TestCase):
 
         cards = [(key, []) for key in ("Stoner", "PostRock", "HipHop", "Jazz")]
         library = {key: n for n, (key, _) in enumerate(cards) if key not in gone}
+        kept_mix = mock.MagicMock(side_effect=kept)
         with (
-            mock.patch.object(handlers, "artist_names", reads),
-            mock.patch.object(handlers, "played_songs", lambda: []),
-            mock.patch.object(handlers, "leading_cards", lambda played: cards),
-            mock.patch.object(handlers, "kept_mix", side_effect=kept) as kept_mix,
-            mock.patch.object(handlers, "genre_ids", lambda: library),
-            mock.patch.object(handlers, "mix_cards", lambda mixes, ids: mixes),
-            mock.patch.object(handlers, "set_plugincontent"),
-            mock.patch.object(handlers, "ADDON"),
+            patch_areas(artist_names=reads),
+            patch_areas(played_songs=lambda: []),
+            patch_areas(leading_cards=lambda played: cards),
+            patch_areas(kept_mix=kept_mix),
+            patch_areas(genre_ids=lambda: library),
+            patch_areas(mix_cards=lambda mixes, ids: mixes),
+            patch_areas(set_plugincontent=mock.MagicMock()),
+            patch_areas(ADDON=mock.MagicMock()),
         ):
             mixes = handlers.PluginHandlers.daily_mixes(SimpleNamespace(limit=2))
         return mixes, reads, kept_mix

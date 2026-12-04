@@ -41,6 +41,8 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.art import editor, multiart  # noqa: E402
 from resources.lib.plugin import handlers, opts  # noqa: E402
+
+from areas import patch_areas  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.utilities import url_decode_path  # noqa: E402
 
@@ -133,8 +135,7 @@ class ArtworkServe(unittest.TestCase):
 
         tops = iter(tops)
         with (
-            mock.patch.multiple(
-                handlers,
+            patch_areas(
                 infolabel=lambda label: labels.get(label, ""),
                 topmost_window_id=lambda: next(tops, WINDOW if on_top else MENU),
                 focused_control_id=lambda window_id: 50,
@@ -386,7 +387,7 @@ class FirstFrame(unittest.TestCase):
         handler = handlers.PluginHandlers({"info": "artwork", "target": "50"} | params)
         labels = lambda target, keys: {k: art.get(f"{target}.{k}") for k in keys}
         with (
-            mock.patch.object(handlers, "infolabel", infolabel),
+            patch_areas(infolabel=infolabel),
             mock.patch.object(multiart, "get_infolabels", labels),
         ):
             family = handler._multiart_dict("Container(9040).ListItem", art_type)
@@ -527,8 +528,7 @@ class HeldNaming(unittest.TestCase):
             | (params or {})
         )
         handler.__dict__["window_id"] = WINDOW
-        with mock.patch.multiple(
-            handlers,
+        with patch_areas(
             infolabel=infolabel,
             window_property=window_property,
             topmost_window_id=lambda: WINDOW if on_top else MENU,
@@ -611,8 +611,7 @@ class SlideshowGuard(unittest.TestCase):
         )
         handler.__dict__["window_id"] = PICTURES
         labels = {"Slideshow.SlideIndex": live}  # Container reads answer empty
-        with mock.patch.multiple(
-            handlers,
+        with patch_areas(
             infolabel=lambda label: labels.get(label, ""),
             getCurrentWindowId=lambda: PICTURES,
             getCurrentWindowDialogId=lambda: modal,
@@ -667,8 +666,7 @@ class EpgTimeLeft(unittest.TestCase):
             "runtime": str(runtime),
             "visit": "20:14:05",
         }
-        with mock.patch.multiple(
-            handlers,
+        with patch_areas(
             datetime=Clock,
             set_items=lambda items: items,
             plugin_path=lambda name: name,
@@ -718,8 +716,7 @@ class CoverSize(unittest.TestCase):
         handler = handlers.PluginHandlers(
             {"info": "artwork", "icon_shape": "true"} | params
         )
-        with mock.patch.multiple(
-            handlers,
+        with patch_areas(
             infolabel=lambda label: playing,
             window_property=lambda *a: writes.append(a),
         ):

@@ -35,6 +35,8 @@ os.environ["TZ"] = "Europe/London"
 time.tzset()
 
 from resources.lib.plugin import handlers, pvr  # noqa: E402
+
+from areas import patch_areas  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 
 
@@ -157,9 +159,7 @@ class Handler(unittest.TestCase):
                 return {"result": {"broadcasts": broadcasts}} if broadcasts else {}
             return {"result": {"channeldetails": {"thumbnail": "image://logo/"}}}
 
-        with mock.patch.multiple(
-            handlers, json_call=json_call, set_items=lambda items: items
-        ):
+        with patch_areas(json_call=json_call, set_items=lambda items: items):
             items = handlers.PluginHandlers(
                 {"info": "broadcasts"} | params
             ).broadcasts()

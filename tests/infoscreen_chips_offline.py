@@ -38,6 +38,8 @@ sys.modules["xbmcvfs"].mkdirs = lambda path: Path(path).mkdir(exist_ok=True) or 
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402,F401
+
+from areas import area_patches  # noqa: E402
 from resources.lib.shared import helpers  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
@@ -193,9 +195,9 @@ class GenrePathsTest(unittest.TestCase):
     def test_served_with_genre_row(self):
         labels = {"ListItem.Genre": "Drama / Science Fiction"}
         for target, name, value in (
-            (handlers, "infolabel", lambda label: labels.get(label, "")),
-            (handlers, "set_items", lambda items, **kwargs: items),
-            (handlers, "skin_metric", lambda name: None),  # no chip_font: no shifts
+            *area_patches("infolabel", lambda label: labels.get(label, "")),
+            *area_patches("set_items", lambda items, **kwargs: items),
+            *area_patches("skin_metric", lambda name: None),  # no chip_font: no shifts
             (helpers, "infolabel", lambda label: labels.get(label, "")),
             (
                 helpers,

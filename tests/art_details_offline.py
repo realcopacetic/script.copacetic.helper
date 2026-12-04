@@ -68,10 +68,13 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.apis import cache, wikidata  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
+
+from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor  # noqa: E402
 from resources.lib.shared import art_details as art  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared import helpers, utilities  # noqa: E402
+from resources.lib.plugin.areas.metadata import SEARCH_LIMIT  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
@@ -228,8 +231,8 @@ class ArtDetailsTest(unittest.TestCase):
         MTIMES.clear()
         for target, name, value in (
             (wikidata.http, "get_json", self.answer),
-            (handlers, "set_items", lambda items, **kwargs: items),
-            (handlers.ADDON, "getSettingBool", lambda key: key == "wikidata"),
+            *area_patches("set_items", lambda items, **kwargs: items),
+            (utilities.ADDON, "getSettingBool", lambda key: key == "wikidata"),
             # no queues: a test asks faster than 1 a second
             (wikidata, "NEXT_CALL", ""),
             (wikidata, "API_NEXT", ""),
@@ -682,7 +685,7 @@ class ArtDetailsTest(unittest.TestCase):
         actions.art_details_refresh(path)  # the folder isn't marked: nothing sent
         self.assertEqual(self.asked, [])
         art.mark(FOLDER, True)
-        with mock.patch.object(handlers.ADDON, "getSettingBool", lambda key: False):
+        with mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: False):
             actions.art_details_refresh(path)  # the setting off: nothing sent
         self.assertEqual(self.asked, [])
         HOME.setProperty("art_details_refresh", path)  # read as written, no decode
@@ -768,7 +771,7 @@ class ArtDetailsTest(unittest.TestCase):
             ],
         )
         self.assertEqual(props["art_depicts"], "star, Moon, cypress")
-        with mock.patch.object(handlers.ADDON, "getSettingBool", lambda key: False):
+        with mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: False):
             self.assertEqual(self.serve(path), {})  # off: nothing
         # no folder (picture info over the slideshow): the listing's state stays
         query = f"info=art_details&path={path}"
@@ -852,7 +855,7 @@ class ArtDetailsTest(unittest.TestCase):
         asker = mock.Mock(current=lambda: True)
         with (
             mock.patch.object(wikidata.http, "get_json", then_off),
-            mock.patch.object(handlers.ADDON, "getSettingBool", lambda key: on[0]),
+            mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: on[0]),
         ):
             art.ASIDES.ask(path, asker)
             art.ASIDES._drain()
@@ -891,7 +894,7 @@ class ArtDetailsTest(unittest.TestCase):
         )
         path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
         art.look_up(path, ALIVE)
-        with mock.patch.object(handlers, "skin_metric", lambda name: metric):
+        with patch_areas(skin_metric=lambda name: metric):
             props = self.serve(path, params)
         # 130 + 24 twice and a gap: 320; the collection's 224 would end at 556, so
         # it's left out and the dimensions' 164 end at 496
@@ -911,7 +914,7 @@ class ArtDetailsTest(unittest.TestCase):
         params = "&summary_font=description_l&summary_width={}&summary_lines=1"
         path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
         art.look_up(path, ALIVE)
-        with mock.patch.object(handlers, "skin_metric", lambda name: metric):
+        with patch_areas(skin_metric=lambda name: metric):
             line = lambda width: self.serve(path, params.format(width))["art_summary"]
             first = FIXTURE["summaries"]["The Starry Night"].partition(". ")[0]
             self.assertEqual(line(1050), f"{first}.")  # 103 of 105 characters
@@ -937,7 +940,7 @@ class ArtDetailsTest(unittest.TestCase):
             if k.startswith("wikidata_")
         }
         ten_wide = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
-        with mock.patch.object(handlers, "skin_metric", lambda name: ten_wide):
+        with patch_areas(skin_metric=lambda name: ten_wide):
             self.assertEqual(served(starry, band.format(1480)), {})  # not asked
             depicts = {"wikidata_depicts_1": "star", "wikidata_depicts_2": "Moon"}
             self.assertEqual(
@@ -1020,7 +1023,7 @@ class ArtDetailsTest(unittest.TestCase):
                 if k.startswith("wikidata_")
             }
             ten_wide = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
-            with mock.patch.object(handlers, "skin_metric", lambda name: ten_wide):
+            with patch_areas(skin_metric=lambda name: ten_wide):
                 self.assertEqual(served(band.format(1480)), {})  # not asked
                 bio = "&story_bio=true" + band
                 self.assertEqual(
@@ -1189,7 +1192,7 @@ class ArtDetailsTest(unittest.TestCase):
 
         with (
             mock.patch.object(wikidata.http, "get_json", then_off),
-            mock.patch.object(handlers.ADDON, "getSettingBool", lambda key: on[0]),
+            mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: on[0]),
         ):
             art._ask(("painter", TURNER), ALIVE)
             self.assertIsNone(art._ask(("gallery", TURNER), ALIVE))
@@ -1199,7 +1202,7 @@ class ArtDetailsTest(unittest.TestCase):
 
     def found(self, query):
         """The search's hits, by file name."""
-        return [Path(path).name for path, _ in art.search(query, handlers.SEARCH_LIMIT)]
+        return [Path(path).name for path, _ in art.search(query, SEARCH_LIMIT)]
 
     def test_search_reads_kept_verdicts_only(self):
         art.mark(FOLDER, True)
@@ -1245,7 +1248,7 @@ class ArtDetailsTest(unittest.TestCase):
         )
         self.assertEqual(item["properties"]["art_year"], "1889")
         self.assertNotIn("art_summary", item["properties"])  # a rail shows none
-        with mock.patch.object(handlers.ADDON, "getSettingBool", lambda key: False):
+        with mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: False):
             self.assertEqual(list(plugin.art_search()), [])
 
     def test_search_query_and_limit(self):

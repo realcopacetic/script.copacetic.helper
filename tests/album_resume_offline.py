@@ -33,6 +33,8 @@ sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402
+
+from areas import area_patches  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.shared import helpers  # noqa: E402
 
@@ -174,11 +176,9 @@ class AlbumResumeTest(LibraryTest):
         for target, name, value in (
             (helpers, "get_infolabels", lambda target, keys: labels),
             (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
-            (handlers, "set_items", lambda items, **kwargs: items),
-            (
-                handlers,
-                "window_property",
-                lambda name, value: published.update({name: value}),
+            *area_patches("set_items", lambda items, **kwargs: items),
+            *area_patches(
+                "window_property", lambda name, value: published.update({name: value})
             ),
         ):
             patcher = mock.patch.object(target, name, value)
