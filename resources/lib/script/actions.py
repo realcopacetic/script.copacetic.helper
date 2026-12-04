@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Every RunScript action the skin and context menu call, registered in REGISTRY by
+@action. Run by script/main.py and context.py.
+"""
+
 import json
 import random
 import time
@@ -75,7 +80,7 @@ from resources.lib.shared.utilities import (
 REGISTRY = {}
 
 _LIBRARY_ITEMS = {"album": "albumid", "artist": "artistid", "genre": "genreid"}
-# A modal dialog is up, busy spinners aside: the skin's modal_open, spelt out
+# A modal dialog is up, busy spinners aside: the skin's modal_open spelt out.
 _MODAL_OPEN = (
     "System.HasVisibleModalDialog + !Window.IsModalDialogTopmost(busydialog)"
     " + !Window.IsModalDialogTopmost(busydialognocancel)"
@@ -89,9 +94,8 @@ API_SOURCES = {
     "wikidata": ("Wikidata", 32049),
 }
 WAVEFORM = "visualization.waveform"
-# 250 points a line (the fewest: calmer than 0, no resampling), lines in the skin's
-# ghosted (Waveform draws without blending; the skin's veil of blur dims them), no
-# fill (an all-zero background)
+# 250 points a line is the calmest without resampling; Waveform doesn't blend, so lines
+# are ghosted and there is no fill.
 WAVEFORM_LOOK = {
     "points-per-line": 250,
     "line-thickness": 2,
@@ -156,7 +160,8 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     # An archive's inner URL keeps its user details, so its mark could never match
     if path.startswith(art.ARCHIVES):
         return
-    path = art.without_user(path)  # a context item's path is Kodi's own, unredacted
+    # A context item's path is Kodi's own, unredacted.
+    path = art.without_user(path)
     folders = art.mark(path, mark == "true")
     art.publish(folders, path)
     listing = infolabel("Container.FolderPath")
@@ -181,10 +186,10 @@ def art_details_refresh(
     from resources.lib.shared import art_details as art
 
     path = path or home().getProperty(prop)
-    if not (art.wanted(path) and art.is_picture(path)):  # off, unmarked, not a picture
+    if not (art.wanted(path) and art.is_picture(path)):
         return
-    # A busy queue: nothing changes, as each press runs a script of its own that
-    # would only give up; the look-up gives up too if one turns busy meanwhile
+    # With a queue busy do nothing, as each press runs its own script that would only
+    # give up.
     if any(map(busy, wikidata.queues())):
         return
     art.forget(path)
@@ -209,7 +214,7 @@ def art_artist(prop: str, qid: str = "", ring: str = "", **kwargs: str) -> None:
     :param qid: The artist to show; none for the one before.
     :param ring: A served ring to send once it is set (serve.md), with no is.
     """
-    from resources.lib.shared.helpers import ARTIST_STEP  # this action only
+    from resources.lib.shared.helpers import ARTIST_STEP
 
     # Each press runs a script of its own: two reading the history at once lose a step
     json_call(
@@ -245,8 +250,8 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         file_name = art.save_name(name, title, year, qid)
         root = ADDON.getSettingString("art_save_folder")
         if choose == "true":
-            # Kodi's browser returns the folder it started in on a cancel, so from the
-            # setting's folder a cancel goes on to the keyboard, whose cancel ends it
+            # Kodi's browser returns its start folder on a cancel, so a cancel goes on
+            # to the keyboard.
             heading = ADDON.getLocalizedString(32852)
             if not (directory := dialog.browse(3, heading, "pictures", defaultt=root)):
                 return
@@ -260,10 +265,10 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
                     return
                 ADDON.setSettingString("art_save_folder", root)
             directory = art.folder(root) + art.save_artist(name)
-        # First: making the folder can wait on a sleeping share; the result queues
+        # Notify first, as making the folder can wait on a sleeping share.
         dialog.notification(ADDON.getLocalizedString(32245), title, time=1000)
-        # Into the artist's folder, the work saved under any title is there already;
-        # Save to… names its own file, so only that name is tested
+        # In the artist's folder any title of the work counts; Save to… tests only its
+        # own name.
         given = "" if choose == "true" else qid
         if not (saved := art.save_path(directory, file_name, given)):
             dialog.notification(ADDON.getLocalizedString(32242), title)
@@ -276,7 +281,8 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         dialog.notification(ADDON.getLocalizedString(32243), title)
         return
     dialog.notification(ADDON.getLocalizedString(32241), title)
-    # Kept by the path as the slideshow names it (no user details), as its serve reads
+    # Looked up by the path as the slideshow names it (no user details), as its serve
+    # reads it.
     if ADDON.getSettingBool("wikidata"):
         art.look_up(
             art.without_user(saved),
@@ -502,7 +508,8 @@ def rails_reset(ids: str = "", **kwargs: str) -> None:
     key = f"Window({window_id}).Property(info_key)"
     visit, pending = infolabel(key), set(filter(None, ids.split("|")))
     monitor, passes = xbmc.Monitor(), 150
-    for _ in range(1500):  # 5 min at most, covered or not
+    # Five minutes at most, covered or not.
+    for _ in range(1500):
         if not (passes and pending) or monitor.waitForAbort(0.2):
             return
         # A close, or a hop's reopen on another item, ends the run
@@ -545,8 +552,8 @@ def delete_orphans(**kwargs: str) -> None:
     )
     if removed:
         if infolabel("Window(home).Property(active_editor_name)"):
-            # Editor session live: its close-time snapshot diff sees these
-            # deletions and rebuilds once — a reload here lands under the modal.
+            # A live editor's close-time diff sees these deletions and rebuilds once; a
+            # reload here lands under it.
             log.info("delete_orphans: editor session live — rebuild deferred")
         elif _rebuild():
             _reload_skin()
@@ -632,13 +639,12 @@ def dynamic_settings_window(**kwargs: str) -> None:
     try:
         myWindow.doModal()
 
-        # Host exit router: recorded exit target ⇒ forward to it; none +
-        # host still active ⇒ back-exit, before the rebuild reload can
-        # re-fire the host's forwarding onload.
+        # Forward to a recorded exit target, else back out of a live host, before the
+        # rebuild reload re-fires its onload.
         if not previous_editor and host:
             target = infolabel("Window(home).Property(host_exit_target)")
-            # doModal returns ~200ms before GUI deinit; while any dialog
-            # lives, builtins/infolabels address the corpse — wait it out.
+            # doModal returns about 200 ms before the dialog is gone, and until then
+            # builtins address it.
             monitor = xbmc.Monitor()
             for _ in range(50):
                 if xbmcgui.getCurrentWindowDialogId() == 9999:
@@ -648,15 +654,15 @@ def dynamic_settings_window(**kwargs: str) -> None:
             window_property("host_exit_target")
             log.debug(f"dynamic_settings_window: host exit — target='{target}'")
             if target:
-                # Arriving window must not see a live editor_label; a Back exit
-                # keeps it until the finally so the shell strip stays hidden.
+                # The arriving window must not see editor_label; a Back exit keeps it so
+                # the shell strip stays hidden.
                 window_property("editor_label", value=previous_label)
                 log.execute(f"ReplaceWindow({target})")
             elif condition(f"Window.IsActive({host})"):
                 log.execute("Action(Back)")
 
-        # Rebuild if state changed during the session. Outermost editor only;
-        # nested editors defer the rebuild to the enclosing editor's close.
+        # Only the outermost editor rebuilds; nested ones leave it to the enclosing
+        # editor's close.
         if not previous_editor:
             myWindow.runtime_manager.reload_state()
             if (
@@ -666,17 +672,15 @@ def dynamic_settings_window(**kwargs: str) -> None:
                 rebuilt = True
                 written = _rebuild()
     finally:
-        # Always restore properties — a stuck active_editor_name makes every
-        # later top-level session look nested and silently skip rebuilds.
-        # active_editor_name goes last: it reopens the host's onload gate, so
-        # no new session can start (and be clobbered here) before this point.
+        # A stuck active_editor_name makes later sessions look nested; it goes last, as
+        # it reopens the host's onload gate.
         window_property(mapping_slot)
         window_property("editor_label", value=previous_label)
         window_property("active_editor_name", value=previous_editor)
         del myWindow
 
-    # Decided after the restores: an active host may have skipped its onload while
-    # the gate was closed, and the reload's re-init of it starts the next session.
+    # Decided after the restores, as a host may have skipped its onload while the gate
+    # was closed.
     if rebuilt:
         if written or host and condition(f"Window.IsActive({host})"):
             _reload_skin()
@@ -722,7 +726,8 @@ def play_album_from_track(id: str, **kwargs: str) -> None:
         query_filter={"albumid": song["albumid"]},
         parent="play_album_from_track",
     )["result"].get("songs", [])
-    position = [s["songid"] for s in songs].index(songid)  # raises before the mark
+    # index() raises for a missing song before the speed dial is marked.
+    position = [s["songid"] for s in songs].index(songid)
     mark_source(dial_entry("album", song["albumid"]))
     play_files(songs, position=position)
 
@@ -740,7 +745,7 @@ def play_album_resume(
     :param resume: "true" picks up at the next track without asking.
     :param close: A dialog to close once it plays, as Kodi's own Play closes info.
     """
-    from resources.lib.shared.helpers import album_progress  # this action only
+    from resources.lib.shared.helpers import album_progress
 
     album_id = to_int(id)
     album = album_progress(album_id, to_int(album_days), "file")
@@ -755,7 +760,8 @@ def play_album_resume(
             if "album_next_disc" in point
             else ADDON.getLocalizedString(32845) % track
         )
-        # Kodi's video resume menu (ChoosePlayOrResume): the point, Play from beginning
+        # Kodi's video resume menu (ChoosePlayOrResume): the resume point, then Play
+        # from beginning.
         choice = xbmcgui.Dialog().contextmenu([label, xbmc.getLocalizedString(12021)])
         if choice < 0:
             return
@@ -890,17 +896,16 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
-    # Read here, RunScript's SplitParams and the parser's %-decoding never see them.
-    # As a pair, so both name one item; the trailer read empty (a busy dialog opened
-    # since the skin asked, or focus moved to an item with none) keeps both passed
+    # Read here, out of RunScript's and the parser's decoding, and as a pair; an empty
+    # read keeps both as passed.
     if (info := kwargs.get("trailer_info")) and (read := infolabel(info)):
         trailer = read
         if info := kwargs.get("item_info"):
             item = infolabel(info)
     if not trailer:
         return
-    # A plugin trailer whose add-on isn't enabled: Kodi would offer to install it
-    # over the view (CPluginDirectory::StartScript). Only a press may ask that
+    # Kodi offers to install a disabled plugin's add-on over the view, so only a press
+    # may ask that.
     url = urlsplit(trailer)
     if (
         url.scheme == "plugin"
@@ -912,10 +917,11 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         infolabel(f"Window(home).Property(trailer_{key})")
         for key in ("state", "request", "item", "window")
     ):
-        return  # landed after a quick away-and-back: the return's rest asks again
+        # Landed after a quick away-and-back: the return's rest asks again.
+        return
     if window != "infoscreen" and condition(_MODAL_OPEN):
-        # A dialog opened just after the skin's gate passed: unstamp the item so its
-        # next focus or listing refresh can ask again; another item's stamp stays.
+        # A dialog opened after the skin's gate passed: unstamp the item so its next
+        # focus asks again.
         if infolabel("Window(home).Property(trailer_played_item)") == item:
             window_property("trailer_played_item")
         return
@@ -1010,14 +1016,15 @@ def focus(target: str, **kwargs: str) -> None:
         if monitor.waitForAbort(0.02):
             return
         remaining -= 1
-    # A row above can show or hide between the read and the select: select again,
-    # without focus, so the focus actions don't re-run and a key on the right row stands
+    # A row above can show or hide meanwhile: select again without focus, so a key's row
+    # stands.
     if position is None:
         return
     if infolabel(f"Container({container}).ListItem.Property({prop})") == value:
         return
     moved = container_position(container, prop, value)
-    if moved not in (None, position):  # the same place: a key moved the selection
+    # Moved elsewhere: a key moved the selection.
+    if moved not in (None, position):
         window = xbmcgui.Window(topmost_window_id())
         window.getControl(int(container)).selectItem(moved)
 
@@ -1046,8 +1053,8 @@ def _info_item(key: str) -> xbmcgui.ListItem | None:
         item = xbmcgui.ListItem(found["title"], path=found["file"])
         item.getMusicInfoTag().setDbId(dbid, dbtype)
         return item
-    # Kodi reads movies, shows and episodes back by dbid and music videos by
-    # file; a set shows this tag as built, art from the library by dbid.
+    # Kodi reads videos back by dbid and music videos by file; a set shows this tag as
+    # built.
     path = f"videodb://movies/sets/{dbid}/" if dbtype == "set" else found["file"]
     item = xbmcgui.ListItem(found["title"], path=path)
     item.setIsFolder(dbtype in ("set", "tvshow"))
@@ -1075,7 +1082,7 @@ def _show_info(item: xbmcgui.ListItem | None, key: str = "") -> None:
             log.execute(f"Dialog.Close({dialog},true)", wait=True)
     if item:
         xbmcgui.Dialog().info(item)
-        # no onload recorded the key: Kodi declined the item, so uncover the window
+        # No onload recorded the key, so Kodi declined the item: uncover the window.
         if infolabel("Window(home).Property(info_current)") != key:
             window_property("info_hop")
 
@@ -1131,8 +1138,8 @@ def info_back(**kwargs: str) -> None:
     _show_info(None)
 
 
-# PVR.GetBroadcastDetails fields the smart select reads (each also has its label,
-# the title as Kodi shows it: masked when parental locked)
+# The broadcast fields the smart select reads, besides label and title (masked when
+# parental locked).
 _SMART_SELECT = ["clientid", "isactive", "hastimer", "hasreminder", "hastimerrule"]
 
 
@@ -1315,7 +1322,8 @@ def pvr_manager_back(focus: str, busy: str, **kwargs: str) -> None:
                 {-1: f"SetFocus({focus})", 0: "SendClick(6)", 1: "SendClick(4)"}[choice]
             )
     finally:
-        window_property(busy, window_id=10604)  # WINDOW_DIALOG_PVR_CHANNEL_MANAGER
+        # 10604 is WINDOW_DIALOG_PVR_CHANNEL_MANAGER.
+        window_property(busy, window_id=10604)
 
 
 @action
@@ -1348,7 +1356,8 @@ def mark_album(id: str = "", played: str = "", **kwargs: str) -> None:
         )
     window_property("album_played", value=str(album) if mark else "")
     window_property("album_unplayed", value="" if mark else str(album))
-    window_property("album_resume")  # either way, not part-heard
+    # Either way the album is no longer part-heard.
+    window_property("album_resume")
 
 
 @action
@@ -1360,12 +1369,14 @@ def stop_rewatch(id: str = "", **kwargs: str) -> None:
 
     :param id: The item's DBID, as context.py passes it: only the serve's (rewatch).
     """
-    from resources.lib.shared import helpers  # this action only
+    from resources.lib.shared import helpers
 
-    if id != home().getProperty("rewatch"):  # only the item the last bar served
+    # Only the item the last bar served.
+    if id != home().getProperty("rewatch"):
         return
     helpers.stop_rewatch(to_int(home().getProperty("rewatch_show")))
-    window_property("rewatch")  # the menu item hides at once
+    # Cleared so the menu item hides at once.
+    window_property("rewatch")
     window_property("rewatch_show")
     json_call(
         "JSONRPC.NotifyAll",
@@ -1430,7 +1441,7 @@ def remove_broken_art(**kwargs: str) -> None:
     progress.create(heading, ADDON.getLocalizedString(32224))
     items = [
         (kind, item_id, label, art)
-        # shows before seasons: a show's save rewrites its seasons' art as it was
+        # Shows before seasons, as a show's save rewrites its seasons' art as it was.
         for kind in ("artists", "albums", "movies", "sets", "tvshows", "seasons")
         for item_id, label, art in library_art(kind, CHECKED.get(kind))
     ]
@@ -1446,7 +1457,8 @@ def remove_broken_art(**kwargs: str) -> None:
     result = broken_urls(urls, report)
     cancelled = progress.iscanceled() or monitor.abortRequested()
     progress.close()
-    if result is None:  # cancelled, or offline after the check
+    # Cancelled, or offline after the check.
+    if result is None:
         if not cancelled:
             xbmcgui.Dialog().notification(heading, ADDON.getLocalizedString(32220))
         return
@@ -1468,7 +1480,8 @@ def remove_broken_art(**kwargs: str) -> None:
     def with_skipped(message: str) -> str:
         return message + note
 
-    if dead_hosts:  # a name this device alone can't resolve isn't gone: ask
+    # A name this device alone can't resolve isn't gone, so ask.
+    if dead_hosts:
         hosts = sorted(set(dead_hosts.values()))
         named = ", ".join(hosts[:5]) + (" …" if len(hosts) > 5 else "")
         slots = sum(len(art) for *_, art in targets_for(set(dead_hosts)))
@@ -1476,7 +1489,8 @@ def remove_broken_art(**kwargs: str) -> None:
             heading, ADDON.getLocalizedString(32227) % (named, slots)
         ):
             broken.update(dead_hosts)
-    if not (targets := targets_for(broken)):  # 32229 after the servers were declined
+    # Message 32229 shows after the servers were declined.
+    if not (targets := targets_for(broken)):
         message = with_skipped(ADDON.getLocalizedString(32229 if dead_hosts else 32219))
         xbmcgui.Dialog().notification(heading, message)
         return
@@ -1600,7 +1614,8 @@ def search_backspace(**kwargs: str) -> None:
             and home().getProperty(hold) == home().getProperty("search_query")
             and (not hold_while or condition(hold_while))
         ):
-            # back to back, unwaited then waited: almost always the same frame
+            # Back to back, unwaited then waited, they almost always land in the same
+            # frame.
             xbmc.executebuiltin(held)
         xbmc.executebuiltin(written, True)
     _ring_search(kwargs.get("ring"))
@@ -1654,7 +1669,7 @@ def _ring_search(message: str | None) -> None:
     :param message: The ring, serve?…, with no is; None for none.
     """
     if message:
-        from resources.lib.service.serve import ring  # these actions' only
+        from resources.lib.service.serve import ring
 
         ring(message)
 
@@ -1682,20 +1697,21 @@ def _mix_seed(type: str, dbid: int) -> dict | None:
     properties = ["file", "artist", "artistid", "albumartist", "genre"]
     if type == "song":
         return library_details("song", dbid, properties, "start_mix")
-    if type == "artist":  # not a guest spot on another's album, while they have one
+    # An artist's own songs, not guest spots on others' albums, while they have any.
+    if type == "artist":
         from resources.lib.plugin.music import artist_identity
 
         if not (identity := artist_identity(dbid, "start_mix")):
             return None
         name = identity[0]
         own = {"field": "albumartist", "operator": "is", "value": name}
-        # else any song they're credited on, counted for them, not its album's lead
+        # Else any song they're credited on, counted for them, not its album's lead.
         filters = ((own, {}), ({"artistid": dbid}, {"albumartist": [name]}))
     else:
         filters = (({"albumid": dbid}, {}),)
     for query_filter, credited in filters:
-        # Ten, as Kodi breaks a play count tie by track number: for an artist hardly
-        # played, five would be the same closing tracks every time
+        # Ten, as Kodi breaks a play-count tie by track number: five would repeat the
+        # same closing tracks.
         if top := json_call(
             "AudioLibrary.GetSongs",
             properties=[*properties, "lastplayed"],
@@ -1745,7 +1761,8 @@ def shuffle(id: str = "", type: str = "artist", path: str = "", **kwargs: str) -
     :param path: Playlist path, for types without a library ID.
     """
     if type == "year":
-        if songs := random_songs(_year_rule(id)):  # none: Kodi starts nothing
+        # With no songs Kodi starts nothing.
+        if songs := random_songs(_year_rule(id)):
             mark_source(None)
             play_files(songs)
         return
@@ -1759,7 +1776,8 @@ def shuffle(id: str = "", type: str = "artist", path: str = "", **kwargs: str) -
     opened = json_call(
         "Player.Open", item=item, options={"shuffled": True}, parent="shuffle"
     )
-    if "error" in opened:  # nothing to play, so no start takes the mark
+    # Nothing to play, so no start takes the mark.
+    if "error" in opened:
         take_source()
 
 
@@ -1784,17 +1802,22 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
     :param type: song, album, artist, genre, year or daily (id a genre ID).
     """
     if type in ("genre", "daily"):
-        # None: the genre left the library since its item or card loaded
+        # None when the genre left the library since its item or card loaded.
         if not (genre := {v: k for k, v in genre_ids().items()}.get(to_int(id))):
             return
-        with cache_only():  # play first; the similar artists are looked up after
-            if type == "genre":  # the genre alone, drawn afresh each time
+        # Play first; the similar artists are looked up after.
+        with cache_only():
+            # The genre alone, drawn afresh each time.
+            if type == "genre":
                 mix = genre_mix([genre], played_songs([genre]))
-            else:  # the card's list, kept or stale, so it plays what the card names
+            # The card's list, kept or stale, so it plays what the card names.
+            else:
                 mix = kept_mix(key := card(genre), stale=True)
-        if mix["songs"]:  # none: Kodi starts nothing
+        # With no songs Kodi starts nothing.
+        if mix["songs"]:
             mark_source(None)
-            # the Endless queue reads them from the playing song to keep to them
+            # The Endless queue reads these genres from the playing song to keep to
+            # them.
             play_files(mix["songs"], mix_genres=json.dumps(mix["genres"]))
         if type == "daily":
             recheck_similar(key, mix)
@@ -1812,18 +1835,20 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
     from resources.lib.plugin.music import artist_names, similar_artists
 
     mark_source(dial_entry(type, dbid))
-    # an artist's own, as its top song may be on a collaboration; album artists
-    # alone, as a mix plays an artist's own albums
+    # Album artists alone, as a mix plays an artist's own albums and a top song may be a
+    # collaboration.
     if artistid := dbid if type == "artist" else lead_id(seed):
         owned = artist_names("start_mix", album_artists=True)
         similar = similar_artists(artistid, "start_mix", owned)
-    else:  # a song with no artist ids
+    # A song with no artist ids.
+    else:
         similar = []
     songs = mix_songs([seed], MIX_SIZE - 1, {seed["songid"]}, SEED_SHARE[type], similar)
     play_files([seed, *songs])
 
 
-REGISTRY["play_radio"] = start_mix  # former name, kept for skins that call it
+# Former name, kept for skins that call it.
+REGISTRY["play_radio"] = start_mix
 
 
 def _languages(lang: str) -> list[str]:
@@ -1876,7 +1901,7 @@ def chapter_focus(chapter: str, **kwargs: str) -> None:
     values = iter(infolabel("Player.Chapters").split(","))
     pairs = [f"{start},{end}" for start, end in zip(values, values)]
     index = to_int(chapter) - to_int(infolabel("Player.ChapterCount")) + len(pairs) - 1
-    # The upper bound is for a stop while the script starts: no chapters, n stays
+    # The upper bound covers a stop while the script starts, when there are no chapters.
     window_property(
         "player_chapter_focus", value=pairs[index] if 0 <= index < len(pairs) else ""
     )
@@ -1899,12 +1924,13 @@ def player_stream(type: str, lang: str = "", kind: str = "", **kwargs: str) -> N
     streams, current, selected = player_streams(type)
     on = current["index"] if current else -1
     if type != "subtitle":
-        if len(streams) < 2:  # Kodi reopens and seeks even for the same stream
+        # Skip a lone stream, as Kodi reopens and seeks even for the same one.
+        if len(streams) < 2:
             return
         step = player.setAudioStream if type == "audio" else player.setVideoStream
         step((on + 1) % len(streams))
-        # A selected forced subtitle, shown or hidden, follows the new audio language
-        # unseen (and may show); Kodi caches the subtitle index for 1 s
+        # A selected forced subtitle follows the new audio language; Kodi caches the
+        # subtitle index for 1 s.
         if type == "audio" and not xbmc.Monitor().waitForAbort(1.1):
             _publish_subtitle(langs, kind)
         return
@@ -1922,11 +1948,12 @@ def player_stream(type: str, lang: str = "", kind: str = "", **kwargs: str) -> N
         and target["index"] == selected["index"]
         and _reads_hidden_subtitles(player.getPlayingItem())
     ):
-        # Kodi's hidden stream: selecting it again reopens it and drops the lines read
-        # ahead (its players queue up to 8 s), so it would stay blank that long
+        # Reselecting Kodi's hidden stream drops the lines read ahead (up to 8 s), so
+        # just show it.
         player.showSubtitles(True)
     elif target:
-        player.setSubtitleStream(target["index"])  # also shows subtitles
+        # Setting a stream also shows subtitles.
+        player.setSubtitleStream(target["index"])
     elif current:
         player.showSubtitles(False)
     status = subtitle_status(streams, target, langs, kind)
@@ -1989,7 +2016,7 @@ def size_identity(window: str = "videoosd", **kwargs: str) -> None:
 
     :param window: videoosd, seekbar or fullscreeninfo.
     """
-    from resources.lib.shared.helpers import size_identity as fit  # this action only
+    from resources.lib.shared.helpers import size_identity as fit
 
     fit(window)
 
@@ -2154,7 +2181,7 @@ def waveform_background(enabled: str, **kwargs: str) -> None:
     if not parse_bool(enabled):
         if current == WAVEFORM:
             saved = infolabel("Skin.String(waveform_restore)")
-            # One removed or disabled since can't run: none, as Kodi would have it
+            # One removed or disabled since can't run, so restore none, as Kodi would.
             restore = saved if condition(f"System.AddonIsEnabled({saved})") else ""
             json_call(
                 "Settings.SetSettingValue",
@@ -2174,10 +2201,10 @@ def waveform_background(enabled: str, **kwargs: str) -> None:
         skin_string("waveform_look")
         return
     if not condition(f"System.HasAddon({WAVEFORM})"):
-        log.execute(f"InstallAddon({WAVEFORM})")  # Kodi asks first
-        # Polled, as wait=True holds the GIL through the question: done once it is
-        # enabled, or Kodi's questions (a master lock's code first) and download have
-        # been gone for 2 s
+        # Kodi asks the user first.
+        log.execute(f"InstallAddon({WAVEFORM})")
+        # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
+        # or its dialogs are gone for 2 s.
         asking = (
             "Window.IsActive(yesnodialog) | Window.IsActive(progressdialog)"
             " | Window.IsActive(numericinput) | Window.IsActive(virtualkeyboard)"

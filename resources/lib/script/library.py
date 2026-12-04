@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Library art upkeep for script/actions.py: lists items' art, checks links for broken
+ones, removes Kodi's cached textures and refreshes an item's API answers.
+"""
+
 import errno
 import socket
 from collections import Counter
@@ -28,7 +33,7 @@ from resources.lib.shared.utilities import (
     url_decode_path,
 )
 
-# kind: (list method, result key, id key, set method)
+# Each kind maps to its list method, result key, id key and set method.
 LIBRARY = {
     "artists": (
         "AudioLibrary.GetArtists",
@@ -70,23 +75,25 @@ LIBRARY = {
     "episodes": ("VideoLibrary.GetEpisodes", "episodes", "episodeid", None),
     "musicvideos": ("VideoLibrary.GetMusicVideos", "musicvideos", "musicvideoid", None),
 }
-# only network shares: a local path may exist on one device and not another
+# Only network shares, as a local path may exist on one device and not another.
 SHARE_SCHEMES = ("smb://", "nfs://")
 LOCAL_HOSTS = (".local", ".lan", ".home", ".internal", ".arpa")
 DEAD_STATUS = {404, 410}
 NO_HOST = {socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)}
 CHECK_WORKERS = 8
-READ_WITHIN = 6  # seconds refresh_cached waits for its sources to answer
+# Seconds refresh_cached waits for its sources to answer.
+READ_WITHIN = 6
 URL_SAFE = ":/?&=%#+@;,!$'()*[]~"
-# list params past the GUI's own filters: remove_broken_art checks song artists (the
-# refresh-all can list them) and singles; clean_image_cache keeps every role too
+# Past the GUI's filters: broken-art checks song artists and singles; cache cleaning
+# every role.
 CHECKED = {"artists": {"albumartistsonly": False}, "albums": {"includesingles": True}}
 EVERYTHING = {**CHECKED, "artists": {"albumartistsonly": False, "allroles": True}}
 SILENT_AFTER = 3
-PROBE_EVERY = 50  # a silenced host still gets one link in 50, so it can come back
+# A silenced host still gets one link in 50 checked, so it can come back.
+PROBE_EVERY = 50
 UNREACHABLE = {errno.EHOSTUNREACH, errno.ENETUNREACH}
-# failures and skips per host this run; from SILENT_AFTER its links are skipped,
-# bar a probe every PROBE_EVERY
+# Failures and skips per host this run; past SILENT_AFTER its links are skipped bar
+# probes.
 _silence = Counter()
 
 
@@ -102,7 +109,8 @@ def library_art(
     :return: (id, label, {art type: URL as Kodi returns it}) per item.
     """
     method, key, id_key, _ = LIBRARY[kind]
-    # songs: art is quicker with albumid (Omega AudioLibrary.cpp GetSongs)
+    # Songs ask for albumid, as Kodi reads song art quicker with it (AudioLibrary.cpp
+    # GetSongs).
     properties = ["art", "albumid"] if kind == "songs" else ["art"]
     items = json_call(
         method, properties=properties, params=params, parent="library_art"
@@ -157,22 +165,21 @@ def api_rows(type: str, dbid: int) -> tuple[list[str], list[str]]:
     :param dbid: The item's library id.
     :return: (patterns, keys), none when the item has no id the APIs know it by.
     """
-    # Wikidata's, exactly: a film's, show's (a season's or episode's), artist's or
-    # album's details and the answers they were built from (wikidata_details.built_from)
     from resources.lib.shared.wikidata_details import built_from, video_key
 
     if type == "artist":
         from resources.lib.apis import deezer
 
         artist = _details(type, dbid, "musicbrainzartistid")
-        mbid = artist["musicbrainzartistid"][0]  # [""] when untagged
+        # An untagged artist has [""], so mbid is then empty.
+        mbid = artist["musicbrainzartistid"][0]
         key = deezer.artist_key(mbid, artist["artist"])
         brainz = [f"listenbrainz:%:{mbid}"] if mbid else []
         wiki = built_from(("artist", mbid) if mbid else None)
         return [*brainz, *deezer.patterns(key)], wiki
     if type == "album":
         album = _details(type, dbid, "musicbrainzreleasegroupid")
-        group = album["musicbrainzreleasegroupid"]  # "" when untagged
+        group = album["musicbrainzreleasegroupid"]
         return [], built_from(("album", group) if group else None)
     if type == "song":
         from resources.lib.apis import lrclib
@@ -213,7 +220,8 @@ def remove_textures(urls: Iterable[str] = (), prefixes: Iterable[str] = ()) -> i
     ]
     if not rules:
         return 0
-    # Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp): match again
+    # Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp), so match again
+    # here.
     textures = [
         texture
         for texture in json_call(
@@ -252,21 +260,20 @@ def refresh_cached(type: str, dbid: int) -> int:
         for name, url in _details(type, dbid, "art")["art"].items()
         if "." not in name
     ]
-    # processed rows hold url_decode_path's form; older ones the URL as the skin
-    # passed it, which the plugin unquotes once: wrapped, plain or (embedded art)
-    # once-unquoted
+    # Processed rows hold url_decode_path's form, older ones the URL unquoted once: try
+    # all three.
     forms = set()
     for url in art:
         decoded = url_decode_path(url)
         forms |= {url, decoded, unquote(decoded)}
     count += ArtworkCacheHandler().delete_sources(forms)
-    # outputs of a source Kodi hadn't cached are named by its URL and rewritten in
-    # place (art/cache.py with_process_variant): drop Kodi's copies of those
+    # Outputs of a source Kodi hadn't cached are named by its URL (art/cache.py): drop
+    # Kodi's copies.
     stems = {
         getCacheThumbName(url_decode_path(form)).removesuffix(".tbn") for form in forms
     }
     prefixes = [str(Path(folder) / stem) for folder in (BLURS, CROPS) for stem in stems]
-    # a source that can't be read now keeps its copy: it may be the only one left
+    # A source that can't be read now keeps its copy, as it may be the only one left.
     return count + remove_textures(readable(art), prefixes)
 
 
@@ -301,7 +308,8 @@ def _readable(url: str) -> bool:
     :return: True when it can be read now.
     """
     path = _path(url)
-    if path.startswith("image://"):  # music@, video@ or a transform: still wrapped
+    # Embedded art (music@, video@) and transforms are still wrapped.
+    if path.startswith("image://"):
         body = path.removeprefix("image://").partition("/transform?")[0].rstrip("/")
         path = unquote(body.partition("@")[2] or body)
     if not path.startswith(("http://", "https://")):
@@ -313,7 +321,8 @@ def _readable(url: str) -> bool:
             with urlopen(Request(url, method=method, headers=headers), timeout=5) as r:
                 if r.headers.get_content_type().startswith("image/"):
                     return True
-        except (OSError, ValueError, HTTPException):  # HTTPError and URLError too
+        # This also covers HTTPError and URLError.
+        except (OSError, ValueError, HTTPException):
             pass
     return False
 
@@ -397,11 +406,13 @@ def _share_status(path: str) -> str | None:
     :return: "gone", "skipped" (the share didn't answer) or None.
     """
     if _listing(_gate(path)) is None:
-        return "skipped"  # the share is asleep or refuses this device
+        # The share is asleep or refuses this device.
+        return "skipped"
     if xbmcvfs.exists(path):
         return None
     if "/." in path:
-        return None  # hidden names are left out of listings
+        # Hidden names are left out of listings.
+        return None
     folder, _, name = path.rpartition("/")
     if (listing := _listing(f"{folder}/")) is not None:
         return None if _listed(name, listing[1]) else "gone"
@@ -435,40 +446,49 @@ def _web_status(url: str) -> str | None:
     """
     try:
         host = urlsplit(url).hostname
-    except ValueError:  # a malformed host, e.g. an unclosed [
+    # A malformed host, such as an unclosed [, raises ValueError.
+    except ValueError:
         return None
     if (failures := _silence[host]) >= SILENT_AFTER:
-        _silence[host] += 1  # claimed first, so workers rarely probe at once
+        # Counted before the request, so workers rarely probe one host at once.
+        _silence[host] += 1
         if failures % PROBE_EVERY:
             return "skipped"
-    url = quote(url, safe=URL_SAFE)  # a space or non-ASCII character is still checked
+    # Quoted so a URL with a space or non-ASCII character is still checked.
+    url = quote(url, safe=URL_SAFE)
     for method, extra in (("HEAD", {}), ("GET", {"Range": "bytes=0-0"})):
         headers = {"User-Agent": USER_AGENT, **extra}
         try:
             with urlopen(Request(url, method=method, headers=headers), timeout=10):
                 _silence[host] = 0
                 return None
-        except HTTPError as exc:  # before URLError: it is one
+        # Caught before URLError, as HTTPError is one.
+        except HTTPError as exc:
             if exc.code not in DEAD_STATUS:
                 _silence[host] = 0
                 return None
-        except URLError as exc:  # connecting: no name, refused, timed out
+        # Connecting failed: no name, refused or timed out.
+        except URLError as exc:
             if isinstance(exc.reason, socket.gaierror):
                 if exc.reason.errno in NO_HOST:
                     return "host"
-                _silence[host] += 1  # a lookup that timed out or failed for now
+                # The name lookup timed out or failed for now.
+                _silence[host] += 1
                 return "skipped"
             silent = isinstance(exc.reason, (TimeoutError, ConnectionRefusedError))
             if silent or getattr(exc.reason, "errno", None) in UNREACHABLE:
                 _silence[host] += 1
                 return "skipped"
             return None
-        except TimeoutError:  # connected, then no reply: a hung server
+        # Connected, then no reply: a hung server.
+        except TimeoutError:
             _silence[host] += 1
             return "skipped"
-        except (OSError, ValueError, HTTPException):  # mid-reply reset; bad URL
+        # A reset mid-reply, or a bad URL.
+        except (OSError, ValueError, HTTPException):
             return None
-    _silence[host] = 0  # both answered 404 or 410: the server is up
+    # Both answered 404 or 410, so the server is up.
+    _silence[host] = 0
     return "gone"
 
 
@@ -485,7 +505,8 @@ def check(url: str) -> str | None:
         return _web_status(path)
     if path.startswith(SHARE_SCHEMES):
         return _share_status(path)
-    return None  # local paths, embedded (music@, video@), transforms, add-on schemes
+    # Local paths, embedded art, transforms and add-on schemes aren't checked.
+    return None
 
 
 def broken_urls(
@@ -516,7 +537,7 @@ def broken_urls(
             if progress(checked):
                 return None
     finally:
-        # don't wait on checks still running: a cancel closes the dialog at once
+        # Don't wait on running checks, so a cancel closes the dialog at once.
         pool.shutdown(wait=False, cancel_futures=True)
     if not online():
         return None

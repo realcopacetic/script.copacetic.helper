@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Parses a RunScript call and runs the action it names from the registry script.py
+passes in.
+"""
+
 import sys
 from typing import Callable
 

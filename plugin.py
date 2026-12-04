@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Plugin entry (plugin://script.copacetic.helper/): notes the start time, then
+hands over to plugin/main.py.
+"""
+
 import time
 
 _T0 = time.perf_counter()
