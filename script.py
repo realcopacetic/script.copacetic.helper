@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+RunScript entry: hands the call to script/main.py, which runs the named action
+from script/actions.py.
+"""
+
 from resources.lib.script.main import Main
 from resources.lib.script.actions import REGISTRY
 

@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Service entry Kodi starts with the add-on: runs the background monitor in
+service/monitor.py.
+"""
+
 from resources.lib.service.monitor import Monitor
 
 if __name__ == "__main__":
