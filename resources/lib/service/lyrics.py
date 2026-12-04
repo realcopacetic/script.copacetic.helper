@@ -35,7 +35,6 @@ ENABLED = "Skin.HasSetting(lyrics)"
 # Matches lyrics.xml txt_lyrics_current: two
 # title_identity lines at 660, else a size down.
 CURRENT_FONT, CURRENT_WIDTH, CURRENT_LINES = "title_identity", 660, 2
-# The visualisation's follow list and the music OSD's browse list.
 FOLLOW, BROWSE = 3510, 3511
 # A playhead stalled just before a line (buffering) is polled at most 20 times a second.
 MIN_WAIT = 0.05
@@ -56,13 +55,11 @@ PROPS = (
     *(f"lyrics_{key}" for key in NEIGHBOURS),
     "lyrics_state",
 )
-# The last song's source and instrumental mark stay with its state during the lookup.
 SEARCHING = {
     "lyrics_source": "",
     "lyrics_instrumental": "",
     "lyrics_state": "searching",
 }
-# Seconds between passes while LRCLIB is asked, as its answer shows soon.
 ASKING_WAIT = 0.2
 # Fields: artist, title, album, seconds.
 Song = tuple[str, str, str, int]
@@ -72,7 +69,6 @@ NONE = ("", None, None, False)
 # A library song's LRCLIB key: what MusicPlayer.Artist, Title, Album and Duration read.
 KEY_FIELDS = ("displayartist", "title", "album", "duration")
 SONG_FIELDS = ["file", *KEY_FIELDS]
-# LRCLIB lookups in flight, by song.
 _fetches = {}
 
 
@@ -158,7 +154,6 @@ def find(path: str, library: bool = False) -> Found | None:
         text = read(path)
         if synced := parse(text):
             return source, synced, None, False
-        # A .lrc holding only tags has no text.
         if text := plain(text):
             return source, None, text, False
     return None
@@ -226,7 +221,6 @@ def _ask(song: Song, live: Callable[[], bool]) -> dict[str, Any] | None:
         return None
 
 
-# Served calls' LRCLIB lookups for library songs, one at a time; answers re-serve lists.
 ASIDES = Asides(_ask)
 
 
@@ -286,7 +280,6 @@ def library(song: dict[str, Any], again: Asker | None) -> str | None:
             # The pending row's landing dip masks the answer.
             ASIDES.ask(key, again)
             return None
-        # A failed refresh keeps the stale answer (cache.cached).
         if not fresh:
             payload = _ask(key, lambda: True)
         found = _found(payload)
@@ -405,7 +398,6 @@ def lookup(aborted: Callable[[], bool]) -> "Lyrics":
         if fresh:
             found = _found(payload)
         else:
-            # The next song's prefetch may still be out; it serves.
             fetch = _fetches.get(playing) or Fetch(playing, lrclib.lyrics, aborted)
     # After, so the playing song's own request is never asked twice.
     prefetch(aborted)
@@ -428,9 +420,7 @@ class Lyrics:
         """
         self.times = [ms for ms, _ in lines]
         self.fetch = fetch
-        # The line last published.
         self.index = -1
-        # The last move: (list, item it moves to, monotonic deadline).
         self.moved = None
 
     def tick(self, now: float) -> float:

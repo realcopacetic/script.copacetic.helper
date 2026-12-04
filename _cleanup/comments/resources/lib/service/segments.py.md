@@ -42,12 +42,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # chapter starts by number, read once Kodi has them
   ```
-  → rewritten: Chapter starts by number, read once Kodi has them.
+  → removed
 - L99:
   ```
   # (start, end, kind)
   ```
-  → rewritten: Each span is (start, end, kind).
+  → removed
 - L100:
   ```
   # where credits run to the end: Play next opens there
@@ -57,12 +57,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the start of the span the playhead is in
   ```
-  → rewritten: The start of the span the playhead is in.
+  → removed
 - L104:
   ```
   # the playhead at the last publish
   ```
-  → rewritten: The playhead at the last publish.
+  → removed
 
 ## Segments.tick
 

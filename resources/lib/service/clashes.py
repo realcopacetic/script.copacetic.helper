@@ -24,8 +24,6 @@ from resources.lib.shared.utilities import (
     json_call,
 )
 
-# Add-ons overlapping a helper feature: the skin
-# setting each clashes with, and the question.
 CLASHES = {
     "script.cu.lrclyrics": (lyrics.ENABLED, 32236),
     "service.upnext": (playnext.ENABLED, 32237),
@@ -33,7 +31,6 @@ CLASHES = {
 }
 STATE = Path(ADDONDATA) / "clashes.json"
 ACTIVE = "!String.IsEmpty(Window(home).Property(helper_active))"
-# A Home property holding the running check's token.
 ASKING = "helper_clashes_asking"
 SETTLED = (
     "Window.IsActive(home) + !System.HasActiveModalDialog + !System.ScreenSaverActive"
@@ -129,12 +126,9 @@ def apply(answers: dict | None = None) -> list[str]:
     state["answers"] |= answers or {}
     answers, off = state["answers"], state["off"]
     for addon_id, (feature, _) in CLASHES.items():
-        # None means the add-on hasn't been asked yet.
         wanted = condition(feature) and answers.get(addon_id)
-        # Empty while the add-on is switched off.
         version = _version(addon_id)
         if addon_id in off and not condition(f"System.HasAddon({addon_id})"):
-            # Uninstalled while switched off, so there is nothing to switch back on.
             del off[addon_id]
         elif (
             wanted and version and addon_id in off and off[addon_id] in (None, version)
@@ -236,7 +230,6 @@ def check() -> None:
     """
     window = home()
     if not condition(ACTIVE) or window.getProperty(ASKING):
-        # The running check asks once Home settles; anything newer waits for the next.
         return
     # A token, so a check outlived by a helper restart stops and leaves the new guard.
     token, skin = uuid4().hex, xbmc.getSkinDir()

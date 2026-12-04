@@ -10,7 +10,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # Add-ons that do a job the helper's features do: the features (skin settings) they
   # overlap, and the question asked about each
   ```
-  → rewritten: Add-ons overlapping a helper feature: the skin setting each clashes with, and the question.
+  → removed
 - L29:
   ```
   # the service sets it
@@ -20,7 +20,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # Home property: the running check's token
   ```
-  → rewritten: A Home property holding the running check's token.
+  → removed
 - L34:
   ```
   # Writes a script hands the service (JSONRPC.NotifyAll), so they never overlap
@@ -33,17 +33,17 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # None: not asked
   ```
-  → rewritten: None means the add-on hasn't been asked yet.
+  → removed
 - L126:
   ```
   # "" while off
   ```
-  → rewritten: Empty while the add-on is switched off.
+  → removed
 - L128:
   ```
   # uninstalled while off: nothing to give back
   ```
-  → rewritten: Uninstalled while switched off, so there is nothing to switch back on.
+  → removed
 - L136:
   ```
   # Not off yet, or an install or update switched it back on (LoadAddon)
@@ -80,7 +80,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # The running one asks about those unasked once Home settles; one that needs
   # asking about after its questions open waits for the next check
   ```
-  → rewritten: The running check asks once Home settles; anything newer waits for the next.
+  → removed
 - L229:
   ```
   # A token, so a check outlived by a helper restart stops and leaves the new guard

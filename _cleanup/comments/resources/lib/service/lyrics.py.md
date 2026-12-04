@@ -15,7 +15,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the visualisation's follow list, the music OSD's browse
   ```
-  → rewritten: The visualisation's follow list and the music OSD's browse list.
+  → removed
 - L33:
   ```
   # Seconds: a playhead stalled just before a line (buffering) polls up to 20 times a
@@ -46,12 +46,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # The last song's source and instrumental mark go with its state while this one is
   # looked up
   ```
-  → rewritten: The last song's source and instrumental mark stay with its state during the lookup.
+  → removed
 - L64:
   ```
   # seconds between passes while LRCLIB is asked: its answer shows soon
   ```
-  → rewritten: Seconds between passes while LRCLIB is asked, as its answer shows soon.
+  → removed
 - L65:
   ```
   # (artist, title, album, seconds)
@@ -72,13 +72,13 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # LRCLIB lookups in flight, by song
   ```
-  → rewritten: LRCLIB lookups in flight, by song.
+  → removed
 - L223:
   ```
   # Served calls' LRCLIB lookups for library songs, one at a time; the answer serves
   # their lists again
   ```
-  → rewritten: Served calls' LRCLIB lookups for library songs, one at a time; answers re-serve lists.
+  → removed
 
 ## song
 
@@ -102,7 +102,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a .lrc of only tags holds none
   ```
-  → rewritten: A .lrc holding only tags has no text.
+  → removed
 
 ## library
 
@@ -125,7 +125,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # a failed refresh keeps the stale answer (cache.cached)
   ```
-  → rewritten: A failed refresh keeps the stale answer (cache.cached).
+  → removed
 
 ## Fetch.__init__
 
@@ -141,7 +141,7 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the next song's prefetch may still be out: it serves
   ```
-  → rewritten: The next song's prefetch may still be out; it serves.
+  → removed
 - L399:
   ```
   # after: the playing song's own request is never asked twice
@@ -154,12 +154,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   ```
   # the line published
   ```
-  → rewritten: The line last published.
+  → removed
 - L420:
   ```
   # (list, item it moves to, monotonic deadline) of the last move
   ```
-  → rewritten: The last move: (list, item it moves to, monotonic deadline).
+  → removed
 
 ## Lyrics.tick
 

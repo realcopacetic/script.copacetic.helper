@@ -42,7 +42,6 @@ def start_flight(trailer: str) -> None:
     :param trailer: Player path or plugin URL to play.
     """
     if flight := infolabel("Window(home).Property(trailer_flight)"):
-        # Wanted again: its 5 s grace restarts now.
         if flight == trailer:
             window_property("trailer_pending_since", value=str(time.time()))
         # The service starts the waiting request when that one lands.
@@ -69,7 +68,6 @@ class TrailerZoomController:
     Handle trailer zoom based on viewport and content aspect ratio.
     """
 
-    # Frame-fitting basis; the viewport's size is in skin coordinates.
     SCREEN_AR = 16 / 9
     # Absorbs matte differences between trailer encodes and the library's aspect ratio.
     OVERSCAN = 1.04
@@ -153,7 +151,6 @@ class TrailerZoomController:
         source_ar = to_float(infolabel(f"{source}.VideoAspect")) if source else 0.0
         episode_ar = 0.0
 
-        # Prefer the trailer's aspect ratio when YouTube doesn't report 16:9.
         if trailer_ar and abs(trailer_ar - 1.78) > 0.05:
             content_ar = trailer_ar
         elif source_ar > 0.0:
