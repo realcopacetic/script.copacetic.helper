@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Builds the handler for each dynamic editor control after checking its skin
+control has the declared type. Used by windows/dynamiceditor.py.
+"""
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
@@ -22,9 +27,9 @@ if TYPE_CHECKING:
 
 CONTROL_REGISTRY = {
     "button": (ButtonHandler, (xbmcgui.ControlButton,)),
-    "cycle": (CycleHandler, (xbmcgui.ControlButton,)),  # cycle is a button variant
+    "cycle": (CycleHandler, (xbmcgui.ControlButton,)),
     "edit": (EditHandler, (xbmcgui.ControlEdit,)),
-    "label": (BaseControlHandler, (xbmcgui.ControlLabel,)),  # text and visibility
+    "label": (BaseControlHandler, (xbmcgui.ControlLabel,)),
     "radiobutton": (RadioButtonHandler, (xbmcgui.ControlRadioButton,)),
     "slider": (SliderHandler, (xbmcgui.ControlSlider,)),
     "sliderex": (SliderExHandler, (xbmcgui.ControlSlider, xbmcgui.ControlButton)),
