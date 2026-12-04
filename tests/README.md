@@ -26,7 +26,7 @@ python tests/artwork_check.py ../skin.copacetic2
 # Web API layer (http, api_cache, ListenBrainz, Deezer, TheIntroDB, LRCLIB, the top_songs/discography blend, music info's popularity words, TMDB (a show's entry stale past its airing, once a day, a fetch that dies not counted as the day's ask) and creator_credits, metadata's tagline_quotes) against recorded answers, no network; and info=progressbar's context values with JSON-RPC stubbed: a show's or season's next episode, a special next, new_kind, the airing and aired rows, a rewatch's pass and its end after rewatch_days
 python tests/api_offline.py
 
-# The artwork serve (plugin/handlers.py artwork()) with Kodi's reads stubbed: the logo
+# The artwork serve (plugin/areas/artwork.py artwork()) with Kodi's reads stubbed: the logo
 # read from clearlogo_source (headers kept; the URL's under a menu, none if cut), with
 # and without a favourite's multiart_target; the icon from icon_source, a cut band
 # label the item's own; a background read whole by a variable's name (a Plex URL's

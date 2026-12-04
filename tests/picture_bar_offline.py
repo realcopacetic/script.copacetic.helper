@@ -30,6 +30,8 @@ sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402
+
+from areas import area_patches  # noqa: E402
 from resources.lib.shared import helpers  # noqa: E402
 
 
@@ -52,7 +54,7 @@ class PictureBarTest(unittest.TestCase):
             (helpers, "get_infolabels", read),
             (helpers, "condition", lambda expression: False),
             (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("set_items", lambda items, **kwargs: items),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()

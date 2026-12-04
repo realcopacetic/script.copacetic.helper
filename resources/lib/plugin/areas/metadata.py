@@ -1,0 +1,837 @@
+# author: realcopacetic
+
+"""
+Info text: an item's metadata, its Wikidata band and story, and the art
+gallery's details, artist and search rails. Mixed into PluginHandlers.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import re
+from functools import cached_property
+from typing import Any, Callable
+
+from xbmc import ENGLISH_NAME, convertLanguage
+
+from resources.lib.shared.helpers import (
+    DataHandler,
+    chip_shifts,
+    clamp_text,
+    fit_chips,
+    genre_paths,
+    merge_metadata,
+)
+from resources.lib.plugin.library import DirectoryItem
+from resources.lib.plugin.music import (
+    PEOPLE,
+    artist_identity,
+    artist_years,
+    library_artist_ids,
+)
+from resources.lib.plugin.setter import apply_videoinfotag, set_items
+from resources.lib.shared import logger as log
+from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.speed_dial import MUSIC_TYPES
+from resources.lib.shared.text import fit_lines, plain_text, single_quotes, skin_metric
+from resources.lib.shared.utilities import (
+    ADDON,
+    clipped,
+    file_label,
+    infolabel,
+    library_details,
+    parse_bool,
+    plugin_path,
+    session_salt,
+    to_float,
+    to_int,
+    window_property,
+)
+
+BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
+SHOW_PARTS = ("season", "episode")
+STORIES = ("movie", "tvshow", *SHOW_PARTS)
+_JSON_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))")
+# Search's longest rail, the count art_search lists when no limit= is given.
+SEARCH_LIMIT = 30
+
+
+class MetadataHandlers:
+    """
+    info=metadata and the art gallery's art_details, art_artist, art_search, art_rail.
+    """
+
+    def _info_swapped(self) -> bool:
+        """
+        Kodi's own Information (a rail's context menu) swaps the open dialog's item
+        with no onload to record it: hand the item to info_swap, as a rail click.
+
+        :return: True when the dialog is about to reopen.
+        """
+        current = infolabel("Window(home).Property(info_current)")
+        key = self._item_key()
+        if (
+            not current
+            or key == current
+            or infolabel("Window(home).Property(info_hop)")
+        ):
+            return False
+        window_property("info_hop", value="forward")
+        log.execute(f"RunScript(script.copacetic.helper,action=info_swap,key={key})")
+        return True
+
+    def _probe_text(self, param: str) -> str:
+        """The label of the probe control a URL param names; empty if it names none.
+
+        :param param: URL param holding the control id.
+        :return: The control's label.
+        """
+        label_id = to_int(self.params.get(param, 0))
+        return infolabel(f"Control.GetLabel({label_id})") if label_id else ""
+
+    def _apply_truncated_label(
+        self,
+        data: dict[str, Any],
+        *,
+        target: str,
+        default_text: str | None = None,
+        probe: bool = True,
+        probed: str = "",
+    ) -> None:
+        """Attach a truncated label to a metadata dict.
+        Text precedence: truncate_label, truncate_label_id probe, default_text, Plot.
+        Geometry is measured plugin-side against the declared skin font.
+
+        :param data: Metadata dict to update in place.
+        :param target: ListItem infolabel prefix for plot fallback.
+        :param default_text: Optional plot to use before infolabel fallback.
+        :param probe: Whether to use the truncate_label_id probe.
+        :param probed: The truncate_label_id probe's text, read before any wait.
+        """
+        truncate_width = to_int(self.params.get("truncate_width", 0))
+        truncate_font = self.params.get("truncate_font", "")
+        if not truncate_width:
+            return
+        if not truncate_font:
+            log.warning(
+                f"{self.__class__.__name__} → truncate_width without "
+                f"truncate_font; skipping"
+            )
+            return
+
+        truncate_label = (
+            self.params.get("truncate_label")
+            or (probed if probe else "")
+            or default_text
+            or infolabel(f"{target}.Plot")
+        )
+        if not truncate_label:
+            return
+
+        truncated = clamp_text(
+            text=truncate_label,
+            font=truncate_font,
+            max_width=truncate_width,
+            max_lines=to_int(self.params.get("truncate_lines"), 3),
+        )
+
+        props = data.setdefault("properties", {})
+        props["truncated_label"] = truncated
+
+    def _apply_truncated_title(self, data: dict[str, Any], title: str) -> None:
+        """Attach the title cut with an ellipsis, only if it overflows: a title that
+        fits sets nothing, so the skin's live text never changes.
+
+        :param data: Metadata dict to update in place.
+        :param title: The truncate_title_id probe's text; empty does nothing.
+        """
+        width = to_int(self.params.get("truncate_title_width", 0))
+        if not (title and width):
+            return
+        truncated = clamp_text(
+            text=title,
+            font=self.params["truncate_title_font"],
+            max_width=width,
+            max_lines=to_int(self.params.get("truncate_title_lines"), 3),
+            sentences=False,
+        )
+        if truncated.replace("[CR]", " ") != title:
+            data.setdefault("properties", {})["truncated_title"] = truncated
+
+    @log.duration
+    def metadata(self) -> list[DirectoryItem] | None:
+        """
+        Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
+        genre_chips, genre_row, genre_paths, mood_chips, album_format, most_played,
+        wikidata, compilation_artists, name_counts, place_chips, story_*,
+        original_language, heading_*, set_suffix, years_present.
+
+        :return: List of directory items for Kodi, or None if aborted/failed.
+        """
+        if self.dialog and not self._info_on_top():
+            return
+        if self.item and self._info_swapped():
+            return
+        guard = self._guard()
+        if not guard.alive():
+            return
+
+        # Read before the TMDb wait, during which the probes
+        # can follow a rail to another item.
+        caption = self._probe_text("truncate_label_id")
+        title = self._probe_text("truncate_title_id")
+        target = self.target_item
+        aliases = self.params.get("genre_aliases", "")
+        pick = self.params.get("random_pick", "")
+        counts = parse_bool(self.params.get("name_counts"), True)
+        data = DataHandler(
+            target=target,
+            dbtype=self.dbtype,
+            dbid=self.dbid,
+        ).fetch_data(
+            random_pick=("director", "genre") if parse_bool(pick) else pick.split(","),
+            genre_aliases=[p.split(":", 1) for p in aliases.split(",") if p],
+            genre_chips=to_int(self.params.get("genre_chips")),
+            genre_row=(row := to_int(self.params.get("genre_row"))),
+            mood_chips=to_int(self.params.get("mood_chips")),
+            album_format=parse_bool(self.params.get("album_format")),
+            most_played=parse_bool(self.params.get("most_played")),
+            compilation_artists=parse_bool(self.params.get("compilation_artists")),
+            name_counts=counts,
+        )
+
+        if not guard.alive():
+            return
+
+        if row:
+            props = data["properties"]
+            names = [
+                props[key] for n in range(1, row + 1) if (key := f"genre_{n}") in props
+            ]
+            if chip := self._chip_width("chip_"):
+                gap = to_float(self.params.get("chip_gap"))
+                props |= chip_shifts("genre", names, chip, gap)
+            if parse_bool(self.params.get("genre_paths")):
+                props |= genre_paths(self.dbtype, names)
+
+        own_plot, own_tagline = data["Plot"], data["TagLine"]
+        enrich_with_tmdb = parse_bool(self.params.get("enrich_with_tmdb"))
+        tmdb_art = enrich_with_tmdb and parse_bool(self.params.get("tmdb_art"))
+        wants_language = (
+            self.dbtype in STORIES
+            and parse_bool(self.params.get("original_language"))
+            and to_float(self.params.get("story_width"))
+            and self._chip_width("story_chip_")
+            and parse_bool(self.params.get("wikidata"))
+            and ADDON.getSettingBool("wikidata")
+        )
+        tmdb_found, tmdb_read = None, False
+        if enrich_with_tmdb:
+            # The one request also caches the art-bearing entry
+            # that get_extra_multiart reads.
+            masked = self.dbtype == "tvshow" or bool(wants_language)
+            tmdb_item, asked = self._get_tmdb_item(
+                append_artwork=tmdb_art, aside=self.again, masked=masked
+            )
+            tmdb_found, tmdb_read = tmdb_item, self.dbtype != "season"
+            if tmdb_item:
+                trailers = tmdb_item["properties"].pop("tmdb_trailers", "")
+                if trailers and parse_bool(self.params.get("random_trailer")):
+                    # Seeded per item and Kodi session, so the pick
+                    # holds until Kodi restarts.
+                    rng = random.Random(f"{session_salt()}:{trailers}")
+                    tmdb_item["Trailer"] = rng.choice(trailers.split(" | "))
+                if parse_bool(self.params.get("tmdb_trailer_only")):
+                    tmdb_item = {"Trailer": tmdb_item.get("Trailer")}
+                # Library plot, title and tagline keep their language, and
+                # a trailer file always plays first.
+                fill_only = ("Plot", "Title", "TagLine", "Trailer")
+                # Kodi gives seasons their show's plot.
+                if self.dbtype == "season":
+                    fill_only = fill_only[1:]
+                online = data["Trailer"].startswith(
+                    ("plugin://", "http://", "https://")
+                )
+                if online and parse_bool(self.params.get("prefer_tmdb_trailer")):
+                    fill_only = fill_only[:-1]
+                data = merge_metadata(
+                    base=data,
+                    incoming=tmdb_item,
+                    prefer_incoming=True,
+                    fill_only=fill_only,
+                    ignore_keys=("art", "file"),
+                )
+            if asked and masked:
+                data["properties"]["tmdb_pending"] = "true"
+        creators = parse_bool(self.params.get("show_creators"))
+        if self.dbtype == "season" and (creators or enrich_with_tmdb or wants_language):
+            masked = creators or bool(wants_language)
+            show, asked = self._get_tmdb_item(
+                append_artwork=False, aside=self.again, show=True, masked=masked
+            )
+            tmdb_found, tmdb_read = show, True
+            # Kodi keeps no writers for a season, so it takes its show's.
+            if creators:
+                data["Writers"] = data["Writers"] or (show or {}).get("Writers", [])
+            if asked and masked:
+                data["properties"]["tmdb_pending"] = "true"
+        # Omega's library keeps no show tagline (Kodi 22
+        # scrapes one), so TMDb's is used.
+        if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
+            data["properties"]["tagline"] = data["TagLine"]
+        language = ""
+        if wants_language:
+            if not tmdb_read:
+                tmdb_found, asked = self._get_tmdb_item(
+                    append_artwork=False,
+                    aside=self.again,
+                    show=self.dbtype in SHOW_PARTS,
+                    masked=True,
+                )
+                if asked:
+                    data["properties"]["tmdb_pending"] = "true"
+            language = self._language(tmdb_found)
+        if parse_bool(self.params.get("wikidata")):
+            data["properties"] |= self._wikidata(
+                data["Title"], data["Writers"], counts, language
+            )
+        about = self.dbtype in ("album", "song")
+        if about and parse_bool(self.params.get("story_bio")):
+            data["properties"] |= self._bio(self.dbtype, self._about())
+        if parse_bool(self.params.get("story_info")):
+            data["properties"] |= self._band_info(data["properties"])
+        # An artist has no title, hence the label last.
+        heading = data["TagLine"] or data["Title"] or data["label"]
+        data["properties"] |= self._heading_lines(heading)
+        if (suffix := self.params.get("set_suffix")) and (
+            collection := infolabel(f"{target}.Set")
+        ):
+            trim = collection.casefold().endswith(f" {suffix}".casefold())
+            short = collection[: -len(suffix) - 1] if trim else collection
+            data["properties"]["set_name"] = short
+        if self.dbtype == "artist" and (present := self.params.get("years_present")):
+            fields = ("yearsactive", "type", "born", "formed", "died", "disbanded")
+            artist = {f: infolabel(f"{target}.Property(artist_{f})") for f in fields}
+            data["properties"]["artist_years"] = artist_years(artist, present)
+
+        if not guard.alive():
+            return
+
+        # A probe can read the wrong text (a season's reads its
+        # show's plot), so some types skip it.
+        skip = self.params.get("truncate_probe", "true")
+        self._apply_truncated_label(
+            data,
+            target=target,
+            default_text=data.get("Plot"),
+            probe=skip != self.dbtype
+            and (skip != "false" or self.dbtype in MUSIC_TYPES)
+            and (bool(own_plot) or not data.get("Plot")),
+            probed=caption,
+        )
+        self._apply_truncated_title(data, title)
+        if self.params.get("tagline_quotes") == "single" and data["TagLine"]:
+            data["properties"]["clean_tagline"] = single_quotes(data["TagLine"])
+
+        return set_items([data], tag_applier=apply_videoinfotag)
+
+    def _wikidata(
+        self, title: str, writers: list[str], counts: bool, language: str = ""
+    ) -> dict[str, str]:
+        """
+        A film's, show's (a season's or episode's: its show's), artist's or album's
+        Wikidata details as wikidata_* properties, while the setting is on: kept ones
+        only, a missing or stale one asked aside for a served call (wikidata_pending).
+
+        :param title: The item's title, for the story band's wording.
+        :param writers: The item's writers: a show's creators, TMDb's.
+        :param counts: Whether Labels and Instruments count the rest (+N).
+        :param language: Its original language for the story band; "" for none.
+        :return: The properties; none for an item with no TMDb, IMDb or MusicBrainz id.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        width = to_float(self.params.get("story_width"))
+        chip = self.dbtype in STORIES and width and self._chip_width("story_chip_")
+        if not chip and (
+            self.dbtype == "episode" or self.dbtype == "season" and writers
+        ):
+            return {}
+        if not (details := self._details):
+            return {}
+        found, fresh = details
+        properties = wd.properties(self.dbtype, found, counts)
+        # Wikidata's creators stand in only for a show TMDb names none for.
+        if writers:
+            properties.pop("wikidata_created_by", None)
+        if based := properties.get("wikidata_based_on"):
+            properties["wikidata_based_on"] = self._one_line(based)
+        if chip:
+            properties |= self._story(found or {}, title, chip, width, language)
+        if self.dbtype == "artist":
+            kind = infolabel(f"{self.target_item}.Property(artist_type)")
+            person = kind.casefold() in PEOPLE
+            own = infolabel(f"{self.target_item}.Property(artist_instrument)")
+            if own or not person:
+                properties.pop("wikidata_instruments", None)
+            if (place := properties.get("wikidata_place")) and (
+                chips := to_int(self.params.get("place_chips"))
+            ):
+                dates = ("born", "formed") if person else ("formed", "born")
+                labels = (f"{self.target_item}.Property(artist_{d})" for d in dates)
+                date = next(filter(None, map(infolabel, labels)), "")
+                properties["wikidata_place"] = clipped(place, chips - len(date))
+            line = "member_of" if person else "members"
+            properties |= self._bio("artist", found or {}, line)
+        if not fresh and self.again:
+            wd.ASIDES.ask(self._wikidata_key, self.again, found)
+            properties["wikidata_pending"] = "true"
+        return properties
+
+    def _story(
+        self,
+        found: dict[str, Any],
+        title: str,
+        chip: Callable[[str], float],
+        width: float,
+        language: str,
+    ) -> dict[str, str]:
+        """
+        A film's or show's story band (wikidata_details.story_chips; a season's or
+        episode's: its show's, by its title and year) fitted to the width, as _band
+        spaces it, a column at least as wide as its story_caption_{column}.
+
+        :param found: The kept details; {} for none.
+        :param title: The item's title.
+        :param chip: A chip's width.
+        :param width: The band's width.
+        :param language: Its original language; "" for none.
+        :return: The band's wikidata_{column}_{n} and {column}_caption_wide properties.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        if self.dbtype in SHOW_PARTS:
+            title, year = self._show.get("title", ""), self._show.get("year", 0)
+        else:
+            year = to_int(infolabel(f"{self.target_item}.Year"))
+        film = self.dbtype == "movie"
+        collection = infolabel(f"{self.target_item}.Set") if film else ""
+        columns = wd.story_chips(found, title, year, collection, language)
+        drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
+        return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
+
+    @staticmethod
+    def _language(tmdb_item: dict[str, Any] | None) -> str:
+        """
+        A TMDb entry's original language by its English name, as Kodi names it (TMDb's
+        own "cn" too); "" for English, no entry, or an unknown code.
+        """
+        code = (
+            tmdb_item["properties"].get("tmdb_original_language") if tmdb_item else ""
+        )
+        if code == "cn":
+            # TMDb's "cn" isn't ISO 639-1, so Kodi can't name it.
+            return "Cantonese"
+        return convertLanguage(code, ENGLISH_NAME) if code and code != "en" else ""
+
+    def _bio(self, kind: str, found: dict[str, Any], line: str = "") -> dict[str, str]:
+        """
+        With story_bio, a Biography tab's line, wikidata_{line} (its names cut to one
+        line as Based on is), and a Biography or About tab's band
+        (wikidata_details.bio_band) fitted as the story band is, in its params.
+
+        :param kind: artist, painter, painting, album or song (wikidata_details.BIOS).
+        :param found: The details: the line's and each column's labels by key.
+        :param line: The line's key: members or member_of; "" for none (About).
+        :return: The properties; none without story_bio.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        if not parse_bool(self.params.get("story_bio")):
+            return {}
+        names = line and wd.joined(found.get(line, []), found.get(f"{line}_cut", False))
+        properties = {f"wikidata_{line}": self._one_line(names)} if names else {}
+        if (width := to_float(self.params.get("story_width"))) and (
+            chip := self._chip_width("story_chip_")
+        ):
+            gaps, captions = self._band(wd.BIOS[kind][0])
+            scroll = parse_bool(self.params.get("story_scroll"))
+            properties |= wd.bio_band(kind, found, chip, width, gaps, captions, scroll)
+        return properties
+
+    def _about(self) -> dict[str, list[str]]:
+        """
+        An album's or song's About band columns (wikidata_details.BIOS): a chip a
+        library value, an album's original date only where it isn't its release
+        date; with wikidata an album's awards, as kept.
+
+        :return: Each column's chips.
+        """
+
+        def chips(label: str) -> list[str]:
+            text = infolabel(f"{self.target_item}.{label}")
+            return text.split(" / ") if text else []
+
+        if self.dbtype == "album":
+            date = infolabel(f"{self.target_item}.OriginalDate")
+            # Compared as stored (ISO), since Kodi localises only a full date.
+            original = self._album.get("originaldate", "")
+            released = self._album.get("releasedate", "")
+            same = released and (
+                released.startswith(original) or original.startswith(released)
+            )
+            columns = {
+                "original_date": [date] if original and not same else [],
+                "theme": chips("Property(album_theme)"),
+            }
+        else:
+            roles = ("Lyricist", "Producer")
+            columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
+        columns["mood"] = chips("Mood")
+        if parse_bool(self.params.get("wikidata")):
+            columns["awards"] = self._kept_details.get("awards", [])
+        return columns
+
+    def _band_info(self, properties: dict[str, str]) -> dict[str, str]:
+        """
+        story_info: the library item a band chip names, beside it as {chip}_dbtype and
+        {chip}_dbid: an artist column's artist (wikidata_details.ARTISTS), Part of's set.
+
+        :param properties: The served properties, the band's chips among them.
+        :return: The properties; none for a chip the library doesn't hold.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        named = {
+            key: name
+            for key, name in properties.items()
+            if (chip := BAND_CHIP.fullmatch(key)) and chip[1] in wd.ARTISTS
+        }
+        found = {}
+        if named:
+            mbids = self._kept_details.get("influence_mbids", {})
+            ids = library_artist_ids({*named.values()}, mbids, "metadata")
+            found = {
+                key: ("artist", ids[name]) for key, name in named.items() if name in ids
+            }
+        if "wikidata_part_of_1" in properties and (
+            set_id := infolabel(f"{self.target_item}.SetId")
+        ):
+            found["wikidata_part_of_1"] = ("set", set_id)
+        return {
+            f"{key}_{field}": str(value)
+            for key, item in found.items()
+            for field, value in zip(("dbtype", "dbid"), item)
+        }
+
+    def _band(
+        self, columns: tuple[str, ...]
+    ) -> tuple[tuple[float, float], dict[str, float]]:
+        """
+        A band's gaps, story_gap between columns and story_chip_gap between chips,
+        and its columns' story_caption_{column} widths in story_caption_font.
+
+        :param columns: The band's columns' keys.
+        :return: The gaps, and each captioned column's caption width.
+        """
+        gaps = tuple(
+            to_float(self.params.get(f"story_{k}")) for k in ("gap", "chip_gap")
+        )
+        font = self.params.get("story_caption_font")
+        if not (font and (metric := skin_metric(font))):
+            return gaps, {}
+        return gaps, {
+            key: metric.getlength(text)
+            for key in columns
+            if (text := self.params.get(f"story_caption_{key}"))
+        }
+
+    def _one_line(self, text: str) -> str:
+        """
+        Text cut to one line at a word in based_on_font at based_on_width, as the
+        line under the Plot tab's text (Based on) draws it; as it is without both.
+        """
+        if (room := to_float(self.params.get("based_on_width"))) and (
+            metric := skin_metric(self.params.get("based_on_font", ""))
+        ):
+            return fit_lines(metric, text, room, 1, sentences=False)[0]
+        return text
+
+    def _heading_lines(self, heading: str) -> dict[str, str]:
+        """
+        heading_lines: the lines (1 or 2) a heading takes in heading_font at
+        heading_width as Kodi wraps it, so a skin can size what sits under it.
+
+        :param heading: The heading's text, as an infolabel returns it.
+        :return: The property; none without both params, or for no heading.
+        """
+        if (
+            (width := to_float(self.params.get("heading_width")))
+            and (metric := skin_metric(self.params.get("heading_font", "")))
+            and (text := plain_text(heading))
+        ):
+            lines = fit_lines(metric, text, width, 2, sentences=False)
+            return {"heading_lines": str(len(lines))}
+        return {}
+
+    def _chip_width(self, prefix: str) -> Callable[[str], float] | None:
+        """
+        A chip's width as Kodi sizes a button to its text: {prefix}font's text (in
+        capitals with {prefix}upper), {prefix}padding each side, {prefix}max at most.
+
+        :param prefix: The params' prefix, e.g. "chip_" or "story_chip_".
+        :return: The width of a chip of a text; None for an unknown font.
+        """
+        if not (metric := skin_metric(self.params.get(f"{prefix}font", ""))):
+            return None
+        upper = parse_bool(self.params.get(f"{prefix}upper"))
+        padding = 2 * to_float(self.params.get(f"{prefix}padding"))
+        widest = to_float(self.params.get(f"{prefix}max"), math.inf)
+        return lambda chip: min(
+            metric.getlength(chip.upper() if upper else chip) + padding, widest
+        )
+
+    @cached_property
+    def _wikidata_key(self) -> tuple[str, ...] | None:
+        """
+        The item's details key (wikidata_details.kept) by its ids: a film's or show's
+        TMDb and IMDb ids (a season's or episode's show's), an artist's MusicBrainz
+        id, an album's release group.
+
+        :return: The key; None for another type or an item with no id.
+        """
+        from resources.lib.shared.wikidata_details import video_key
+
+        if self.dbtype in ("movie", "tvshow"):
+            uniqueid = {
+                name: infolabel(f"{self.target_item}.UniqueID({name})")
+                for name in ("tmdb", "imdb")
+            }
+            return video_key(self.dbtype, uniqueid)
+        # Seasons and episodes have no Wikidata entry of their own.
+        elif self.dbtype in SHOW_PARTS:
+            return video_key("tvshow", self._show.get("uniqueid", {}))
+        elif self.dbtype == "artist":
+            ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
+        elif self.dbtype == "album":
+            ids = [self._album.get("musicbrainzreleasegroupid", "")]
+        else:
+            return None
+        return (self.dbtype, *ids) if any(ids) else None
+
+    @cached_property
+    def _details(self) -> tuple[dict[str, Any] | None, bool] | None:
+        """
+        The item's Wikidata details as kept, and whether they're fresh, read once a
+        serve (wikidata_details.kept); None with the setting off or no id.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        if wd.wanted() and (key := self._wikidata_key):
+            return wd.kept(key)
+        return None
+
+    @property
+    def _kept_details(self) -> dict[str, Any]:
+        """The item's kept Wikidata details for their links; {} for none."""
+        return (self._details or (None,))[0] or {}
+
+    @cached_property
+    def _show(self) -> dict[str, Any]:
+        """
+        A season's or episode's library show: its ids, title and year, for its
+        Wikidata details and story band; {} with no library show.
+        """
+        # A favourite's season (a helper item) has only Property(tvshowid).
+        show_id = to_int(
+            infolabel(f"{self.target_item}.TvShowDBID")
+            or infolabel(f"{self.target_item}.Property(tvshowid)")
+        )
+        if not show_id:
+            return {}
+        fields = ["uniqueid", "title", "year"]
+        return library_details("tvshow", show_id, fields, "metadata") or {}
+
+    @cached_property
+    def _album(self) -> dict[str, Any]:
+        """An album's release group and its dates as stored (ISO); {} for none."""
+        properties = ["musicbrainzreleasegroupid", "originaldate", "releasedate"]
+        return library_details("album", to_int(self.dbid), properties, "metadata") or {}
+
+    def art_details(self) -> list[DirectoryItem]:
+        """
+        A picture's painting from Wikidata as art_* properties, in folders marked for
+        it while the wikidata setting is on; a folder's mark state as Home properties.
+        A plugin call reads kept verdicts only: the look-ups are the service's.
+
+        :return: One item, its properties empty for no match (yet).
+        """
+        from resources.lib.shared import art_details as art
+
+        item = {"file": plugin_path("art_details"), "properties": {}}
+        if not ADDON.getSettingBool("wikidata"):
+            return set_items([item])
+        # Raw, as in clean_name: decoding again would split a name at its encoded "?".
+        raw = parse_plugin_argv(["", "", self.query], raw={"folder", "path"})
+        listing, path = raw.get("folder"), raw.get("path", "")
+        folders = art.marked()
+        if listing is not None:
+            covered = art.covers(folders, art.folder(listing))
+            window_property("art_details_checked", value=listing)
+            window_property("art_details_folder", value=covered and listing)
+        if path.endswith(("/", "\\")):
+            art.publish(folders, path)
+        elif art.is_picture(path) and art.covers(folders, path):
+            if (found := art.verdict(path)) is None and self.again:
+                art.ASIDES.ask(path, self.again)
+            properties = self._art_properties(found or {})
+            if found:
+                held = properties["art_collection"]
+                band = {
+                    "depicts": found["depicts"],
+                    "collection": [held] if held else [],
+                }
+                properties |= self._bio("painting", band)
+            item["properties"] = properties
+        return set_items([item])
+
+    def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
+        """
+        A match's fields as art_* properties, and its chips as art_chip1… (medium,
+        genre, collection, dimensions); chip_row and summary_lines fit them.
+
+        :param found: The file's fields; {} for none.
+        :return: The item's properties.
+        """
+        if not found:
+            return {}
+        fields = found | {
+            "collection": (
+                ADDON.getLocalizedString(32849)  # Wikidata's "unknown value"
+                if found["collection"] is None
+                else found["collection"]
+            ),
+            "depicts": ", ".join(found["depicts"]),
+        }
+        if (lines := to_int(self.params.get("summary_lines"))) and (
+            metric := skin_metric(self.params.get("summary_font", ""))
+        ):
+            width = to_int(self.params.get("summary_width"))
+            fields["summary"] = " ".join(
+                fit_lines(metric, fields["summary"], width, lines)
+            )
+        chips = [fields[k] for k in ("medium", "genre", "collection", "dimensions")]
+        chips = [*filter(None, chips)]
+        if (row := to_int(self.params.get("chip_row"))) and (
+            width := self._chip_width("chip_")
+        ):
+            chips = fit_chips(
+                chips,
+                width,
+                row,
+                to_float(self.params.get("chip_gap")),
+            )
+        return {f"art_{key}": value for key, value in fields.items()} | {
+            f"art_chip{n}": chip for n, chip in enumerate(chips, 1)
+        }
+
+    def art_artist(self) -> list[DirectoryItem]:
+        """
+        An artist's page from Wikidata (qid=) as art_* properties, its portrait as
+        thumb, its Biography line and band (story_bio), heading_lines (heading_*):
+        kept answers only, one missing or stale asked aside (wikidata_pending).
+
+        :return: One item, its properties empty until the answers land.
+        """
+        from resources.lib.shared import art_details as art
+
+        item = {"file": plugin_path("art_artist"), "properties": {}}
+        if not (ADDON.getSettingBool("wikidata") and (qid := self.params.get("qid"))):
+            return set_items([item])
+        found, fresh = art.page("painter", qid)
+        if asked := not fresh and self.again:
+            art.PAGES.ask(("painter", qid), self.again, found)
+        if found:
+            fields = art.artist_fields(found)
+            item |= {
+                "label": fields["name"],
+                "art": {"thumb": fields.pop("portrait")},
+                "properties": {f"art_{key}": value for key, value in fields.items()}
+                | self._bio("painter", art.artist_bio(found), "member_of")
+                | self._heading_lines(fields["name"]),
+            }
+            if asked:
+                item["properties"]["wikidata_pending"] = "true"
+        return set_items([item])
+
+    def art_search(self) -> list[DirectoryItem]:
+        """
+        Pictures in marked folders for a search (query=, limit=): kept art details
+        and file names only, never a request. Select shows an item: its path's a picture.
+
+        :return: The pictures, best first; none with the wikidata setting off.
+        """
+        from resources.lib.shared import art_details as art
+
+        if not ADDON.getSettingBool("wikidata"):
+            return []
+        # Undo the URL encoding, then set_search_query's JSON
+        # escapes, so "Rhône" is found as typed.
+        query = _JSON_ESCAPE.sub(
+            lambda m: chr(int(m[1], 16)) if m[1] else m[2], self.params.get("query", "")
+        )
+        query = query.encode("utf-16", "surrogatepass").decode(
+            "utf-16", "surrogatepass"
+        )
+        limit = to_int(self.params.get("limit"), SEARCH_LIMIT)
+        return set_items(
+            {
+                "file": path,
+                "label": fields.get("title") or file_label(path),
+                "label2": fields.get("artist", ""),
+                "art": {"thumb": path},
+                "properties": {
+                    key: value
+                    for key, value in self._art_properties(fields).items()
+                    if key != "art_summary"
+                },
+            }
+            for path, fields in art.search(query, limit)
+        )
+
+    def art_rail(self) -> list[DirectoryItem]:
+        """
+        An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
+        each item's picture as thumb and full (full screen), its Q-id as qid, a work's
+        artist as creator, no Add to favourites; a path of the artist's, per rail.
+
+        :return: The rail's items, none until its answer lands.
+        """
+        from resources.lib.apis.wikidata import RAILS
+        from resources.lib.shared import art_details as art
+
+        kind, qid = self.params.get("kind"), self.params.get("qid")
+        if not (ADDON.getSettingBool("wikidata") and qid and kind in RAILS):
+            return []
+        found, fresh = art.page(kind, qid)
+        if not fresh and self.again:
+            art.PAGES.ask((kind, qid), self.again, found)
+        creator = {"creator": qid} if kind == "gallery" else {}
+        untitled = art.UNTITLED if kind == "gallery" else ""
+        return set_items(
+            {
+                "file": plugin_path(f"art_rail/{qid}/{item}"),
+                "label": label or untitled,
+                "label2": year,
+                "art": {"thumb": art.commons(image, art.TILE)},
+                # Kodi's Add to favourites would keep a helper path that opens nothing.
+                "properties": {
+                    "qid": item,
+                    "full": art.commons(image, art.FULL),
+                    "hide_add_remove_favourite": "true",
+                }
+                | creator,
+            }
+            for item, label, image, year in found or []
+        )

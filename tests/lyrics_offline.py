@@ -72,6 +72,8 @@ sys.modules["xbmcvfs"].File = File
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402
+
+from areas import patch_areas  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import lyrics, player  # noqa: E402
 from resources.lib.shared import lrc  # noqa: E402
@@ -1014,8 +1016,8 @@ class LibrarySongTest(Kodi):
         params = {"info": "lyrics_plain", "type": "song", "id": "7"} | params
         handler = handlers.PluginHandlers(params, again=again)
         with (
-            patch.object(handlers, "set_items", list),
-            patch.object(handlers, "library_details", lambda *args: song),
+            patch_areas(set_items=list),
+            patch_areas(library_details=lambda *args: song),
         ):
             return handler.lyrics_plain()
 
@@ -1034,7 +1036,7 @@ class LibrarySongTest(Kodi):
             )
         self.cache[KEY] = ({"synced": None, "plain": VERSES, "instrumental": False}, 1)
         metric = type("Metric", (), {"getlength": lambda self, text: 10 * len(text)})
-        with patch.object(handlers, "skin_metric", lambda name: metric()):
+        with patch_areas(skin_metric=lambda name: metric()):
             rows = self.serve(song, again="again", wrap_font="plot", wrap_width="200")
         self.assertEqual(
             [row["label"] for row in rows],
@@ -1058,9 +1060,7 @@ class PluginAndActionTest(unittest.TestCase):
         self.home = sys.modules["xbmcgui"].Window(10000)
         self.addCleanup(self.home.clearProperty, lrc.LINES)
         self.addCleanup(self.home.clearProperty, lrc.LONG)
-        patcher = patch.object(handlers, "set_items", list)  # the items as dicts
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(patch_areas(set_items=list))  # the items as dicts
 
     def test_one_item_per_line(self):
         self.home.setProperty(lrc.LINES, json.dumps(LINES))
@@ -1145,9 +1145,7 @@ class PluginAndActionTest(unittest.TestCase):
         )
         metric = type("Metric", (), {"getlength": lambda self, text: 10 * len(text)})
         fonts = []
-        with patch.object(
-            handlers, "skin_metric", lambda name: fonts.append(name) or metric()
-        ):
+        with patch_areas(skin_metric=lambda name: fonts.append(name) or metric()):
             wrapped = self.plain(wrap_width="200", wrap_font="lyrics_embedded")
         # 20 characters a row at 10 px; the blank line between verses stays a row
         self.assertEqual(
@@ -1155,7 +1153,7 @@ class PluginAndActionTest(unittest.TestCase):
             ["Rain on tin", "", "Copper, copper in", "the rain"],
         )
         self.assertEqual(fonts, ["lyrics_embedded"])
-        with patch.object(handlers, "skin_metric", lambda name: None):  # no such font
+        with patch_areas(skin_metric=lambda name: None):  # no such font
             self.assertEqual(len(self.plain(wrap_width="200", wrap_font="x")), 3)
         self.home.clearProperty(lrc.PLAIN)
         self.assertEqual(self.plain(), [])

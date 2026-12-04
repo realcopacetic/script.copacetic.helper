@@ -73,7 +73,7 @@ import unittest
 from pathlib import Path
 from threading import Event, RLock, Thread
 from typing import Callable
-from unittest.mock import Mock, call, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 from build_offline import HELPER, install_stubs
 
@@ -93,8 +93,12 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.apis import cache  # noqa: E402
 from resources.lib.art import editor  # noqa: E402
 from resources.lib.plugin import handlers, registry  # noqa: E402
+
+from areas import patch_areas  # noqa: E402
+from resources.lib.plugin.areas import base  # noqa: E402
 from resources.lib.service import serve  # noqa: E402
 from resources.lib.shared import helpers, sqlite, text  # noqa: E402
+from resources.lib.shared import logger as log  # noqa: E402
 from resources.lib.shared.hash import HashManager  # noqa: E402
 
 PARAMS = "info=progressbar&label=A, B"
@@ -674,7 +678,8 @@ class ServeTest(unittest.TestCase):
 
     def test_a_served_dialog_serve_reads_the_dialog_its_ring_named(self) -> None:
         params = {"info": "artwork", "dialog": "true"}
-        with patch.object(handlers, "topmost_window_id") as topmost:
+        topmost = MagicMock()
+        with patch_areas(topmost_window_id=topmost):
             served = handlers.PluginHandlers(params, window=11192)
             self.assertEqual(served.window_id, 11192)  # a skin's own dialog
             topmost.assert_not_called()
@@ -1829,17 +1834,17 @@ class FitTest(unittest.TestCase):
 class GuardTest(unittest.TestCase):
     def test_superseded_is_the_first_test(self) -> None:
         reads = Mock()
-        guard = handlers._FocusGuard(
+        guard = base._FocusGuard(
             "progressbar", "3", reads, 10025, False, superseded=lambda: True
         )
-        with patch.object(handlers, "getCurrentWindowDialogId", reads):
+        with patch_areas(getCurrentWindowDialogId=reads):
             self.assertFalse(guard.alive())
         reads.assert_not_called()
 
     def test_plugin_handlers_hand_it_to_their_guards(self) -> None:
         superseded = Mock(return_value=False)
         ph = handlers.PluginHandlers({"info": "progressbar"}, superseded)
-        with patch.object(handlers, "getCurrentWindowId", return_value=10025):
+        with patch_areas(getCurrentWindowId=MagicMock(return_value=10025)):
             self.assertIs(ph._guard().superseded, superseded)
 
 
@@ -1859,16 +1864,15 @@ class FavouriteTest(unittest.TestCase):
 class CleanNameTest(unittest.TestCase):
     def test_it_reads_its_query_not_argv(self) -> None:
         query = "info=clean_name&path=/media/Who%20Am%20I%3F.mkv&label=A"
+        clean = MagicMock(return_value={"title": "T"})
         with (
             patch.object(sys, "argv", [""]),  # a service's (engine law)
-            patch.object(handlers, "file_clean_name", return_value={"title": "T"}),
-            patch.object(handlers, "set_items", side_effect=lambda items: items),
+            patch_areas(file_clean_name=clean),
+            patch_areas(set_items=MagicMock(side_effect=lambda items: items)),
         ):
             params = serve.parse_plugin_argv(["", "", query])
             items = handlers.PluginHandlers(params, query=query).clean_name()
-            handlers.file_clean_name.assert_called_once_with(
-                "/media/Who%20Am%20I%3F.mkv"
-            )
+            clean.assert_called_once_with("/media/Who%20Am%20I%3F.mkv")
         self.assertEqual(items[0]["properties"], {"clean_title": "T"})
 
     def test_the_service_hands_its_query_on(self) -> None:
@@ -1966,7 +1970,7 @@ class ArtworkTest(unittest.TestCase):
                 "_get_tmdb_item",
                 lambda self, **kwargs: (asked.update(kwargs), False),
             ),
-            patch.object(handlers, "infolabel", return_value=""),
+            patch_areas(infolabel=MagicMock(return_value="")),
             patch("resources.lib.art.multiart.build_multiart_dict", return_value={}),
         ):
             ph._multiart_dict("Container(50).ListItem", "fanart")
@@ -2288,12 +2292,14 @@ class TypewriterHandlerTest(unittest.TestCase):
         params = {"info": "typewriter", "target_id": "4020", **params}
         ph = handlers.PluginHandlers(params, superseded)
         guard = Mock(**{"alive.return_value": True})
+        animation = MagicMock()
+        thread = MagicMock()
         with (
-            patch.object(handlers, "getCurrentWindowId", return_value=10025),
-            patch.object(handlers, "window_property"),
+            patch_areas(getCurrentWindowId=MagicMock(return_value=10025)),
+            patch_areas(window_property=MagicMock()),
             patch.object(ph, "_guard", return_value=guard),
-            patch.object(handlers, "TypewriterAnimation") as animation,
-            patch.object(handlers, "Thread") as thread,
+            patch_areas(TypewriterAnimation=animation),
+            patch_areas(Thread=thread),
         ):
             return ph.typewriter(), animation, thread
 
@@ -2320,7 +2326,7 @@ class TypewriterHandlerTest(unittest.TestCase):
 
     def test_a_lines_error_is_logged_on_its_thread(self) -> None:
         ph = handlers.PluginHandlers({"info": "typewriter"}, Mock())
-        with patch.object(handlers.log, "exception") as logged:
+        with patch.object(log, "exception") as logged:
             ph._type(Mock(side_effect=RuntimeError), "A")
         logged.assert_called_once()
 
@@ -2747,13 +2753,13 @@ class MusicOsdTest(unittest.TestCase):
     def test_a_dialog_serve_reads_the_osd_never_the_window_under_it(self) -> None:
         params = {"info": "artwork", "dialog": "true", "target": "3220"}
         with (
-            patch.object(handlers, "topmost_window_id", return_value=10120),
-            patch.object(handlers, "condition", return_value=False),
+            patch_areas(topmost_window_id=MagicMock(return_value=10120)),
+            patch_areas(condition=MagicMock(return_value=False)),
         ):
             self.assertEqual(handlers.PluginHandlers(params).window_id, 10120)
         with (
-            patch.object(handlers, "topmost_window_id", return_value=12006),
-            patch.object(handlers, "condition", return_value=False),  # closed
+            patch_areas(topmost_window_id=MagicMock(return_value=12006)),
+            patch_areas(condition=MagicMock(return_value=False)),  # closed
         ):
             self.assertEqual(handlers.PluginHandlers(params).window_id, 9999)
 

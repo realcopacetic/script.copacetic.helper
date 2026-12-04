@@ -1,0 +1,239 @@
+# author: realcopacetic
+
+"""
+Credits rails: an item's cast and the actor, artist, creator, director,
+genre, studio and writer credits lists. Mixed into PluginHandlers.
+"""
+
+from __future__ import annotations
+
+from heapq import merge
+from itertools import islice
+
+from resources.lib.plugin.json_map import JSON_PROPERTIES
+from resources.lib.plugin.library import (
+    DirectoryItem,
+    build_items,
+    enrich_with_tvshow,
+    fetch_raw,
+    role_endpoint,
+    title_filter,
+)
+from resources.lib.plugin.setter import apply_videoinfotag, set_items
+from resources.lib.shared import logger as log
+from resources.lib.shared.utilities import (
+    ADDON,
+    library_details,
+    plugin_path,
+    set_plugincontent,
+    to_int,
+)
+
+
+class CreditHandlers:
+    """
+    info=cast and the *_credits rails.
+    """
+
+    @log.duration
+    def cast(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of library video ``self.dbid``'s (type=) cast in Kodi's
+        billing order: the name as label, the role as label2, the actor's thumb.
+
+        :return: List of directory items for Kodi, or None if empty.
+        """
+        if not (self._require("type", "id") and (dbid := to_int(self.dbid))):
+            return
+        item = library_details(self.dbtype, dbid, ["cast"], "cast") or {}
+        set_plugincontent(content="actors")
+        actors = [
+            {
+                "file": plugin_path("cast"),
+                "label": actor["name"],
+                "label2": actor["role"],
+                "art": {
+                    "icon": "DefaultActor.png",
+                    "thumb": actor.get("thumbnail", ""),
+                },
+            }
+            for actor in item.get("cast", [])[: self.limit]
+        ]
+        return set_items(actors) or None
+
+    @role_endpoint(
+        field="actor",
+        category_id=32603,
+        sources=[
+            ("VideoLibrary.GetMovies", "movie"),
+            ("VideoLibrary.GetTVShows", "tvshow"),
+        ],
+        parent="actor_credits",
+    )
+    def actor_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of movies and TV shows featuring ``self.label``.
+        """
+        pass
+
+    @role_endpoint(
+        field="artist",
+        category_id=32609,
+        sources=[("VideoLibrary.GetMusicVideos", "musicvideo")],
+        parent="artist_credits",
+    )
+    def artist_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of music videos by artist ``self.label``.
+        """
+        pass
+
+    @role_endpoint(
+        field="director",
+        category_id=32602,
+        sources=[
+            ("VideoLibrary.GetMovies", "movie"),
+            ("VideoLibrary.GetMusicVideos", "musicvideo"),
+        ],
+        parent="director_credits",
+    )
+    def director_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of movies and music videos directed by ``self.label``.
+        """
+        pass
+
+    @log.duration
+    def creator_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the library films and TV shows by the creators of TV show
+        ``self.dbid`` (or tmdb_id=; a season's or episode's show), less itself: the
+        shows TMDb credits them as Creator, and the films and shows they wrote.
+
+        :return: List of directory items for Kodi, or None if empty.
+        """
+        from resources.lib.apis.tmdb.client import tmdb_token
+        from resources.lib.apis.tmdb.context import resolve_tmdb_context
+        from resources.lib.apis.tmdb.transform import creator_shows, tmdb_to_canonical
+
+        if not tmdb_token():
+            return
+        ctx = resolve_tmdb_context(self.params, target=self.target_item)
+        if not (show_id := to_int(ctx["tmdb_id"], 0)):
+            return
+        show = tmdb_to_canonical(
+            "tvshow",
+            show_id,
+            language=self.params.get("language"),
+            append_artwork=False,
+        )
+        if not (writers := show.get("Writers")):
+            return
+        # An entry cached before the ids were kept (7-day TTL) has none.
+        people = show.get("properties", {}).get("tmdb_creator_ids", "")
+        created = {
+            show["id"]: show["names"]
+            for person in filter(None, people.split(","))
+            for show in creator_shows(person)
+        }
+        created.pop(show_id, None)
+        wrote = title_filter(writers, "writers")
+        sort = {"method": self.params.get("sort", "year"), "order": "descending"}
+        movies = fetch_raw(
+            "VideoLibrary.GetMovies",
+            "movie",
+            [wrote],
+            sort,
+            "creator_credits",
+            limit=self.limit,
+        )
+        # Kodi keeps no writers on shows, only on their episodes.
+        episodes = fetch_raw(
+            "VideoLibrary.GetEpisodes",
+            "episode",
+            [wrote],
+            None,
+            "creator_credits",
+            properties=["tvshowid", "showtitle"],
+        )
+        written = {episode["tvshowid"] for episode in episodes}
+        names = [
+            *(name for names in created.values() for name in names),
+            *(episode["showtitle"] for episode in episodes),
+        ]
+        # JSON-RPC has no uniqueid filter, so match by name, then by id.
+        shows = names and fetch_raw(
+            "VideoLibrary.GetTVShows",
+            "tvshow",
+            [{"or": [title_filter(names), title_filter(names, "originaltitle")]}],
+            sort,
+            "creator_credits",
+            properties=[*JSON_PROPERTIES["tvshow"], "uniqueid"],
+        )
+        shows = [
+            row
+            for row in shows
+            if (tmdb := to_int(row["uniqueid"].get("tmdb"), 0)) in created
+            or (row["tvshowid"] in written and tmdb != show_id)
+        ]
+        method = sort["method"]
+        # Vote counts arrive as strings.
+        rank = float if method == "votes" else (lambda value: value)
+        ranked = merge(
+            ((row, "movie") for row in movies),
+            ((row, "tvshow") for row in shows),
+            key=lambda pair: rank(pair[0].get(method, 0)),
+            reverse=True,
+        )
+        set_plugincontent(content="videos", category=ADDON.getLocalizedString(32617))
+        return [
+            item
+            for row, kind in islice(ranked, self.limit)
+            for item in build_items([row], kind, apply_videoinfotag)
+        ] or None
+
+    @role_endpoint(
+        field="genre",
+        category_id=32607,
+        sources=[
+            ("VideoLibrary.GetMovies", "movie"),
+            ("VideoLibrary.GetTVShows", "tvshow"),
+        ],
+        parent="genre_credits",
+    )
+    def genre_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of movies and TV shows in genre ``self.label``.
+        """
+        pass
+
+    @role_endpoint(
+        field="studio",
+        category_id=32608,
+        sources=[
+            ("VideoLibrary.GetMovies", "movie"),
+            ("VideoLibrary.GetTVShows", "tvshow"),
+        ],
+        parent="studio_credits",
+    )
+    def studio_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of movies and TV shows from studio ``self.label``.
+        """
+        pass
+
+    @role_endpoint(
+        field="writers",
+        category_id=32604,
+        sources=[
+            ("VideoLibrary.GetMovies", "movie"),
+            ("VideoLibrary.GetEpisodes", "episode"),
+        ],
+        parent="writer_credits",
+        postprocess=lambda eps: enrich_with_tvshow(eps, parent="writer_credits"),
+    )
+    def writer_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of movies and episodes written by ``self.label``.
+        """
+        pass

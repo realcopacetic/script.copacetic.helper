@@ -1,0 +1,557 @@
+# author: realcopacetic
+
+"""
+Artwork serves: an item's art, cover sizes and held art, multiart tiles and
+families, and a favourite's library item. Mixed into PluginHandlers.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from resources.lib.shared.helpers import fit_height, reposition_control
+from resources.lib.plugin.identity import ArtworkIdentity
+from resources.lib.plugin.json_map import JSON_PROPERTIES, json_to_canonical
+from resources.lib.plugin.library import DirectoryItem, enrich_with_tvshow
+from resources.lib.plugin.music import details_item
+from resources.lib.plugin.setter import apply_videoinfotag, set_items
+from resources.lib.shared import logger as log
+from resources.lib.shared.speed_dial import MUSIC_TYPES
+from resources.lib.shared.text import markdown_label
+from resources.lib.shared.utilities import (
+    clear_label,
+    focused_control_id,
+    infolabel,
+    library_details,
+    parse_bool,
+    plugin_path,
+    to_int,
+    topmost_window_id,
+    window_property,
+)
+from resources.lib.plugin.areas.base import _info_open
+
+
+class ArtworkHandlers:
+    """
+    info=artwork, multiart_tiles, multiart_family and favourite.
+    """
+
+    @property
+    def _prop_suffix(self) -> str:
+        """
+        The artwork serve's window property suffix: _<prop_key>, or none without one.
+        """
+        return f"_{key}" if (key := self.params.get("prop_key")) else ""
+
+    def _bridge_props(self) -> list[tuple[str, str]]:
+        """
+        The artwork serve's art fields and the window properties they are written to.
+        """
+        suffix = self._prop_suffix
+        return [
+            ("background", f"background_blur{suffix}"),
+            ("background_darken", f"background_darken{suffix}"),
+            ("icon_darken", f"icon_darken{suffix}"),
+        ]
+
+    def _cover_size(
+        self, art: dict[str, str], played: str, alive: Callable[[], bool]
+    ) -> None:
+        """
+        Publish the playing song's cover size from a player icon_shape serve:
+        cover_small (under 500 on its short side, or none), then its song, cover_file,
+        each _prop_suffix ended. Nothing once the song has moved on (a late serve).
+
+        :param art: The serve's art; empty for a song with no art.
+        :param played: Player.Filenameandpath when the serve started.
+        :param alive: The serve's guard.
+        """
+        if not (self.player and parse_bool(self.params.get("icon_shape"))):
+            return
+        if not alive() or infolabel("Player.Filenameandpath") != played:
+            return
+        suffix = self._prop_suffix
+        size = min(to_int(art.get("icon_width"), 0), to_int(art.get("icon_height"), 0))
+        window_property(f"cover_small{suffix}", size < 500)
+        window_property(f"cover_file{suffix}", played)
+
+    @property
+    def _scope_prop(self) -> str:
+        """
+        The window property naming the scope the bridge properties were written for.
+        """
+        return f"artwork_scope{self._prop_suffix}"
+
+    def _artwork_held(self, lost_to: str = "") -> list[DirectoryItem] | None:
+        """
+        An aborted plugin serve re-serves what its list (prop_key, an id) shows, under
+        an identity no cursor matches; with no id, an empty list, or a dialog over the
+        serve's window (window_id), the last blur and darkens this list wrote.
+
+        :param lost_to: The identity the guard read when the item moved on, if it did.
+        :return: The held item for Kodi; None served, as a stopped stage binds nothing.
+        """
+        if self.superseded:
+            return None
+        key = self.params.get("prop_key", "")
+        shown = f"Container({key}).ListItem"
+        props = self._bridge_props()
+        on_top = topmost_window_id() == self.window_id
+        # Kodi reads a non-numeric id as 0, the focused container,
+        # which another window on top answers.
+        if key.isdigit() and on_top and infolabel(f"{shown}.Art(background)"):
+            # Holds scope/pos/dbid/visit, or held/scope/key after an earlier hold.
+            current = infolabel(f"{shown}.Property(current)")
+            scope = current.removeprefix("held/").partition("/")[0]
+            labels = {field: f"{shown}.Art({field})" for field, _ in props}
+        else:
+            scope = infolabel(f"Window(home).Property({self._scope_prop})")
+            labels = {field: f"Window(home).Property({prop})" for field, prop in props}
+        # The next visit stamp carries this count, so the URL held here never repeats.
+        holds = to_int(infolabel("Window(home).Property(artwork_holds)"), 0)
+        window_property("artwork_holds", holds + 1)
+        # Use the guard's own read, not a fresh one: the cursor may already be back.
+        if lost_to and on_top and not self._visit_superseded():
+            self._name_unstamped_hold()
+        return set_items(
+            [
+                {
+                    "file": plugin_path("artwork"),
+                    "art": {field: infolabel(label) for field, label in labels.items()},
+                    "properties": dict.fromkeys(
+                        ("current", "identity"), f"held/{scope}/{key}"
+                    ),
+                }
+            ]
+        )
+
+    def _name_unstamped_hold(self) -> None:
+        """
+        A hold on a move that stamped no visit (the jumpbar, a list with no cursor):
+        name the held position (artwork_held_<cursor_key or hold_key>) and count it
+        (artwork_holds_unstamped). The URL carries the count only on that position.
+        """
+        position = self.expected_identity
+        # The cursor's container must be in this window, else the
+        # guard read another window's item.
+        if key := self.params.get("hold_key"):
+            scope = self.target
+        elif key := self.params.get("cursor_key"):
+            cursor = f"Window(home).Property(artwork_cursor_{key})"
+            scope = ArtworkIdentity.parse(infolabel(cursor)).scope
+        else:
+            return
+        if not (scope and position) or self.identity_labels:
+            return
+        if not infolabel(f"Container({scope}).CurrentItem"):
+            return
+        # Name first, so a URL read in between never pairs a new
+        # count with the cursor's position.
+        window_property(f"artwork_held_{key}", position)
+        unstamped = to_int(
+            infolabel("Window(home).Property(artwork_holds_unstamped)"), 0
+        )
+        window_property("artwork_holds_unstamped", unstamped + 1)
+
+    def _multiart_dict(self, item: str, multiart_type: str | None) -> dict[str, str]:
+        """
+        The multiart family of an item, led by multiart_first and extended by TMDb's
+        cached art of the same type when the URL asks (get_extra_multiart).
+
+        :param item: Infolabel prefix of the item.
+        :param multiart_type: Base art type; None for no family.
+        :return: The family as "multiart", "multiart1" … keys.
+        """
+        from resources.lib.art.multiart import build_multiart_dict
+
+        # Cache only, so the seed never waits on the network;
+        # the metadata serve fills the cache.
+        extra = multiart_type and parse_bool(self.params.get("get_extra_multiart"))
+        tmdb_item = (
+            self._get_tmdb_item(
+                append_artwork=True, cache_only=True, target=item, aside=self.again
+            )[0]
+            if extra
+            else None
+        )
+        # Read from the serve's own item; a skin icon or a
+        # thumb:// pseudo-path is no drawable image.
+        art = self.params.get("multiart_first")
+        first = (
+            infolabel(f"{self.target_item}.Art({art})") if art and multiart_type else ""
+        )
+        return build_multiart_dict(
+            target=item,
+            multiart_type=multiart_type,
+            max_items=self.params.get("multiart_max"),
+            tmdb_art=(tmdb_item or {}).get("art", {}),
+            first="" if first.startswith(("Default", "thumb://")) else first,
+        )
+
+    @log.duration
+    def artwork(self) -> list[DirectoryItem] | None:
+        """
+        Process/calculate artwork and attach to listitem, sizing any clearlogo_fit_ids
+        to the cropped logo; an aborted plugin serve (focus or visit moved on) holds the
+        last blur and darkens instead.
+
+        :return: Directory items for Kodi, none with no art; None for a stopped serve.
+        """
+        if self._visit_superseded() or self.dialog and not self._info_on_top():
+            return self._artwork_held()
+        window_id = self.window_id
+        focus = focused_control_id(window_id)
+
+        from resources.lib.art.editor import ImageEditor
+        from resources.lib.art.multiart import seed_multiart
+        from resources.lib.plugin.opts import art_jobs, read_art_urls
+
+        guard = self._guard(through_info=True)
+        if not guard.alive():
+            return self._artwork_held(guard.lost_to)
+
+        # Read here, not passed in the URL: a "|" in the text would end Kodi's options.
+        cleaned = (
+            {
+                "clean_label": markdown_label(
+                    infolabel(label), self.params.get("clean_label_color")
+                )
+            }
+            if (label := self.params.get("clean_label"))
+            else {}
+        )
+        # The window's own item or the playing song has no
+        # position, and a modal would answer for it.
+        current_position = (
+            None
+            if self.item or self.player or topmost_window_id() != window_id
+            else to_int(infolabel(f"{self.identity_container}.CurrentItem"), None)
+        )
+        # Songs outside the library share an empty DBID, so their file tells them apart.
+        played = infolabel("Player.Filenameandpath") if self.player else ""
+        dbid = (
+            played + infolabel("MusicPlayer.DBID")
+            if self.player
+            else infolabel(f"{self.identity_item}.DBID")
+        )
+        cursor_key = self.params.get("cursor_key", "")
+        cursor_prop = f"artwork_cursor_{cursor_key}"
+        served_cursor = self.cursors.get(cursor_prop)
+        cursor_snapshot = (
+            served_cursor or infolabel(f"Window(home).Property({cursor_prop})")
+            if cursor_key
+            else ""
+        )
+        visit = self.params.get("visit", "")
+        if self.superseded:
+            visit = (
+                ArtworkIdentity.parse(served_cursor).visit
+                if served_cursor is not None
+                else infolabel("Window(home).Property(artwork_visit)")
+            )
+        # Scope comes before seeding: the seeder must know if the
+        # register's content is same-container.
+        if self.item or self.player:
+            stamp_scope = self.params["target"]
+        elif self.target is not None:
+            stamp_scope = str(self.target)
+        else:
+            stamp_scope = ArtworkIdentity.parse(cursor_snapshot).scope or str(
+                focused_control_id(window_id)
+            )
+        multiart_type = self.params.get("multiart")
+        params = self.params
+        alive = guard.alive
+        family = {}
+        # Read before the image jobs: a seeded family's first
+        # slide is the backdrop the blur uses.
+        if source := self.params.get("multiart_target"):
+            multiart_item = f"Container({source}).ListItem"
+            # A target reading as another item (not landed, or under
+            # a modal) holds: no seed or clear.
+            key = self.params.get("multiart_target_key")
+            alive = lambda: guard.alive() and (
+                key is None or self._item_key(multiart_item) == key
+            )
+            if not alive():
+                return self._artwork_held(guard.lost_to)
+            multiart_dict = self._multiart_dict(multiart_item, multiart_type)
+            if len(multiart_dict) > 1:
+                family = {"background_url": multiart_dict["multiart"]}
+        # Kodi ends a plugin URL's options at the first "|", so
+        # each art URL is read whole by its label.
+        on_top = topmost_window_id() == window_id
+        params = params | read_art_urls(params, infolabel, on_top) | family
+        if on_top and params.get("icon_source") and "icon_darken_label" not in params:
+            params = params | {
+                "icon_darken_label": infolabel(
+                    "Player.Title" if self.player else f"{self.target_item}.Label"
+                )
+            }
+        # A dialog that opened during the reads answered them:
+        # stop, and the service re-reads later.
+        if self.superseded and on_top and topmost_window_id() != window_id:
+            return None
+        art_opts, jobs = art_jobs(params)
+        if not jobs:
+            log.debug(f"{self.__class__.__name__} → artwork: no jobs created")
+            # A song with no art (a stream) must not keep the last song's.
+            if self.player and alive():
+                clear_label(self.params.get("multiart_fadelabel", ""))
+                for _, prop in self._bridge_props():
+                    window_property(prop)
+                self._cover_size({}, played, alive)
+            # A dialog item with no art still lands, so the page isn't held back.
+            return (
+                set_items([{"file": plugin_path("artwork"), "properties": cleaned}])
+                if self.item
+                else []
+            )
+
+        image_processor = ImageEditor().image_processor
+        art = image_processor(
+            jobs=jobs,
+            art_opts=art_opts,
+            source=self.target_item,
+        )
+        if not alive():
+            return self._artwork_held(guard.lost_to)
+
+        # An info dialog's rails share this window's ids, so
+        # nothing is written under one.
+        covered = lambda: not (self.dialog or self.player) and _info_open()
+        blind = covered()
+        if not source:
+            multiart_dict = self._multiart_dict(
+                self.target_item, None if blind else multiart_type
+            )
+        if len(multiart_dict) > 1:
+            art |= multiart_dict
+        log.debug(f"{self.__class__.__name__} → artwork returned: {', '.join(art)}")
+        if not alive():
+            return self._artwork_held(guard.lost_to)
+        folder = infolabel(f"{self.identity_container}.FolderPath")
+        # A serve whose visit ended (A, B, then A again) leaves
+        # the live visit's register alone.
+        hands_off = blind or self._visit_superseded()
+        art = seed_multiart(
+            fadelabel_id=None if hands_off else self.params.get("multiart_fadelabel"),
+            multiart_dict=multiart_dict,
+            art=art,
+            seed_scope=f"{stamp_scope}@{folder}",
+            seed_item=f"{current_position}/{dbid}/{visit}",
+            alive=lambda: alive() and not self._visit_superseded(),
+            window_id=window_id,
+            dialog=self.dialog,
+        )
+        if art is None:
+            return self._artwork_held(guard.lost_to)
+        self._cover_size(art, played, alive)
+
+        # A cancelled job still sizes, but only for its own item and
+        # window while topmost (ids are shared).
+        if (
+            (fit := self.params.get("clearlogo_fit"))
+            and alive()
+            and not self._visit_superseded()
+            and topmost_window_id() == window_id
+            and (self.item or self.focus_ids or focused_control_id(window_id) == focus)
+            and self.params.get("clearlogo_fit_key") in (None, self._item_key())
+            and (
+                h := fit_height(
+                    fit,
+                    to_int(art.get("clearlogo_width"), 0),
+                    to_int(art.get("clearlogo_height"), 0),
+                )
+            )
+        ):
+            for control_id in filter(
+                None, self.params.get("clearlogo_fit_ids", "").split(",")
+            ):
+                reposition_control(int(control_id), h=h)
+
+        # Skip once the cursor has moved on, or under an info dialog:
+        # the properties belong to another item.
+        cursor = f"Window(home).Property(artwork_cursor_{cursor_key})"
+        if not covered() and (not cursor_key or infolabel(cursor) == cursor_snapshot):
+            for field, prop in self._bridge_props():
+                window_property(prop, art.get(field, ""))
+            window_property(self._scope_prop, stamp_scope)
+
+        total = to_int(infolabel(f"{self.identity_container}.NumItems"), 0)
+
+        identity = ArtworkIdentity(
+            scope=stamp_scope, pos=current_position, dbid=dbid, visit=visit
+        )
+        prev_item = identity.neighbour(-1, total)
+        next_item = identity.neighbour(1, total)
+
+        # With no skin-side cursor write this run, a passed guard
+        # proves currency; a writer mid-run wins.
+        stamped = (
+            str(identity)
+            if cursor_key
+            and "visit" in self.params
+            and current_position is not None
+            and cursor_snapshot != str(identity)
+            else ""
+        )
+        if stamped and alive() and infolabel(cursor) == cursor_snapshot:
+            window_property(f"artwork_cursor_{cursor_key}", stamped)
+        partial = identity.partial(("scope", "pos", "dbid"))
+        if self.superseded:
+            current = (
+                served_cursor or partial if current_position is None else str(identity)
+            )
+        else:
+            current = stamped or cursor_snapshot or partial
+
+        return set_items(
+            [
+                {
+                    "file": plugin_path("artwork"),
+                    "art": art,
+                    "properties": (
+                        {
+                            "previous": prev_item.partial(("scope", "pos")),
+                            "current": current,
+                            "identity": current,
+                            "next": next_item.partial(("scope", "pos")),
+                            "current_pos": str(current_position),
+                            "previous_pos": str(prev_item.pos),
+                            "next_pos": str(next_item.pos),
+                        }
+                        if not (self.item or self.player)
+                        # The playing song has no position, so current tells
+                        # songs apart for the slide serve (9400).
+                        else (
+                            {"current": partial, "identity": partial}
+                            if self.player
+                            else {}
+                        )
+                    )
+                    | cleaned,
+                }
+            ]
+        )
+
+    @log.duration
+    def multiart_tiles(self) -> list[DirectoryItem] | None:
+        """
+        Seed one register per artwork tile of the info dialog's item so the tiles
+        take turns on one beat, each starting on its main image unless an earlier
+        tile holds it; an image repeats only in a tile with no other image free.
+
+        :return: One item echoing the visit once the registers are seeded.
+        """
+        from resources.lib.art.multiart import (
+            build_multiart_dict,
+            order_multiart,
+            seed_registers,
+            share_out,
+            take_turns,
+        )
+
+        if not self._require("tiles") or not self._info_on_top():
+            return
+
+        visit = self.params.get("visit", "")
+        stamp = "Window(home).Property(infoscreen_gallery_visit)"
+        alive = lambda: infolabel(stamp) == visit
+        families = {
+            to_int(register): order_multiart(art.values())
+            for register, art_type in (
+                tile.split(":") for tile in self.params["tiles"].split(",")
+            )
+            if (
+                art := build_multiart_dict(
+                    target="ListItem",
+                    multiart_type=art_type,
+                    max_items=self.params.get("multiart_max"),
+                    tmdb_art={},
+                )
+            )
+        }
+        sequences = take_turns(share_out(families))
+        if not seed_registers(self._info_window, sequences, alive=alive):
+            return
+        return set_items(
+            [{"file": plugin_path("multiart_tiles"), "properties": {"visit": visit}}]
+        )
+
+    @log.duration
+    def multiart_family(self) -> list[DirectoryItem] | None:
+        """
+        One item per image in a multiart family of the info dialog's item, for a
+        viewer to step through: it opens on the image the register shows, if any.
+
+        :return: The family as Art(multiart), wrapped round to the shown image.
+        """
+        from resources.lib.art.multiart import build_multiart_dict
+
+        if not self._require("art") or not self._info_on_top():
+            return
+
+        urls = list(
+            build_multiart_dict(
+                target="ListItem",
+                multiart_type=self.params["art"],
+                max_items=self.params.get("multiart_max"),
+                tmdb_art={},
+            ).values()
+        )
+        register = self.params.get("register")
+        shown = infolabel(f"Control.GetLabel({register})") if register else ""
+        start = urls.index(shown) if shown in urls else 0
+        # One path per slot, so a reload keeps the list on the slot it was on.
+        return set_items(
+            {"file": plugin_path(f"multiart_family/{i}"), "art": {"multiart": url}}
+            for i, url in enumerate(urls[start:] + urls[:start])
+        )
+
+    @log.duration
+    def favourite(self) -> list[DirectoryItem] | None:
+        """
+        A favourite's library item, whole, for the metadata, progress bar and
+        artwork serves to read; it echoes favourite.index and favourite.path (the
+        favourite's FileNameAndPath, as Kodi lists it) so the skin knows it.
+
+        :return: The item; none when it names no library item; None if aborted.
+        """
+        from resources.lib.plugin.favourites import forget, library_key, listed_path
+
+        if not self._require("path"):
+            return
+        guard = self._guard()
+        path = self.params["path"]
+        if not guard.alive():
+            return
+        if not (key := library_key(path)):
+            return []
+        dbtype, dbid = key.split(":")
+        echo = {
+            "favourite.index": self.params.get("index", ""),
+            "favourite.path": listed_path(path),
+        }
+        if dbtype in MUSIC_TYPES:
+            extra = () if dbtype == "song" else ("description",)
+            if not (found := details_item(dbtype, int(dbid), "favourite", extra)):
+                forget(path, dbtype)
+                return []
+            _, li, _ = found
+            li.setProperties(echo)
+            items = [(plugin_path("favourite"), li, False)]
+        else:
+            properties = JSON_PROPERTIES["movieset" if dbtype == "set" else dbtype]
+            if not (row := library_details(dbtype, int(dbid), properties, "favourite")):
+                forget(path, dbtype)
+                return []
+            if dbtype in ("episode", "season"):
+                enrich_with_tvshow([row], "favourite")
+            item = json_to_canonical(row, dbtype)
+            # A plugin path, so no thumb loader runs on the file.
+            item["file"] = plugin_path("favourite")
+            item["properties"] |= echo
+            items = set_items([item], media_type=dbtype, tag_applier=apply_videoinfotag)
+        return items if guard.alive() else None

@@ -1,0 +1,255 @@
+# author: realcopacetic
+
+"""
+On-screen label serves: clean names, the TV guide's time left, repositioned
+controls, measured text and the typewriter. Mixed into PluginHandlers.
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import datetime, timedelta, timezone
+from functools import partial
+from threading import Thread
+from typing import Callable
+
+from xbmcgui import Window
+
+from resources.lib.shared.geometry import PlacementOpts
+from resources.lib.shared.helpers import (
+    TypewriterAnimation,
+    fit_height,
+    gui_scale,
+    hours_minutes,
+    reposition_control,
+)
+from resources.lib.plugin.library import DirectoryItem
+from resources.lib.plugin.registry import ongoing
+from resources.lib.plugin.setter import set_items
+from resources.lib.shared import logger as log
+from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.utilities import (
+    file_clean_name,
+    file_label,
+    parse_bool,
+    plugin_path,
+    to_float,
+    to_int,
+    window_property,
+)
+
+
+class LabelHandlers:
+    """
+    info=clean_name, epg_time_left, reposition, text and typewriter.
+    """
+
+    @log.duration
+    def clean_name(self) -> list[DirectoryItem] | None:
+        """
+        A file's readable name by Kodi's clean-up: a film's title and year, or an
+        episode's show, 1x07 code and title, as clean_* properties.
+
+        :return: One item echoing the label param, so a skin can match it to its item.
+        """
+        if not self._require("path"):
+            return
+        # Kodi passes the values raw; decoding again would split
+        # a name at its encoded "?" or "#".
+        path = parse_plugin_argv(["", "", self.query], raw={"path"})["path"]
+        names = file_clean_name(path)
+        return set_items(
+            [
+                {
+                    "file": plugin_path("clean_name"),
+                    "label": self.params.get("label", ""),
+                    "properties": {f"clean_{k}": v for k, v in names.items()},
+                }
+            ]
+        )
+
+    @log.duration
+    def epg_time_left(self) -> list[DirectoryItem] | None:
+        """
+        A TV guide programme's time left to its end, as time_left: Kodi has it only for
+        the playing one. Works from the URL alone, so a move mid-call changes nothing.
+
+        :return: One item labelled with the programme's path, or None after its end.
+        """
+        if not self._require("programme", "runtime"):
+            return
+        # A guide item's path ends in its UTC start, so no regional time needs parsing.
+        programme = self.params["programme"]
+        start = datetime.fromisoformat(
+            programme.rpartition("/")[2].removesuffix(".epg")
+        )
+        end = start.replace(tzinfo=timezone.utc) + timedelta(
+            seconds=to_int(self.params["runtime"])
+        )
+        left = math.ceil((end - datetime.now(timezone.utc)).total_seconds() / 60)
+        # A timeshifted channel's playback can run past the programme's end.
+        if left < 1:
+            return
+        return set_items(
+            [
+                {
+                    "file": plugin_path("epg_time_left"),
+                    "label": programme,
+                    "properties": {
+                        "time_left": hours_minutes(left),
+                        "visit": self.params.get("visit", ""),
+                    },
+                }
+            ]
+        )
+
+    @log.duration
+    def reposition(self) -> list[DirectoryItem] | None:
+        """
+        Set geometry on a control from optional x/y/w/h params. ``fit=W,H`` with
+        ``src=w,h`` derives h as the aspect-keep height of src in the fit box.
+
+        :return: One item echoing src_w/src_h once the controls are set.
+        """
+        if not self._require("target_id"):
+            return
+
+        target_ids = [to_int(v, None) for v in self.params["target_id"].split(",")]
+        h = to_int(self.params.get("h"), None)
+        src_w, _, src_h = self.params.get("src", "").partition(",")
+        if fit := self.params.get("fit"):
+            if (h := fit_height(fit, to_int(src_w, 0), to_int(src_h, 0))) is None:
+                log.warning("reposition → fit requires src=w,h")
+                return
+        for target_id in target_ids:
+            reposition_control(
+                target_id,
+                x=to_int(self.params.get("x"), None),
+                y=to_int(self.params.get("y"), None),
+                w=to_int(self.params.get("w"), None),
+                h=h,
+            )
+        return set_items(
+            [
+                {
+                    "file": plugin_path("reposition"),
+                    "properties": {"src_w": src_w, "src_h": src_h},
+                }
+            ]
+        )
+
+    @log.duration
+    def text(self) -> list | None:
+        """
+        Rasterise a string to a cached white PNG mask and return its path; with
+        target_id, first set that control's height to the text's, in the serve's
+        window as it started (a modal on top since doesn't take the resize).
+
+        :return: Single ListItem carrying Art(text), none if empty, None if aborted.
+        """
+        from resources.lib.art.text import TextRenderer
+
+        if self.dialog and not self._info_on_top():
+            return
+        guard = self._guard()
+        if not guard.alive():
+            return
+
+        box_width = to_int(self.params.get("text_width"), 1280)
+        result = TextRenderer().render(
+            text=self.params.get("text", ""),
+            font_path=self.params.get("text_font", ""),
+            font_size=to_int(self.params.get("text_size"), 42),
+            box_width=box_width,
+            max_height=to_int(self.params.get("text_height"), 720),
+            line_height=to_float(self.params.get("text_line_height"), 1.3),
+            letter_spacing=to_float(self.params.get("text_letter_spacing"), 0.0),
+            scale=gui_scale(),
+        )
+        if not guard.alive():
+            return
+        if not result:
+            return []
+
+        path, height = result
+        if target_id := to_int(self.params.get("target_id"), None):
+            # Keep the window object: it holds the control's native reference.
+            window = Window(guard.window_id)
+            try:
+                window.getControl(target_id).setHeight(height)
+            # The window was replaced, as when a rail opens another item.
+            except RuntimeError:
+                log.debug(f"text: control {target_id} gone from {guard.window_id}")
+                return
+        return set_items(
+            [
+                {
+                    "file": plugin_path("text"),
+                    "art": {"text": path},
+                    "properties": {"text_height": str(height)},
+                }
+            ]
+        )
+
+    @ongoing
+    @log.duration
+    def typewriter(self) -> list[DirectoryItem] | None:
+        """
+        Type the current item's label, guarded against focus changes; served, on a thread
+        of its own. A reset=true call supersedes any run and hides the control. With no
+        label, a file param captions by its name (an add-on's screenshots).
+        """
+        if not self._require("target_id"):
+            return []
+
+        target_id = to_int(self.params.get("target_id"), None)
+        if parse_bool(self.params.get("reset")):
+            TypewriterAnimation.reset(target_id=target_id)
+            window_property("typewriter_container")
+            window_property("typewriter_pos")
+            return []
+        if not (label := self.label or file_label(self.params.get("file", ""))):
+            log.warning("typewriter → label or file required")
+            return []
+
+        if self._visit_superseded():
+            return None
+
+        guard = self._guard()
+        if not guard.alive():
+            return None
+
+        window_property(
+            "typewriter_container",
+            value=str(self.identity_id) if self.identity_id is not None else "",
+        )
+        window_property("typewriter_pos", value=self.expected_identity)
+        t = TypewriterAnimation(control_id=target_id, window_id=self.window_id)
+        run = partial(
+            t.update,
+            label=label,
+            opts=PlacementOpts.from_params(self.params),
+            max_lines=to_int(self.params.get("max_lines"), None),
+            start_delay=to_float(self.params.get("start_delay"), 0),
+            alive=guard.alive,
+        )
+        if self.superseded:
+            # Take the lease now, so the service's next look finds this line's own.
+            run = partial(run, token=t.claim())
+            Thread(target=self._type, args=(run, label), daemon=True).start()
+        else:
+            run()
+        return []
+
+    def _type(self, run: Callable[[], None], label: str) -> None:
+        """
+        A served line, on its own thread: the lease and its arrival's end stop it.
+
+        :param run: The animation, bound to its label, placement and guard.
+        :param label: The text typed, for the log.
+        """
+        try:
+            run()
+        # In its own thread nothing above would log the error.
+        except Exception:
+            log.exception(f"{self.__class__.__name__} → typewriter '{label}'")

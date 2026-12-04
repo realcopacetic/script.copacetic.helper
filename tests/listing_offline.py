@@ -29,7 +29,9 @@ vars(sys.modules["xbmc"]).update(  # imported names; listing's are patched below
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0  # handlers imports it
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.plugin import handlers, listing  # noqa: E402
+from resources.lib.plugin import listing  # noqa: E402
+
+from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.handlers import PluginHandlers  # noqa: E402
 from resources.lib.plugin.registry import collect_info_handlers  # noqa: E402
 
@@ -207,7 +209,8 @@ class Seed(unittest.TestCase):
     """PluginHandlers.randomise: a folder's path has none, so it reads the live one."""
 
     def seed(self, params: dict[str, str], live: str = "8812") -> tuple[str, mock.Mock]:
-        with mock.patch.object(handlers, "infolabel", return_value=live) as read:
+        read = mock.MagicMock(return_value=live)
+        with patch_areas(infolabel=read):
             seed = PluginHandlers(params).randomise
         return seed, read
 

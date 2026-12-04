@@ -70,7 +70,9 @@ from resources.lib.apis.tmdb import context, transform  # noqa: E402
 from resources.lib.apis.tmdb.context import resolve_tmdb_context  # noqa: E402
 from resources.lib.apis.tmdb.fields import filter_tmdb_images_by_size  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+
+from areas import area_patches, patch_areas  # noqa: E402
+from resources.lib.shared import helpers, utilities  # noqa: E402
 from resources.lib.plugin.music import (  # noqa: E402
     ALBUM_RANK_PROPERTIES,
     PLACES,
@@ -579,8 +581,8 @@ class TopSongsTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_plugincontent", lambda **kwargs: None),
-            (handlers, "library_item", lambda row, type: row["title"]),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches("library_item", lambda row, type: row["title"]),
         )
         self.handler = object.__new__(handlers.PluginHandlers)
         self.handler.params = {"info": "top_songs", "id": "4"}
@@ -1079,8 +1081,8 @@ class TmdbTest(Base):
         label = lambda path: labels.get(path.rpartition("ListItem.")[2], "")
         with (
             mock.patch("resources.lib.apis.tmdb.context.infolabel", label),
-            mock.patch.object(handlers, "getLocalizedString", "#{}".format),
-            mock.patch.object(handlers, "getLanguage", lambda code: "en"),
+            patch_areas(getLocalizedString="#{}".format),
+            patch_areas(getLanguage=lambda code: "en"),
         ):
             empty = {"show_status": ""}  # what doesn't apply is left out
             self.assertEqual(news(handler, 7), empty)  # nothing cached: no request
@@ -1135,7 +1137,7 @@ class TmdbTest(Base):
         patch(  # an empty JSON-RPC answer: the album has no album artist
             self,
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("set_items", lambda items, **kwargs: items),
         )
         handler = object.__new__(handlers.PluginHandlers)
         handler.params = {"enrich_with_tmdb": "true"}
@@ -1186,7 +1188,7 @@ class TmdbTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("set_items", lambda items, **kwargs: items),
             (helpers, "infolabel", lambda path: ""),
         )
         handler = object.__new__(handlers.PluginHandlers)
@@ -1228,7 +1230,7 @@ class TmdbTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_items", lambda items, **kwargs: items),
+            *area_patches("set_items", lambda items, **kwargs: items),
         )
         self.net.answers = [TMDB_TV]
         transform.tmdb_to_canonical("tvshow", 1399)  # the show's own serve
@@ -1280,8 +1282,8 @@ class TmdbTest(Base):
             "Title": "",
             "properties": {},
         }
-        with mock.patch.object(handlers, "DataHandler", fetched), mock.patch.object(
-            handlers, "set_items", lambda items, **kwargs: items
+        with patch_areas(DataHandler=fetched), patch_areas(
+            set_items=lambda items, **kwargs: items
         ):
             (item,) = handler.metadata()
             self.assertNotIn("clean_tagline", item["properties"])  # off by default
@@ -1311,9 +1313,7 @@ class TmdbTest(Base):
         }
         probe = lambda path: "Probe" if path == "Control.GetLabel(6009)" else ""
         clamp = lambda text, **kwargs: text
-        with mock.patch.object(handlers, "infolabel", probe), mock.patch.object(
-            handlers, "clamp_text", clamp
-        ):
+        with patch_areas(infolabel=probe), patch_areas(clamp_text=clamp):
             probed = handler._probe_text("truncate_label_id")
             for use_probe, expected in ((True, "Probe"), (False, "Merged")):
                 data = {}
@@ -1341,7 +1341,7 @@ class TmdbTest(Base):
             ("Stop! A title far too long", "Cut..."),
         ):
             data = {}
-            with mock.patch.object(handlers, "clamp_text", clamp):
+            with patch_areas(clamp_text=clamp):
                 handler._apply_truncated_title(data, title)
             self.assertEqual(
                 data.get("properties", {}).get("truncated_title"), expected
@@ -1389,11 +1389,9 @@ class TmdbTest(Base):
             "Title": "",
             "properties": {},
         }
-        with mock.patch.object(handlers, "infolabel", probe), mock.patch.object(
-            handlers, "clamp_text", clamp
-        ), mock.patch.object(handlers, "DataHandler", fetched), mock.patch.object(
-            handlers, "set_items", lambda items, **kwargs: items
-        ):
+        with patch_areas(infolabel=probe), patch_areas(clamp_text=clamp), patch_areas(
+            DataHandler=fetched
+        ), patch_areas(set_items=lambda items, **kwargs: items):
             (item,) = handler.metadata()
             props = dict(item["properties"])
             handler.again = mock.Mock()  # served: TMDb is fetched aside
@@ -1507,9 +1505,8 @@ class CreatorCreditsTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_plugincontent", lambda **kwargs: None),
-            (
-                handlers,
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches(
                 "build_items",
                 lambda rows, kind, *a: [(kind, r[f"{kind}id"]) for r in rows],
             ),
@@ -1614,8 +1611,8 @@ class DiscographyTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_plugincontent", lambda **kwargs: None),
-            (handlers, "library_item", lambda row, type: row["albumid"]),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches("library_item", lambda row, type: row["albumid"]),
         )
         self.handler = object.__new__(handlers.PluginHandlers)
         self.handler.params = {"info": "discography", "id": "4"}
@@ -2271,11 +2268,9 @@ class QotsaRailsTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_plugincontent", lambda **kwargs: None),
-            (
-                handlers,
-                "library_item",
-                lambda row, type: row.get("songid") or row["albumid"],
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches(
+                "library_item", lambda row, type: row.get("songid") or row["albumid"]
             ),
         )
         self.handler = object.__new__(handlers.PluginHandlers)
@@ -2365,7 +2360,7 @@ class QotsaRailsTest(Base):
         self.settings["listenbrainz_token"] = ""
         self.handler.limit = None
         featured = album(9, "Cracker Island", 2023, artistid=(7,))  # a guest spot
-        patch(self, (handlers, "library_rows", lambda *a: [*QOTSA_ALBUMS, featured]))
+        patch(self, *area_patches("library_rows", lambda *a: [*QOTSA_ALBUMS, featured]))
         self.assertNotIn(9, self.handler.discography())  # setting off: hidden
         self.settings["deezer"] = True  # a hidden album's credit takes no place
         self.net.answers = [DEEZER_SEARCH, DEEZER_TOP]
@@ -2374,7 +2369,7 @@ class QotsaRailsTest(Base):
         patch(self, (handlers.PluginHandlers, "_artist_songs", lambda *a: songs))
         ranked = self.handler.discography()
         self.assertEqual(sorted(ranked), [1, 2, 3, 4, 5, 6, 7, 8])
-        patch(self, (handlers, "condition", lambda condition: True))
+        patch(self, *area_patches("condition", lambda condition: True))
         self.assertIn(9, self.handler.discography())
 
     def test_discography_off_is_date_order(self):
@@ -2443,8 +2438,8 @@ class PopularityLabelTest(Base):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_items", lambda items: items),
-            (handlers.ADDON, "getLocalizedString", WORDS.get),
+            *area_patches("set_items", lambda items: items),
+            (utilities.ADDON, "getLocalizedString", WORDS.get),
         )
         self.handler = object.__new__(handlers.PluginHandlers)
 
@@ -2470,7 +2465,7 @@ class PopularityLabelTest(Base):
         self.net.answers = [DEEZER_SEARCH, DEEZER_TOP, deezer_chart(27, 1177)]
         asker = mock.Mock(**{"current.return_value": True})
         inline = lambda target, args, daemon: mock.Mock(start=lambda: target(*args))
-        with mock.patch.object(handlers, "Thread", inline):
+        with patch_areas(Thread=inline):
             self.handler.again = asker
             self.handler.params = {"info": "popularity_label", "id": "4"}
             self.handler.dbtype, self.handler.dbid = "artist", "4"
@@ -2558,12 +2553,12 @@ class PopularityLabelTest(Base):
             ({2: 0.5}, "#1 album"),  # every top song on it: the rest score 0
             ({}, None),  # nothing credited
         ):
-            patch(self, (handlers, "album_credit", lambda *a, c=credit: Counter(c)))
+            patch(self, *area_patches("album_credit", lambda *a, c=credit: Counter(c)))
             self.assertEqual(self.label("album", 2), shown)
         one = [album(2, "Songs for the Deaf", 2002)]  # an artist's only album
         patch(
             self,
-            (handlers, "album_credit", lambda *a: Counter({2: 0.5})),
+            *area_patches("album_credit", lambda *a: Counter({2: 0.5})),
             (handlers.PluginHandlers, "_artist_albums", lambda *a: one),
         )
         self.assertIsNone(self.label("album", 2))
@@ -2734,7 +2729,7 @@ class DirectorPickTest(unittest.TestCase):
         fetched.return_value.fetch_data = lambda **kwargs: picks.append(
             {*kwargs["random_pick"]} & {"director", "genre"}
         )
-        with mock.patch.object(handlers, "DataHandler", fetched):
+        with patch_areas(DataHandler=fetched):
             for value in ("true", "genre", "director,genre", "false", None):
                 handler.params = {"random_pick": value} if value else {}
                 # alive to fetch, then gone: metadata stops once fetched
@@ -2831,8 +2826,7 @@ class PipeGuardTest(unittest.TestCase):
         handler = handlers.PluginHandlers(parse_plugin_argv(["p://", "1", query]))
         handler.__dict__["window_id"] = 12003
         labels = {"ListItem.DBType": "movie", "ListItem.Label": label}
-        with mock.patch.multiple(
-            handlers,
+        with patch_areas(
             infolabel=lambda label: labels.get(label, ""),
             topmost_window_id=lambda: 12003,
             getCurrentWindowDialogId=lambda: 12003,
@@ -2874,8 +2868,7 @@ class PipeGuardTest(unittest.TestCase):
         handler = handlers.PluginHandlers(parse_plugin_argv(["p://", "1", query]))
         handler.__dict__["_info_window"] = 12003
         tops = iter((cover, cover, 12003))
-        with mock.patch.multiple(
-            handlers,
+        with patch_areas(
             topmost_window_id=lambda: next(tops),
             condition=lambda expression: trailer or "trailer_state" not in expression,
             Monitor=lambda: mock.Mock(waitForAbort=lambda timeout: False),
@@ -2919,9 +2912,11 @@ class NextUpTest(unittest.TestCase):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "set_plugincontent", lambda **kwargs: None),
-            (handlers, "build_items", lambda rows, *a, **k: [r["title"] for r in rows]),
-            (handlers.ADDON, "getLocalizedString", str),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches(
+                "build_items", lambda rows, *a, **k: [r["title"] for r in rows]
+            ),
+            (utilities.ADDON, "getLocalizedString", str),
         )
         self.handler = object.__new__(handlers.PluginHandlers)
         self.handler.sort_lastplayed = None
@@ -2975,9 +2970,9 @@ class SeasonsTest(unittest.TestCase):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (handlers, "condition", lambda expr: show_all and expr == SHOW_ALL),
-            (handlers, "getLocalizedString", lambda id: f"* #{id}"),
-            (handlers, "set_items", list),
+            *area_patches("condition", lambda expr: show_all and expr == SHOW_ALL),
+            *area_patches("getLocalizedString", lambda id: f"* #{id}"),
+            *area_patches("set_items", list),
         )
         return handlers.PluginHandlers({"info": "seasons", "path": path}).seasons()
 
@@ -3013,7 +3008,7 @@ class SeasonsTest(unittest.TestCase):
 
 class FileLabelTest(unittest.TestCase):
     def test_name_as_caption(self):
-        label = handlers.file_label
+        label = utilities.file_label
         path = "special://home/addons/skin.copacetic2/resources/Grid_with_flags.jpg"
         self.assertEqual(label(path), "Grid with flags")
         self.assertEqual(label(r"C:\Kodi\addons\x\Copacetic_2.png"), "Copacetic 2")
@@ -3095,14 +3090,14 @@ class ProgressbarTest(unittest.TestCase):
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (helpers, "infolabel", self.label),
-            (handlers, "infolabel", self.label),
+            *area_patches("infolabel", self.label),
             (helpers.time, "strptime", kodi_strptime),
             (helpers, "condition", lambda expr: self.watched),
             (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
-            (handlers, "set_items", lambda items, **kwargs: items),
-            (handlers, "getCurrentWindowId", lambda: 10025),
-            (handlers, "getLocalizedString", "#{}".format),
-            (handlers, "getLanguage", lambda code: self.language),
+            *area_patches("set_items", lambda items, **kwargs: items),
+            *area_patches("getCurrentWindowId", lambda: 10025),
+            *area_patches("getLocalizedString", "#{}".format),
+            *area_patches("getLanguage", lambda code: self.language),
         )
         self.language = "en"  # Kodi's GUI language, ISO 639-1
         self.handler = object.__new__(handlers.PluginHandlers)
@@ -3586,7 +3581,8 @@ class ProgressbarTest(unittest.TestCase):
         show["Property(UnwatchedEpisodes)"] = "0"  # fully watched
         self.watched = True  # Kodi's watched overlay: a full bar
         first = [400 - i for i in range(8)]  # the first viewing, in order, long ago
-        with mock.patch.object(handlers, "region_date") as parse:
+        parse = mock.MagicMock()
+        with patch_areas(region_date=parse):
             props = bar([5, 4, 3] + first[3:], LastPlayed="1/1/2020")[1]
         self.assertEqual(props["rewatch"], "")  # opt-in
         self.assertEqual(self.calls, [])  # off: nothing read ahead
@@ -4142,8 +4138,8 @@ class RandomGenreArtists(unittest.TestCase):
         picked = []
         patch(
             self,
-            (handlers, "library_rows", lambda *a: rows),
-            (handlers, "json_call", lambda *a, **k: genres),
+            *area_patches("library_rows", lambda *a: rows),
+            *area_patches("json_call", lambda *a, **k: genres),
             (handlers.PluginHandlers, "_random_music", lambda s, *a: picked.append(a)),
         )
         params = {"info": "random_genre", "type": "artist", "min_items": "1"}

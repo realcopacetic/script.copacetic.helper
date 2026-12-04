@@ -334,14 +334,17 @@ class Family(unittest.TestCase):
     def family(self, shown: str, register: str | None = "3402") -> list[str]:
         from resources.lib.plugin import handlers
 
+        from areas import patch_areas
+
         params = {"info": "multiart_family", "art": "poster"}
         if register:
             params["register"] = register
         labels = lambda target, keys: {k: self.ART.get(f"{target}.{k}") for k in keys}
+        read = mock.MagicMock(return_value=shown)
         with (
             mock.patch.object(multiart, "get_infolabels", labels),
-            mock.patch.object(handlers, "infolabel", return_value=shown) as read,
-            mock.patch.object(handlers, "set_items", list),
+            patch_areas(infolabel=read),
+            patch_areas(set_items=list),
             mock.patch.object(handlers.PluginHandlers, "_info_on_top", lambda _: True),
         ):
             items = handlers.PluginHandlers(params).multiart_family()
