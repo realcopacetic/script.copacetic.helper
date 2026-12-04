@@ -12,7 +12,6 @@ import json
 import math
 import random
 import re
-import time
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from functools import cache, cached_property, partial
@@ -173,8 +172,6 @@ _SHORT_MONTHS = {"fr": "jan fév mar avr mai jun jul aoû sep oct nov déc".spli
 _LABEL = "popularity_label"
 SHOW_PARTS = ("season", "episode")
 STORIES = ("movie", "tvshow", *SHOW_PARTS)
-# TMDb's "cn" isn't ISO 639-1, so Kodi can't name it.
-TMDB_LANGUAGES = {"cn": "Cantonese"}
 
 
 _INFO_OPEN = " | ".join(f"Window.IsVisible({wid})" for wid in INFO_DIALOGS)
@@ -183,6 +180,8 @@ _SERVE_DIALOGS = (*INFO_DIALOGS, 10120, 10600, 10601)
 # The slideshow is a modal dialog; a run guarded by
 # SLIDESHOW_PICTURE carries on under it.
 _SLIDESHOW = 12007
+_NO_DIALOG = 9999
+_BUSY_DIALOG = 10138
 # The slide index never holds "|" or "&", so a plugin URL carries it intact.
 SLIDESHOW_PICTURE = ("Slideshow.SlideIndex",)
 _TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
@@ -291,7 +290,7 @@ class _FocusGuard:
         # A modal dialog on top answers the reads below, and an info
         # dialog shares the window's rail ids.
         modal = getCurrentWindowDialogId()
-        if modal != 9999 and self.window_id == getCurrentWindowId():
+        if modal != _NO_DIALOG and self.window_id == getCurrentWindowId():
             if self.picture and modal == _SLIDESHOW:
                 return self._same_item()
             if self.through_info or not _info_open():
@@ -485,7 +484,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         active = (wid for wid in _SERVE_DIALOGS if condition(f"Window.IsActive({wid})"))
         # Never another window, whose same-id controls a late
         # serve would read; 9999 fails the guards.
-        return next(active, 9999)
+        return next(active, _NO_DIALOG)
 
     def _info_on_top(self) -> bool:
         """
@@ -498,7 +497,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         while (top := topmost_window_id()) != self._info_window:
             # Kodi's Information shows the busy dialog and swaps the
             # item; a trailer resolve swaps nothing.
-            if top == 10138:
+            if top == _BUSY_DIALOG:
                 busy_left -= 1
                 swap |= not condition(_TRAILER_PENDING)
             else:
@@ -858,18 +857,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         :return: Directory items for Kodi, none with no art; None for a stopped serve.
         """
-        start = time.perf_counter()
         if self._visit_superseded() or self.dialog and not self._info_on_top():
             return self._artwork_held()
         window_id = self.window_id
         focus = focused_control_id(window_id)
-        read = time.perf_counter()
 
         from resources.lib.art.editor import ImageEditor
         from resources.lib.art.multiart import seed_multiart
         from resources.lib.plugin.opts import art_jobs, read_art_urls
 
-        imported = time.perf_counter()
         guard = self._guard(through_info=True)
         if not guard.alive():
             return self._artwork_held(guard.lost_to)
@@ -972,15 +968,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 else []
             )
 
-        guarded = time.perf_counter()
         image_processor = ImageEditor().image_processor
-        log.debug(
-            f"{self.__class__.__name__} → artwork before images: "
-            f"{(read - start) * 1000:.0f}ms window reads, "
-            f"{(imported - read) * 1000:.0f}ms imports, "
-            f"{(guarded - imported) * 1000:.0f}ms guard and item reads, "
-            f"{(time.perf_counter() - guarded) * 1000:.0f}ms editor setup"
-        )
         art = image_processor(
             jobs=jobs,
             art_opts=art_opts,
@@ -1493,13 +1481,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
     def _language(tmdb_item: dict[str, Any] | None) -> str:
         """
         A TMDb entry's original language by its English name, as Kodi names it (TMDb's
-        own codes by TMDB_LANGUAGES); "" for English, no entry, or an unknown code.
+        own "cn" too); "" for English, no entry, or an unknown code.
         """
         code = (
             tmdb_item["properties"].get("tmdb_original_language") if tmdb_item else ""
         )
-        if code in TMDB_LANGUAGES:
-            return TMDB_LANGUAGES[code]
+        if code == "cn":
+            # TMDb's "cn" isn't ISO 639-1, so Kodi can't name it.
+            return "Cantonese"
         return convertLanguage(code, ENGLISH_NAME) if code and code != "en" else ""
 
     def _bio(self, kind: str, found: dict[str, Any], line: str = "") -> dict[str, str]:
