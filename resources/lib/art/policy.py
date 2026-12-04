@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Artwork policy: database field names, which art types each process reads, and
+ColorConfig, the tuning numbers for colour analysis and contrast. Shared by art/.
+"""
+
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
@@ -79,7 +84,8 @@ ART_FIELDS_INPUT = {
         ART_FIELD_BLUR_RADIUS,
         ART_FIELD_EDGE_TRIM,
     ),
-    "band": (ART_FIELD_DARKEN_LABEL,),  # per art and label: a rewrite evicts its own
+    # Keyed per art and label, so a rewrite evicts only its own.
+    "band": (ART_FIELD_DARKEN_LABEL,),
 }
 
 ART_FIELDS_RESULT = {
@@ -159,7 +165,7 @@ def resolve_art_type(art: dict, art_type: str) -> dict[str, str]:
     """
     keys = ART_SOURCE_KEYS.get(art_type, (art_type,))
 
-    # Episode-friendly heuristic: prefer thumb if fanart mirrors tvshow.fanart
+    # For episodes: prefer the thumb when the fanart only mirrors tvshow.fanart.
     if art_type == "fanart":
         thumb = art.get("thumb")
         fanart = art.get("fanart")
@@ -167,7 +173,6 @@ def resolve_art_type(art: dict, art_type: str) -> dict[str, str]:
         if thumb and (not fanart or (tv_fanart and fanart == tv_fanart)):
             return {"fanart": thumb}
 
-    # Return first valid path from priority list (or from art_type itself)
     path = next((art[k] for k in keys if art.get(k)), art.get(art_type, "")) or ""
     return {art_type: path} if path else {}
 
@@ -176,54 +181,69 @@ def resolve_art_type(art: dict, art_type: str) -> dict[str, str]:
 class ColorConfig:
     """Tunable parameters for colour analysis, contrast, and readability."""
 
-    # --- Sizing & Scaling ---
-    bg_frame: tuple[int, int] = (1920, 1080)  # Default fallback UI coordinate size
-    crop_target_size: tuple[int, int] = (1600, 620)  # Downsample bounds for cropping
-    blur_target_size: tuple[int, int] = (480, 270)  # Downsample bounds before blurring
+    # The skin's coordinate frame when none is given.
+    bg_frame: tuple[int, int] = (1920, 1080)
+    # Downsample bounds before cropping and before blurring.
+    crop_target_size: tuple[int, int] = (1600, 620)
+    blur_target_size: tuple[int, int] = (480, 270)
 
-    # --- Image Processing ---
-    blur_radius: int = 50  # Default Gaussian blur radius in pixels
-    matte: str = "ff121217"  # Transparent art is composited on this (skin squidink)
-    jpeg_quality: int = 90  # JPEG export quality (1-95)
-    jpeg_optimize: bool = False  # Enable JPEG optimization (slower save, smaller file)
-    jpeg_progressive: bool = False  # Enable progressive JPEG encoding
-    jpeg_subsampling: str = "4:4:4"  # Chroma subsampling ("4:4:4" for max detail)
-    png_optimize: bool = False  # Enable PNG optimization
-    png_compress_level: int = 3  # PNG zlib compression (0 fastest, 9 smallest)
+    # Gaussian blur radius, px.
+    blur_radius: int = 50
+    # Transparent art is composited on this (the skin's squidink).
+    matte: str = "ff121217"
+    # Pillow's JPEG quality, 1-95.
+    jpeg_quality: int = 90
+    jpeg_optimize: bool = False
+    jpeg_progressive: bool = False
+    jpeg_subsampling: str = "4:4:4"
+    png_optimize: bool = False
+    # 0 is fastest, 9 smallest.
+    png_compress_level: int = 3
 
-    # --- Sampling & Extraction ---
-    palette_size: int = 8  # Colors in the adaptive palette (lower is faster)
-    sample_size: int = 64  # Downsampled square size for palette extraction
-    avg_downsample: int = 32  # Downsampled square size for luminance/mean sampling
-    bg_sampling_topk: float = 0.10  # Fraction of brightest pixels used for background L
+    palette_size: int = 8
+    # Square sizes art is downsampled to for the palette and for luminance sampling.
+    sample_size: int = 64
+    avg_downsample: int = 32
+    # Fraction of the brightest pixels the background luminance is taken from.
+    bg_sampling_topk: float = 0.10
 
-    # --- Color Filtering ---
-    alpha_opaque_min: int = 65  # Alpha channel threshold to consider a pixel opaque
-    skip_whites: bool = True  # Ignore near-white swatches during dominance extraction
-    skip_blacks: bool = True  # Ignore near-black swatches during dominance extraction
-    near_white: int = 245  # RGB threshold (per channel) to trigger skip_whites
-    near_black: int = 10  # RGB threshold (per channel) to trigger skip_blacks
-    dominance_allow_threshold: float = 0.70  # Override skips if swatch covers >70%
+    alpha_opaque_min: int = 65
+    skip_whites: bool = True
+    skip_blacks: bool = True
+    # Per-channel RGB thresholds for skip_whites and skip_blacks.
+    near_white: int = 245
+    near_black: int = 10
+    # A skipped swatch still counts if it covers more than this share.
+    dominance_allow_threshold: float = 0.70
 
-    # --- Accent Colour Rules ---
-    accent_weight: dict[str, float] = (
-        field(  # weights for accent scoring: freq, sat, dist
-            default_factory=lambda: {"freq": 0.5, "sat": 0.3, "dist": 0.2}
-        )
+    # Weights for accent scoring: frequency, saturation, distance.
+    accent_weight: dict[str, float] = field(
+        default_factory=lambda: {"freq": 0.5, "sat": 0.3, "dist": 0.2}
     )
-    accent_freq_exponent: float = 0.5  # Gamma curve to flatten dominance (0.5 = sqrt)
-    accent_freq_floor: float = 0.06  # Minimum pixel share (6%) required to be an accent
-    accent_min_dist: int = 28  # Minimum RGB distance (0-441) from the dominant color
-    accent_stdev_floor: float = 3.0  # Fast-exit standard deviation for uniform images
-    accent_dom_share_cutoff: float = 0.85  # Fast-exit if dominant covers >85%
+    # Flattens dominance (0.5 is a square root).
+    accent_freq_exponent: float = 0.5
+    # Minimum pixel share for an accent.
+    accent_freq_floor: float = 0.06
+    # Minimum RGB distance (0-441) from the dominant colour.
+    accent_min_dist: int = 28
+    # Below this standard deviation the picture is uniform: no accent.
+    accent_stdev_floor: float = 3.0
+    # No accent when the dominant colour covers more than this share.
+    accent_dom_share_cutoff: float = 0.85
 
-    # --- Contrast & Readability ---
-    ratio: float = 3.0  # Default contrast target for darken, element and palette
-    element_overlay_color: str = "fff0efef"  # Default element colour for the darken
-    band_tolerance: float = 0.05  # Pull limits widened for 8-bit rounding, grey model
-    band_feather: int = 120  # The band fades out over this, frame px; skin overrides
-    band_inset: int = 0  # The change's right fade starts this far inside the label
-    palette_luminance: float = 0.45  # Relative luminance of the palette's colours
-    palette_chroma: float = 0.15  # A base below this chroma is neutral: no palette
-    palette_secondary_luminance: float = 0.6  # The secondary is lighter...
-    palette_secondary_saturation: float = 0.5  # ...and softer (share of saturation)
+    # Contrast ratio target for darken, element and palette.
+    ratio: float = 3.0
+    element_overlay_color: str = "fff0efef"
+    # Pull limits widen by this for 8-bit rounding and the grey model.
+    band_tolerance: float = 0.05
+    # The band fades out over this, in frame px; the skin can override it.
+    band_feather: int = 120
+    # The change's right fade starts this far inside the label.
+    band_inset: int = 0
+    # Relative luminance of the palette's colours.
+    palette_luminance: float = 0.45
+    # A base below this chroma is neutral: no palette.
+    palette_chroma: float = 0.15
+    # The secondary is lighter and softer (its luminance, and share of saturation).
+    palette_secondary_luminance: float = 0.6
+    palette_secondary_saturation: float = 0.5

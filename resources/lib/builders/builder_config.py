@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Which builder handles each template folder and how its output is written, plus the
+resolvers' read-side folders. Used by build_elements.py and templates.py.
+"""
+
 from resources.lib.builders.modules import (
     ExpressionsBuilder,
     IncludesBuilder,
@@ -52,13 +57,12 @@ BUILDER_CONFIG = {
     },
 }
 
-# Read-side resolver inputs — resolved on demand, never written as builders.
+# Read-side resolver inputs, resolved on demand and never written by a builder.
 MAPPINGS_FOLDER = "mappings"
 CONFIGS_FOLDER = "configs"
 CONTROLS_FOLDER = "controls"
 RESOLVER_SUBFOLDERS = (MAPPINGS_FOLDER, CONFIGS_FOLDER, CONTROLS_FOLDER)
 
-# Every template input folder a skin may provide: resolver inputs plus the
-# write-side builders, whose keys are their folder names. Deriving the builder
-# half from BUILDER_CONFIG keeps the opt-in signal in sync when a builder is added.
+# Every template folder a skin may provide; deriving the builder half from
+# BUILDER_CONFIG keeps it in sync when a builder is added.
 TEMPLATE_SUBFOLDERS = (*RESOLVER_SUBFOLDERS, *BUILDER_CONFIG)

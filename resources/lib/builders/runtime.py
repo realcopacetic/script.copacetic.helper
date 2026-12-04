@@ -1,10 +1,8 @@
 # author: realcopacetic
-"""
-Runtime state management for dynamic editor windows.
 
-RuntimeStateManager owns the skin's runtime state read/write lifecycle and
-holds references to ConfigsResolver and ControlsResolver. The resolvers
-themselves live in resolver.py; loading lives in templates.py.
+"""
+Runtime state for the dynamic editor: RuntimeStateManager reads, seeds and writes
+the skin's runtime state file and holds the configs and controls resolvers.
 """
 
 import uuid
@@ -30,8 +28,8 @@ from resources.lib.shared.utilities import (
     skin_string,
 )
 
-# Namespace for deterministic default-entry ids: clean reseeds reproduce
-# identical runtime_ids, keeping baked XML references valid across seeds.
+# Deterministic default-entry ids: a clean reseed reproduces the same runtime_ids,
+# so baked XML references stay valid.
 RUNTIME_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "script.copacetic.helper")
 
 # Fields every entry carries; a row with nothing else holds no user choice.
@@ -146,8 +144,7 @@ class RuntimeStateManager:
         if handler.exists and not isinstance(
             next(iter(handler.data.values()), None), dict
         ):
-            # The file is there but holds no object: keep it rather than overwrite it,
-            # beside any earlier backup (.bak, .bak1, …).
+            # The file holds no object: keep it, beside any earlier .bak, .bak1, …
             backups = (handler.path.with_suffix(f".json.bak{n or ''}") for n in count())
             try:
                 backup = handler.path.replace(
@@ -445,7 +442,7 @@ class RuntimeStateManager:
             merged = {**state, **changed}
             self._resolve_parent_refs(merged)
             # This state won't seed again: with the cache gone, a build that fails
-            # after this point retries next start.
+            # after this retries next start.
             xbmcvfs.delete(resolver_cache_path())
             self._write_and_invalidate(merged)
             seeded = True
@@ -466,7 +463,8 @@ class RuntimeStateManager:
         mapping = self.mappings[mapping_key]
         seeders = defaultdict(list)
         for item, fields in mapping.get("config_fields", {}).items():
-            if item in mapping["items"]:  # not global, nor an item no row is kept for
+            # Not global, nor an item no row is kept for.
+            if item in mapping["items"]:
                 for field in fields:
                     seeders[field].append(item)
         owners = {
@@ -655,7 +653,7 @@ class RuntimeStateManager:
 
         if not localize or not isinstance(formatted, str):
             return formatted
-        # Again after formatting, for a $LOCALIZE inside a substituted value
+        # Again after formatting, for a $LOCALIZE inside a substituted value.
         formatted = expand_localize(formatted)
         return infolabel(formatted) if formatted.startswith("$") else formatted
 
@@ -901,7 +899,7 @@ class RuntimeStateManager:
             if key == mapping_key:
                 continue
             child = self.mappings.get(key, {})
-            # Metadata parents name parent_mapping items: only those children fall back
+            # Metadata parents name parent_mapping items: only those children fall back.
             metadata = (
                 child.get("metadata", {})
                 if child.get("parent_mapping") == mapping_key
@@ -910,7 +908,7 @@ class RuntimeStateManager:
             kept = []
             for e in entries:
                 if (parent := e.get("parent")) in old_ids:
-                    # A parent no longer in the defaults hands over to the item's own
+                    # A parent no longer in the defaults hands over to the item's own.
                     own = metadata.get(e["mapping_item"], {}).get("parent")
                     if not (parent := remap.get(parent) or new_by_item.get(own)):
                         continue

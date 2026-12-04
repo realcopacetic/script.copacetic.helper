@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Darken measurement and the per-pixel band: luminance, the fade ramp, and the pull and
+lift tables an element's step 3 bakes into its blur. Used by processor.py.
+"""
+
 from functools import reduce
 from math import ceil, hypot, sqrt
 from operator import mul
@@ -15,9 +20,12 @@ Rect = tuple[int, int, int, int]
 Box = tuple[int, int, int, int]
 
 LIN = [round(255 * linear(v / 255)) for v in range(256)]
-SHOWN = [0] + [255] * 255  # alpha to a paste mask: any alpha shows
-RAMP_STEP = 4  # ramp's sampling step, px
-EASE = bytes(  # smoothstep of 1 - r, by r squared in 1024 steps
+# Maps alpha to a paste mask: any alpha shows.
+SHOWN = [0] + [255] * 255
+# The ramp's sampling step, in px.
+RAMP_STEP = 4
+# Smoothstep of 1 - r, indexed by r squared in 1024 steps.
+EASE = bytes(
     round(255 * t * t * (3 - 2 * t)) for t in (1 - sqrt(i / 1023) for i in range(1024))
 )
 
@@ -47,19 +55,23 @@ def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.
     w, h = size
     x0, y0, x1, y1 = box
     end, tall, half = x1 + margin - x0, y1 - y0 + margin, margin / 2
-    # Where the right-hand fade starts; it ends as before
+    # The inset moves where the right-hand fade starts, not where it ends.
     right = max(x0 + 1, x1 - inset)
-    cols, rows = (ceil(v / RAMP_STEP) for v in size)  # sampled: the fade is smooth
+    # Sampled every RAMP_STEP px, as the fade is smooth.
+    cols, rows = (ceil(v / RAMP_STEP) for v in size)
 
-    def centres(v: int, k: int) -> list[float]:  # where each sample lands at full size
+    # Where each sample lands at full size.
+    def centres(v: int, k: int) -> list[float]:
         return [(i + 0.5) * v / k - 0.5 for i in range(k)]
 
     ys = centres(h, rows)
 
     def column(x: float) -> bytes:
         u = min(1.0, max(0.0, (x - x0) / end))
-        f = tall * sqrt(1 - u * u) - y1 + y0  # the oval's height above the box at x
-        above = min(margin, (f + half + hypot(f - half, half / 2)) / 2)  # soft floor
+        # The oval's height above the box at x.
+        f = tall * sqrt(1 - u * u) - y1 + y0
+        # A smooth max of f and half (a soft floor), capped at margin.
+        above = min(margin, (f + half + hypot(f - half, half / 2)) / 2)
         a = (x0 - x) / margin if x < x0 else max(0, x - right + 1) / (end + x0 - right)
         downs = (
             (y0 - y) / above if y < y0 else max(0, y - y1 + 1) / margin for y in ys
@@ -68,7 +80,8 @@ def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.
 
     small = Image.frombytes("L", (rows, cols), b"".join(map(column, centres(w, cols))))
     mask = small.transpose(Image.TRANSPOSE).resize(size, Image.BILINEAR)
-    mask.paste(255, (x0, y0, right, y1))  # solid to the fade's start, however sampled
+    # Solid up to the fade's start, however it was sampled.
+    mask.paste(255, (x0, y0, right, y1))
     return mask
 
 
@@ -99,7 +112,8 @@ def pull_table(text: str, tint: str, ratio: float, margin: float) -> list[int]:
         ge, a0, a1 = encode(v / 255), 0.0, 1.0
         if reads(v / 255):
             a1 = 0.0
-        elif reads(mix(ge, 1.0)):  # bisection: luminance is monotonic in the pull
+        # Bisection works because luminance is monotonic in the pull.
+        elif reads(mix(ge, 1.0)):
             for _ in range(8):
                 mid = (a0 + a1) / 2
                 a0, a1 = (a0, mid) if reads(mix(ge, mid)) else (mid, a1)
@@ -205,26 +219,31 @@ class ColorDarken:
         """
         frame = opts.darken.frame
         k, _, _ = self._cover(blur.size, frame)
-        m = max(1, round(opts.band_feather / k))  # ramp divides by it
+        # At least 1, as ramp divides by it.
+        m = max(1, round(opts.band_feather / k))
         bands = self.boxes(blur.size, self._clamp_rects_to_labels(opts.darken), frame)
-        pad = m + RAMP_STEP  # the fade and one clear sample: ramp's edge rows are 0
+        # The fade plus one clear sample, as ramp's edge rows are 0.
+        pad = m + RAMP_STEP
         x0, y0 = (max(0, min(b[i] for b in bands) - pad) for i in (0, 1))
         x1 = min(blur.width, max(b[2] for b in bands) + pad)
         y1 = min(blur.height, max(b[3] for b in bands) + pad)
-        area = blur.crop((x0, y0, x1, y1))  # the band and its fade: all it touches
+        # The band and its fade: all the band touches.
+        area = blur.crop((x0, y0, x1, y1))
 
         def local(boxes: list[Box]) -> list[Box]:
             return [(a - x0, b - y0, c - x0, d - y0) for a, b, c, d in boxes]
 
         text = None
-        if tints:  # the change's fade starts inside the label's end: gentler there
+        # The change's fade starts inside the label's end, so it is gentler there.
+        if tints:
             inset = round(opts.band_inset / k)
             text, area = self._change(area, local(bands), m, inset, opts.ratio, tints)
         alpha = reduce(
             ImageChops.lighter, (ramp(area.size, b, m) for b in local(bands))
         )
         area.putalpha(alpha)
-        out = Image.new("RGBA", blur.size)  # black wherever it's clear: a small PNG
+        # Black wherever the band is clear, which keeps the PNG small.
+        out = Image.new("RGBA", blur.size)
         out.paste(area, (x0, y0), alpha.point(SHOWN))
         return text, out
 
@@ -277,7 +296,8 @@ class ColorDarken:
                 .filter(ImageFilter.GaussianBlur(2))
             )
 
-        if lifts:  # repeated: a channel that clips at white lifts less than a grey
+        # Repeated, as a channel that clips at white lifts less than a grey.
+        if lifts:
             lifted = area
             for _ in range(4):
                 if not (amount := need(lifted)).getbbox():

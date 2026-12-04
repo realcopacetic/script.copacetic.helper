@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Colour analysis of a picture: dominant and accent colours, the palette's extremes
+and whether it has alpha. Used by processor.py.
+"""
+
 from PIL import Image, ImageStat
 
 from resources.lib.art.color import RGB, luminance, rgb_to_hls, to_hex
@@ -102,12 +107,10 @@ class ColorAnalyzer:
         :param dominant_rgb: The primary (dominant) RGB color.
         :return: Accent RGB tuple, or dominant_rgb when none stands out.
         """
-        # --- Step 0: Early uniformity check ---
         stat = ImageStat.Stat(im_small.convert("RGB"))
         if max((v**0.5 for v in stat.var)) < self.cfg.accent_stdev_floor:
             return dominant_rgb
 
-        # --- Step 1: Palette counts ---
         if palette is None:
             return dominant_rgb
         swatches, counts = palette
@@ -115,14 +118,11 @@ class ColorAnalyzer:
         if not count_map:
             return dominant_rgb
 
-        # --- Step 2: Dominant-share early exit ---
         total = float(sum(count_map.values()) or 1)
-        # Find the cluster closest to dominant so we measure its actual share
         nearest = min(count_map, key=lambda c: self._rgb_dist(c, dominant_rgb))
         if count_map[nearest] / total >= self.cfg.accent_dom_share_cutoff:
             return dominant_rgb
 
-        # --- Step 3: Score swatches ---
         w = self.cfg.accent_weight
         min_dist = self.cfg.accent_min_dist
         freq_floor = float(self.cfg.accent_freq_floor)
@@ -141,7 +141,6 @@ class ColorAnalyzer:
         ]
         return max(candidates or [dominant_rgb], key=score)
 
-    # ---------- private helper methods ----------
     def _sample_image(self, im: Image.Image) -> Image.Image:
         """
         Downsample image for fast palette and accent analysis.

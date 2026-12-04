@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Multiart: builds each item's slide sequence from library art and TMDb extras, and
+seeds the skin's registers that rotate it. Used by the artwork area and
+service/serve.py.
+"""
+
 import hashlib
 import random
 from itertools import zip_longest
@@ -24,8 +30,7 @@ from resources.lib.shared.utilities import (
 
 DEFAULT_SLOTS = 15
 MAX_SLOTS = 50
-# TMDb sizes for multiart extras: original backdrops run to 3840x2160 and every
-# new slide downloads on first show (overlay texture, blur, icon blur).
+# Capped, as TMDb originals run to 3840x2160 and each new slide downloads on first show.
 TMDB_MULTIART_SIZES = {
     "fanart": "w1280",
     "landscape": "w1280",
@@ -64,7 +69,7 @@ def build_multiart_dict(
             target=target, art_type=art_type, max_items=max_items
         )
     ]
-    tmdb_type = multiart_type.removeprefix("tvshow.")  # TMDb keys are bare
+    tmdb_type = multiart_type.removeprefix("tvshow.")
     size = TMDB_MULTIART_SIZES.get(tmdb_type, "original")
     tmdb_seq = (
         [
@@ -79,7 +84,8 @@ def build_multiart_dict(
         else []
     )
     merged = merge_multiart_sequences(primary=local_seq, secondary=tmdb_seq)
-    if first and len(merged) > 1:  # one image never seeds: first doesn't make two
+    # One image never seeds: first doesn't make two.
+    if first and len(merged) > 1:
         merged = merge_multiart_sequences(primary=[first], secondary=merged)
     return sequence_to_multiart_dict(merged)
 
@@ -221,7 +227,7 @@ def slide_opens(slide: str) -> bool:
     except OSError:
         return False
     finally:
-        if Path(path).is_relative_to(cache.temp_folder):  # a share's or the web's
+        if Path(path).is_relative_to(cache.temp_folder):
             xbmcvfs.delete(path)
 
 
@@ -260,14 +266,14 @@ def seed_registers(
     :param alive: Focus guard; seeding stops before the extras if it returns False.
     :return: True when every register was seeded.
     """
-    window = Window(window_id)  # keep: the window holds the controls' native refs
+    # Kept, as the window holds the controls' native references.
+    window = Window(window_id)
     controls = {i: window.getControl(i) for i in sequences}
     monitor, readable = Monitor(), window_id == topmost_window_id()
     for ctrl in controls.values():
         ctrl.reset()
-    # A live register never reads empty, so the empty read-back proves the resets
-    # are dispatched; each main image then reads back only after its own dispatch,
-    # so the extras land a pass later, after a frame at index 0 (notes: handshake).
+    # A live register never reads empty, so an empty read-back proves the resets went
+    # out; each main image reads back after its own, so extras land a pass later.
     _read_back(dict.fromkeys(sequences, ""), monitor, readable)
     mains = {i: labels[0] for i, labels in sequences.items() if labels}
     for i, main in mains.items():
@@ -400,8 +406,8 @@ def seed_multiart(
     if not fadelabel_id:
         return art
     window_id = window_id or getCurrentWindowId()
-    # Python's label reads answer for the topmost window; a dialog keeps its own keys,
-    # as the window under it seeds the same register id
+    # Label reads answer for the topmost window, and a dialog seeds the same register id
+    # as the window under it, so each keeps its own keys.
     readable = window_id == topmost_window_id()
     own = f"{fadelabel_id}_{window_id}" if dialog else fadelabel_id
     seed_scope_key = f"multiart_seed_scope_{own}"
@@ -409,12 +415,8 @@ def seed_multiart(
     sig_key = f"multiart_seed_sig_{own}"
     stored = infolabel(f"Window(home).Property({sig_key})")
     signature = f"{seed_item}:{_multiart_signature(multiart_dict)}"
-    # Interruptor guard: a refire that would reseed the identical set for the
-    # SAME item and visit into a live register (announcement invalidation,
-    # viewmenu return) is a pure no-op — the rotation continues untouched. A new
-    # item or a new visit (back from the rail) always reseeds, so every arrival
-    # restarts on the main image. A cleared register has an empty label and
-    # never skips; a scope change never skips.
+    # Reseeding the same set for the same item and visit into a live register is a
+    # no-op; a new item or visit, a cleared register or a scope change always reseeds.
     if (
         len(multiart_dict) > 1
         and same_scope
@@ -440,7 +442,7 @@ def seed_multiart(
         art = {k: v for k, v in art.items() if not k.startswith("multiart")}
     else:
         return None
-    # A window serve that outlived its window leaves the live window's keys alone
+    # A window serve that outlived its window leaves the live window's keys alone.
     if alive() and (dialog or window_id == getCurrentWindowId()):
         window_property(seed_scope_key, seed_scope)
         if seeded:

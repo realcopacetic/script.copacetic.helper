@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Saves a PIL image to a VFS path as JPEG or PNG with ColorConfig's settings. Used by
+editor.py, text.py and service/games.py.
+"""
+
 import xbmcvfs
 from PIL import Image
 

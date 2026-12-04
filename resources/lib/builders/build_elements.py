@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Runs the skin's template build: merges mappings, hands each template folder to its
+builder and writes the outputs. Called by service/monitor.py and the script actions.
+"""
+
 from pathlib import Path
 
 import xbmcvfs
