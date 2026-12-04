@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The plugin's info handlers: one PluginHandlers method per info= request, looked up
+by registry.py for plugin.py and for the service's served lists. Covers artwork,
+metadata and Wikidata bands, TV progress, music rails, credits and PVR.
+"""
+
 from __future__ import annotations
 
 import json
@@ -144,11 +150,8 @@ from resources.lib.shared.utilities import (
 if TYPE_CHECKING:
     from resources.lib.apis.cache import Asker
 
-# A band chip's property, wikidata_{column}_{n}: its column
 BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
-# The playing song's identity for target=player, by labels a plugin URL carries
-# intact (a path or title can hold "&key=" or a "|", which cut it): its id, and its
-# queue position and length for songs outside the library
+# Read by labels, not the URL: a path or title holding "&key=" or "|" would cut it.
 PLAYING_SONG = (
     "MusicPlayer.DBID",
     "MusicPlayer.PlaylistPosition",
@@ -161,26 +164,27 @@ _VIDEO_METHODS = {
     "episode": "Episode",
     "musicvideo": "MusicVideo",
     "set": "MovieSet",
-}  # VideoLibrary.Get{…}s per library type
-_MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}  # name field
-# TMDb's show status as _show_news's show_status: no more episodes, or more to come
+}
+_MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
-# Air dates' %b with short_months=3, by GUI language (ISO 639-1), where Kodi's short
-# months (51-62) run past three letters (French's janv., juill.): a skin whose date
-# sits in a set room asks for it. Every other language reads Kodi's
+# Kodi's French short months run past three letters (janv.,
+# juill.); short_months=3 uses these.
 _SHORT_MONTHS = {"fr": "jan fév mar avr mai jun jul aoû sep oct nov déc".split()}
-_LABEL = "popularity_label"  # the handler's name: its item's path, its calls' parent
-SHOW_PARTS = ("season", "episode")  # their Wikidata details and story band: the show's
-STORIES = ("movie", "tvshow", *SHOW_PARTS)  # the types with a story band
-# TMDb's original_language codes that aren't ISO 639-1, which Kodi can't name
+_LABEL = "popularity_label"
+SHOW_PARTS = ("season", "episode")
+STORIES = ("movie", "tvshow", *SHOW_PARTS)
+# TMDb's "cn" isn't ISO 639-1, so Kodi can't name it.
 TMDB_LANGUAGES = {"cn": "Cantonese"}
 
 
 _INFO_OPEN = " | ".join(f"Window.IsVisible({wid})" for wid in INFO_DIALOGS)
-# and the music OSD, whose rails serve alike, and PVR guide and recording info
+# Also the music OSD (10120), PVR guide info (10600) and recording info (10601).
 _SERVE_DIALOGS = (*INFO_DIALOGS, 10120, 10600, 10601)
-_SLIDESHOW = 12007  # a modal dialog: a run guarded by SLIDESHOW_PICTURE follows it
-SLIDESHOW_PICTURE = ("Slideshow.SlideIndex",)  # the picture shown, free of "|" and "&"
+# The slideshow is a modal dialog; a run guarded by
+# SLIDESHOW_PICTURE carries on under it.
+_SLIDESHOW = 12007
+# The slide index never holds "|" or "&", so a plugin URL carries it intact.
+SLIDESHOW_PICTURE = ("Slideshow.SlideIndex",)
 _TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
 
 
@@ -249,7 +253,7 @@ class _FocusGuard:
         self.through_info = through_info
         self.picture = picture
         self.superseded = superseded
-        self.lost_to = ""  # the identity read when the item moved on
+        self.lost_to = ""
 
     def alive(self) -> bool:
         """
@@ -257,13 +261,12 @@ class _FocusGuard:
 
         :return: True if guard conditions still hold, otherwise False.
         """
-        # A served run stops at a newer arrival: one identity test and a property read
         if self.superseded and self.superseded():
             log.debug(f"{LOG_TAG} → {self.caller_name}: ABORTED → superseded")
             return False
 
-        # Nothing in the visualisation takes focus: its window and the song decide.
-        # A stop empties the identity, so it aborts too.
+        # The visualisation takes no focus, so its window and the
+        # song decide; a stop clears the song.
         if self.player:
             if getCurrentWindowId() != self.window_id or (
                 self.expected_identity
@@ -285,9 +288,8 @@ class _FocusGuard:
             )
             return False
 
-        # A modal dialog over the window answers the reads below, and nothing under
-        # it moves. An info dialog's rails share the window's ids, so under one only
-        # a run that reads none of them carries on. The slideshow's picture moves.
+        # A modal dialog on top answers the reads below, and an info
+        # dialog shares the window's rail ids.
         modal = getCurrentWindowDialogId()
         if modal != 9999 and self.window_id == getCurrentWindowId():
             if self.picture and modal == _SLIDESHOW:
@@ -335,12 +337,11 @@ class _FocusGuard:
         return True
 
 
-# A library show's titles path: its id, then the listed season, if any
 _TITLES = "videodb://tvshows/titles/"
 _TITLES_PATH = re.compile(rf"{_TITLES}(\d+)/(?:(-?\d+)/)?")
-# A JSON escape in a search query, as set_search_query writes it (ô, \")
 _JSON_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))")
-SEARCH_LIMIT = 30  # pictures art_search lists with no limit=: search's longest rail
+# Search's longest rail, the count art_search lists when no limit= is given.
+SEARCH_LIMIT = 30
 
 
 class PluginHandlers(metaclass=PluginInfoRegistry):
@@ -358,11 +359,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         window: int = 0,
     ) -> None:
         self.params = params
-        self.superseded = superseded  # a served list's: its guards test it first
-        self.again = again  # a served list's re-serve, for an answer that lands later
-        self.query = query  # the raw query params came from: a service has no argv
-        self.cursors = cursors or {}  # a served arrival's mark: its property's value
-        self.window = window  # a served list's dialog, as its ring named it; 0: none
+        self.superseded = superseded
+        self.again = again
+        self.query = query
+        self.cursors = cursors or {}
+        self.window = window
 
         self.label = params.get("label", "")
         self.dbtype = params.get("type", "").lower()
@@ -376,10 +377,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         self.target_container = (
             f"Container({self.target})" if self.target is not None else "Container"
         )
-        # target=item reads the window's own item (an info dialog's): a bare
-        # ListItem prefix, since a Container one lands on the focused container.
+        # A bare ListItem prefix reads the window's own item; a
+        # Container one reads the focused list.
         self.item = params.get("target") == "item"
-        # target=player reads the playing song (Player.Art); it has no position either
         self.player = params.get("target") == "player"
         self.target_item = (
             "ListItem"
@@ -430,13 +430,13 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         labels = PLAYING_SONG if self.player else self.identity_labels
         if labels:
-            # A "|" ends a plugin URL's options, so a guard ending in a label holding
-            # one arrived cut there: the live identity is cut to match
+            # A "|" ends a plugin URL's options, so the live
+            # identity is cut there to match the URL's.
             getter = lambda: ",".join(infolabel(p) for p in labels).partition("|")[0]
         else:
             getter = lambda: infolabel(f"{self.identity_container}.CurrentItem")
-        # The identity the URL carries (song=, focus_guard=); with none, the one now: a
-        # "|" in an earlier param, such as a plot, cuts the guard off the URL
+        # With no guard in the URL (a "|" in an earlier param can
+        # cut it off), use the live identity.
         key = "song" if self.player else "focus_guard"
         if (expected := self.params.get(key)) is None and labels:
             expected = getter()
@@ -483,8 +483,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if (top := topmost_window_id()) in _SERVE_DIALOGS:
             return top
         active = (wid for wid in _SERVE_DIALOGS if condition(f"Window.IsActive({wid})"))
-        # Never another window: a serve its dialog's close outran would read controls
-        # there (Non-Existent Control 4046); 9999 fails _info_on_top and the guard
+        # Never another window, whose same-id controls a late
+        # serve would read; 9999 fails the guards.
         return next(active, 9999)
 
     def _info_on_top(self) -> bool:
@@ -496,8 +496,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         monitor, left, busy_left, swap = Monitor(), 10, 50, False
         while (top := topmost_window_id()) != self._info_window:
-            # Kodi's own Information swaps the item behind the busy dialog; a
-            # trailer's resolve shows it too (service/player.py), swapping nothing
+            # Kodi's Information shows the busy dialog and swaps the
+            # item; a trailer resolve swaps nothing.
             if top == 10138:
                 busy_left -= 1
                 swap |= not condition(_TRAILER_PENDING)
@@ -509,8 +509,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 or monitor.waitForAbort(0.1)
             ):
                 return False
-        # Behind the busy dialog the item may have swapped: a run whose guard a "|" cut
-        # off would guard the new item (_guard reads it now), so it stops instead
+        # The item may have swapped behind the busy dialog, which
+        # a guard cut by "|" can't see: stop.
         return (
             not swap or self.expected_identity is not None or not self.identity_labels
         )
@@ -532,7 +532,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         :return: True when the URL carries a visit, even an empty one, not the live one.
         """
-        if self.superseded:  # served: the arrival is the visit
+        if self.superseded:
             return self.superseded()
         visit = self.params.get("visit")
         stamp = "Window(home).Property(artwork_visit)"
@@ -583,7 +583,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         from resources.lib.apis.tmdb.context import resolve_tmdb_context
         from resources.lib.apis.tmdb.transform import tmdb_lookup
 
-        if not tmdb_token():  # off: skip resolve_tmdb_context's uniqueid lookup
+        if not tmdb_token():
             return None, False
 
         ctx = resolve_tmdb_context(self.params, target=target or self.target_item)
@@ -758,10 +758,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         shown = f"Container({key}).ListItem"
         props = self._bridge_props()
         on_top = topmost_window_id() == self.window_id
-        # Kodi takes a non-numeric id as 0, the focused container; another window on
-        # top would answer with its own control of that id.
+        # Kodi reads a non-numeric id as 0, the focused container,
+        # which another window on top answers.
         if key.isdigit() and on_top and infolabel(f"{shown}.Art(background)"):
-            # <scope>/pos/dbid/visit, or held/<scope>/<key> from an earlier hold
+            # Holds scope/pos/dbid/visit, or held/scope/key after an earlier hold.
             current = infolabel(f"{shown}.Property(current)")
             scope = current.removeprefix("held/").partition("/")[0]
             labels = {field: f"{shown}.Art({field})" for field, _ in props}
@@ -771,7 +771,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         # The next visit stamp carries this count, so the URL held here never repeats.
         holds = to_int(infolabel("Window(home).Property(artwork_holds)"), 0)
         window_property("artwork_holds", holds + 1)
-        # The guard's own read, not a fresh one: the cursor may be back already.
+        # Use the guard's own read, not a fresh one: the cursor may already be back.
         if lost_to and on_top and not self._visit_superseded():
             self._name_unstamped_hold()
         return set_items(
@@ -793,10 +793,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         (artwork_holds_unstamped). The URL carries the count only on that position.
         """
         position = self.expected_identity
-        # Identity labels guard something other than a position. The cursor's
-        # container must be in this window: absent in another (Back to Home over a
-        # trailer), where the guard read another window's item. A list with no
-        # cursor names its hold itself (hold_key), in its own target.
+        # The cursor's container must be in this window, else the
+        # guard read another window's item.
         if key := self.params.get("hold_key"):
             scope = self.target
         elif key := self.params.get("cursor_key"):
@@ -808,8 +806,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             return
         if not infolabel(f"Container({scope}).CurrentItem"):
             return
-        # The name first: a URL read between the two then never pairs a new count
-        # with the position the cursor is on.
+        # Name first, so a URL read in between never pairs a new
+        # count with the cursor's position.
         window_property(f"artwork_held_{key}", position)
         unstamped = to_int(
             infolabel("Window(home).Property(artwork_holds_unstamped)"), 0
@@ -827,9 +825,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         from resources.lib.art.multiart import build_multiart_dict
 
-        # Cache only: no network wait before the seed; the metadata serve fills it.
-        # Served, a stale or missing entry is fetched aside, and its news serves artwork
-        # again
+        # Cache only, so the seed never waits on the network;
+        # the metadata serve fills the cache.
         extra = multiart_type and parse_bool(self.params.get("get_extra_multiart"))
         tmdb_item = (
             self._get_tmdb_item(
@@ -838,9 +835,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             if extra
             else None
         )
-        # multiart_first: read from the serve's own item, which the skin draws under
-        # the register (a favourite's thumb), not from multiart_target's. A skin icon
-        # or Kodi's thumb:// pseudo-path is no image the slot draws: none then.
+        # Read from the serve's own item; a skin icon or a
+        # thumb:// pseudo-path is no drawable image.
         art = self.params.get("multiart_first")
         first = (
             infolabel(f"{self.target_item}.Art({art})") if art and multiart_type else ""
@@ -865,7 +861,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         start = time.perf_counter()
         if self._visit_superseded() or self.dialog and not self._info_on_top():
             return self._artwork_held()
-        # A serve with no focus_ids (the primary view) is unguarded on focus moves.
         window_id = self.window_id
         focus = focused_control_id(window_id)
         read = time.perf_counter()
@@ -879,7 +874,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not guard.alive():
             return self._artwork_held(guard.lost_to)
 
-        # Read here, not passed in the URL: a "|" in the text would end Kodi's options
+        # Read here, not passed in the URL: a "|" in the text would end Kodi's options.
         cleaned = (
             {
                 "clean_label": markdown_label(
@@ -889,26 +884,23 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             if (label := self.params.get("clean_label"))
             else {}
         )
-        # The window's own item or the playing song has no position, and a modal
-        # dialog over the window would answer for it: no cursor stamp, no neighbours.
+        # The window's own item or the playing song has no
+        # position, and a modal would answer for it.
         current_position = (
             None
             if self.item or self.player or topmost_window_id() != window_id
             else to_int(infolabel(f"{self.identity_container}.CurrentItem"), None)
         )
-        # Songs outside the library share an empty DBID: their file doesn't (not the
-        # guard's identity, whose queue position a shuffle moves mid-song)
+        # Songs outside the library share an empty DBID, so their file tells them apart.
         played = infolabel("Player.Filenameandpath") if self.player else ""
         dbid = (
             played + infolabel("MusicPlayer.DBID")
             if self.player
             else infolabel(f"{self.identity_item}.DBID")
         )
-        # A served settle's cursor is the request's, its visit too; a move's, as a
-        # plugin's, is read now with the live visit
         cursor_key = self.params.get("cursor_key", "")
         cursor_prop = f"artwork_cursor_{cursor_key}"
-        served_cursor = self.cursors.get(cursor_prop)  # the settle's mark is the cursor
+        served_cursor = self.cursors.get(cursor_prop)
         cursor_snapshot = (
             served_cursor or infolabel(f"Window(home).Property({cursor_prop})")
             if cursor_key
@@ -921,14 +913,13 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 if served_cursor is not None
                 else infolabel("Window(home).Property(artwork_visit)")
             )
-        # Scope of this serve, needed before seeding: the seeder must know
-        # whether the register's previous content is same-container.
+        # Scope comes before seeding: the seeder must know if the
+        # register's content is same-container.
         if self.item or self.player:
             stamp_scope = self.params["target"]
         elif self.target is not None:
             stamp_scope = str(self.target)
         else:
-            # A cleared cursor (back from an info dialog) scopes to the focused view.
             stamp_scope = ArtworkIdentity.parse(cursor_snapshot).scope or str(
                 focused_control_id(window_id)
             )
@@ -936,14 +927,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         params = self.params
         alive = guard.alive
         family = {}
-        # multiart_target: the family's own item when the focused one only stands
-        # for it (a favourite's library item, 9040); identity stays the focused one.
-        # Read before the image jobs: a seeded family's first slide is the backdrop,
-        # so 9300's blur is 9400's blur of slide 0.
+        # Read before the image jobs: a seeded family's first
+        # slide is the backdrop the blur uses.
         if source := self.params.get("multiart_target"):
             multiart_item = f"Container({source}).ListItem"
-            # The target reading as another item (it hadn't landed, or a modal dialog
-            # opened, whose containers Python reads) holds: no seed or clear from it.
+            # A target reading as another item (not landed, or under
+            # a modal) holds: no seed or clear.
             key = self.params.get("multiart_target_key")
             alive = lambda: guard.alive() and (
                 key is None or self._item_key(multiart_item) == key
@@ -951,14 +940,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             if not alive():
                 return self._artwork_held(guard.lost_to)
             multiart_dict = self._multiart_dict(multiart_item, multiart_type)
-            if len(multiart_dict) > 1:  # seed_multiart seeds only then
+            if len(multiart_dict) > 1:
                 family = {"background_url": multiart_dict["multiart"]}
-        # Kodi ends a plugin URL's options at its first "|" (art headers), and the
-        # parser a value at a raw URL's own "&KEY=": each art URL is read whole by the
-        # label the skin names (read_art_urls), headers kept, and a band label cut off
-        # after the icon's is the item's own. A dialog on top would answer the reads,
-        # so then only a read the URL's value vouches for stands: a hold could outlast
-        # the dialog (an info rail's URL rests through it).
+        # Kodi ends a plugin URL's options at the first "|", so
+        # each art URL is read whole by its label.
         on_top = topmost_window_id() == window_id
         params = params | read_art_urls(params, infolabel, on_top) | family
         if on_top and params.get("icon_source") and "icon_darken_label" not in params:
@@ -967,14 +952,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     "Player.Title" if self.player else f"{self.target_item}.Label"
                 )
             }
-        # Served, a dialog that opened during the reads answered them: stop as covered,
-        # and the service reads the probe again once the window is back on top
+        # A dialog that opened during the reads answered them:
+        # stop, and the service re-reads later.
         if self.superseded and on_top and topmost_window_id() != window_id:
             return None
         art_opts, jobs = art_jobs(params)
         if not jobs:
             log.debug(f"{self.__class__.__name__} → artwork: no jobs created")
-            # A song with no art (a stream): none of the last one stays
+            # A song with no art (a stream) must not keep the last song's.
             if self.player and alive():
                 clear_label(self.params.get("multiart_fadelabel", ""))
                 for _, prop in self._bridge_props():
@@ -989,8 +974,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         guarded = time.perf_counter()
         image_processor = ImageEditor().image_processor
-        # Where the time before the image work goes: each window and focus read waits
-        # for Kodi's render lock.
         log.debug(
             f"{self.__class__.__name__} → artwork before images: "
             f"{(read - start) * 1000:.0f}ms window reads, "
@@ -1006,23 +989,22 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not alive():
             return self._artwork_held(guard.lost_to)
 
-        # Under an info dialog its rails answer for this window's (they share ids): no
-        # family, register or window properties from them; its close serves again.
-        # The playing song is read from Player infos, which no dialog answers for.
+        # An info dialog's rails share this window's ids, so
+        # nothing is written under one.
         covered = lambda: not (self.dialog or self.player) and _info_open()
         blind = covered()
         if not source:
             multiart_dict = self._multiart_dict(
                 self.target_item, None if blind else multiart_type
             )
-        if len(multiart_dict) > 1:  # one image never turns: no family lands
+        if len(multiart_dict) > 1:
             art |= multiart_dict
         log.debug(f"{self.__class__.__name__} → artwork returned: {', '.join(art)}")
         if not alive():
             return self._artwork_held(guard.lost_to)
         folder = infolabel(f"{self.identity_container}.FolderPath")
-        # A serve whose visit ended (A→B→A: the same window) leaves the live visit's
-        # register alone; one ending mid-seed holds (the reset may have run)
+        # A serve whose visit ended (A, B, then A again) leaves
+        # the live visit's register alone.
         hands_off = blind or self._visit_superseded()
         art = seed_multiart(
             fadelabel_id=None if hands_off else self.params.get("multiart_fadelabel"),
@@ -1038,8 +1020,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             return self._artwork_held(guard.lost_to)
         self._cover_size(art, played, alive)
 
-        # Sized before the list lands (no blank). A cancelled job still runs: size only
-        # for the URL's item, in its window, still topmost (windows share control ids).
+        # A cancelled job still sizes, but only for its own item and
+        # window while topmost (ids are shared).
         if (
             (fit := self.params.get("clearlogo_fit"))
             and alive()
@@ -1060,9 +1042,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             ):
                 reposition_control(int(control_id), h=h)
 
-        # Not once the cursor has moved on (a new focus, a window left): the properties
-        # are the next item's or the next window's by now. Nor under an info dialog,
-        # whose backstage reads them.
+        # Skip once the cursor has moved on, or under an info dialog:
+        # the properties belong to another item.
         cursor = f"Window(home).Property(artwork_cursor_{cursor_key})"
         if not covered() and (not cursor_key or infolabel(cursor) == cursor_snapshot):
             for field, prop in self._bridge_props():
@@ -1077,10 +1058,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         prev_item = identity.neighbour(-1, total)
         next_item = identity.neighbour(1, total)
 
-        # Self-certify currency when no skin-side cursor writer fired for
-        # this invocation, or the register predates this subject (preview
-        # swaps fire no writer): a passed guard is the same proof
-        # atr_artwork_cursor encodes. If a writer landed mid-run, it wins.
+        # With no skin-side cursor write this run, a passed guard
+        # proves currency; a writer mid-run wins.
         stamped = (
             str(identity)
             if cursor_key
@@ -1091,9 +1070,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         )
         if stamped and alive() and infolabel(cursor) == cursor_snapshot:
             window_property(f"artwork_cursor_{cursor_key}", stamped)
-        # The serve's identity, for the skin's currency and scope readers: served, its
-        # own (the bind names the arrival in current), or with no position (read under
-        # a modal) the settle's cursor; a plugin's, its current
         partial = identity.partial(("scope", "pos", "dbid"))
         if self.superseded:
             current = (
@@ -1118,8 +1094,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                             "next_pos": str(next_item.pos),
                         }
                         if not (self.item or self.player)
-                        # The playing song has no position: current tells songs apart,
-                        # so a slide serve (9400) is matched to its song's
+                        # The playing song has no position, so current tells
+                        # songs apart for the slide serve (9400).
                         else (
                             {"current": partial, "identity": partial}
                             if self.player
@@ -1199,7 +1175,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         register = self.params.get("register")
         shown = infolabel(f"Control.GetLabel({register})") if register else ""
         start = urls.index(shown) if shown in urls else 0
-        # A path per slot: a reload keeps the list on the slot it was on
+        # One path per slot, so a reload keeps the list on the slot it was on.
         return set_items(
             {"file": plugin_path(f"multiart_family/{i}"), "art": {"multiart": url}}
             for i, url in enumerate(urls[start:] + urls[:start])
@@ -1223,7 +1199,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not guard.alive():
             return
         if not (key := library_key(path)):
-            return []  # served, the blank item: the lists after it go on
+            return []
         dbtype, dbid = key.split(":")
         echo = {
             "favourite.index": self.params.get("index", ""),
@@ -1243,9 +1219,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 forget(path, dbtype)
                 return []
             if dbtype in ("episode", "season"):
-                enrich_with_tvshow([row], "favourite")  # the show's studio and rating
+                enrich_with_tvshow([row], "favourite")
             item = json_to_canonical(row, dbtype)
-            item["file"] = plugin_path("favourite")  # no thumb loader on the file
+            # A plugin path, so no thumb loader runs on the file.
+            item["file"] = plugin_path("favourite")
             item["properties"] |= echo
             items = set_items([item], media_type=dbtype, tag_applier=apply_videoinfotag)
         return items if guard.alive() else None
@@ -1268,13 +1245,13 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not guard.alive():
             return
 
-        # Read now: during the TMDb wait the probes can follow a rail to another item
+        # Read before the TMDb wait, during which the probes
+        # can follow a rail to another item.
         caption = self._probe_text("truncate_label_id")
         title = self._probe_text("truncate_title_id")
         target = self.target_item
         aliases = self.params.get("genre_aliases", "")
         pick = self.params.get("random_pick", "")
-        # name_counts=false: Labels, Instruments and a compilation's artists uncounted
         counts = parse_bool(self.params.get("name_counts"), True)
         data = DataHandler(
             target=target,
@@ -1300,18 +1277,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             names = [
                 props[key] for n in range(1, row + 1) if (key := f"genre_{n}") in props
             ]
-            # genre_row=N with chip_*: each genre chip's start, for a row that slides
             if chip := self._chip_width("chip_"):
                 gap = to_float(self.params.get("chip_gap"))
                 props |= chip_shifts("genre", names, chip, gap)
-            # genre_paths: each one's listing in the item's library, for a chip to open
             if parse_bool(self.params.get("genre_paths")):
                 props |= genre_paths(self.dbtype, names)
 
         own_plot, own_tagline = data["Plot"], data["TagLine"]
         enrich_with_tmdb = parse_bool(self.params.get("enrich_with_tmdb"))
         tmdb_art = enrich_with_tmdb and parse_bool(self.params.get("tmdb_art"))
-        # original_language=true: the story band's (wikidata's), from TMDb's entry
         wants_language = (
             self.dbtype in STORIES
             and parse_bool(self.params.get("original_language"))
@@ -1320,12 +1294,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             and parse_bool(self.params.get("wikidata"))
             and ADDON.getSettingBool("wikidata")
         )
-        tmdb_found, tmdb_read = None, False  # TMDb's entry read here, and if it was
+        tmdb_found, tmdb_read = None, False
         if enrich_with_tmdb:
-            # tmdb_art: the one request also caches the art-bearing entry (a superset)
-            # that the artwork serve's get_extra_multiart reads. Served, a stale entry
-            # is fetched aside, and its news serves this list again (decision 2A);
-            # masked (tmdb_pending, below), any answer does, so the mask clears (M494)
+            # The one request also caches the art-bearing entry
+            # that get_extra_multiart reads.
             masked = self.dbtype == "tvshow" or bool(wants_language)
             tmdb_item, asked = self._get_tmdb_item(
                 append_artwork=tmdb_art, aside=self.again, masked=masked
@@ -1334,16 +1306,17 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             if tmdb_item:
                 trailers = tmdb_item["properties"].pop("tmdb_trailers", "")
                 if trailers and parse_bool(self.params.get("random_trailer")):
-                    # One pick per item and Kodi session, seeded by its own list
+                    # Seeded per item and Kodi session, so the pick
+                    # holds until Kodi restarts.
                     rng = random.Random(f"{session_salt()}:{trailers}")
                     tmdb_item["Trailer"] = rng.choice(trailers.split(" | "))
                 if parse_bool(self.params.get("tmdb_trailer_only")):
                     tmdb_item = {"Trailer": tmdb_item.get("Trailer")}
-                # Library plot, title and tagline keep their language. A library
-                # trailer outranks TMDb's pick, unless prefer_tmdb_trailer and it is
-                # online (the scraper's): a trailer file always plays first.
+                # Library plot, title and tagline keep their language, and
+                # a trailer file always plays first.
                 fill_only = ("Plot", "Title", "TagLine", "Trailer")
-                if self.dbtype == "season":  # Kodi gives seasons their show's plot
+                # Kodi gives seasons their show's plot.
+                if self.dbtype == "season":
                     fill_only = fill_only[1:]
                 online = data["Trailer"].startswith(
                     ("plugin://", "http://", "https://")
@@ -1357,31 +1330,27 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     fill_only=fill_only,
                     ignore_keys=("art", "file"),
                 )
-            # A show's TMDb details (tagline, creators, genres, network) asked aside,
-            # missing or stale: the skin can mask their re-serve, as wikidata_pending;
-            # a film's too when its original language joins the band
             if asked and masked:
                 data["properties"]["tmdb_pending"] = "true"
-        # A season's show entry, asked aside when missing or stale: its creators, and
-        # with enrich_with_tmdb its season bars' airing renewed (11A, 12A's follow)
         creators = parse_bool(self.params.get("show_creators"))
         if self.dbtype == "season" and (creators or enrich_with_tmdb or wants_language):
             masked = creators or bool(wants_language)
             show, asked = self._get_tmdb_item(
                 append_artwork=False, aside=self.again, show=True, masked=masked
             )
-            tmdb_found, tmdb_read = show, True  # its original language: the show's
-            if creators:  # Kodi keeps no writers for a season: its show's, alone
+            tmdb_found, tmdb_read = show, True
+            # Kodi keeps no writers for a season, so it takes its show's.
+            if creators:
                 data["Writers"] = data["Writers"] or (show or {}).get("Writers", [])
-            # its creators or language re-served: masked as a show's (tmdb_pending)
             if asked and masked:
                 data["properties"]["tmdb_pending"] = "true"
-        # Omega's library keeps no show tagline (Kodi 22 scrapes one): TMDb's, if any
+        # Omega's library keeps no show tagline (Kodi 22
+        # scrapes one), so TMDb's is used.
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
             data["properties"]["tagline"] = data["TagLine"]
         language = ""
         if wants_language:
-            if not tmdb_read:  # a film's or episode's show's, asked aside: masked
+            if not tmdb_read:
                 tmdb_found, asked = self._get_tmdb_item(
                     append_artwork=False,
                     aside=self.again,
@@ -1395,22 +1364,20 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             data["properties"] |= self._wikidata(
                 data["Title"], data["Writers"], counts, language
             )
-        about = self.dbtype in ("album", "song")  # the About tab's band, opt-in
+        about = self.dbtype in ("album", "song")
         if about and parse_bool(self.params.get("story_bio")):
             data["properties"] |= self._bio(self.dbtype, self._about())
         if parse_bool(self.params.get("story_info")):
             data["properties"] |= self._band_info(data["properties"])
-        # The tagline, else the title, else the label: an artist has no title
+        # An artist has no title, hence the label last.
         heading = data["TagLine"] or data["Title"] or data["label"]
         data["properties"] |= self._heading_lines(heading)
-        # set_suffix=: a film's collection without that last word ("… Collection")
         if (suffix := self.params.get("set_suffix")) and (
             collection := infolabel(f"{target}.Set")
         ):
             trim = collection.casefold().endswith(f" {suffix}".casefold())
             short = collection[: -len(suffix) - 1] if trim else collection
             data["properties"]["set_name"] = short
-        # years_present=: an artist's years active, from its dates where Kodi has none
         if self.dbtype == "artist" and (present := self.params.get("years_present")):
             fields = ("yearsactive", "type", "born", "formed", "died", "disbanded")
             artist = {f: infolabel(f"{target}.Property(artist_{f})") for f in fields}
@@ -1419,11 +1386,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not guard.alive():
             return
 
-        # truncate_probe=<dbtype>: that type skips the skin's probe (a season's reads
-        # its show's plot); =false: every video type does (a favourite's reads its
-        # action text). Music keeps it: an album's or artist's caption is its
-        # description. A plot only TMDb has skips it too: the probe is empty, or the
-        # last serve's plot, another item's if neither has a dbid and their labels match
+        # A probe can read the wrong text (a season's reads its
+        # show's plot), so some types skip it.
         skip = self.params.get("truncate_probe", "true")
         self._apply_truncated_label(
             data,
@@ -1456,10 +1420,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         from resources.lib.shared import wikidata_details as wd
 
-        # story_width=: the story band's chips, fitted in the skin's chip font
         width = to_float(self.params.get("story_width"))
         chip = self.dbtype in STORIES and width and self._chip_width("story_chip_")
-        # an episode, a season TMDb names creators for: nothing to ask but the band
         if not chip and (
             self.dbtype == "episode" or self.dbtype == "season" and writers
         ):
@@ -1468,7 +1430,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             return {}
         found, fresh = details
         properties = wd.properties(self.dbtype, found, counts)
-        if writers:  # Wikidata's creators stand in only for a show TMDb names none for
+        # Wikidata's creators stand in only for a show TMDb names none for.
+        if writers:
             properties.pop("wikidata_created_by", None)
         if based := properties.get("wikidata_based_on"):
             properties["wikidata_based_on"] = self._one_line(based)
@@ -1477,12 +1440,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if self.dbtype == "artist":
             kind = infolabel(f"{self.target_item}.Property(artist_type)")
             person = kind.casefold() in PEOPLE
-            # instruments: a person's or character's, where Kodi has none of its own
             own = infolabel(f"{self.target_item}.Property(artist_instrument)")
             if own or not person:
                 properties.pop("wikidata_instruments", None)
-            # place_chips=N: the characters an artist's date chip (a person's born,
-            # else formed; another's formed, else born) and its place's chip share
             if (place := properties.get("wikidata_place")) and (
                 chips := to_int(self.params.get("place_chips"))
             ):
@@ -1490,12 +1450,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 labels = (f"{self.target_item}.Property(artist_{d})" for d in dates)
                 date = next(filter(None, map(infolabel, labels)), "")
                 properties["wikidata_place"] = clipped(place, chips - len(date))
-            # The Biography tab's: a group's members, a person's memberships
             line = "member_of" if person else "members"
             properties |= self._bio("artist", found or {}, line)
         if not fresh and self.again:
             wd.ASIDES.ask(self._wikidata_key, self.again, found)
-            properties["wikidata_pending"] = "true"  # the skin can mask the re-serve
+            properties["wikidata_pending"] = "true"
         return properties
 
     def _story(
@@ -1524,7 +1483,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             title, year = self._show.get("title", ""), self._show.get("year", 0)
         else:
             year = to_int(infolabel(f"{self.target_item}.Year"))
-        film = self.dbtype == "movie"  # a show has no collection
+        film = self.dbtype == "movie"
         collection = infolabel(f"{self.target_item}.Set") if film else ""
         columns = wd.story_chips(found, title, year, collection, language)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
@@ -1583,8 +1542,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         if self.dbtype == "album":
             date = infolabel(f"{self.target_item}.OriginalDate")
-            # Compared as stored (ISO): Kodi localises only a full date, so a year
-            # ("1984") is the same as a full release date of that year
+            # Compared as stored (ISO), since Kodi localises only a full date.
             original = self._album.get("originaldate", "")
             released = self._album.get("releasedate", "")
             same = released and (
@@ -1598,7 +1556,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             roles = ("Lyricist", "Producer")
             columns = {role.lower(): chips(f"Property(Role.{role})") for role in roles}
         columns["mood"] = chips("Mood")
-        if parse_bool(self.params.get("wikidata")):  # a song's: none
+        if parse_bool(self.params.get("wikidata")):
             columns["awards"] = self._kept_details.get("awards", [])
         return columns
 
@@ -1619,13 +1577,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         }
         found = {}
         if named:
-            # an influence's MusicBrainz id, as kept (wikidata_details._artist)
             mbids = self._kept_details.get("influence_mbids", {})
             ids = library_artist_ids({*named.values()}, mbids, "metadata")
             found = {
                 key: ("artist", ids[name]) for key, name in named.items() if name in ids
             }
-        # a film's collection: its own set, so in the library while it has an id
         if "wikidata_part_of_1" in properties and (
             set_id := infolabel(f"{self.target_item}.SetId")
         ):
@@ -1720,7 +1676,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 for name in ("tmdb", "imdb")
             }
             return video_key(self.dbtype, uniqueid)
-        elif self.dbtype in SHOW_PARTS:  # its show's: it has no Wikidata entry
+        # Seasons and episodes have no Wikidata entry of their own.
+        elif self.dbtype in SHOW_PARTS:
             return video_key("tvshow", self._show.get("uniqueid", {}))
         elif self.dbtype == "artist":
             ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
@@ -1753,12 +1710,12 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         A season's or episode's library show: its ids, title and year, for its
         Wikidata details and story band; {} with no library show.
         """
-        # a favourite's season (a helper item) has only Property(tvshowid)
+        # A favourite's season (a helper item) has only Property(tvshowid).
         show_id = to_int(
             infolabel(f"{self.target_item}.TvShowDBID")
             or infolabel(f"{self.target_item}.Property(tvshowid)")
         )
-        if not show_id:  # no library show to ask for
+        if not show_id:
             return {}
         fields = ["uniqueid", "title", "year"]
         return library_details("tvshow", show_id, fields, "metadata") or {}
@@ -1795,18 +1752,15 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         )
         span = to_int(self.params.get("resolution_span"))
         resume, unwatched = pb.calculate(span)
-        # With rewatches on, a show's or season's episodes are read before the bar
-        # moves, as a set's movies and an album's songs are: a rewatch's pass is its
-        # value (15A)
+        # With rewatches on, episodes are read before the bar
+        # moves: a rewatch pass is its value.
         show = self._show_item(pb.infolabels)
         episodes, played = self._read_ahead(show) if show else (None, None)
         if rewatch := played and self._rewatch(played, show.show_id):
             resume, unwatched = rewatch.percent, str(rewatch.left)
-        # Seconds, so the item's EndTimeResume works; PercentPlayed (position / total)
-        # is unchanged
+        # In seconds, so the item's EndTimeResume works.
         secs = pb.runtime(resume)
         position = secs * resume / 100
-        # A film's or episode's own play count (an album's is its songs' average)
         plays = (
             to_int(pb.infolabels["PlayCount"])
             if pb.infolabels["DBType"] in ("movie", "episode")
@@ -1825,21 +1779,18 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "plays": str(plays) if plays > 1 else "",
             },
         }
-        if span:  # a picture's labels ride its bar, so a label never leads the fill
+        # A picture's labels ride its bar, so a label never leads the fill.
+        if span:
             item["properties"] |= {
                 "picture_resolution": pb.picture["PictureResolution"],
                 "picture_size": pb.picture["Size"],
             }
-            # Kodi's "1920 x 1520", or none
             edges = re.findall(r"\d+", pb.picture["PictureResolution"]) or ["", ""]
-            # picture_edges: its edges apart, for a skin's own sign between them
             if parse_bool(self.params.get("picture_edges")):
                 item["properties"] |= dict(
                     zip(("picture_width", "picture_height"), edges)
                 )
-            # picture_aspect: its width over its height in thousandths as Kodi draws
-            # it: EXIF 5-8, the quarter turns ("Left …" / "Right …"), swap its edges;
-            # with its file, so a skin can tell the shape is this picture's
+            # EXIF orientations 5-8 are quarter turns, which swap the picture's edges.
             if parse_bool(self.params.get("picture_aspect")):
                 width, height = map(to_int, edges)
                 if pb.picture["PictureOrientation"].startswith(("Left", "Right")):
@@ -1849,8 +1800,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                         round(1000 * width / height)
                     )
                 item["properties"]["picture_path"] = pb.picture_path()
-            # picture_name_chars=N: its file's name cut with "…" to the characters of
-            # N its edges and size leave (a monospace line's)
             if room := to_int(self.params.get("picture_name_chars")):
                 room -= sum(map(len, edges)) + len(pb.picture["Size"])
                 item["properties"]["picture_name"] = clipped(
@@ -1860,8 +1809,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not guard.alive():
             return set_items([item], tag_applier=apply_videoinfotag)
 
-        # The context menu's Stop rewatch (addon.xml) shows for this item alone: every
-        # current bar serve writes or clears them, as album_resume's
+        # The context menu's Stop rewatch shows for this item alone,
+        # so every bar serve sets or clears it.
         window_property("rewatch", value=show.dbid if rewatch else "")
         window_property("rewatch_show", value=show.show_id if rewatch else "")
         pb.update(
@@ -1873,8 +1822,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             img_h=to_int(self.params.get("img_h"), None),
             centre_id=to_int(self.params.get("centre_id"), None),
         )
-        # The bar is placed first, but it appears only when the item returns, so any
-        # item adds at most one library call to that. A superseded serve makes none.
+        # The bar shows only when the item returns, so it adds at most one library call.
         if guard.alive():
             item["properties"] |= {
                 "time_left": (
@@ -1883,9 +1831,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 **(self._show_context(show, episodes, played, rewatch) if show else {}),
                 **self._unwatched_new(pb, resume),
             }
-            # An album's resume point; album, for the service's re-serve on song
-            # updates (service/monitor.py) and the context menu's Mark and Resume
-            # items (addon.xml)
+            # Read by the service's re-serve on song updates and
+            # the context menu's Mark and Resume.
             if pb.infolabels["DBType"] == "album":
                 state, dbid = pb.album.state, pb.infolabels["DBID"]
                 item["properties"] |= {"album": "true", **pb.album.resume}
@@ -1894,7 +1841,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                     "album_unplayed", value=dbid if state == "unplayed" else ""
                 )
                 window_property("album_resume", value=dbid if pb.album.position else "")
-            # Last: it compares the row the item now carries
+            # Last: it compares the row the item now carries.
             item["properties"]["row_flip"] = self._row_flip(pb, item["properties"])
 
         return set_items([item], tag_applier=apply_videoinfotag)
@@ -1912,7 +1859,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         window, labels = pb.window, pb.infolabels
         last, flip = map(window.getProperty, ("progress_row", "progress_flip"))
-        if not labels["DBID"]:  # nothing to know it again by (a file, an add-on's)
+        if not labels["DBID"]:
             window.setProperty("progress_row", "")
             return flip
         item = f"{labels['DBType']}{labels['DBID']}"
@@ -1943,9 +1890,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "TvShowDBID",
             ],
         )
-        # No library id (a plugin's item): tvshowid 0 would ask for every show. A
-        # favourite's season (a helper item) has a DBID but no TvShowDBID, only
-        # Property(tvshowid); another add-on's may hold some other id.
+        # With no library id, tvshowid 0 would ask for every show.
         if dbtype == "tvshow":
             show_id = to_int(labels["DBID"])
         else:
@@ -1958,7 +1903,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             dbtype=dbtype,
             dbid=to_int(labels["DBID"]),
             show_id=show_id,
-            # A show's Season is its season count; "* All seasons" has none
+            # A show's Season label is its season count; "* All seasons" has none.
             season=to_int(labels["Season"], None) if dbtype == "season" else None,
             watched=watched,
             started=bool(watched or to_int(labels["Property(InProgressEpisodes)"])),
@@ -1978,12 +1923,10 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :return: Its unwatched episodes and its played ones; None for each not read.
         """
         if not (self._rewatch_days and show.show_id) or show.season == 0:
-            return None, None  # off, a plugin's item, or the Specials season: none
+            return None, None
         unwatched = self._unwatched(show) if show.left else None
         if not show.watched or any(ep["season"] for ep in unwatched or ()):
             return unwatched, None
-        # A show last played (a date) before rewatch_days holds no pass. A season has
-        # none, and a date region_date can't read is "": both are read
         last = region_date(show.last_played) if show.last_played else ""
         if "" < last < self._since("firstaired", self._rewatch_days):
             return unwatched, None
@@ -2042,7 +1985,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         if not (run := rewatch_pass(played)):
             return None
-        # The run's last play, or its part-played last's: the run holds every later one
         latest = max(ep["lastplayed"] for ep in played)
         stopped = rewatch_stops().get(str(show_id), "")
         if latest < self._since("lastplayed", self._rewatch_days) or latest <= stopped:
@@ -2068,14 +2010,13 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :return: Properties for the progress item.
         """
         props, followed = self._show_tmdb(show.dbtype == "season")
-        context = self._next_air(props, show.season)  # 6B, 13A
-        if followed:  # the skin's mask: TMDb's answer is coming, and the bar with it
+        context = self._next_air(props, show.season)
+        if followed:
             context["tmdb_pending"] = "true"
         if show.dbtype == "tvshow" and show.done:
             context |= self._show_news(props, show.show_id, played)
-        if rewatch:  # 15A: its pass's next and runtime, over a special next (16A)
+        if rewatch:
             return context | self._next([rewatch.following]) | {"rewatch": "true"}
-        # Started or not: an unwatched show's or season's next is its first episode
         if not (show.show_id and show.left):
             return context
         if unwatched is None:
@@ -2104,8 +2045,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "{season}x{episode:02d}".format_map(first) if regular else ""
             ),
             "next_special": "" if regular else "true",
-            # JSON-RPC's runtime: seconds, 0 when the library has none. To the nearest
-            # minute: a runtime, not time left
+            # JSON-RPC's runtime is in seconds (0 when unknown);
+            # rounded, as a runtime, not time left.
             "next_runtime": (
                 hours_minutes((first["runtime"] + 30) // 60) if first["runtime"] else ""
             ),
@@ -2122,12 +2063,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param unwatched: Its unwatched episodes: all of them, for a show not started.
         :return: "show", "season", "episode", "episodes" or "".
         """
-        if show and not started:  # its date added is its earliest episode's
+        if show and not started:
             added = min((ep["dateadded"] for ep in unwatched), default="")
             if added >= self._since("dateadded", self._new_days):
                 return "show"
-        # By air date, started or not: a back catalogue, or a binge, isn't new; a
-        # future date (a pre-release file) is
+        # By air date: a back catalogue or a binge isn't new, a pre-release file is.
         since = self._since("firstaired", self._new_days)
         aired = [ep for ep in unwatched if ep["firstaired"] >= since]
         if show and any(ep["season"] > 1 and ep["episode"] == 1 for ep in aired):
@@ -2144,20 +2084,18 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param resume: Progress from ProgressBarManager.calculate: 0 for unwatched.
         :return: The new property; none for other types, or a started or watched item.
         """
-        # No library id (a plugin's item): nothing to look up
         if (
             (dbtype := pb.infolabels["DBType"]) not in ("movie", "episode", "album")
             or resume
             or not (dbid := to_int(pb.infolabels["DBID"]))
         ):
             return {}
-        # An episode by air date: a show added late, or a binge, isn't new. Empty (not
-        # aired, or unknown) sorts first; a future date (a pre-release file) is new
+        # Episodes go by air date, so a late-added show or a binge isn't new.
         field = "firstaired" if dbtype == "episode" else "dateadded"
         if dbtype == "album" and pb.album.state != "unplayed":
             return {}
         item = library_details(dbtype, dbid, [field], "progressbar")
-        new = item and item[field] >= self._since(field, self._new_days)  # None: error
+        new = item and item[field] >= self._since(field, self._new_days)
         return {"new": "true" if new else ""}
 
     @property
@@ -2187,9 +2125,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param season: The item is a season: its show's entry.
         :return: The tmdb_* properties (empty when not cached), and whether followed.
         """
-        # No art: the art entry while fresh, else a fresh art-less one, else stale art
-        # first (renewed by the metadata serve with TMDb multiart on; off, an older art
-        # entry can win until the art-less one is renewed on the next focus)
         follow = self.again if parse_bool(self.params.get("follow_tmdb")) else None
         tmdb, followed = self._get_tmdb_item(
             append_artwork=False, cache_only=True, show=season, follow=follow
@@ -2208,8 +2143,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         iso, today = props.get("tmdb_next_air_date"), date.today()
         if not iso or (day := date.fromisoformat(iso)) < today:
             return {}
-        # An entry cached before the numbers were kept (7-day TTL) has the date alone,
-        # which no season can claim
+        # An entry cached before the numbers were kept (7-day TTL) has the date alone.
         airs_in = to_int(props.get("tmdb_next_air_season"), None)
         if season is not None and airs_in != season:
             return {}
@@ -2217,7 +2151,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         return {
             "next_air": self._air_day(day),
             "next_air_episode": f"{airs_in}x{int(episode):02d}" if episode else "",
-            "next_air_today": "true" if day == today else "",  # 5A: AIRS TODAY
+            "next_air_today": "true" if day == today else "",
         }
 
     def _show_news(
@@ -2234,23 +2168,18 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :return: show_status, and new_episode with its _aired and _today.
         """
         news = {"show_status": _SHOW_STATUS.get(props.get("tmdb_status"), "")}
-        # Only aired within new_days, as new counts (an ended show's last is old
-        # news), and past the library's newest: an episode missing mid-run, or
-        # numbered another way (TVDB's order), is no news. Specials left out, as
-        # next_episode does. An entry cached before these were kept (7-day TTL) has
-        # none; a plugin's item has no episodes to compare
+        # Only aired within new_days and past the library's newest counts as news.
         season = to_int(props.get("tmdb_last_air_season"))
         aired = props.get("tmdb_last_air_date", "")
         since = self._since("firstaired", self._new_days)
         if not (show_id and season > 0 and aired >= since):
             return news
         episode = int(props["tmdb_last_air_episode"])
-        # The library's newest: read ahead, or one call for it alone
         newest = played[-1:] if played is not None else self._newest(show_id)
         have = next((itemgetter("season", "episode")(ep) for ep in newest), (0, 0))
         if (season, episode) <= have:
             return news
-        day = date.fromisoformat(aired)  # 2A, 5A: AIRED 25 Nov or AIRED TODAY
+        day = date.fromisoformat(aired)
         return news | {
             "new_episode": f"{season}x{episode:02d}",
             "new_episode_aired": self._air_day(day),
@@ -2264,7 +2193,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :param show_id: The show's library id.
         :return: It alone; none for a show with no regular episode.
         """
-        return fetch_raw(  # "episode" sorts by season, then episode
+        # Sorting by "episode" orders by season, then episode.
+        return fetch_raw(
             "VideoLibrary.GetEpisodes",
             "episode",
             [self.filter_no_specials],
@@ -2290,7 +2220,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         else:
             month = getLocalizedString(50 + day.month)
         fmt = self.params.get("date_format", "%-d %b").replace("%-d", str(day.day))
-        # Joined outside strftime, which on Windows encodes its format by locale codec
+        # Joined outside strftime, which on Windows encodes
+        # its format with the locale codec.
         return month.join(day.strftime(part) for part in fmt.split("%b"))
 
     @log.duration
@@ -2303,8 +2234,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         if not self._require("path"):
             return
-        # Kodi passes the plugin URL's values raw: decoding once more would split a
-        # web name at its own encoded '?' or '#', so the path is read undecoded
+        # Kodi passes the values raw; decoding again would split
+        # a name at its encoded "?" or "#".
         path = parse_plugin_argv(["", "", self.query], raw={"path"})["path"]
         names = file_clean_name(path)
         return set_items(
@@ -2330,21 +2261,21 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         item = {"file": plugin_path("art_details"), "properties": {}}
         if not ADDON.getSettingBool("wikidata"):
             return set_items([item])
-        # Raw, as clean_name's: a decode would split a name at its own encoded "?"
+        # Raw, as in clean_name: decoding again would split a name at its encoded "?".
         raw = parse_plugin_argv(["", "", self.query], raw={"folder", "path"})
         listing, path = raw.get("folder"), raw.get("path", "")
         folders = art.marked()
-        if listing is not None:  # a listing's serve: none leaves its state as it is
+        if listing is not None:
             covered = art.covers(folders, art.folder(listing))
             window_property("art_details_checked", value=listing)
             window_property("art_details_folder", value=covered and listing)
-        if path.endswith(("/", "\\")):  # a folder: its state, for the context menu
+        if path.endswith(("/", "\\")):
             art.publish(folders, path)
         elif art.is_picture(path) and art.covers(folders, path):
             if (found := art.verdict(path)) is None and self.again:
-                art.ASIDES.ask(path, self.again)  # the network never holds a serve
+                art.ASIDES.ask(path, self.again)
             properties = self._art_properties(found or {})
-            if found:  # its About tab's band (story_bio), as a Biography tab's
+            if found:
                 held = properties["art_collection"]
                 band = {
                     "depicts": found["depicts"],
@@ -2419,7 +2350,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 | self._bio("painter", art.artist_bio(found), "member_of")
                 | self._heading_lines(fields["name"]),
             }
-            if asked:  # a stale page: the skin can mask its re-serve
+            if asked:
                 item["properties"]["wikidata_pending"] = "true"
         return set_items([item])
 
@@ -2434,9 +2365,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
 
         if not ADDON.getSettingBool("wikidata"):
             return []
-        # Decoded once, as Kodi passes the URL's options encoded; then set_search_query's
-        # JSON escapes, so "Rhône" is found as typed. A character past U+FFFF comes as
-        # two escapes, a surrogate pair, joined back through UTF-16
+        # Undo the URL encoding, then set_search_query's JSON
+        # escapes, so "Rhône" is found as typed.
         query = _JSON_ESCAPE.sub(
             lambda m: chr(int(m[1], 16)) if m[1] else m[2], self.params.get("query", "")
         )
@@ -2450,7 +2380,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "label": fields.get("title") or file_label(path),
                 "label2": fields.get("artist", ""),
                 "art": {"thumb": path},
-                "properties": {  # no summary: a rail shows none
+                "properties": {
                     key: value
                     for key, value in self._art_properties(fields).items()
                     if key != "art_summary"
@@ -2476,8 +2406,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         found, fresh = art.page(kind, qid)
         if not fresh and self.again:
             art.PAGES.ask((kind, qid), self.again, found)
-        # A work's artist, which the context menu's save items test; a work with no
-        # English label is Untitled, as it saves
         creator = {"creator": qid} if kind == "gallery" else {}
         untitled = art.UNTITLED if kind == "gallery" else ""
         return set_items(
@@ -2486,7 +2414,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "label": label or untitled,
                 "label2": year,
                 "art": {"thumb": art.commons(image, art.TILE)},
-                # Kodi's Add to favourites would keep a helper path that opens nothing
+                # Kodi's Add to favourites would keep a helper path that opens nothing.
                 "properties": {
                     "qid": item,
                     "full": art.commons(image, art.FULL),
@@ -2507,8 +2435,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         if not self._require("programme", "runtime"):
             return
-        # A guide item's path ends in its start in UTC (pvr://guide/0012/2026-11-16
-        # 20:00:00.epg): with the runtime, its end, and no regional time to parse
+        # A guide item's path ends in its UTC start, so no regional time needs parsing.
         programme = self.params["programme"]
         start = datetime.fromisoformat(
             programme.rpartition("/")[2].removesuffix(".epg")
@@ -2517,7 +2444,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             seconds=to_int(self.params["runtime"])
         )
         left = math.ceil((end - datetime.now(timezone.utc)).total_seconds() / 60)
-        # On air follows a timeshifted channel's playback, which can run past the end
+        # A timeshifted channel's playback can run past the programme's end.
         if left < 1:
             return
         return set_items(
@@ -2598,15 +2525,17 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         )
         if not guard.alive():
             return
-        if not result:  # nothing to draw: the blank item, which a served list binds
+        if not result:
             return []
 
         path, height = result
         if target_id := to_int(self.params.get("target_id"), None):
-            window = Window(guard.window_id)  # keep: holds the control's native ref
+            # Keep the window object: it holds the control's native reference.
+            window = Window(guard.window_id)
             try:
                 window.getControl(target_id).setHeight(height)
-            except RuntimeError:  # the window was replaced (a rail opened another item)
+            # The window was replaced, as when a rail opens another item.
+            except RuntimeError:
                 log.debug(f"text: control {target_id} gone from {guard.window_id}")
                 return
         return set_items(
@@ -2661,11 +2590,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             start_delay=to_float(self.params.get("start_delay"), 0),
             alive=guard.alive,
         )
-        if self.superseded:  # served: the pipeline binds 9020 and goes on
-            # The lease is taken now, so the service's next look finds this line's own
+        if self.superseded:
+            # Take the lease now, so the service's next look finds this line's own.
             run = partial(run, token=t.claim())
             Thread(target=self._type, args=(run, label), daemon=True).start()
-        else:  # a plugin call's directory ends with the line
+        else:
             run()
         return []
 
@@ -2678,7 +2607,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         try:
             run()
-        except Exception:  # its own thread: nothing above it would log
+        # In its own thread nothing above would log the error.
+        except Exception:
             log.exception(f"{self.__class__.__name__} → typewriter '{label}'")
 
     @log.duration
@@ -2747,10 +2677,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             category=ADDON.getLocalizedString(32600),
             sort_method=SORT_METHOD_LASTPLAYED,
         )
-        # 1: In-progress shows, ordered by lastplayed desc: the first `limit`, then
-        # the rest in one uncapped round only if specials-only shows (no card)
-        # left the first page short. Omitting "end" returns all (List.Amount -1),
-        # and a start at the end returns every show again, so seen ones are dropped.
+        # Without "end" Kodi returns every show, and a start
+        # past the end returns them all again.
         page = self.limit
         rounds = [{"start": 0, "end": page}, {"start": page}] if page else [None]
         ordered_episodes, seen = [], set()
@@ -2795,9 +2723,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         pending_ids = {s["tvshowid"] for s in shows}
 
-        # 2: Unwatched non-special episodes for the pending shows only,
-        # episode-level properties (no art, no streamdetails). Single MySQL
-        # round-trip; Python picks the first per pending show below.
         bulk_episodes = fetch_raw(
             "VideoLibrary.GetEpisodes",
             "episode",
@@ -2811,22 +2736,18 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             properties=trim_properties("episode", HEAVY_FIELDS | {"art"}),
         )
 
-        # 3: First episode per pending show. Bulk result is sorted ascending
-        # by episode, so the first hit per tvshowid wins.
+        # The bulk result is sorted by episode, so the first hit per show wins.
         first_per_show = {}
         for ep in bulk_episodes:
             sid = ep.get("tvshowid")
             if sid in pending_ids and sid not in first_per_show:
                 first_per_show[sid] = ep
 
-        # Assemble in the shows' order, to preserve lastplayed desc.
-        # Attach show-level studio/mpaa to each episode.
         cards = []
         for s in shows:
             ep = first_per_show.get(s["tvshowid"])
             if ep is None:
-                # In-progress show with only unwatched specials; bulk query
-                # excludes specials, so nothing to surface for this show.
+                # Only unwatched specials remain, which the bulk query leaves out.
                 continue
             ep["studio"] = s.get("studio", [])
             ep["mpaa"] = s.get("mpaa", "")
@@ -2843,7 +2764,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         :return: One item per season, or None for a path that is no show's.
         """
         found = _TITLES_PATH.match(self.params.get("path", ""))
-        if not found or found[2] == "-2":  # flattened: the show has no season folders
+        # -2: the show is flattened, with no season folders.
+        if not found or found[2] == "-2":
             return None
         show, listed = found.groups()
         rows = (
@@ -2856,20 +2778,20 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             .get("result", {})
             .get("seasons", [])
         )
-        # Specials sort after the rest; All is added below as Kodi does
+        # Specials sort last; All is added below as Kodi does.
         seasons = [
             (row["season"], row["label"])
             for row in sorted(rows, key=lambda r: (r["season"] == 0, r["season"]))
         ]
-        # Kodi's own All item: its setting, and more than one item (AddQueuingFolder);
-        # its count also takes linked movies, which GetSeasons leaves out
+        # Kodi's own All item rule; its count also takes linked
+        # movies, which GetSeasons leaves out.
         if listed == "-1" or (
             len(seasons) > 1 and condition("System.GetBool(videolibrary.showallitems)")
         ):
             seasons.insert(0, (-1, getLocalizedString(20366).lstrip("* ")))
         return set_items(
             {
-                # as Kodi's own season paths, so Back finds the season in its list
+                # Kodi's own season paths, so Back finds the season in its list.
                 "file": f"{_TITLES}{show}/{season}/?tvshowid={show}",
                 "label": label,
                 "properties": {"current": "true" if str(season) == listed else ""},
@@ -2948,7 +2870,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         the skin's click plays it (start_mix type=daily).
         """
         set_plugincontent(category=ADDON.getLocalizedString(32837))
-        # the album artists, read once and only if a card is drawn
         owned = cache(partial(artist_names, "daily_mixes", album_artists=True))
         ids = genre_ids()
         with cache_only():
@@ -2956,11 +2877,11 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 (key, kept_mix(key, seeds, owned))
                 for key, seeds in leading_cards(played_songs())
             )
-            # A card whose genres a clean removed has none to open: the next one
-            # takes its place, drawn only when needed
+            # A card whose genres a clean removed has nothing to
+            # open, so the next one takes its place.
             live = ((key, mix) for key, mix in drawn if ids.keys() & mix["genres"])
             mixes = [*islice(live, self.limit)]
-        return mix_cards(mixes, ids) if mixes else None  # none until there are plays
+        return mix_cards(mixes, ids) if mixes else None
 
     @log.duration
     def random_genre(self) -> list[DirectoryItem] | None:
@@ -2977,8 +2898,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         least = to_int(self.params.get("min_items"), 10)
         slot = to_int(self.params.get("slot"), 0)
         method = f"VideoLibrary.Get{_VIDEO_METHODS[self.dbtype]}s" if video else ""
-        # One read sizes every genre, from the tables Kodi's genre rule reads: video
-        # genre links, and the genres of a music item's songs (songgenres)
+        # One read sizes every genre, from the same tables Kodi's genre rule reads.
         if video:
             rows = fetch_raw(
                 method, self.dbtype, [], None, "random_genre", properties=["genre"]
@@ -2989,11 +2909,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 self.dbtype, None, None, None, "random_genre", ["songgenres"]
             )
             listed = json_call("AudioLibrary.GetGenres", parent="random_genre")
+            # The songgenres titles swap commas for hyphens,
+            # but the rule needs the label.
             labels = {
                 row["genreid"]: row["label"]
                 for row in listed.get("result", {}).get("genres", [])
-            }  # songgenres titles swap commas for hyphens: the rule needs the label
-            # An artist's song with no genre comes back as id 0: Kodi left-joins genres
+            }
+            # Kodi left-joins genres, so an artist's song with
+            # no genre comes back as id 0.
             sizes = Counter(
                 labels[genre["genreid"]]
                 for row in rows
@@ -3007,7 +2930,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         )
         if not genres:
             return
-        genre = genres[slot % len(genres)]  # fewer genres than slots: wrap round
+        genre = genres[slot % len(genres)]
         rule = [{"field": "genre", "operator": "is", "value": genre}]
         items = (
             self._random_video(
@@ -3033,7 +2956,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         rows = random_rows(
             lambda filters, properties: library_rows(
                 media_type,
-                {"and": filters} if filters else None,  # "and" needs 1+ rules
+                {"and": filters} if filters else None,  # "and" needs at least one rule
                 None,
                 None,
                 parent,
@@ -3208,7 +3131,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         from resources.lib.apis.tmdb.context import resolve_tmdb_context
         from resources.lib.apis.tmdb.transform import creator_shows, tmdb_to_canonical
 
-        if not tmdb_token():  # off: skip resolve_tmdb_context's uniqueid lookup
+        if not tmdb_token():
             return
         ctx = resolve_tmdb_context(self.params, target=self.target_item)
         if not (show_id := to_int(ctx["tmdb_id"], 0)):
@@ -3219,9 +3142,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             language=self.params.get("language"),
             append_artwork=False,
         )
-        if not (writers := show.get("Writers")):  # the creators' names
+        if not (writers := show.get("Writers")):
             return
-        # An entry cached before the ids were kept (7-day TTL) has none
+        # An entry cached before the ids were kept (7-day TTL) has none.
         people = show.get("properties", {}).get("tmdb_creator_ids", "")
         created = {
             show["id"]: show["names"]
@@ -3239,7 +3162,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             "creator_credits",
             limit=self.limit,
         )
-        episodes = fetch_raw(  # Kodi's shows keep no writers: their episodes do
+        # Kodi keeps no writers on shows, only on their episodes.
+        episodes = fetch_raw(
             "VideoLibrary.GetEpisodes",
             "episode",
             [wrote],
@@ -3252,7 +3176,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             *(name for names in created.values() for name in names),
             *(episode["showtitle"] for episode in episodes),
         ]
-        shows = names and fetch_raw(  # no uniqueid filter: by name, then by id
+        # JSON-RPC has no uniqueid filter, so match by name, then by id.
+        shows = names and fetch_raw(
             "VideoLibrary.GetTVShows",
             "tvshow",
             [{"or": [title_filter(names), title_filter(names, "originaltitle")]}],
@@ -3267,8 +3192,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             or (row["tvshowid"] in written and tmdb != show_id)
         ]
         method = sort["method"]
-        rank = float if method == "votes" else (lambda value: value)  # votes: strings
-        ranked = merge(  # each newest (or sort=) first: one list in that order
+        # Vote counts arrive as strings.
+        rank = float if method == "votes" else (lambda value: value)
+        ranked = merge(
             ((row, "movie") for row in movies),
             ((row, "tvshow") for row in shows),
             key=lambda pair: rank(pair[0].get(method, 0)),
@@ -3307,8 +3233,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         """
         if not (self._require("type") and self.dbtype in MUSIC_TYPES):
             return
-        genres = {*self.label.split(" / ")}  # a list value matches any of them
-        if dbid := to_int(self.dbid):  # a scraped artist genre may tag no library song
+        genres = {*self.label.split(" / ")}
+        # A scraped artist genre may tag no library song.
+        if dbid := to_int(self.dbid):
             albums = library_rows(
                 "album",
                 {"artistid": dbid},
@@ -3349,8 +3276,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 ["artistid", "compilation"] if seed == "album" else ["artistid"]
             )
             details = library_details(seed, dbid, properties, "similar_music")
-            # gone from the library, or a compilation (its first artist is Various
-            # Artists): genres only
+            # A compilation's first artist is Various Artists, so only genres are used.
             if not details or details.get("compilation"):
                 self.dbid = ""
             else:
@@ -3360,16 +3286,17 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             and (similar := similar_artists(dbid, "similar_music"))
         ):
             return self.genre_music()
-        if self.dbtype == "artist":  # closest first
+        if self.dbtype == "artist":
             set_plugincontent(content="artists", category=self.label)
             place = {fold(name): n for n, name in enumerate(similar)}
             rule = {"field": "artist", "operator": "is", "value": similar}
             rows = library_rows("artist", rule, None, None, "similar_music")
-            # "is" is a LIKE: a name's "_" or "%" may match another artist too
+            # Kodi's "is" is a LIKE, so "_" or "%" in a name
+            # can match another artist too.
             rows.sort(key=lambda row: place.get(fold(row["artist"]), len(place)))
             items = [library_item(row, "artist") for row in rows[: self.limit]]
         else:
-            by = "albumartist" if self.dbtype == "album" else "artist"  # not features
+            by = "albumartist" if self.dbtype == "album" else "artist"
             rules = [
                 {"field": by, "operator": "is", "value": similar},
                 {
@@ -3439,8 +3366,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         listens = partial(listenbrainz.top_recordings, mbid)
         if not (mbid and listenbrainz.enabled()):
             listens = list
-        # Deezer first when on (ListenBrainz may queue); else ListenBrainz before the
-        # songs, so an artist it doesn't know costs no song read
+        # Deezer first when on (ListenBrainz may queue); else
+        # ListenBrainz, so an unknown artist costs no song read.
         recordings = None if on_deezer else listens()
         if not (
             (on_deezer or recordings)
@@ -3450,7 +3377,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         tracks = self._deezer_tracks(name, mbid, lambda: songs) if on_deezer else []
         if recordings is None:
             recordings = listens()
-        # ListenBrainz first in the ranking, so an MBID match claims its title
+        # ListenBrainz ranks first, so an MBID match claims its title.
         rankings = [(WEIGHTS["listenbrainz"], recordings), (WEIGHTS["deezer"], tracks)]
         return rankings, songs
 
@@ -3494,7 +3421,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         albums = self._artist_albums(artistid, "discography")
         rankings, songs = [], []
         if albums and (deezer.enabled() or listenbrainz.enabled()):
-            # Top songs' own lists and order, so the two rails agree
+            # Top songs' own lists and order, so the two rails agree.
             rankings, songs = self._popularity(
                 artistid, ALBUM_SONG_PROPERTIES, "discography"
             )
@@ -3550,7 +3477,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
                 "song": self._played_song,
             }
         word = words[self.dbtype]
-        if online and self.again:  # served: from the cache, the network asked aside
+        if online and self.again:
             with cache_only():
                 label = word(dbid)
             Thread(
@@ -3560,7 +3487,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             label = word(dbid)
         if not label:
             return []
-        # Whose word: a skin shows it only on that item, not the last one's
+        # Names whose word it is, so a skin shows it only on that item.
         whose = {"dbid": self.dbid, "dbtype": self.dbtype}
         item = {"file": plugin_path(_LABEL), "label": label, "properties": whose}
         return set_items([item])
@@ -3578,7 +3505,8 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         try:
             if word(dbid) and not served and self.again.current():
                 self.again()
-        except Exception:  # its own thread: nothing above it would log
+        # In its own thread nothing above would log the error.
+        except Exception:
             log.exception(f"{self.__class__.__name__} → popularity_label aside {dbid}")
 
     @staticmethod
@@ -3610,7 +3538,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         albums = self._artist_albums(artistid, _LABEL)
         plays = Counter(dict.fromkeys(map(itemgetter("albumid"), albums), 0))
         for song in self._artist_songs(artistid, ["albumid", "playcount"], _LABEL):
-            if song["albumid"] in plays:  # not a song it features on outside them
+            if song["albumid"] in plays:
                 plays[song["albumid"]] += song["playcount"]
         if play_place(plays, albumid) != 1:
             return ""
@@ -3668,8 +3596,7 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         artistid = album["artistid"][0]
         albums = self._artist_albums(artistid, _LABEL)
         rankings, songs = self._popularity(artistid, ALBUM_SONG_PROPERTIES, _LABEL)
-        # Over the artist's albums (uncredited 0), as Discography ranks them: it must
-        # lead alone, and an artist with one album has no ranking
+        # Ranked over the artist's albums as Discography does: it must lead alone.
         credit = album_credit(rankings, songs, albums)
         ranked = sorted((credit[row["albumid"]] for row in albums), reverse=True)
         if len(ranked) > 1 and credit[albumid] == ranked[0] > ranked[1]:
@@ -3825,8 +3752,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         )
         claims = {album["albumid"]: claim(album["title"]) for album in albums}
         albums = [a for a in albums if claims[a["albumid"]].fits(keys, season)]
-        # same-titled films and shows, read for an album only: each album goes to the
-        # nearest one, or the one Wikidata links it to or its artist scored
         titled = {"or": [title_filter(names), title_filter(names, "originaltitle")]}
         rivals = cache(
             lambda: [
@@ -3855,8 +3780,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             )
             and (found[0], found[1][f"{found[0]}id"]) == (media, dbid)
         ]
-        # Albums Wikidata links to it, whatever their tags or title say; a season's
-        # only if they name it or no season
         known = {album["albumid"] for album in albums}
         for album in self._soundtrack_links(media, item["uniqueid"], properties):
             if album["albumid"] not in known and (
@@ -3895,14 +3818,14 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
             "year",
         ]
         album = library_details("album", albumid, properties, "soundtracks")
-        if not album:  # gone from the library
+        if not album:
             return
         album_claim = claim(album["title"])
         if not (found := self._soundtrack_film(album["musicbrainzreleasegroupid"])):
             tags = (album["type"], album["title"], *album["genre"], *album["style"])
             if not any(SOUNDTRACK in tag.casefold() for tag in tags):
                 return
-            # search the lead only; owner compares keys, so separators may differ
+            # owner compares keys, so search the lead only; separators may differ.
             prefix = lead(album["title"])
             rule = {
                 "or": [
@@ -3971,7 +3894,6 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         found = wd.linked(wd.video_key(media, uniqueid))
         if not (groups := set(found.get("soundtracks", []))):
             return []
-        # No release group filter: every album's, then the linked ones' details
         rows = library_rows(
             "album", None, None, None, "soundtracks", ["musicbrainzreleasegroupid"]
         )
@@ -3996,7 +3918,9 @@ class PluginHandlers(metaclass=PluginInfoRegistry):
         if not (films := found.get("films")):
             return None
         for type in ("movie", "tvshow"):
-            rows = fetch_raw(  # no uniqueid filter: every id, then the one's details
+            # JSON-RPC has no uniqueid filter, so read every
+            # id, then the match's details.
+            rows = fetch_raw(
                 f"VideoLibrary.Get{_VIDEO_METHODS[type]}s",
                 type,
                 [],
