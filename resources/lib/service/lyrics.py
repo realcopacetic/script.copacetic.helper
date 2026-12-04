@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Lyrics for the playing song: the file beside it, its tags or LRCLIB, published
+line by line to Home properties while the service keeps the skin's lyric lists
+in step. Used by service/player.py and the plugin's music area.
+"""
+
 import codecs
 import json
 import os
@@ -26,23 +32,19 @@ from resources.lib.shared.utilities import (
 )
 
 ENABLED = "Skin.HasSetting(lyrics)"
-# The playing line's box (skin lyrics.xml txt_lyrics_current): two title_identity lines
-# at 660; a line that needs more is drawn a size down
+# Matches lyrics.xml txt_lyrics_current: two
+# title_identity lines at 660, else a size down.
 CURRENT_FONT, CURRENT_WIDTH, CURRENT_LINES = "title_identity", 660, 2
-FOLLOW, BROWSE = 3510, 3511  # the visualisation's follow list, the music OSD's browse
-# Seconds: a playhead stalled just before a line (buffering) polls up to 20 times a
-# second until it moves, not faster
+# The visualisation's follow list and the music OSD's browse list.
+FOLLOW, BROWSE = 3510, 3511
+# A playhead stalled just before a line (buffering) is polled at most 20 times a second.
 MIN_WAIT = 0.05
 SHOWN = "Window.IsActive(visualisation)"
-# Seconds between passes while the visualisation shows. Kodi runs the service's
-# callbacks inside the poller's wait without ending it (Monitor::waitForAbort), so a
-# list reloaded or shown again (a new song, the OSD reopening) is put right this soon
+# Callbacks run inside waitForAbort without ending it, so a reloaded list is fixed soon.
 SHOWN_WAIT = 0.2
-# Seconds a posted Control.Move has to land (Kodi runs it on the GUI thread) before
-# the list is read as missed and moved again
+# Seconds a posted Control.Move has to land on the GUI thread before moving again.
 SETTLE = 0.5
-# Written in this order: the lines before the revision that refetches them, the
-# state, which shows them, last
+# Order matters: the lines, then the revision that refetches them, then the state.
 PROPS = (
     LINES,
     LONG,
@@ -54,23 +56,24 @@ PROPS = (
     *(f"lyrics_{key}" for key in NEIGHBOURS),
     "lyrics_state",
 )
-# The last song's source and instrumental mark go with its state while this one is
-# looked up
+# The last song's source and instrumental mark stay with its state during the lookup.
 SEARCHING = {
     "lyrics_source": "",
     "lyrics_instrumental": "",
     "lyrics_state": "searching",
 }
-ASKING_WAIT = 0.2  # seconds between passes while LRCLIB is asked: its answer shows soon
-Song = tuple[str, str, str, int]  # (artist, title, album, seconds)
-# (source, synced, plain, instrumental)
+# Seconds between passes while LRCLIB is asked, as its answer shows soon.
+ASKING_WAIT = 0.2
+# Fields: artist, title, album, seconds.
+Song = tuple[str, str, str, int]
+# Fields: source, synced, plain, instrumental.
 Found = tuple[str, list | None, str | None, bool]
 NONE = ("", None, None, False)
-# A library song's LRCLIB key fields (library_song), what MusicPlayer.Artist, Title,
-# Album and Duration read playing it; then its details for library()
+# A library song's LRCLIB key: what MusicPlayer.Artist, Title, Album and Duration read.
 KEY_FIELDS = ("displayartist", "title", "album", "duration")
 SONG_FIELDS = ["file", *KEY_FIELDS]
-_fetches = {}  # LRCLIB lookups in flight, by song
+# LRCLIB lookups in flight, by song.
+_fetches = {}
 
 
 def clear() -> None:
@@ -102,7 +105,8 @@ def song(prefix: str = "MusicPlayer.") -> Song:
         infolabel(f"{prefix}{label}")
         for label in ("Artist", "Title", "Album", "Duration")
     )
-    parts = reversed(clock.split(":"))  # Kodi's m:ss or h:mm:ss
+    # Kodi's clock reads m:ss or h:mm:ss.
+    parts = reversed(clock.split(":"))
     return artist, title, album, sum(to_int(p) * 60**i for i, p in enumerate(parts))
 
 
@@ -123,7 +127,8 @@ def _sidecar(path: str) -> str:
         return data.decode("utf-16", "replace")
     try:
         return data.decode("utf-8-sig")
-    except UnicodeDecodeError:  # an older file: Windows-1252, as most Western ones
+    except UnicodeDecodeError:
+        # An older file: Windows-1252, as most Western ones are.
         return data.decode("cp1252", "replace")
 
 
@@ -153,7 +158,8 @@ def find(path: str, library: bool = False) -> Found | None:
         text = read(path)
         if synced := parse(text):
             return source, synced, None, False
-        if text := plain(text):  # a .lrc of only tags holds none
+        # A .lrc holding only tags has no text.
+        if text := plain(text):
             return source, None, text, False
     return None
 
@@ -220,8 +226,7 @@ def _ask(song: Song, live: Callable[[], bool]) -> dict[str, Any] | None:
         return None
 
 
-# Served calls' LRCLIB lookups for library songs, one at a time; the answer serves
-# their lists again
+# Served calls' LRCLIB lookups for library songs, one at a time; answers re-serve lists.
 ASIDES = Asides(_ask)
 
 
@@ -267,18 +272,22 @@ def library(song: dict[str, Any], again: Asker | None) -> str | None:
     key = library_song(song)
     try:
         found = find(song["file"], library=True)
-    except Exception:  # a file's bytes: a tag that breaks the reader reads as none
+    except Exception:
+        # A tag that breaks the reader counts as no lyrics.
         log.exception(f"lyrics → the tags of {song['file']} failed")
         found = None
     if not found and _wanted(key):
         payload, fresh = _saved(key)
         if not fresh and again:
-            if stale := _plain(_found(payload)):  # kept until the next open: no swap
+            # The stale answer stays until the next open, so nothing swaps on screen.
+            if stale := _plain(_found(payload)):
                 ASIDES.ask(key, Quiet(again))
                 return stale
-            ASIDES.ask(key, again)  # the pending row's landing dip masks the answer
+            # The pending row's landing dip masks the answer.
+            ASIDES.ask(key, again)
             return None
-        if not fresh:  # a failed refresh keeps the stale answer (cache.cached)
+        # A failed refresh keeps the stale answer (cache.cached).
+        if not fresh:
             payload = _ask(key, lambda: True)
         found = _found(payload)
     return _plain(found or NONE)
@@ -300,7 +309,8 @@ class Fetch(Thread):
         """
         super().__init__(daemon=True)
         self.song, self.ask, self.aborted, self.found = song, ask, aborted, None
-        if aborted():  # Kodi is exiting: no thread for it to wait on; found stays None
+        # Kodi is exiting, so there's no thread to wait on; found stays None.
+        if aborted():
             return
         _fetches[song] = self
         self.start()
@@ -394,9 +404,11 @@ def lookup(aborted: Callable[[], bool]) -> "Lyrics":
         payload, fresh = _saved(playing)
         if fresh:
             found = _found(payload)
-        else:  # the next song's prefetch may still be out: it serves
+        else:
+            # The next song's prefetch may still be out; it serves.
             fetch = _fetches.get(playing) or Fetch(playing, lrclib.lyrics, aborted)
-    prefetch(aborted)  # after: the playing song's own request is never asked twice
+    # After, so the playing song's own request is never asked twice.
+    prefetch(aborted)
     return Lyrics(fetch=fetch) if fetch else Lyrics(publish(*(found or NONE)))
 
 
@@ -416,8 +428,9 @@ class Lyrics:
         """
         self.times = [ms for ms, _ in lines]
         self.fetch = fetch
-        self.index = -1  # the line published
-        # (list, item it moves to, monotonic deadline) of the last move
+        # The line last published.
+        self.index = -1
+        # The last move: (list, item it moves to, monotonic deadline).
         self.moved = None
 
     def tick(self, now: float) -> float:
@@ -434,8 +447,8 @@ class Lyrics:
                 return ASKING_WAIT
             fetch, self.fetch = self.fetch, None
             if fetch.found is None and fetch.ask is lrclib.prefetch:
-                # The prefetch this start took over failed: ask for it now, as a
-                # start does, so a failure is cached and waited out
+                # The prefetch this start took over failed:
+                # ask now, so the failure is cached.
                 self.fetch = _fetches.get(fetch.song) or Fetch(
                     fetch.song, lrclib.lyrics, fetch.aborted
                 )
@@ -448,7 +461,8 @@ class Lyrics:
             self.index = index
             for key, value in around(index).items():
                 window_property(key, value=value)
-        shown = condition(SHOWN)  # read once: each condition waits on the GUI
+        # Read once, as each condition waits on the GUI.
+        shown = condition(SHOWN)
         self._step(index, shown)
         if index + 1 == len(self.times) or condition("Player.Paused"):
             wait = 1
@@ -469,7 +483,8 @@ class Lyrics:
             target = 0 if condition(f"Control.HasFocus({BROWSE})") else BROWSE
         else:
             target = FOLLOW if shown else 0
-        # Read in the topmost modal dialog: none under another one, as Control.Move
+        # Like Control.Move, these read the topmost
+        # dialog, so under another they read none.
         if not (
             target and (count := to_int(infolabel(f"Container({target}).NumItems")))
         ):
@@ -481,9 +496,11 @@ class Lyrics:
             and self.moved[1] != selected
             and time.monotonic() < self.moved[2]
         ):
-            return  # the last move is still queued: another now would add to it
+            # The last move is still queued; another now would add to it.
+            return
         self.moved = None
-        line = min(max(index, 0), count - 1)  # within a list still the last song's
+        # Clamped, as the list may still hold the last song's lines.
+        line = min(max(index, 0), count - 1)
         if line != selected:
             log.execute(f"Control.Move({target},{line - selected})")
             self.moved = target, line, time.monotonic() + SETTLE

@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Play next: queues the next episode after the playing one and withdraws it
+again. Used by service/player.py.
+"""
+
 from xbmc import PlayList
 
 from resources.lib.shared import logger as log
@@ -79,8 +84,8 @@ def _next_episode(dbid: int, tvshowid: int) -> dict | None:
     episodes = iter(response.get("result", {}).get("episodes", []))
     current_file = infolabel("Player.Filenameandpath")
 
-    # Consume up to and including the playing episode, then take the next
-    # one that isn't another part of the same file.
+    # Skip to the playing episode, then take the
+    # next that isn't another part of its file.
     any(episode["episodeid"] == dbid for episode in episodes)
     return next((e for e in episodes if e["file"] != current_file), None)
 

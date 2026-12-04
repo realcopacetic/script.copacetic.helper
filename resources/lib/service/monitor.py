@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The helper's service: watches Kodi's notifications and settings, builds and
+reloads an opted-in skin, and runs the player monitor and the serve worker.
+Started by service.py.
+"""
+
 import json
 import sqlite3
 import sys
@@ -49,22 +55,21 @@ from resources.lib.shared.utilities import (
 
 # Set while an opted-in skin is active; addon.xml's context items test it.
 ACTIVE_PROPERTY = "helper_active"
-# Set with it while that skin names speed dial; addon.xml's Pin/Unpin test it instead.
+# Set with it while the skin names speed dial; addon.xml's Pin/Unpin test it instead.
 SPEED_DIAL_PROPERTY = "helper_speed_dial"
-# Token _settle posts through Kodi's builtin queue to see when the queue has run.
+# A token _settle posts through Kodi's builtin queue to see when the queue has run.
 SETTLE_PROPERTY = "helper_settle"
 # Time for the skin to draw helper_reloading's dots before ReloadSkin freezes the frame.
 RELOAD_COVER_SECS = 0.2
-# A plugin progress bar's container, the id its page asks a skin to give it for the skip
+# The id the helper's page asks a skin to give a plugin progress bar's container.
 PLUGIN_BAR = 9010
-# Wait after a video update's burst: the listing it rebuilds rings in the landing's
-# second, so a re-serve this late reads the rebuilt item, past a ring dropped as repeat
+# A video update's rebuilt listing rings in the same second, so re-serve this late.
 VIDEO_UPDATE_SECS = 1.0
-# Edits to a queue: Kodi's list providers refresh on play, resume and stop, not on these
-# (nor on a shuffle, a Player.OnPropertyChanged; a move announces nothing).
+# Kodi refreshes list providers on play, resume
+# and stop, not on queue edits or shuffles.
 PLAYLIST_EDITS = {"Playlist.OnAdd", "Playlist.OnRemove", "Playlist.OnClear"}
-# A scan's or clean's end: its library's genres may have come or gone (a clean deletes
-# unused ones, and a new one can take a deleted one's id)
+# A scan's or clean's end can add or delete
+# genres, and a new one may reuse a deleted id.
 LIBRARY_ENDS = {
     "VideoLibrary.OnScanFinished",
     "VideoLibrary.OnCleanFinished",
@@ -96,16 +101,21 @@ class Monitor(xbmc.Monitor):
         self.idle = False
         self.skin = None, None
         self.reload_due = False
-        self.prune_due = 0.0  # wall-clock time of the next API cache prune
+        # Wall-clock time of the next API cache prune.
+        self.prune_due = 0.0
         self.player_monitor = None
         self.slideshow = None
-        self.server = None  # served focus calls (serve.py)
-        self.song_bump = None  # a pending album bar re-serve
-        self.video_bump = None  # a pending bar and details re-serve
-        self.closed = {}  # songs closed since the last bump: id → start play count
-        self.clash_features = ()  # clashes.features() after the last apply
-        # A profile load restarts services and reloads the skin (LangInfo.cpp
-        # SetLanguage): its lists start empty, so a number left set fetches each twice
+        self.server = None
+        # A pending album bar re-serve.
+        self.song_bump = None
+        # A pending bar and details re-serve.
+        self.video_bump = None
+        # Songs closed since the last bump: id → play count at its start.
+        self.closed = {}
+        # What clashes.features() returned after the last apply.
+        self.clash_features = ()
+        # A profile load restarts services and reloads
+        # the skin: a number left set fetches twice.
         for name in SCAN_VERSIONS.values():
             window_property(name)
         log.info(f"{self.__class__.__name__} → Started, Python {sys.version}")
@@ -125,11 +135,11 @@ class Monitor(xbmc.Monitor):
             if self.player_monitor and not self.idle:
                 self.poller()
             elif self.player_monitor and self.player_monitor.isPlayingAudio():
-                # A dim screensaver leaves the visualisation's lyrics in view
+                # A dim screensaver leaves the visualisation's lyrics in view.
                 self.waitForAbort(self.player_monitor.watch_lyrics())
             else:
                 self.waitForAbort(2)
-        # A profile switch keeps Home's properties: release the active state too.
+        # A profile switch keeps Home's properties, so release the active state too.
         if self.player_monitor:
             self._deactivate()
         log.info(f"{self.__class__.__name__} → Stopped")
@@ -143,7 +153,8 @@ class Monitor(xbmc.Monitor):
         :param skin: Loaded skin's folder.
         :param version: Its registered version, "" when unreadable.
         """
-        load_font.cache_clear()  # keyed by special://skin, which follows the skin
+        # Cached by special://skin, which follows the skin.
+        load_font.cache_clear()
         if skin != self.skin[0]:
             self.reload_due = False
             if self.player_monitor:
@@ -176,7 +187,8 @@ class Monitor(xbmc.Monitor):
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")
         window_property(ACTIVE_PROPERTY, value="true")
-        window_property(clashes.ASKING)  # a check killed mid-run would block the rest
+        # A check killed mid-run would block the rest.
+        window_property(clashes.ASKING)
         self._check_clashes()
 
     def _check_clashes(self, answers: dict | None = None) -> None:
@@ -187,8 +199,10 @@ class Monitor(xbmc.Monitor):
         :param answers: Answers just clicked, handed over by check_clashes.
         """
         unasked = clashes.apply(answers)
-        self.clash_features = clashes.features()  # after: its own switches aren't news
-        if unasked and not answers:  # the check handing answers over asked the rest
+        # After applying, so its own switches don't count as news.
+        self.clash_features = clashes.features()
+        # The check handing answers over asked the rest.
+        if unasked and not answers:
             log.execute("RunScript(script.copacetic.helper,action=check_clashes)")
 
     def _deactivate(self) -> None:
@@ -218,11 +232,12 @@ class Monitor(xbmc.Monitor):
         Else the missing outputs, or all when ids are fresh or the resolver cache is
         missing or stale (other skin or version, an edited template, a profile's write).
         """
-        adopt_shared_state()  # first, so a dev reset clears what it adopts
+        # First, so a dev reset clears what it adopts.
+        adopt_shared_state()
 
         if ADDON.getSettingBool("dev_mode"):
-            # One turned on outside a builder skin, or before this helper: only a
-            # check that can use it claims it.
+            # Only a check that can use it claims one
+            # turned on elsewhere or before this helper.
             pin_dev_reset()
             if dev_reset_due():
                 reset_dev_state()
@@ -243,8 +258,8 @@ class Monitor(xbmc.Monitor):
             and not validate_path(skin_path(write_path))
         ]
         if seeded or not cache_is_current(build.stamp, output_digests()):
-            # Fresh ids, or a resolver cache that is missing or stale: full
-            # rebuild so every output bakes the same state generation.
+            # Fresh ids or a missing or stale resolver
+            # cache: full rebuild, one state for all.
             written = build.run()
         elif builders:
             build.selected = builders
@@ -261,8 +276,8 @@ class Monitor(xbmc.Monitor):
         began (dropped) or started updating (deferred: reloading an unregistered skin
         resets Kodi to the default one). A skin update raises the splash's dots first.
         """
-        # No monitors: a start, a switch in or a helper restart, each left as it was.
-        # Nor over a film. The dots need a frame drawn: ReloadSkin holds the last one.
+        # No cover without monitors (start, switch-in,
+        # restart) or over a film; dots need a frame.
         covered = self.player_monitor and not condition(
             "Window.IsActive(fullscreenvideo)"
         )
@@ -281,8 +296,10 @@ class Monitor(xbmc.Monitor):
             log.info(f"{self.__class__.__name__} → Reload deferred, skin updating")
         else:
             self.reload_due = False
-            load_font.cache_clear()  # a dev rebuild may have changed a font in place
-            for name in SCAN_VERSIONS.values():  # the reloaded lists start empty
+            # A dev rebuild may have changed a font in place.
+            load_font.cache_clear()
+            # The reloaded lists start empty.
+            for name in SCAN_VERSIONS.values():
                 window_property(name)
             xbmc.executebuiltin("ReloadSkin()")
             return
@@ -297,7 +314,8 @@ class Monitor(xbmc.Monitor):
 
         :return: False when Kodi is exiting.
         """
-        deadline = time.monotonic() + 60  # a dropped Home property or a stuck dialog
+        # Backstop for a dropped Home property or a stuck dialog.
+        deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             token = str(time.monotonic_ns())
             xbmc.executebuiltin(f"SetProperty({SETTLE_PROPERTY},{token},home)")
@@ -314,7 +332,8 @@ class Monitor(xbmc.Monitor):
                 break
             if self.waitForAbort(0.2):
                 return False
-        window_property(SETTLE_PROPERTY)  # the last token landed: none pending
+        # The last token landed, so none is pending.
+        window_property(SETTLE_PROPERTY)
         return True
 
     def onScreensaverActivated(self) -> None:
@@ -337,68 +356,76 @@ class Monitor(xbmc.Monitor):
         """
         mine = sender == log.ADDON_ID
         if mine and method == f"Other.{clashes.ANSWERS}":
-            if self.player_monitor:  # the skin left meanwhile: asked again on return
+            # The skin left meanwhile; it is asked again on return.
+            if self.player_monitor:
                 self._check_clashes(json.loads(data))
             return
         if mine and method == f"Other.{clashes.RESET}":
             clashes.restore(forget=True)
-            self.clash_features = ()  # checked next pass: reads this frame are cached
+            # Checked next pass, as reads this frame are cached.
+            self.clash_features = ()
             return
-        if mine and method == f"Other.{ARTIST_STEP}":  # in any skin: a public action
+        # In any skin, as it's a public action.
+        if mine and method == f"Other.{ARTIST_STEP}":
             step_artist(**json.loads(data))
             return
-        if mine and method == f"Other.{REWATCH_STOPPED}":  # the action's mark is down
-            server = self.server  # None once the skin has left
+        # The action's mark is set.
+        if mine and method == f"Other.{REWATCH_STOPPED}":
+            # None once the skin has left.
+            server = self.server
             self._serve_bar(server, server.served("progressbar") if server else 0)
             return
         if method == "AudioLibrary.OnUpdate":
-            # Music updates don't reach 9010's video-tagged item (DirectoryProvider.cpp
-            # Announce): re-serve an album's bar once per burst, as Kodi queues them
+            # Music updates don't reach 9010's video item
+            # (DirectoryProvider): re-serve per burst.
             data = json.loads(data)
             if (
                 self.player_monitor
                 and data.get("type") == "song"
                 and "transaction" not in data
-                and not self.closed  # a close's wait, for its write, bumps them too
+                # A close's wait for its write bumps them too.
+                and not self.closed
             ):
                 self._song_update()
             return
         if method == "VideoLibrary.OnUpdate":
             data = json.loads(data)
-            item = data.get("item", data)  # an announced item's, or AnnounceUpdate's
-            forget_tmdb_id(item.get("type"), item.get("id"))  # a rescrape's new id
-            # A plugin list refetches itself; a served one is rebound only on an
-            # arrival, and the rebuilt listing's ring repeats its visit (same second).
-            # A library item's only: a file's saved state announces id -1
+            # An announced item's, or AnnounceUpdate's own.
+            item = data.get("item", data)
+            # A rescrape may give a new id.
+            forget_tmdb_id(item.get("type"), item.get("id"))
+            # Served lists rebind only on arrival; library
+            # items only (a file announces id -1).
             if (
                 self.player_monitor
                 and item.get("id", 0) > 0
                 and "transaction" not in data
             ):
                 self._video_update()
-            # A one-item refresh's scrape ends no scan (VideoInfoScanner.cpp AddVideo):
-            # its library's genre ids go now, as a scan's end drops them all
+            # A one-item refresh ends no scan (VideoInfoScanner
+            # AddVideo): drop its genre ids now.
             kind = GENRE_LIBRARIES.get(item.get("type"))
             if data.get("added") and "transaction" not in data and kind:
                 ApiCacheHandler().drop(f"{GENRE_IDS}:{kind}")
             return
         if method in LIBRARY_ENDS:
-            # A scan's or clean's updates carry transaction, a watched toggle's too
-            # (VideoDatabase.cpp SetPlayCount): catch them all up once it ends
+            # Scan, clean and watched-toggle updates
+            # carry transaction: catch up once it ends.
             if self.player_monitor and method.startswith("VideoLibrary."):
                 self._video_update()
-            # Kodi refreshes a list after a scan only if it holds that library's items
-            # (DirectoryProvider.cpp Announce): an empty one takes this in its path
+            # After a scan Kodi refreshes only lists holding
+            # that library's items (DirectoryProvider).
             library, _, end = method.partition(".")
             if self.player_monitor and end == "OnScanFinished":
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
-            patterns = [f"{GENRE_IDS}:%"]  # genre_paths reads them afresh
+            # genre_paths reads them afresh.
+            patterns = [f"{GENRE_IDS}:%"]
             if library == "AudioLibrary":
                 from resources.lib.plugin.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES
 
-                # A clean deletes artists, and a new one can take an id: places go too.
-                # A clean deletes songs a kept mix queues: mixes go then, not on a scan
+                # A clean deletes artists (ids reused) and
+                # songs kept mixes queue: mixes go only then.
                 patterns.append(ARTIST_PLACES)
                 if end == "OnCleanFinished":
                     patterns.append(KEPT_MIXES)
@@ -408,7 +435,8 @@ class Monitor(xbmc.Monitor):
         if not (shuffle or method in PLAYLIST_EDITS) or not self.player_monitor:
             return
         if infolabel("Window(home).Property(playlist_replacing)"):
-            return  # play_files is filling the queue: its play refetches the lists
+            # play_files is filling the queue; its play refetches the lists.
+            return
         data = json.loads(data)
         if shuffle:
             edited = "shuffled" in data["property"] and data["player"]["playerid"] == 0
@@ -452,7 +480,8 @@ class Monitor(xbmc.Monitor):
         unless the bar on top shows a film's or show's (no blink); then a new
         played_version if a closed song's play counted (unannounced by real path).
         """
-        server = self.server  # None once the skin has left
+        # None once the skin has left.
+        server = self.server
         served = server.served("progressbar") if server else 0
         bar = served or PLUGIN_BAR
         if condition(
@@ -460,7 +489,8 @@ class Monitor(xbmc.Monitor):
             f" | String.IsEqual(Container({bar}).ListItem.Property(album),true)"
         ):
             self._serve_bar(server, served)
-        closed, self.closed = self.closed, {}  # a started Timer can't be cancelled
+        # Swapped, as a started Timer can't be cancelled.
+        closed, self.closed = self.closed, {}
         if any(_play_count(songid) != count for songid, count in closed.items()):
             window_property("played_version", value=str(time.monotonic_ns()))
 
@@ -474,8 +504,10 @@ class Monitor(xbmc.Monitor):
 
     def _video_bump(self) -> None:
         """Timer: the lists the topmost window served its bar and details in, again."""
-        if server := self.server:  # None once the skin has left
-            for info in ("metadata", "progressbar"):  # a bar follows metadata's fetch
+        # None once the skin has left.
+        if server := self.server:
+            # A bar follows metadata's fetch.
+            for info in ("metadata", "progressbar"):
                 if served := server.served(info):
                     server.again(served)
 
@@ -503,10 +535,12 @@ class Monitor(xbmc.Monitor):
         switch-off, skip segments, the game OSD's blur, slideshow, held speed dial
         refreshes, clashes on a feature or add-on change, lyrics, a daily cache prune.
         """
-        if (now := time.time()) >= self.prune_due:  # runs on through suspend
+        # Wall-clock, so it runs on through suspend.
+        if (now := time.time()) >= self.prune_due:
             try:
                 ApiCacheHandler().prune()
-            except sqlite3.OperationalError as e:  # locked past its timeout
+            except sqlite3.OperationalError as e:
+                # Locked past its timeout.
                 log.warning(f"{self.__class__.__name__} → API cache prune: {e}")
                 self.prune_due = now + 3600
             else:
@@ -520,4 +554,5 @@ class Monitor(xbmc.Monitor):
         release_refresh()
         if clashes.features() != self.clash_features:
             self._check_clashes()
-        self.waitForAbort(self.player_monitor.watch_lyrics())  # last: it times the wait
+        # Last, as it times the wait.
+        self.waitForAbort(self.player_monitor.watch_lyrics())

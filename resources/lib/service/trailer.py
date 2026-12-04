@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Trailer playback for service/player.py and script/actions.py: starts a trailer
+flight, goes full screen, and zooms the frame to fit the content's aspect ratio.
+"""
+
 import time
 
 from resources.lib.shared import logger as log
@@ -22,7 +27,7 @@ def enter_fullscreen() -> None:
     window_property("trailer_state", value="fullscreen")
     window_property("trailer_fullscreen")
     window_property("trailer_return", value=key)
-    # trailer_return can't reopen a season: let that close end the visit
+    # trailer_return can't reopen a season, so closing one ends the visit.
     if key and not key.startswith("season:"):
         window_property("info_hop", value="fullscreen")
     TrailerZoomController().apply_zoom_if_needed(fullscreen=True)
@@ -37,12 +42,14 @@ def start_flight(trailer: str) -> None:
     :param trailer: Player path or plugin URL to play.
     """
     if flight := infolabel("Window(home).Property(trailer_flight)"):
-        if flight == trailer:  # wanted again: its 5 s grace counts from now
+        # Wanted again: its 5 s grace restarts now.
+        if flight == trailer:
             window_property("trailer_pending_since", value=str(time.time()))
-        return  # the service starts the waiting request when that one lands
+        # The service starts the waiting request when that one lands.
+        return
     window_property("trailer_flight", value=trailer)
     window_property("trailer_pending_since", value=str(time.time()))
-    # Kodi < 22: YouTube sets this before a resolve, and a cancelled one strands it
+    # Kodi < 22: YouTube sets this before a resolve, and a cancelled one strands it.
     window_property("plugin.video.youtube-busy")
     log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
 
@@ -62,8 +69,10 @@ class TrailerZoomController:
     Handle trailer zoom based on viewport and content aspect ratio.
     """
 
-    SCREEN_AR = 16 / 9  # frame-fitting basis; viewport WxH is in skin coords
-    OVERSCAN = 1.04  # absorb matte variance between trailer encodes and library AR
+    # Frame-fitting basis; the viewport's size is in skin coordinates.
+    SCREEN_AR = 16 / 9
+    # Absorbs matte differences between trailer encodes and the library's aspect ratio.
+    OVERSCAN = 1.04
 
     def apply_zoom_if_needed(self, fullscreen: bool = False) -> None:
         """
@@ -144,7 +153,7 @@ class TrailerZoomController:
         source_ar = to_float(infolabel(f"{source}.VideoAspect")) if source else 0.0
         episode_ar = 0.0
 
-        # Prefer trailer AR if YouTube not reporting as 16:9
+        # Prefer the trailer's aspect ratio when YouTube doesn't report 16:9.
         if trailer_ar and abs(trailer_ar - 1.78) > 0.05:
             content_ar = trailer_ar
         elif source_ar > 0.0:
