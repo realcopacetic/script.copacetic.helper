@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+TMDB_FIELD_MAP, the TMDb answer field behind each item field, and the transforms
+that shape them (creators, trailers, image URLs and lists). Read by tmdb/ and
+art/multiart.py.
+"""
+
 from typing import Any, Iterable, Iterator, Mapping
 
 from resources.lib.shared import logger as log
@@ -373,7 +379,6 @@ def assign_image_list_to_art(
         art[f"{label}{index}"] = url
 
 
-# The transforms TMDB_FIELD_MAP's "transform" names, by name
 TMDB_TRANSFORMS = {
     "pick_best_trailer": pick_best_trailer,
     "list_top_trailers": list_top_trailers,

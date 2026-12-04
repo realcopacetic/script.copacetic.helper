@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+ListenBrainz, with the user's token: an artist's most listened recordings and
+similar artists from LB Radio, cached and queued through apis/cache.
+"""
+
 from typing import Any, Callable
 
 from resources.lib.apis import http
@@ -7,9 +12,9 @@ from resources.lib.apis.cache import DAY, cached
 from resources.lib.shared.utilities import ADDON
 
 API = "https://api.listenbrainz.org/1/"
-NEXT_CALL = "copacetic.listenbrainz_next"  # home property: epoch of the next free slot
+NEXT_CALL = "copacetic.listenbrainz_next"
 TTL_HIT, TTL_EMPTY = 14 * DAY, 3 * DAY
-SIMILAR = 20  # similar artists asked of LB Radio
+SIMILAR = 20
 
 
 def _token() -> str:

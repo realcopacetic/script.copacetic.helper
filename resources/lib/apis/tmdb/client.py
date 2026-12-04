@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+The TMDb client: the user's token (v3 key or v4 read token) and language, and one
+request for every field a kind needs. Used by tmdb/transform.py and the handlers.
+"""
+
 from typing import Any, Iterable, Mapping, Sequence
 
 from resources.lib.apis.http import get_json
@@ -102,7 +107,7 @@ def fetch_tmdb_fields(
     params = {}
     if append := [b for b in kind_map["append"] if append_artwork or b != "images"]:
         params["append_to_response"] = ",".join(append)
-    if "images" in append:  # images in the user's language, then language-less
+    if "images" in append:
         params["include_image_language"] = (
             f"{client.language.split('-')[0].lower()},null"
         )
@@ -130,7 +135,8 @@ class TmdbClient:
         """
         self.token = token
         self.language = language
-        self.is_v4 = self.token.startswith("eyJ")  # JWT → v4 read token
+        # A JWT is a v4 read access token; anything else is a v3 API key.
+        self.is_v4 = self.token.startswith("eyJ")
         log.debug(
             f"{self.__class__.__name__} → using " f"{'v4' if self.is_v4 else 'v3'} auth"
         )
@@ -146,8 +152,9 @@ class TmdbClient:
         """
         query = {"language": self.language, **(params or {})}
         headers = {}
-        if self.is_v4:  # v4 read access token as a Bearer header
+        if self.is_v4:
             headers["Authorization"] = f"Bearer {self.token}"
-        else:  # v3 API key as a query parameter; get_json never logs the query
+        else:
+            # get_json never logs the query, so the key stays out of the log.
             query["api_key"] = self.token
         return get_json(f"{TMDB_API_BASE}{path}", query, headers)

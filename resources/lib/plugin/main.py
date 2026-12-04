@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+The plugin entry behind plugin.py: parses the URL, runs the handler its info= names
+or lists the add-on's own directory, and hands the items to Kodi.
+"""
+
 import sys
 import time
 
@@ -39,7 +44,8 @@ class Main:
         fn = info_handler(self.params, query=sys.argv[2])
         if not fn:
             log.debug(f"Ignoring unknown info: {self.info}")
-            self._additems([])  # an empty listing, not Kodi's "Error getting"
+            # An empty listing, not Kodi's "Error getting".
+            self._additems([])
             return
 
         imports_ms = (time.perf_counter() - self._t0) * 1000 if self._t0 else -1

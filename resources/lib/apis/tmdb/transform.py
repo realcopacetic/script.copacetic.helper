@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+A TMDb movie, show or season as a cached Kodi-shaped item (labels, properties, art);
+served calls fetch it aside on worker threads. Used by the metadata, artwork and
+credits handlers.
+"""
+
 from copy import deepcopy
 from datetime import date
 from typing import Any, Mapping
@@ -24,10 +30,12 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import home, plugin_path, window_property
 
-EPISODE_KEYS = ("file", "art", "properties", "Trailer")  # show-level, fit an episode
+# Show-level keys that still fit an episode.
+EPISODE_KEYS = ("file", "art", "properties", "Trailer")
 TTL_HIT, TTL_MISSING = 7 * DAY, DAY
-TOKEN_REFUSED = "tmdb_token_refused"  # Home property: the warning logs once a session
-ASIDE_WORKERS = 2  # items fetched aside at once, keyed by tmdb_to_canonical's args
+# A Home property, so the refused-token warning logs once a session.
+TOKEN_REFUSED = "tmdb_token_refused"
+ASIDE_WORKERS = 2
 
 
 IMAGE_LIST_ROLES = {
@@ -43,8 +51,7 @@ IMAGE_LIST_ROLES = {
         ("clearlogo", "lang_or_none"),
     ],
 }
-# Smallest image kept per list, at exactly its shape: TMDb's small or odd-sized
-# uploads are mostly poor (Ash, 3 Nov 2026). Logos come in every shape.
+# TMDb's small or odd-sized uploads are mostly poor; logos come in every shape.
 IMAGE_LIST_MIN_SIZES = {
     "images_backdrops": (1920, 1080),
     "images_posters": (1000, 1500),
@@ -97,7 +104,8 @@ def tmdb_lookup(
     if tmdb_id <= 0:
         log.debug(f"tmdb_to_canonical → invalid {tmdb_id=} for {kind=}")
         return {}, False
-    if kind == "episode":  # no episode lookup: never the show's Title or Plot
+    if kind == "episode":
+        # There's no episode lookup, so an episode never takes the show's title or plot.
         show, asked = tmdb_lookup(
             "tvshow",
             tmdb_id,
@@ -112,7 +120,8 @@ def tmdb_lookup(
         return {key: show[key] for key in EPISODE_KEYS if key in show}, asked
 
     language_key = tmdb_language(language)
-    if not (client := get_tmdb_client(language_key)):  # off: not even the cache
+    if not (client := get_tmdb_client(language_key)):
+        # TMDb off: not even the cache is read.
         return {}, False
     cache_kind = (
         f"season_{season_number}"
@@ -125,21 +134,24 @@ def tmdb_lookup(
     full = None
     if not append_artwork:
         full, fresh = _cached(cache, key, cache_kind)
-        if full and fresh:  # the art-bearing entry is a superset
+        if full and fresh:
+            # The art-bearing entry is a superset of the |noart one.
             return full, False
         key += "|noart"
     payload, fresh = _cached(cache, key, cache_kind)
     if fresh:
         return payload or full or {}, False
-    # Both stale: the art entry, which the metadata serve renews with TMDb multiart on
-    # (off, it renews |noart, so an older art entry wins until that one is fresh)
+    # Both stale: the art entry wins, which the
+    # metadata serve renews when TMDb multiart is on.
     if cache_only or aside:
-        if aside:  # a served call: the network never holds the pipeline
+        if aside:
+            # A served call: the network never holds up the pipeline.
             args = kind, tmdb_id, season_number, language, append_artwork
-            # A copy: the caller changes the answer it is handed (metadata's trailers)
+            # A copy, as the caller changes the answer
+            # it is handed (metadata's trailers).
             ASIDES.ask(args, aside, deepcopy(full or payload or {}), masked)
             return full or payload or {}, True
-        # A fetch that ended since the read isn't joined: no re-serve, nothing to mask
+        # A fetch that ended since the read isn't joined: nothing to re-serve or unmask.
         joined = bool(follow) and any(
             ASIDES.join((kind, tmdb_id, season_number, language, art), follow)
             for art in (True, False)
@@ -155,20 +167,19 @@ def tmdb_lookup(
             season_number=season_number,
             append_artwork=append_artwork,
         )
-    except HttpError as error:  # renamed: Python unbinds the except's name after it
+    except HttpError as error:
+        # Rebound because Python unbinds the except's name after the block.
         exc = error
-    # Once it ends, answered or refused (one that dies is asked again): a past airing
-    # waits for tomorrow's fetch (_cached)
+    # Stamped once a fetch ends, answered or
+    # refused, so a past airing waits for tomorrow.
     if cache_kind == "tvshow":
         cache.put(f"{key}|asked", date.today().isoformat(), DAY)
     if exc:
         if exc.status in (401, 403) and not home().getProperty(TOKEN_REFUSED):
-            window_property(TOKEN_REFUSED, exc.status)  # the failure the user can fix
+            window_property(TOKEN_REFUSED, exc.status)
             log.warning(f"tmdb_to_canonical → TMDb refused the token ({exc.status})")
-        # Both stale: the art entry first, as a cache-only read (with multiart off an
-        # older one can win until |noart is renewed), kept in |noart for the wait
+        # Both stale: the art entry wins, kept under this key for the wait.
         payload = full or payload
-        # The stale item, else a negative entry
         cache.put(key, payload, failure_ttl(exc, TTL_MISSING))
         return payload or {}, False
     if not raw:
@@ -192,11 +203,13 @@ def _cached(cache: ApiCacheHandler, key: str, kind: str) -> tuple[Any, bool]:
     """
     payload, fresh = cache.get(key) or (None, False)
     if fresh and payload and kind == "tvshow":
-        today = date.today().isoformat()  # YYYY-MM-DD: string order is time order
+        # ISO dates compare correctly as strings.
+        today = date.today().isoformat()
         if (
             airing := payload["properties"].get("tmdb_next_air_date")
         ) and airing < today:
-            # Asked once a day: TMDb can name a past airing a day on, offline keeps it
+            # TMDb can name a past airing a day late, so
+            # ask once a day; offline the item stays.
             fresh = (cache.get(f"{key}|asked") or (None,))[0] == today
     return payload, fresh
 
@@ -224,8 +237,8 @@ def creator_shows(person_id: str) -> list[dict[str, Any]]:
     return cached(f"tmdb:creator:{person_id}", fetch, (TTL_HIT, TTL_MISSING)) or []
 
 
-# Items fetched for served calls: tmdb_to_canonical's positional args are the key; a
-# dead network keeps the stale answer, which is no news
+# Fetches for served calls, keyed by tmdb_to_canonical's
+# arguments; a dead network's stale answer is no news.
 ASIDES = Asides(lambda args, live: tmdb_to_canonical(*args), ASIDE_WORKERS)
 
 
@@ -249,7 +262,8 @@ def _build_tmdb_canonical_item(
     art = item["art"]
     preferred_iso = _preferred_iso(language)
 
-    for logical_name, value in raw.items():  # fetch_tmdb_fields keeps no None
+    for logical_name, value in raw.items():
+        # fetch_tmdb_fields drops None values.
         spec = TMDB_FIELD_MAP.get(logical_name)
         if not spec:
             continue
@@ -374,7 +388,8 @@ def _handle_image_list_art(
     if roles:
         lang_items, none_items = split_tmdb_images_by_language(value, preferred_iso)
         for art_label, bucket in roles:
-            # backdrop_path or poster_path in the list: the filtered list decides
+            # A backdrop_path or poster_path also in
+            # the list gives way to the filtered list.
             if minimum and art.get(art_label) in listed:
                 art.pop(art_label)
             items = _select_bucket_items(bucket, value, lang_items, none_items)

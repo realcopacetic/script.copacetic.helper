@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Music library reads and rankings: library items, daily mix cards, Top songs and
+albums fused from Deezer and ListenBrainz, play places and similar artists. Used by
+the music handlers, the service and the script.
+"""
+
 import re
 from collections import Counter
 from functools import cache, lru_cache
@@ -43,7 +49,7 @@ _ICONS = {
     "playlist": "DefaultMusicPlaylists.png",
     "song": "DefaultMusicSongs.png",
 }
-# Details Kodi's own musicdb items carry as {type}_{field} properties too
+# Kodi's own musicdb items carry these details as {type}_{field} properties too.
 _PROPERTIES = {
     "born",
     "description",
@@ -62,24 +68,29 @@ SONG_RANK_PROPERTIES = [
     "playcount",
 ]
 ALBUM_SONG_PROPERTIES = ["album", "albumid", "musicbrainztrackid", "title", "year"]
-K = 10  # reciprocal rank fusion: how fast credit falls with place (1st 1/11)
-# What's streamed now counts four times all-time listening: closest to YouTube Music's
-# top 10s over six artists (N126, Ash 17 Nov; coding-notes audits/2026-11-17-deezer.md)
+# Reciprocal rank fusion's constant: first place earns 1/11.
+K = 10
+# Streaming counts four times all-time listening, closest to YouTube Music's top 10s.
 WEIGHTS = {"deezer": 4.0, "listenbrainz": 1.0}
-OVERLAP = 3  # song titles in common that identify an artist with no album in common
-# Titles many albums share (title_key form): a ranking row matches them by MBID only
+# Song titles in common that identify an artist with no album in common.
+OVERLAP = 3
+# Titles many albums share, matched by MBID only.
 GENERIC = frozenset({"interlude", "intro", "outro", "prelude", "skit", "untitled"})
-SINGLE = 4  # a release with fewer different songs yields to a same-year album
-# Music info's word for how popular an item is, never a raw number (N13, Ash 14 Nov)
-PLACES = 10  # "#2 song", "Your #3 artist": only within the first ten
-ARTIST_PLACES = "library:artist-places"  # artist_places' cache key: a music scan's end
-POPULAR = 1_000_000  # Deezer fans an artist needs to read "Popular"
-_MOVES = {-1: 13332, 1: 13333}  # Move up, Move down
+# A release with fewer different songs yields to a same-year album.
+SINGLE = 4
+# Music info shows a place, never a raw number, and only within the first ten.
+PLACES = 10
+# artist_places' cache key, kept until a music scan ends.
+ARTIST_PLACES = "library:artist-places"
+# Deezer fans an artist needs to read "Popular".
+POPULAR = 1_000_000
+# Kodi's Move up and Move down strings.
+_MOVES = {-1: 13332, 1: 13333}
 # Speed dial rows above the Move rows: (action, addon string, types without it)
 _DIAL_ROWS = (("start_mix", 32821, {"playlist"}), ("shuffle", 32820, {"song"}))
-MIX_NAMES = 8  # artists a daily mix card names (Ash, 13 Nov)
-MIX_SLIDES = 25  # its multiart: every artist of the mix, up to 25 slides (Ash, 13 Nov)
-# MusicBrainz's artist types that are born and die; any other forms and disbands
+MIX_NAMES = 8
+MIX_SLIDES = 25
+# MusicBrainz artist types that are born and die; the rest form and disband.
 PEOPLE = frozenset({"person", "character"})
 _YEAR = re.compile(r"\d{4}")
 
@@ -158,7 +169,8 @@ def mix_cards(
     }
     cards = []
     for key, mix in mixes:
-        genre = next(g for g in mix["genres"] if g in ids)  # most played still there
+        # The most played genre still in the library.
+        genre = next(g for g in mix["genres"] if g in ids)
         artists = names[key]
         slides = [thumbs[name] for name in artists if name in thumbs][:MIX_SLIDES]
         if artists[MIX_NAMES:]:
@@ -176,7 +188,8 @@ def mix_cards(
             {
                 "Artist_Description": described,
                 "eyebrow": ADDON.getLocalizedString(32839) % len(mix["songs"]),
-                "mix_bucket": genre_bucket(genre) or "",  # a skin's icon, by name
+                # The skin picks its icon by this name.
+                "mix_bucket": genre_bucket(genre) or "",
                 "mix_genreid": str(ids[genre]),
             }
         )
@@ -273,10 +286,10 @@ def song_finder(songs: list[dict]) -> Callable[..., dict | None]:
     :param songs: Library songs with album, albumid, musicbrainztrackid, title, year.
     :return: find(mbid, title, album="") giving the song or None.
     """
-    # different songs per release, so a remix EP of one title stays a single
+    # Different songs per release, so a remix EP of one title stays a single.
     size = Counter(a for a, _ in {(s["albumid"], title_key(s["title"])) for s in songs})
     by_mbid, by_album, by_title = {}, {}, {}
-    # undated last; among full albums (editions, live) the scan order stands
+    # Undated releases last; among full albums the scan order stands.
     for song in sorted(
         songs, key=lambda s: (s["year"] or 9999, size[s["albumid"]] < SINGLE)
     ):
@@ -284,8 +297,10 @@ def song_finder(songs: list[dict]) -> Callable[..., dict | None]:
         by_mbid.setdefault(song["musicbrainztrackid"], song)
         by_album.setdefault((key, title_key(song["album"])), song)
         by_title.setdefault(key, song)
-    by_mbid.pop("", None)  # untagged songs
-    for key in ("", *GENERIC):  # titles of symbols only; a new album's "Intro"
+    by_mbid.pop("", None)
+    for key in ("", *GENERIC):
+        # Symbol-only titles key to "", and generic
+        # ones such as "Intro" name no one song.
         by_title.pop(key, None)
 
     def find(mbid: str, title: str, album: str = "") -> dict | None:
@@ -379,7 +394,7 @@ def rank_songs(rankings: list[tuple[float, list]], songs: list[dict]) -> list[di
     scores, shown = scored_songs(rankings, songs)
     if not scores:
         return []
-    played = filter(itemgetter("playcount"), songs)  # most played; earliest release
+    played = filter(itemgetter("playcount"), songs)
     for song in sorted(played, key=lambda s: (-s["playcount"], s["year"] or 9999)):
         shown.setdefault(title_key(song["title"]), song)
     return _by_score(scores, shown.values())
@@ -517,7 +532,7 @@ def library_artist_ids(
     for name in names:
         mbid = mbids.get(name, "")
         tagged = [row for row in rows if mbid and mbid in row["musicbrainzartistid"]]
-        # "is" ignores case: the name exactly, and no other artist's id
+        # "is" ignores case, so the name matches exactly and no other artist's id.
         named = [
             row
             for row in rows
@@ -579,7 +594,8 @@ def song_play_place(songs: list[dict], title: str) -> int:
     plays = Counter()
     for song in songs:
         plays[title_key(song["title"])] += song["playcount"]
-    del plays[""]  # titles of symbols only: no one song
+    # Symbol-only titles name no one song.
+    del plays[""]
     return play_place(plays, title_key(title))
 
 
@@ -601,7 +617,8 @@ def similar_artists(
         return []
     name, mbid = identity
     scores = Counter()
-    if deezer.enabled():  # its songs are read only to check a first Deezer match
+    if deezer.enabled():
+        # Its songs are read only to check a first Deezer match.
         songs = cache(
             lambda: library_rows(
                 "song", {"artistid": artistid}, None, None, parent, ["album", "title"]
@@ -670,7 +687,8 @@ def dial_item(entry: dict, offsets: tuple[int, ...] | None) -> DirectoryItem | N
             return None
         path, li, _ = item
         args = f"type={type},id={ref}"
-    li.setProperty("speed_dial", "true")  # focused(); addon.xml rows hide on it
+    # focused() reads it; addon.xml's context rows hide on it.
+    li.setProperty("speed_dial", "true")
     run = f"RunScript(script.copacetic.helper,{args},action="
     rows = [
         *(

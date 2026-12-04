@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Kodi favourites read as Kodi reads them (exec strings ported from Omega) and the
+library item each one opens. Used by the artwork handler and the browse window.
+"""
+
 import re
 import time
 from urllib.parse import quote
@@ -8,10 +13,8 @@ from resources.lib.plugin.registry import LOG_TAG
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import home, json_call, window_property
 
-# Library folders a favourite can open, by their ids: a show or season under
-# titles, in progress or one filter node (genres/3, years/2010 …); an artist
-# under artists or a genre, role or source; an album under an artist, a year or
-# an album node. An all-seasons or all-albums node is the show or artist itself
+# Library folders a favourite can open; an all-seasons
+# or all-albums node is the show or artist.
 _SHOW_NODE = (
     r"videodb://(?:inprogresstvshows|tvshows/(?:titles|(?!titles/)[a-z]+/[^/]+))"
     r"/(\d+)/"
@@ -31,9 +34,8 @@ _DB_FOLDERS = (
     ),
 )
 _SEASON = re.compile(_SHOW_NODE + r"(\d+)/$")
-# Stacks and archive members the video library stores whole as the file name
+# The video library stores stacks and archive members whole as the file name.
 _WHOLE_NAME = ("stack://", "rar://", "zip://")
-# Libraries a favourite's file can be in, by their JSON-RPC list method
 _FILE_LIBRARIES = (
     ("VideoLibrary.GetMovies", "movie"),
     ("VideoLibrary.GetEpisodes", "episode"),
@@ -41,7 +43,8 @@ _FILE_LIBRARIES = (
     ("AudioLibrary.GetSongs", "song"),
 )
 _FILE_TYPES = {dbtype for _, dbtype in _FILE_LIBRARIES}
-_TARGET_PARAM = {"playmedia": 0, "activatewindow": 1}  # CFavouritesURL::Parse
+# Which parameter holds the target, as CFavouritesURL::Parse reads it.
+_TARGET_PARAM = {"playmedia": 0, "activatewindow": 1}
 
 
 def _unquote(param: str) -> str:

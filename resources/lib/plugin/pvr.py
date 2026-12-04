@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+PVR guide rows for a channel from JSON-RPC broadcasts: local times, time left and
+the guide's state icon. Used by the widgets handler.
+"""
+
 import math
 from datetime import datetime, timezone
 
@@ -8,10 +13,8 @@ from xbmc import getRegion
 from resources.lib.shared.helpers import hours_minutes
 from resources.lib.shared.utilities import plugin_path
 
-# PVR.GetBroadcasts fields a guide row reads (each row also has its label, the title
-# as Kodi shows it). The timer and recording fields are looked up per tag by Kodi's
-# JSON-RPC (FileItemHandler.cpp GetField); the activity ones run on the channel's
-# playing time, a timeshift included.
+# Timer and recording fields are looked up per
+# tag by JSON-RPC (FileItemHandler.cpp GetField).
 BROADCAST_FIELDS = [
     "title",
     "thumbnail",
@@ -104,7 +107,8 @@ def broadcast_items(
                 "time_left": time_left(broadcast, now) if broadcast["isactive"] else "",
                 "state": broadcast_state(broadcast),
                 "series": "true" if broadcast["hastimerrule"] else "",
-                # not a favourite: its path is no item (ContextMenus.cpp:79-82)
+                # Its path is no item, so the favourite
+                # toggle hides (ContextMenus.cpp:79-82).
                 "hide_add_remove_favourite": "true",
             },
         }

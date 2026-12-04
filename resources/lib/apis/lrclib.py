@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+LRCLIB lyrics for a song by its tags and length, synced where it has them, cached
+through apis/cache. Read by the lyrics service, prefetched for queued songs.
+"""
+
 from collections.abc import Callable
 from typing import Any
 
@@ -12,12 +17,13 @@ from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDON
 
 API = "https://lrclib.net/api"
-# Lyrics rarely change once posted: a long life covers replays and offline playback;
-# a song with none may gain them. A song LRCLIB doesn't know (404) waits 7 days
+# Posted lyrics rarely change, while a song with none may gain them.
 TTL_HIT, TTL_EMPTY = 180 * DAY, 30 * DAY
-NEAR = 2  # seconds a search hit's length may sit from the file's
-SEARCH = ("track_name", "artist_name")  # /search's fallback query: no album or length
-TIMEOUT = 3  # seconds a request waits: one fits inside Kodi's 5 s for a script's exit
+# Seconds a search hit's length may differ from the file's.
+NEAR = 2
+SEARCH = ("track_name", "artist_name")
+# One request fits inside the 5 s Kodi gives a script to exit.
+TIMEOUT = 3
 
 
 def enabled() -> bool:
@@ -60,7 +66,7 @@ def _fetch(params: dict[str, Any], aborted: Callable[[], bool]) -> dict[str, Any
     except HttpError as exc:
         if exc.status != 404:
             raise
-        # Kodi waits on a script's threads at exit and kills it after 5 s
+        # Kodi waits on a script's threads at exit and kills it after 5 s.
         if aborted():
             raise Aborted from None
         seconds = params["duration"]

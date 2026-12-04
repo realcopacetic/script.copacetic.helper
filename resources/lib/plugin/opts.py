@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Artwork options from plugin params: which art URLs are read whole and what each art
+type runs (crop, blur, darken, palette). Used by the artwork handler, serves and art/.
+"""
+
 from dataclasses import dataclass
 from typing import Callable, Mapping
 
@@ -46,7 +51,8 @@ def read_art_urls(
             if on_top:
                 urls[param] = read(label)
         elif value and (url := read(label)).startswith(value):
-            if url[len(value) :][:1] in "&|":  # whole, or cut at the parser's or Kodi's
+            if url[len(value) :][:1] in "&|":
+                # Whole, or cut at the parser's or Kodi's separator.
                 urls[param] = url
     return urls
 

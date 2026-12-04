@@ -1,5 +1,10 @@
 # author: realcopacetic, sualfred
 
+"""
+Kodi JSON-RPC video library rows as the helper's canonical item dicts, and the
+properties each media type asks for. Used by plugin/library.py and the handlers.
+"""
+
 from resources.lib.plugin.setter import TAG_TYPES
 
 _JSON_TO_CANONICAL = {
@@ -130,7 +135,7 @@ JSON_PROPERTIES = {
     ],
 }
 
-# JOIN-heavy fields with no consumer on widget tiles.
+# Fields that JOIN heavily and no widget tile reads.
 HEAVY_FIELDS = {"streamdetails", "director", "writer"}
 
 
@@ -190,7 +195,7 @@ def json_to_canonical(
         item[canonical] = value
 
     if content_type in ("tvshow", "season") and "watchedepisodes" in raw:
-        # The episode counts Kodi's own library items carry (CVideoDatabase)
+        # Kodi's own library items carry these episode counts (CVideoDatabase).
         total, watched = raw["episode"], raw["watchedepisodes"]
         item["properties"].update(
             totalepisodes=str(total),
