@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Skip segments (intro, recap, credits, preview) for the playing video, from
+TheIntroDB and the file's chapters, published as the playhead moves.
+Used by service/player.py.
+"""
+
 from math import ceil
 
 from resources.lib.apis import theintrodb
@@ -13,12 +19,18 @@ from resources.lib.shared.utilities import (
 )
 
 ENABLED = "Skin.HasSetting(skip_segments)"
-SNAP = 3  # seconds a TheIntroDB time may sit from a chapter mark and take it
-SAME_CUT = 0.02  # a release within 2 % of the file's length is the same cut
-TAIL = 0.05  # a film's file up to 5 % longer is too: a tail after the credits
-EARLY, LATE, SHORTEST = 600, 0.9, 900  # the tick pattern's windows; shorter: no pattern
-INTRO_GAP = 20, 120  # seconds between the pattern's two early marks
-NAMES = {  # chapter names (case folded) that name a segment; "prologue" is a cold open
+# Seconds a TheIntroDB time may sit from a chapter mark and still snap to it.
+SNAP = 3
+# A release within 2 % of the file's length is the same cut.
+SAME_CUT = 0.02
+# A film's file up to 5 % longer is too: a tail after the credits.
+TAIL = 0.05
+# The chapter-tick pattern's windows; a shorter file has no pattern.
+EARLY, LATE, SHORTEST = 600, 0.9, 900
+# Seconds between the pattern's two early marks.
+INTRO_GAP = 20, 120
+# Chapter names (case-folded) that mark a segment; "prologue" is a cold open.
+NAMES = {
     **dict.fromkeys(("intro", "opening", "opening credits", "op"), "intro"),
     **dict.fromkeys(("recap", "previously", "previously on"), "recap"),
     **dict.fromkeys(("credits", "end credits", "ending", "ed", "outro"), "credits"),
@@ -95,13 +107,18 @@ class Segments:
         :param tail: The fraction longer a film's file may be and stay the same cut.
         """
         self.found, self.duration, self.tail = found, duration, tail
-        self.starts = []  # chapter starts by number, read once Kodi has them
-        self.spans = []  # (start, end, kind)
-        self.credits = None  # where credits run to the end: Play next opens there
+        # Chapter starts by number, read once Kodi has them.
+        self.starts = []
+        # Each span is (start, end, kind).
+        self.spans = []
+        # Where credits run to the end; Play next opens there.
+        self.credits = None
         self.chapter = -1
         self.published = {}
-        self.entered = None  # the start of the span the playhead is in
-        self.last = 0.0  # the playhead at the last publish
+        # The start of the span the playhead is in.
+        self.entered = None
+        # The playhead at the last publish.
+        self.last = 0.0
 
     def tick(self, now: float) -> None:
         """
@@ -110,7 +127,8 @@ class Segments:
 
         :param now: The playhead in seconds.
         """
-        if self.found is not None:  # a second in: Kodi has the chapters by now
+        # A second in, Kodi has the chapters by now.
+        if self.found is not None:
             self.starts = chapter_starts(self.duration)
             self._build(self.found)
             self.found = None
@@ -143,7 +161,8 @@ class Segments:
         :param kind: intro, recap, credits or preview.
         """
         if end is None or end >= self.duration - SNAP:
-            if kind in theintrodb.OPEN_ENDED:  # credits ending where it starts join it
+            # Credits ending where this span starts join it.
+            if kind in theintrodb.OPEN_ENDED:
                 joined = {
                     s for s in self.spans if s[2] == "credits" and s[1] + SNAP > start
                 }
@@ -213,7 +232,7 @@ class Segments:
             return
         over = [s for s in self.spans if s[1] > start and not (end and s[0] >= end)]
         self.spans = [s for s in self.spans if s not in over]
-        # Keep an earlier start of the same kind: a dismissal names that start
+        # Keep an earlier start of the same kind, as a dismissal names that start.
         self._add(min([start, *(s[0] for s in over if s[2] == kind)]), end, kind)
 
     def _publish(self, now: float) -> None:
@@ -228,8 +247,7 @@ class Segments:
             "player_credits": f"{ceil(self.credits + 0.5)}" if self.credits else ""
         }
         span = next((s for s in self.spans if s[1] > now), None)
-        # A dismissal ends on leaving its span (played or skipped past, a seek before
-        # it) and on any seek back, within it too (to 0 in an intro at 0); 1 s spare
+        # A dismissal ends on leaving its span or on any seek back, even within it.
         entered = span[0] if span and span[0] <= now else None
         if self.entered not in (None, entered) or now + 1 < self.last:
             window_property("player_skip_dismissed")

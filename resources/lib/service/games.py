@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+Game playback for service/player.py: an emulator's display name and system
+from the skin's mapping, and a blurred picture of the latest autosave for the OSD.
+"""
+
 import os
 import re
 from pathlib import Path
@@ -17,11 +22,11 @@ from resources.lib.shared.utilities import (
     skin_path,
 )
 
-# The skin's map of game add-on ids to systems, relative to the skin's folder.
 EMULATORS = f"{TEMPLATES}/mappings/mappings_emulators.json"
-# Kodi's saves, a folder per game file's name: each save with a picture beside it.
+# Kodi keeps saves in a folder per game file, each save with a picture beside it.
 SAVES = "special://home/saves/"
-BLUR = "game_"  # the blur's file name in BLURS, before its picture's time
+# Start of the blur's file name in BLURS; the picture's time follows.
+BLUR = "game_"
 BLUR_OPTS = ArtOpts.from_params({"background_blur": "true"}, "background")
 
 
@@ -46,7 +51,8 @@ def identity(client: str, path: str) -> dict[str, str]:
     :param path: The playing file.
     :return: player_emulator and player_system; the system empty when unmapped.
     """
-    mapping = JSONHandler(skin_path(EMULATORS)).data  # none in a skin without one
+    # Empty in a skin without the mapping.
+    mapping = JSONHandler(skin_path(EMULATORS)).data
     cores = next(iter(mapping.values()))["emulators"]["metadata"] if mapping else {}
     core = cores.get(client, {})
     extension = os.path.splitext(path)[1][1:].lower()
@@ -72,12 +78,15 @@ def autosave_blur(editor: ImageEditor, path: str) -> str:
         if not newest:
             return ""
         stamp = newest.stat().st_mtime_ns
-    except OSError:  # a save deleted between the listing and the read
+    except OSError:
+        # A save deleted between the listing and the read.
         return ""
     blur = Path(BLURS, f"{BLUR}{stamp}.jpg")
-    if blur.exists():  # the OSD opened again before the next autosave
+    # Already made: the OSD opened again before the next autosave.
+    if blur.exists():
         return str(blur)
-    from PIL import Image  # a new picture only
+    # Imported only when a new picture needs blurring.
+    from PIL import Image
 
     from resources.lib.art.io import write_image
     from resources.lib.script.library import remove_textures
@@ -85,14 +94,16 @@ def autosave_blur(editor: ImageEditor, path: str) -> str:
     try:
         with Image.open(newest) as image:
             blurred = editor.processor.blur(image, opts=BLUR_OPTS)
-    except OSError:  # Kodi is still writing it
+    except OSError:
+        # Kodi is still writing the picture.
         return ""
-    if not blurred:  # the decode failed: usually Kodi still writing its body
+    # The decode failed, usually because Kodi is still writing the picture.
+    if not blurred:
         return ""
     stale = [str(old) for old in Path(BLURS).glob(f"{BLUR}*.jpg")]
     for old in stale:
         os.remove(old)
-    remove_textures(stale)  # Kodi's cached copies of them
+    remove_textures(stale)
     create_dir(BLURS)
     write_image(str(blur), blurred["image"], "JPEG", editor.cfg)
     return str(blur)

@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The player monitor: publishes the playing item's properties, runs trailer
+flights, the endless music queue, skip segments, lyrics and Play next.
+Made by service/monitor.py.
+"""
+
 import json
 import random
 import time
@@ -45,14 +51,16 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# No modal (9999) or a busy dialog (10138, 10160): a trailer resolve shows one.
+# No modal (9999) or a busy dialog (10138, 10160), as a trailer resolve shows one.
 _NO_MODAL_OR_BUSY = frozenset({9999, 10138, 10160})
-# The endless queue: on, and Kodi isn't refilling or looping the queue itself
+# The endless queue: on, and Kodi isn't refilling or looping the queue itself.
 ENDLESS_QUEUE = (
     "Skin.HasSetting(endless_queue) + !MusicPartyMode.Enabled + !Playlist.IsRepeat"
 )
-QUEUE_LOW = 10  # it grows once fewer songs than this follow the playing one
-QUEUE_GROWTH = 10  # songs it adds then
+# It grows once fewer songs than this follow the playing one.
+QUEUE_LOW = 10
+# Songs added each time.
+QUEUE_GROWTH = 10
 
 
 def _videodb_path(path: str, rules: list[dict], **xsp: Any) -> str:
@@ -158,31 +166,44 @@ class PlayerMonitor(Player):
         """
         super().__init__()
         self._song_closed = song_closed
-        self._song = None  # the playing library song: (id, play count at its start)
+        # The playing library song: (id, play count at its start).
+        self._song = None
         self.zoom = TrailerZoomController()
         self._published = set()
         self._dial_queue = None
-        self._dial_source = False  # (queue key, mark) taken at a start, until AV
-        self._landed = None  # the flight's path, from its start until its AV start
-        self._dropped_flight = False  # the user's media dropped one: full screen it
-        self._resume_waiting = False  # a hung flight was cancelled: start the next
-        self._seek_at = 0.0  # the last seek's time; 0 clears one left by a restart
-        self._successor = ""  # the file Play next queued after this episode
-        self._game_osd = False  # the open game OSD's blur is published
-        self._segments = None  # the playing video's skip segments
-        # The playing song's lyrics; None not looked up, False until its AV start
+        # (queue key, mark) taken at a start, until its AV start.
+        self._dial_source = False
+        # The flight's path, from its start until its AV start.
+        self._landed = None
+        # The user's media dropped a flight, so it goes full screen.
+        self._dropped_flight = False
+        # A hung flight was cancelled, so the next one starts.
+        self._resume_waiting = False
+        # The last seek's time; 0 clears one left by a restart.
+        self._seek_at = 0.0
+        # The file Play next queued after this episode.
+        self._successor = ""
+        # The open game OSD's blur is published.
+        self._game_osd = False
+        self._segments = None
+        # The playing song's lyrics: None if not looked up, False until its AV start.
         self._lyrics = None
-        # Made here, on the service thread: a Monitor hears Kodi's abort only if it
-        # exists when Kodi signals it, so a lyrics request's thread asks this one
+        # A Monitor hears Kodi's abort only if it
+        # exists then, so lyrics threads ask this one.
         self._monitor = Monitor()
-        self._starts = 0  # files started: a lookup lands only for its own file
-        self._queue_songs = (None, set())  # music queue key, its song ids
-        self._growing = False  # the endless queue is fetching its next songs
-        self._album_queue = (None, False)  # (queue key, album id), queue is the album
+        # Files started; a lookup lands only for its own file.
+        self._starts = 0
+        # The music queue's key and its song ids.
+        self._queue_songs = (None, set())
+        # The endless queue is fetching its next songs.
+        self._growing = False
+        # The queue key and whether that queue is one album.
+        self._album_queue = (None, False)
         SpeedDial().publish()
         if self.isPlaying():
             self.onAVStarted()
-            window_property("player_start")  # entered mid-playback: no start label
+            # Entered mid-playback, so no start label.
+            window_property("player_start")
 
     def release(self) -> None:
         """
@@ -190,20 +211,23 @@ class PlayerMonitor(Player):
         trailer it still holds, clear player, trailer and speed dial properties.
         """
         if self._is_trailer_playback():
-            # Rewind first, as the watchdog does, so the stop saves no watched state
+            # Rewind first, as the watchdog does, so the stop saves no watched state.
             self._pause_session()
             self.seekTime(0)
             log.execute("PlayerControl(Stop)")
         elif self._landed and infolabel("Player.Filenameandpath") == self._landed:
-            log.execute("PlayerControl(Stop)")  # still opening: no video to rewind yet
-        if self._landed:  # it will never land now
+            # Still opening, so there's no video to rewind yet.
+            log.execute("PlayerControl(Stop)")
+        # It will never land now.
+        if self._landed:
             window_property("trailer_flight")
         self._publish({})
         _publish_seek()
         self._segments = self._lyrics = None
         segments.clear()
         lyrics.clear()
-        self._clear_trailer_props()  # a flight still out is stopped when it lands
+        # A flight still out is stopped when it lands.
+        self._clear_trailer_props()
         clear_properties()
 
     def onAVStarted(self) -> None:
@@ -214,22 +238,22 @@ class PlayerMonitor(Player):
             self._land(path)
             return
         if self._dropped_flight:
-            # The user's media, started inside the flight's wait (onPlayBackStarted)
+            # The user's media, started inside the flight's wait (onPlayBackStarted).
             self._dropped_flight = False
-            # A game opens full screen in its own window, and counts as video too
+            # A game opens full screen in its own window, and counts as video too.
             if (
                 self.isPlayingVideo()
                 and not self.isPlayingGame()
                 and not condition("Window.IsActive(fullscreenvideo)")
             ):
-                log.execute("Action(FullScreen)")  # took the flight's windowed start
-        if self.isPlayingGame():  # first: a game has video and audio too
+                # It took the flight's windowed start.
+                log.execute("Action(FullScreen)")
+        # First, as a game has video and audio too.
+        if self.isPlayingGame():
             self._clear_trailer_props()
             self._handle_game_start()
             return
         if self.isPlayingVideo():
-            # Not a trailer: any leftover trailer state was superseded by a
-            # real video — clear it and take the normal video path.
             self._clear_trailer_props()
             self._handle_video_start()
             return
@@ -242,11 +266,13 @@ class PlayerMonitor(Player):
         The trailer flight's own start is ours from its first frame; other media
         started inside its wait drops it, or Kodi plays the trailer in its place.
         """
-        _publish_seek()  # Next or a new item sends no stop
+        # Next or a new item sends no stop.
+        _publish_seek()
         self._close_song()
-        self._segments, self._starts = None, self._starts + 1  # the last file's
+        self._segments, self._starts = None, self._starts + 1
         segments.clear()
-        self._lyrics = False  # the last song's stay up until this one's AV start
+        # The last song's lyrics stay up until this one's AV start.
+        self._lyrics = False
         if (source := take_source()) is not False:
             self._dial_source = (_queue_key(PlayList(PLAYLIST_MUSIC)), source)
         if not (flight := infolabel("Window(home).Property(trailer_flight)")):
@@ -259,8 +285,9 @@ class PlayerMonitor(Player):
         self._landed = None
         self._resume_waiting = False
         self._dropped_flight = True
-        self._clear_trailer_props()  # the user's media supersedes the request
-        # Ends the busy dialog's wait; Kodi stalls until the script stops
+        # The user's media supersedes the request.
+        self._clear_trailer_props()
+        # Ends the busy dialog's wait; Kodi stalls until the script stops.
         log.execute("Action(Back,busydialog)")
 
     def onPlayBackSeek(self, target: int, offset: int) -> None:
@@ -324,7 +351,8 @@ class PlayerMonitor(Player):
         if self._segments and self.isPlayingVideo():
             try:
                 now = self.getTime()
-            except RuntimeError:  # stopped since isPlayingVideo
+            except RuntimeError:
+                # Stopped since isPlayingVideo.
                 return
             self._segments.tick(now)
 
@@ -346,7 +374,8 @@ class PlayerMonitor(Player):
             self._lyrics = lyrics.lookup(self._monitor.abortRequested)
         try:
             now = self.getTime()
-        except RuntimeError:  # stopped since isPlayingAudio
+        except RuntimeError:
+            # Stopped since isPlayingAudio.
             return 1
         return self._lyrics.tick(now)
 
@@ -376,24 +405,28 @@ class PlayerMonitor(Player):
         waited behind leaves that request's stamp.
         """
         request = infolabel("Window(home).Property(trailer_request)")
-        own = self._landed in (None, request)  # else _cleanup hands on to request
+        # Otherwise _cleanup hands on to request.
+        own = self._landed in (None, request)
         self._cleanup()
         if own:
             window_property("trailer_played_item")
 
     def _handle_game_start(self) -> None:
         """Publish a game's emulator and system on start, for the game pill."""
-        self._successor = ""  # the last episode's: Play next has nothing to drop
-        # An OSD up at the start (Kodi's own, at launch) opens for this game
+        # The last episode's; Play next has nothing to drop.
+        self._successor = ""
+        # An OSD up at the start (Kodi's own, at launch) opens for this game.
         self._game_osd = False
         try:
             client = self.getPlayingItem().getGameInfoTag().getGameClient()
-        except RuntimeError:  # stopped since the AV start
+        except RuntimeError:
+            # Stopped since the AV start.
             return
         props = games.identity(client, infolabel("Player.Filenameandpath"))
-        # Published empty, so a stop clears what the OSD's opening writes later
+        # Published empty, so a stop clears what the OSD's opening writes later.
         self._publish(props | {"player_game_blur": ""})
-        lyrics.clear()  # a song's, kept up to this start
+        # A song's lyrics stay up until this start.
+        lyrics.clear()
 
     def watch_game_osd(self) -> None:
         """
@@ -406,7 +439,8 @@ class PlayerMonitor(Player):
             return
         path = infolabel("Player.Filenameandpath")
         blur = is_open and games.autosave_blur(self._image_editor, path)
-        if is_open and not blur:  # no picture yet, or Kodi is still writing it
+        # No picture yet, or Kodi is still writing it.
+        if is_open and not blur:
             return
         self._game_osd = is_open
         window_property("player_game_blur", value=blur)
@@ -417,23 +451,26 @@ class PlayerMonitor(Player):
         season's; a set's name and other films), subtitle type, stream count, picks,
         identity; Play next's successor; then skip segments.
         """
-        try:  # read together: a stop since the AV start raises; its queued stop clears
+        try:
+            # Read together: a stop since the AV start raises; its queued stop clears.
             tag, total = self.getVideoInfoTag(), self.getTotalTime()
         except RuntimeError:
             return
         dbid = tag.getDbId()
         media_type = tag.getMediaType()
         path = infolabel("Player.Filenameandpath")
-        # Always published, so stop clears what actions write later; with no lang
-        # here it is never missing until the skin's player_stream_refresh passes one
+        # Always published, so a stop clears later
+        # writes; player_stream_refresh passes lang.
         props = {
             "player_subtitle_kind": subtitle_status(*player_streams("subtitle")[:2]),
             "player_video_count": str(len(self.getAvailableVideoStreams())),
-            "player_start": path,  # the skin's video_start timer clears it
+            # The skin's video_start timer clears it.
+            "player_start": path,
         }
         props |= self._picks(tag) | self._identity(tag, path)
         self._successor = ""
-        library = ("movie", 0)  # what TheIntroDB is asked by: a film, or a show's id
+        # What TheIntroDB is asked by: a film, or a show's id.
+        library = ("movie", 0)
 
         if media_type == "episode" and dbid > 0:
             query = json_call(
@@ -468,14 +505,16 @@ class PlayerMonitor(Player):
                     type="movies",
                 )
         self._publish(props)
-        lyrics.clear()  # a song's, kept up to this start
+        # A song's lyrics stay up until this start.
+        lyrics.clear()
         size_identity("seekbar")
-        for window in ("videoosd", "fullscreeninfo"):  # Next with either up
+        # Next with either window up.
+        for window in ("videoosd", "fullscreeninfo"):
             if condition(f"Window.IsVisible({window})"):
                 size_identity(window)
-        segments.clear()  # after the props: a lookup's wait never holds them back
-        # The lookup's queue wait runs callbacks queued meanwhile, a next file's
-        # start among them: the answer lands only if no other file started
+        # After the props, so a lookup's wait never holds them back.
+        segments.clear()
+        # The lookup's wait runs queued callbacks: land only if no other file started.
         started = self._starts
         found = segments.lookup(total, *library)
         if started == self._starts:
@@ -497,11 +536,13 @@ class PlayerMonitor(Player):
         :return: player_clearlogo(_width, _height) and player_clean_* properties.
         """
         props = {}
-        if tag.getDbId() <= 0:  # VideoPlayer.Title: tag, else label, else file name
+        # As VideoPlayer.Title reads: tag, else label, else file name.
+        if tag.getDbId() <= 0:
             title = infolabel("VideoPlayer.Title")
-            # A .strm or playlist entry plays its target, titled by that file's name
+            # A .strm or playlist entry plays its target, titled by that file's name.
             names = file_clean_name(path, title)
-            with suppress(RuntimeError):  # stopped since the AV start
+            # Stopped since the AV start.
+            with suppress(RuntimeError):
                 names = names or file_clean_name(self.getPlayingFile(), title)
             props |= {f"player_clean_{k}": v for k, v in names.items()}
         logo = infolabel("VideoPlayer.Art(clearlogo)") or infolabel(
@@ -545,7 +586,7 @@ class PlayerMonitor(Player):
         )
         props = {}
         if genres := tag.getGenres():
-            # Kodi split them on its item separator: a "/" inside one stays whole
+            # Kodi split them on its item separator; a "/" inside one stays whole.
             props["player_genre_query"], props["player_genre"] = split_random(
                 " / ".join(genres),
                 rng=rng,
@@ -562,11 +603,12 @@ class PlayerMonitor(Player):
         and their ids split into player_artist_1..3 and player_artistid_1..3; the
         title's name and version; the album's rail path; song id, genres.
         """
-        try:  # a stop since isPlayingAudio raises; its queued stop clears
+        try:
+            # A stop since isPlayingAudio raises, and its queued stop clears.
             tag = self.getMusicInfoTag()
         except RuntimeError:
             return
-        # As the skin reads it, the tag's or else the label: the skin matches the two
+        # As the skin reads it, the tag's or else the label's, so the two match.
         title = infolabel("MusicPlayer.Title")
         name, version = song_version(title)
         songid = tag.getDbId()
@@ -598,7 +640,8 @@ class PlayerMonitor(Player):
                 "player_songid": str(songid),
                 "player_title_name": name,
                 "player_title_version": version,
-                "player_title": title,  # last: the sign that the two are this song's
+                # Last, as the sign that these are this song's.
+                "player_title": title,
                 "player_album_path": self._album_path(item.get("albumid", 0)),
                 "player_disc": str(tag.getDisc()),
                 "player_genres": " / ".join(tag.getGenres()),
@@ -606,30 +649,33 @@ class PlayerMonitor(Player):
             | {f"player_artist_{i}": a for i, a in enumerate(artists[:3], 1)}
             | {f"player_artistid_{i}": str(a) for i, a in enumerate(artistids[:3], 1)}
         )
-        # Before the queue grows, which may wait on ListenBrainz
+        # Before the queue grows, which may wait on ListenBrainz.
         if condition(lyrics.ENABLED):
             self._lyrics = lyrics.lookup(self._monitor.abortRequested)
-        else:  # the last song's, if the setting went off since its pass
+        else:
+            # The last song's, if the setting went off since its pass.
             self._lyrics = None
             lyrics.clear()
         queued = lyrics.song("MusicPlayer.offset(1).") if self._lyrics else None
         self._record_speed_dial(songid)
         if (
             songid > 0
-            and item  # Player.GetItem answered
+            and item
             and condition(ENDLESS_QUEUE)
             and self._extend_queue(item | {"songid": songid})
         ):
             try:
                 playing = self.isPlayingAudio() and self.getMusicInfoTag().getDbId()
-            except RuntimeError:  # stopped since isPlayingAudio
+            except RuntimeError:
+                # Stopped since isPlayingAudio.
                 return
             if playing != songid:
-                return  # the next song published its own while the queue grew
-            # The lookup asked for the next song then: ask again only for a new one
+                # The next song published its own while the queue grew.
+                return
+            # The lookup asked for the next song then; ask again only for a new one.
             if queued and lyrics.song("MusicPlayer.offset(1).") != queued:
                 lyrics.prefetch(self._monitor.abortRequested)
-            # The album path compared the queue before it grew
+            # The album path compared the queue before it grew.
             album_path = self._album_path(item.get("albumid", 0))
             window_property("player_album_path", value=album_path)
 
@@ -643,19 +689,20 @@ class PlayerMonitor(Player):
         """
         if albumid <= 0:
             return ""
-        # The album is read once per album in a queue
+        # The album is read once per album in a queue.
         queue = _queue_key(PlayList(PLAYLIST_MUSIC))
         if (key := (queue, albumid)) != self._album_queue[0]:
             album = json_call(
                 "AudioLibrary.GetSongs",
                 query_filter={"albumid": albumid},
-                params={"includesingles": True},  # else a single's songs are left out
+                # Otherwise a single's songs are left out.
+                params={"includesingles": True},
                 parent="now_playing_album",
             )
             songs = {s["songid"] for s in album.get("result", {}).get("songs", [])}
             self._album_queue = (key, self._queue_ids() == songs)
-        # Not musicdb://albums/<id>/: a two-disc album lists its discs, folders a
-        # dialog's rail can't open
+        # Not musicdb://albums/<id>/: a two-disc album
+        # lists its discs, which a rail can't open.
         return "" if self._album_queue[1] else f"musicdb://songs/?albumid={albumid}"
 
     def _queue_ids(self) -> set[int | None]:
@@ -684,7 +731,7 @@ class PlayerMonitor(Player):
         :param song: The playing song: songid, artist, artistid, albumartist, genre.
         :return: True when the queue grew.
         """
-        # -1 unless playing from the music queue (a song played alone is a queue of 1)
+        # -1 unless playing from the music queue (a song played alone is a queue of 1).
         position = (
             json_call(
                 "Player.GetProperties",
@@ -700,29 +747,30 @@ class PlayerMonitor(Player):
         from resources.lib.plugin.music import artist_names, similar_artists
 
         queued, queue = self._queue_ids(), _queue_key(playlist)
-        # A genre or daily mix's songs carry its genres (JSON), and so do their growths
+        # A genre or daily mix's songs carry its genres (JSON), and so do their growths.
         genres = infolabel("MusicPlayer.Property(mix_genres)")
-        # a ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here
+        # A ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here.
         self._growing = True
         try:
             if artistid := lead_id(song):
                 owned = artist_names("endless_queue", album_artists=True)
                 similar = similar_artists(artistid, "endless_queue", owned)
-            else:  # a song with no artist ids
+            else:
+                # A song with no artist ids.
                 similar = []
             keep = genre_rule(json.loads(genres)) if genres else None
             songs = mix_songs([song], QUEUE_GROWTH, queued, similar=similar, keep=keep)
         finally:
             self._growing = False
-        # Another queue started while it drew (a mix, an album): it isn't this one's
+        # Another queue started meanwhile (a mix, an album), so these aren't its songs.
         if not songs or _queue_key(playlist) != queue:
             return False
         added_from = " / ".join(song["artist"])
         add_songs(playlist, songs, added_from=added_from, mix_genres=genres)
         if condition("Window.IsActive(musicplaylist)"):
-            # A Python add sends no GUI_MSG_PLAYLIST_CHANGED, as Kodi's own add does
+            # A Python add sends no GUI_MSG_PLAYLIST_CHANGED, unlike Kodi's own add.
             log.execute("Container.Refresh")
-        # The same queue, grown: keep its reads, and speed dial must not count it new
+        # The same queue, grown: keep its reads, and speed dial mustn't count it as new.
         self._dial_queue = _queue_key(playlist)
         self._queue_songs = (self._dial_queue, queued | {s["songid"] for s in songs})
         return True
@@ -737,8 +785,8 @@ class PlayerMonitor(Player):
         held, self._dial_source = self._dial_source, False
         playlist = PlayList(PLAYLIST_MUSIC)
         position, queue = playlist.getposition(), _queue_key(playlist) or songid
-        # A held mark is for the queue its play started: not another queue, nor a file
-        # played alone (PlayMedia leaves the queue in place, its position -1)
+        # A held mark is for its own queue only,
+        # not another nor a file played alone (-1).
         source = held[1] if held and held[0] == queue and position >= 0 else False
         if source is False:
             advanced = queue == self._dial_queue and position > 0
@@ -794,12 +842,14 @@ class PlayerMonitor(Player):
         window_property("trailer_flight")
         self._resume_waiting = False
         if infolabel("Window(home).Property(trailer_state)") != "pending":
-            log.execute("PlayerControl(Stop)")  # left, or given up on: nobody wants it
+            # Left, or given up on: nobody wants it.
+            log.execute("PlayerControl(Stop)")
             return
         waiting = infolabel("Window(home).Property(trailer_request)")
         if self._trailer_is_stale():
             self._orphan_trailer()
-        elif waiting != path:  # a later rest's request: this one makes way
+        elif waiting != path:
+            # A later rest's request: this one makes way.
             self._pause_session()
             start_flight(waiting)
         elif parse_bool(infolabel("Window(home).Property(trailer_fullscreen)")):
@@ -842,7 +892,8 @@ class PlayerMonitor(Player):
         """
         json_call(
             method="Player.PlayPause",
-            params={"playerid": 1, "play": False},  # 1 = video player
+            # Player 1 is the video player.
+            params={"playerid": 1, "play": False},
             parent="trailer_pause",
         )
 
@@ -858,11 +909,12 @@ class PlayerMonitor(Player):
             return
         if state == "fullscreen":
             if self._trailer_ending():
-                # Full screen would freeze on a paused frame: rewind, then stop
+                # Full screen would freeze on a paused frame: rewind, then stop.
                 self._pause_session()
                 try:
                     self.seekTime(0)
-                except RuntimeError:  # stopped during the pause
+                except RuntimeError:
+                    # Stopped during the pause.
                     return
                 log.execute("PlayerControl(Stop)")
             return
@@ -871,15 +923,17 @@ class PlayerMonitor(Player):
             return
         if state in ("interrupted", "orphaned") and self._is_trailer_playback():
             if condition("!Player.Paused"):
-                # Swallowed skin pause (queued toggles cancelling out)
+                # A swallowed skin pause (queued toggles cancelling out).
                 self._pause_session()
                 return
             try:
                 now = self.getTime()
-            except RuntimeError:  # stopped since _is_trailer_playback
+            except RuntimeError:
+                # Stopped since _is_trailer_playback.
                 return
             if now > 1 and condition("Player.SeekEnabled"):
-                self.seekTime(0)  # a reap or a replacing trailer closes it here
+                # A reap or a replacing trailer closes it here.
+                self.seekTime(0)
                 return
             if condition("System.IdleTime(10)"):
                 log.execute("PlayerControl(Stop)")
@@ -900,14 +954,16 @@ class PlayerMonitor(Player):
         resume, self._resume_waiting = self._resume_waiting, False
         if not flight or self._landed:
             return
-        if resume:  # held a poll, so nothing starts inside the hung wait
+        # Held a poll, so nothing starts inside the hung wait.
+        if resume:
             self._next_request(flight)
             return
         since = to_float(infolabel("Window(home).Property(trailer_pending_since)"))
         age = time.time() - since
         if age >= cancel:
             log.debug("PlayerMonitor: Cancelling a hung trailer resolve")
-            log.execute("Action(Back,busydialog)")  # ends the busy dialog's wait
+            # Ends the busy dialog's wait.
+            log.execute("Action(Back,busydialog)")
             self._resume_waiting = True
             return
         if (
@@ -962,7 +1018,8 @@ class PlayerMonitor(Player):
             return False
         try:
             return 0 < self.getTotalTime() - self.getTime() <= margin
-        except RuntimeError:  # stopped since _is_trailer_playback
+        except RuntimeError:
+            # Stopped since _is_trailer_playback.
             return False
 
     def _is_trailer_playback(self) -> bool:
@@ -980,7 +1037,8 @@ class PlayerMonitor(Player):
         Clear the last jump, the player properties unless the next file already
         plays (its onAVStarted replaces them), then the trailer session.
         """
-        _publish_seek()  # the last file's jump
+        # Clears the last file's jump.
+        _publish_seek()
         if not self.isPlaying():
             self._publish({})
             self._dropped_flight = False
@@ -989,11 +1047,11 @@ class PlayerMonitor(Player):
             self._lyrics = None
             segments.clear()
             lyrics.clear()
-            if landed := self._landed:  # the flight stopped before its AV start
+            # The flight stopped before its AV start.
+            if landed := self._landed:
                 self._landed = None
                 self._next_request(landed)
-        # A pending state belongs to a newer request that superseded the
-        # playback this stop event is for — leave its props intact.
+        # A pending state belongs to a newer request, so leave its props intact.
         if condition("String.IsEqual(Window(home).Property(trailer_state),pending)"):
             return
         self._clear_trailer_props()

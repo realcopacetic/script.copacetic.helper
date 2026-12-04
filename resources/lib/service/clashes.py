@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Add-ons that clash with a helper feature: once Home settles, the service asks
+once per add-on whether to switch it off, and applies the answers.
+Called by service/monitor.py and script/actions.py.
+"""
+
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,20 +24,21 @@ from resources.lib.shared.utilities import (
     json_call,
 )
 
-# Add-ons that do a job the helper's features do: the features (skin settings) they
-# overlap, and the question asked about each
+# Add-ons overlapping a helper feature: the skin
+# setting each clashes with, and the question.
 CLASHES = {
     "script.cu.lrclyrics": (lyrics.ENABLED, 32236),
     "service.upnext": (playnext.ENABLED, 32237),
     "plugin.video.tidb": (f"{segments.ENABLED} | {playnext.ENABLED}", 32238),
 }
 STATE = Path(ADDONDATA) / "clashes.json"
-ACTIVE = "!String.IsEmpty(Window(home).Property(helper_active))"  # the service sets it
-ASKING = "helper_clashes_asking"  # Home property: the running check's token
+ACTIVE = "!String.IsEmpty(Window(home).Property(helper_active))"
+# A Home property holding the running check's token.
+ASKING = "helper_clashes_asking"
 SETTLED = (
     "Window.IsActive(home) + !System.HasActiveModalDialog + !System.ScreenSaverActive"
 )
-# Writes a script hands the service (JSONRPC.NotifyAll), so they never overlap
+# A script hands its writes to the service (JSONRPC.NotifyAll), so writes never overlap.
 ANSWERS, RESET = "clashes_answers", "clashes_reset"
 
 
@@ -122,10 +129,13 @@ def apply(answers: dict | None = None) -> list[str]:
     state["answers"] |= answers or {}
     answers, off = state["answers"], state["off"]
     for addon_id, (feature, _) in CLASHES.items():
-        wanted = condition(feature) and answers.get(addon_id)  # None: not asked
-        version = _version(addon_id)  # "" while off
+        # None means the add-on hasn't been asked yet.
+        wanted = condition(feature) and answers.get(addon_id)
+        # Empty while the add-on is switched off.
+        version = _version(addon_id)
         if addon_id in off and not condition(f"System.HasAddon({addon_id})"):
-            del off[addon_id]  # uninstalled while off: nothing to give back
+            # Uninstalled while switched off, so there is nothing to switch back on.
+            del off[addon_id]
         elif (
             wanted and version and addon_id in off and off[addon_id] in (None, version)
         ):
@@ -133,7 +143,7 @@ def apply(answers: dict | None = None) -> list[str]:
             del off[addon_id]
             log.info(f"clashes → {addon_id} switched back on elsewhere, kept")
         elif wanted and version:
-            # Not off yet, or an install or update switched it back on (LoadAddon)
+            # Not off yet, or an install or update switched it back on (LoadAddon).
             if _enable(addon_id, False):
                 off[addon_id] = version
         elif not wanted and addon_id in off:
@@ -207,11 +217,14 @@ def _ask(unasked: list[str], token: str, skin: str) -> None:
         answer = xbmcgui.Dialog().yesnocustom(
             names["addon"],
             ADDON.getLocalizedString(CLASHES[addon_id][1]) % names,
-            ADDON.getLocalizedString(32235),  # custom (2): Keep both
-            ADDON.getLocalizedString(32239),  # no (0): Not now
-            ADDON.getLocalizedString(32234),  # yes (1): Switch off
+            # Custom button: returns 2.
+            ADDON.getLocalizedString(32235),
+            # No button: returns 0.
+            ADDON.getLocalizedString(32239),
+            # Yes button: returns 1.
+            ADDON.getLocalizedString(32234),
         )
-        # No button pressed (a quit, a skin reload, Dialog.Close) reads as no (0)
+        # Closing with no button (quit, skin reload, Dialog.Close) counts as no.
         if answer > 0:
             notify(ANSWERS, {addon_id: answer == 1})
 
@@ -223,16 +236,15 @@ def check() -> None:
     """
     window = home()
     if not condition(ACTIVE) or window.getProperty(ASKING):
-        # The running one asks about those unasked once Home settles; one that needs
-        # asking about after its questions open waits for the next check
+        # The running check asks once Home settles; anything newer waits for the next.
         return
-    # A token, so a check outlived by a helper restart stops and leaves the new guard
+    # A token, so a check outlived by a helper restart stops and leaves the new guard.
     token, skin = uuid4().hex, xbmc.getSkinDir()
     window.setProperty(ASKING, token)
     try:
         if not _unasked(_load()["answers"]) or not _settled(token, skin):
             return
-        # Read again after the wait: a reset may land meanwhile
+        # Read again after the wait, as a reset may land meanwhile.
         _ask(_unasked(_load()["answers"]), token, skin)
     finally:
         if window.getProperty(ASKING) == token:

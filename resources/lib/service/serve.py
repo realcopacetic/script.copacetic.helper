@@ -1,12 +1,9 @@
 # author: realcopacetic
 
 """
-Served focus calls: the skin rings when an item comes to rest or a selection changes,
-naming the lists to fill and the hidden label (probe) holding each one's params, and
-the warm service fills them in turn, each a list with no <content>, in the active
-window or a dialog the ring names; a family an artwork row names slides for turns on
-that list, a slide a beat, and an ongoing handler's line types on a thread of its own.
-The skin's ring: resources/docs/service/serve.md.
+Served focus calls: when an item settles the skin rings, naming lists and the
+probe labels holding their params, and the warm service fills each list in turn.
+Also turns slide families and typed lines. The ring: resources/docs/service/serve.md.
 """
 
 import math
@@ -32,24 +29,23 @@ from resources.lib.shared.utilities import (
     topmost_window_id,
 )
 
-# NotifyAll(script.copacetic.helper,serve?lists=<list>:<probe>.…&mark=<Home property>
-# &is=<its value>[&wait=<ms>][&window=<dialog>.…][&item=<container>][&echo=<text>]);
-# bare, the skin's net: a probe on top no longer reads as its list's Property(params)
 VERB = "serve"
-LOAD = "serve_load"  # the window's load ring, without its is: the service's start
-LOAD_DIALOG = "serve_load_dialog"  # a dialog's (window=), while it is still open
-PLUGIN = "plugin://script.copacetic.helper/?"  # a plugin URL's, before its query
-WAIT, NONE = "wait", "none"  # a probe's "not yet" and "nothing for this item"
-POLL = 0.1  # seconds between looks while a dialog covers the window or a probe waits
-# Seconds a probe may say wait before it counts as none: a backstop, so a rail that
-# never lands isn't looked at for ever; one landing later leaves none, the net serves it
+# The window's load ring, without its is: the service's start.
+LOAD = "serve_load"
+# A dialog's load ring (window=), while it is still open.
+LOAD_DIALOG = "serve_load_dialog"
+PLUGIN = "plugin://script.copacetic.helper/?"
+# A probe's "not yet" and "nothing for this item".
+WAIT, NONE = "wait", "none"
+# Seconds between looks while a dialog covers the window or a probe waits.
+POLL = 0.1
+# Seconds a probe may say wait before it counts
+# as none, so a lost rail isn't watched forever.
 WAIT_MAX = 5
-# A family's slide shows for the register's dwell it replaces, 4.8 s pause and 0.2 s
-# fade, made LEAD seconds before its beat: its params as late as they can be
+# A slide shows for the dwell it replaces (4.8 s pause, 0.2 s fade), made LEAD s early.
 DWELL = 5.0
 LEAD = 1.5
-# A row's fit (row_texts): the seconds its bind may take to reach the list, and between
-# looks; Kodi binds on its next frame
+# A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
 
@@ -73,11 +69,14 @@ class Request(NamedTuple):
     lists: tuple[tuple[int, int], ...] = ()
     mark: str = ""
     value: str = ""
-    wait: float = 0.0  # seconds a newer ring may come first: a move's settle
-    # The dialogs its lists are in; none: the active window
+    # Seconds a newer ring may come first: a move's settle.
+    wait: float = 0.0
+    # The dialogs its lists are in; empty means the active window.
     windows: tuple[int, ...] = ()
-    item: str = ""  # the container whose item a bind names, read at the serve
-    echo: str = ""  # bound back as Property(echo)
+    # The container whose item a bind names, read at the serve.
+    item: str = ""
+    # Bound back as Property(echo).
+    echo: str = ""
     again: bool = False
 
     @classmethod
@@ -121,8 +120,10 @@ class Turn(NamedTuple):
 
     request: Request
     window_id: int
-    list_id: int  # the artwork list whose bind handed it
-    slides: tuple[int, ...]  # the slides list and its probe; empty for none
+    # The artwork list whose bind handed it.
+    list_id: int
+    # The slides list and its probe; empty for none.
+    slides: tuple[int, ...]
     identity: str
     family: tuple[str, ...]
 
@@ -193,22 +194,24 @@ class _Fit(NamedTuple):
 
     window_id: int
     list_id: int
-    bind: str  # that list's bind token: the fit stands while it is the list's latest
-    token: str  # the row_fit it writes: the item's, kept over a re-serve of the same
-    fields: dict[str, str]  # the probe's params
-    item: tuple[str, str, str]  # what it measures: its probe text, is and item
+    # That list's bind token: the fit stands while it is the list's latest.
+    bind: str
+    # The row_fit it writes: the item's, kept over a re-serve of the same item.
+    token: str
+    # The probe's params.
+    fields: dict[str, str]
+    # What it measures: its probe text, is and item.
+    item: tuple[str, str, str]
 
 
-# Every bind's token by (window, list), the newest only; a window's last fit; a list's
-# last fit's (params, current, item, token), so a re-serve of the same keeps its token
+# Each list's newest bind token and each window's and list's last fit, for re-serves.
 _FIT_LOCK = Lock()
 _BINDS: dict[tuple[int, int], str] = {}
 _FITS: dict[int, _Fit] = {}
 _FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
-# A run's own tokens: a counter, after a prefix no earlier run of the service shares
+# A run's own tokens: a counter after a prefix no earlier service run shares.
 _RUN, _BIND_IDS = secrets.token_hex(3), count(1)
-# Measures numbered as they read the labels; a list's last written (bind, number,
-# token, row_short, item)
+# Measures are numbered as they read the labels; per list, the last one written.
 _MEASURES = count(1)
 _WRITTEN: dict[tuple[int, int], tuple[str, int, str, str, tuple]] = {}
 
@@ -225,10 +228,13 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
     key = (fit.window_id, fit.list_id)
     latest = lambda: _BINDS.get(key) == fit.bind
     landed = lambda: _BINDS.get((fit.window_id, land[0])) == land[1]
-    short = None  # what it writes: None until measured
-    measure = 0  # its number once it reads the labels: a later read is fresher
+    # What it writes: None until measured.
+    short = None
+    # Its number once it reads the labels; a later read is fresher.
+    measure = 0
     try:
-        held = {fit.list_id: fit.bind, land[0]: land[1]}  # its own bind lands too
+        # Its own bind lands too.
+        held = {fit.list_id: fit.bind, land[0]: land[1]}
         reads = {
             f"Container({i}).ListItemAbsolute(0).Property(bind)": t
             for i, t in held.items()
@@ -236,9 +242,11 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
         until = time.monotonic() + FIT_WAIT
         while any(infolabel(read) != token for read, token in reads.items()):
             if not (latest() and landed()):
-                return  # bound again: that bind measures its own
+                # Bound again: that bind measures its own.
+                return
             if time.monotonic() > until:
-                return  # covered (a menu reads instead), or left
+                # Covered (a menu reads instead), or left.
+                return
             time.sleep(FIT_POLL)
         with _FIT_LOCK:
             measure = next(_MEASURES)
@@ -249,22 +257,22 @@ def _fit(fit: _Fit, land: tuple[int, str]) -> None:
         log.debug(f"Server → {fit.list_id} row: {width} of {room}")
     except Exception:
         log.exception(f"Server → {fit.list_id} row fit")
-        short, measure = None, 0  # a failure, numbered or not
+        # A failure, numbered or not.
+        short, measure = None, 0
     finally:
-        # The latest bind only, and of its measures the last to read: an older thread
-        # never writes over a newer (a failure's 0 never over a measure)
+        # Only the latest bind's last-read measure writes, never an older thread's.
         with _FIT_LOCK:
             bind, last, token, was, item = _WRITTEN.get(key, ("", 0, "", "", ()))
-            # A failure keeps a written token's measure; one never written fails open
-            # on the row's own bind only, or takes the same item's last measure (a late
-            # answer's); a refit's leaves it to that measure, still to write
+            # A failure keeps a written measure, else fails
+            # open on its own bind or takes the last.
             if short is None and token != fit.token and land[0] == fit.list_id:
                 short = was if item == fit.item else ""
             if short is not None and latest() and (bind != fit.bind or measure >= last):
                 _WRITTEN[key] = (fit.bind, measure, fit.token, short, fit.item)
                 window = Window(fit.window_id)
                 window.setProperty("row_short", short)
-                window.setProperty("row_fit", fit.token)  # last: row_short is its now
+                # Last, so row_short is current when row_fit changes.
+                window.setProperty("row_fit", fit.token)
 
 
 def _refit(window_id: int, list_id: int) -> None:
@@ -310,27 +318,40 @@ class Server:
 
     def __init__(self) -> None:
         self.request, self.rung, self.stopped = Request(), Event(), False
-        self.lock = RLock()  # again's test and ring, against the listener's ring
-        self.heard = 0.0  # when the newest request arrived, for the log
-        # Where each arrival is kept (_key) → its last arrival, oldest first: a window's
-        # one, a dialog's one per mark (its own item and its rails both stand)
+        # Guards again's test and ring against the listener's ring.
+        self.lock = RLock()
+        # When the newest request arrived, for the log.
+        self.heard = 0.0
+        # Each arrival's place (_key) → its last
+        # arrival: one per window, one per dialog mark.
         self.last = {}
-        self.window = 0  # the window the newest arrival was served in
-        self.finished = {}  # where an arrival is kept → it, once served whole
-        # The running serve's place and its lists not yet started (None: none runs),
-        # and by place the lists late answers asked again: served once the worker is free
+        # The window the newest arrival was served in.
+        self.window = 0
+        # Place → its arrival, once served whole.
+        self.finished = {}
+        # The running serve's place and unstarted
+        # lists, and lists late answers asked again.
         self.ahead, self.asked = None, {}
-        self.busy = False  # a request is waiting, or being served: the net is let be
-        self.net = False  # the net rang: the window on top's arrivals again
-        self.failed = {}  # (window id, list) → the probe text its handler stopped on
-        self.owed = {}  # (window id, list) → the arrival a late answer was refused for
-        self.lines = {}  # window id → the list its ongoing handler serves (the line)
-        self.infos = {}  # (window id, handler) → the list it last served
-        self.binds = 0  # binds so far: a net serve that adds none quiets its window
-        # Window id → its probes' texts when a net bound nothing: let be till one moves
+        # A request is waiting or being served, so the net is let be.
+        self.busy = False
+        # The net rang: serve the top window's arrivals again.
+        self.net = False
+        # (window id, list) → the probe text its handler stopped on.
+        self.failed = {}
+        # (window id, list) → the arrival a late answer was refused for.
+        self.owed = {}
+        # Window id → the list its ongoing handler serves (the line).
+        self.lines = {}
+        # (window id, handler) → the list it last served.
+        self.infos = {}
+        # Binds so far: a net serve that adds none quiets its window.
+        self.binds = 0
+        # Window id → its probes' texts when a net bound nothing: let be till one moves.
         self.quiet = {}
-        self.turn, self.handed = None, Event()  # the family last handed, and news
-        self.kept = {}  # (window id, artwork list) → its last bind's turn, for a repeat
+        # The family last handed, and news of it.
+        self.turn, self.handed = None, Event()
+        # (window id, artwork list) → its last bind's turn, for a repeat.
+        self.kept = {}
         Thread(target=self._listen, daemon=True).start()
         Thread(target=self._work, daemon=True).start()
         Thread(target=self._rotate, daemon=True).start()
@@ -357,21 +378,24 @@ class Server:
             if not (
                 owner and self.current(value or owner[1].value, window_id, list_id)
             ):
-                # A newer ring has it: the arrival's next ring serves it
+                # A newer ring has it: the arrival's next ring serves it.
                 if value and window_id:
                     self.owed[(window_id, list_id)] = value
                 return
             place, arrival = owner
-            # The line follows: a late answer can change its label (a tagline)
+            # The line follows, as a late answer can change its label (a tagline).
             asked = {list_id, *({self.lines.get(window_id)} & {*arrival.ids})}
-            if (ahead := self.ahead) and ahead[0] == place:  # the serve in hand's
+            # The serve in hand is for this place.
+            if (ahead := self.ahead) and ahead[0] == place:
                 reached = asked & {*ahead[1]}
                 asked -= reached
-                if not ahead[2]:  # a repeat or the net would read them as held
+                # A repeat or the net would read them as held.
+                if not ahead[2]:
                     self.owed.update({(window_id, i): arrival.value for i in reached})
             if asked:
                 self.asked.setdefault(place, set()).update(asked)
-            if not (self.busy or self.rung.is_set()):  # else once the worker is free
+            # Otherwise once the worker is free.
+            if not (self.busy or self.rung.is_set()):
                 self._again()
 
     def current(self, value: str, window_id: int, list_id: int) -> bool:
@@ -387,7 +411,7 @@ class Server:
         with self.lock:
             owner = self._owner(window_id, list_id)
             pending = self.request
-            # A ring heard, not yet served, naming the list (none: its window's lists)
+            # A ring heard, not yet served, naming the list (none: its window's lists).
             taken = (
                 pending.value != value
                 and not pending.again
@@ -452,8 +476,8 @@ class Server:
         for key in (*gone, place):
             older = self.last.pop(key, None)
             self.finished.pop(key, None)
-            # Late answers not yet served: a new arrival serves its lists afresh, the
-            # same one rung again (the info tabs' return) owes them
+            # Unserved late answers: a new arrival serves
+            # afresh; the same one rung again owes them.
             if (asked := self.asked.pop(key, ())) and older.value == request.value:
                 self.owed.update({(place[0], i): request.value for i in asked})
         self.last[place] = request
@@ -556,16 +580,19 @@ class Server:
                     self.heard, self.net = time.perf_counter(), True
                     self.rung.set()
                 return
-            if self.rung.is_set() and not self.net:  # an again rung, not yet taken
+            # An again rung, not yet taken.
+            if self.rung.is_set() and not self.net:
                 self._requeue(self.request, 0)
             self.request, self.heard, self.net = request, time.perf_counter(), False
-            self.quiet.clear()  # a ring: the net may heal what it binds
+            # A ring: the net may heal what it binds.
+            self.quiet.clear()
             self.rung.set()
 
     def _listen(self) -> None:
         """Made here: Kodi calls a Monitor back on the thread that created it."""
         listener = _Listener(self._ring)
-        self._load()  # once it hears: a load after this rings it
+        # Once it hears, so a load after this rings it.
+        self._load()
         while not self.stopped and not listener.waitForAbort(1):
             pass
 
@@ -596,7 +623,8 @@ class Server:
         if dialog and not any(
             condition(f"Window.IsActive({w})") for w in dialog.windows
         ):
-            dialog = None  # closed since its load
+            # Closed since its load.
+            dialog = None
         if window and dialog:
             with self.lock:
                 place = self._key(getCurrentWindowId(), window)
@@ -611,42 +639,52 @@ class Server:
         while True:
             self._idle()
             self.rung.wait()
-            self.busy = True  # before the clear: a net ring in between is let be
-            with self.lock:  # clear and take in one hold: a ring between finds rung set
+            # Before the clear, so a net ring in between is let be.
+            self.busy = True
+            # Clear and take in one hold, so a ring between finds rung set.
+            with self.lock:
                 self.rung.clear()
                 if self.stopped:
                     return
                 request, net, self.net = self.request, self.net, False
-                if net:  # the window on top's arrivals, as they were, newest first
+                # The top window's arrivals as they were, newest first.
+                if net:
                     window_id = topmost_window_id()
                     requests = [arrival for _, arrival in self._arrivals(window_id)]
                 else:
                     requests = [request]
             if not requests:
                 continue
-            texts = net and self._texts(requests)  # before the serve: what it answers
+            # Before the serve: what it answers.
+            texts = net and self._texts(requests)
             if net and self.quiet.get(window_id) == texts:
-                continue  # no probe has changed since a net found nothing to bind
-            # A move's settle (not an again's: it keeps its arrival's wait)
+                # No probe has changed since a net found nothing to bind.
+                continue
+            # A move's settle (not an again's, which keeps its arrival's wait).
             moving = not (net or request.again) and request.wait
             if moving and self.rung.wait(request.wait):
-                continue  # still moving: the next ring starts the wait again
+                # Still moving: the next ring restarts the wait.
+                continue
             binds = self.binds
             for request in requests:
                 if net:
                     with self.lock:
                         if self.rung.is_set():
-                            break  # a ring since has the window
+                            # A ring since has the window.
+                            break
                         self.request = request
-                try:  # one bad item costs one serve (service-caches finding 1)
+                try:
+                    # One bad item costs one serve.
                     self._serve(request, net)
                 except Exception:
                     log.exception(f"{self.__class__.__name__} → serve {request}")
-                self.ahead = None  # a serve stopped short has none ahead either
-            # Nothing it can bind: till a probe moves, if none moved during the serve
+                # A serve stopped short has none ahead either.
+                self.ahead = None
+            # Nothing it can bind: let be till a probe moves, if none moved meanwhile.
             if net and self.binds == binds and self._texts(requests) == texts:
                 with self.lock:
-                    if not self.rung.is_set():  # a ring since has the window
+                    # A ring since has the window.
+                    if not self.rung.is_set():
                         log.debug(f"{self.__class__.__name__} → net let be: {texts}")
                         self.quiet[window_id] = texts
 
@@ -674,48 +712,54 @@ class Server:
             request = arrival._replace(lists=newest.lists)
         place = self._key(window_id, request)
         with self.lock:
-            if net:  # its late answers current again (a dialog closed with no ring)
+            # Its late answers are current again (a dialog closed with no ring).
+            if net:
                 self.window = window_id
-            elif not request.again:  # an again or the net serves a kept arrival
+            elif not request.again:
+                # An again or the net serves a kept arrival.
                 self._keep(place, request)
         stale = lambda: self.request is not arrival or not request.live()
-        held = []  # lists that already held their answer
+        # Lists that already held their answer.
+        held = []
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
                 if not params:
-                    break  # not mounted in this window
+                    # Not mounted in this window.
+                    break
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
                 info = fields.get("info", "")
-                line = runs_on(info)  # a line types on past its answer
-                # An again always serves, a line only once it no longer stands
+                # A line types on past its answer.
+                line = runs_on(info)
+                # An again always serves; a line only once it no longer stands.
                 if (line or not request.again) and self._answers(
                     request, window_id, list_id, params, line
                 ):
                     held.append(list_id)
-                    # It holds its family too: turned again if its turn ended meanwhile
-                    # (a ring of a dialog over it), kept if it still turns
+                    # It holds its family too: turned again
+                    # if its turn ended, kept if it turns.
                     if fields.get("slides") and (
                         kept := self.kept.get((window_id, list_id))
                     ):
                         self._hand(kept._replace(request=request))
                     break
                 if net and self.failed.get((window_id, list_id)) == params:
-                    break  # its handler stopped on this text: the net lets it be
+                    # Its handler stopped on this text, so the net lets it be.
+                    break
                 if line:
                     with self.lock:
                         self.lines[window_id] = list_id
-                        # A late answer came while the line waited (a tagline): those
-                        # lists first, once the serve ends, then the line once
+                        # A late answer came while the line
+                        # waited: its lists first, then the line.
                         if late := bool(self.asked.get(place, set()) - {list_id}):
                             self.asked[place].add(list_id)
                     if late:
                         break
-                item = self._item(request)  # beside the probe: the item it was read for
+                # Beside the probe: the item it was read for.
+                item = self._item(request)
                 again = Again(self, list_id, request.value, window_id)
-                # A line types on past its serve: only the service's stop ends it here,
-                # its lease (the skin's scroll at a move) and guard do the rest
+                # A line outlives its serve: only the service's stop ends it here.
                 superseded = (lambda: self.stopped) if line else stale
                 started = time.perf_counter()
                 items = (
@@ -732,22 +776,22 @@ class Server:
                 handled = time.perf_counter()
                 if stale():
                     self._cut(request, i)
-                    return  # a move came: a ring follows
+                    # A move came, so a ring follows.
+                    return
                 if items is None and not retried:
-                    # Its guard or reads met a dialog (a menu, or one that flashed
-                    # by): nothing rings after it, so the probe is read again on top
+                    # Its guard or reads met a dialog and
+                    # nothing rings after: read again on top.
                     retried = True
                     continue
                 if items is None:
-                    # Stopped twice on this text: the net lets it be, and goes on to
-                    # the lists after it, for which no ring follows
+                    # Stopped twice on this text: the net lets it be and goes on.
                     self.failed[(window_id, list_id)] = params
                     if not net:
                         return
                     break
-                # A started line binds under a dialog too: its item holds no reads
+                # A started line binds under a dialog too, as its item holds no reads.
                 if line or topmost_window_id() == window_id:
-                    # A late answer: an again, or one owed to this arrival's next ring
+                    # A late answer: an again, or one owed to this arrival's next ring.
                     late = request.again or (
                         self.owed.get((window_id, list_id)) == request.value
                     )
@@ -761,16 +805,19 @@ class Server:
                         params,
                         again=late,
                     )
-                    if late:  # a late answer can change a measured row
+                    # A late answer can change a measured row.
+                    if late:
                         _refit(window_id, list_id)
                     with self.lock:
                         self.binds += 1
-                        self.quiet.pop(window_id, None)  # its probes moved on
+                        # Its probes moved on.
+                        self.quiet.pop(window_id, None)
                         self.failed.pop((window_id, list_id), None)
                         self.owed.pop((window_id, list_id), None)
                         if info:
                             self.infos[(window_id, info)] = list_id
-                    slides = fields.get("slides", "")  # <list>:<probe>
+                    # Format: <list>:<probe>.
+                    slides = fields.get("slides", "")
                     if slides or (self.turn and self.turn[1:3] == (window_id, list_id)):
                         pair = tuple(map(int, slides.split(":"))) if slides else ()
                         family = self._family(items) if slides else ("", ())
@@ -795,8 +842,7 @@ class Server:
             )
         with self.lock:
             self.ahead = None
-            # Its arrival served whole (an again's or the net's too): its next again
-            # serves only the lists asked
+            # Its arrival served whole, so its next again serves only the lists asked.
             self.finished[place] = self.last.get(place)
 
     def _answers(
@@ -814,7 +860,7 @@ class Server:
         :param line: Whether its handler is ongoing.
         :return: True when serving it again would bind what it holds.
         """
-        # The first item, which the bind marks: a list on screen may be scrolled
+        # The first item, which the bind marks, as a list on screen may be scrolled.
         bound = f"Container({list_id}).ListItemAbsolute(0).Property"
         if infolabel(f"{bound}(params)") != params:
             return False
@@ -839,9 +885,11 @@ class Server:
             if (top := getCurrentWindowDialogId()) in arrival.windows:
                 return top
             if not any(condition(f"Window.IsActive({w})") for w in arrival.windows):
-                return 0  # closed
+                # The dialog closed.
+                return 0
             if self.rung.wait(POLL):
-                return 0  # a newer ring: rung stays set for the worker
+                # A newer ring: rung stays set for the worker.
+                return 0
         return 0
 
     @staticmethod
@@ -856,7 +904,8 @@ class Server:
         """
         if not request.item:
             head, slash, _ = request.value.rpartition("/")
-            return head + slash  # no visit: a kept item matches
+            # No visit, so a kept item matches.
+            return head + slash
         if not (list_id := request.item.partition("/")[0]):
             return ""
         position, dbid = (
@@ -892,12 +941,14 @@ class Server:
         :param stale: Whether the request is over.
         :return: The probe's text (empty: skip it); None once the request is over.
         """
-        until = None  # from the first wait read: time under a dialog doesn't count
+        # From the first wait read; time under a dialog doesn't count.
+        until = None
         while not (self.stopped or stale()):
             if topmost_window_id() == window_id:
                 params = infolabel(f"Control.GetLabel({probe})")
                 if topmost_window_id() != window_id:
-                    continue  # read under a dialog that opened meanwhile: wait it out
+                    # Read under a dialog that opened meanwhile: wait it out.
+                    continue
                 if params != WAIT:
                     return params
                 if until is None:
@@ -907,9 +958,11 @@ class Server:
                     log.debug(f"{self.__class__.__name__} → {probe} waited out: none")
                     return NONE
             elif not self._open(window_id):
-                return None  # left, or the dialog closed
+                # Left, or the dialog closed.
+                return None
             if self.rung.wait(POLL):
-                return None  # a newer ring: rung stays set for the worker
+                # A newer ring: rung stays set for the worker.
+                return None
         return None
 
     @staticmethod
@@ -944,7 +997,7 @@ class Server:
         :param window: The dialog its ring named, for a dialog serve; 0 for none.
         :return: Its items, none for an unknown info; None if its guard stopped it.
         """
-        # Here, not at the top: the service loads without the plugin stack
+        # Imported here, as the service loads without the plugin stack.
         from resources.lib.plugin.opts import ART_URLS
         from resources.lib.plugin.registry import info_handler
 
@@ -1000,10 +1053,11 @@ class Server:
                 continue
             slides, probe = turn.slides
             beat = time.monotonic()
-            try:  # one bad slide costs its family's turn
+            try:
+                # One bad slide costs its family's turn.
                 for url in islice(cycle(order_multiart(turn.family)), 1, None):
-                    # From the last beat or a late bind, so a slow slide never bunches
-                    # the next ones
+                    # From the last beat or a late bind, so
+                    # a slow slide never bunches the rest.
                     beat = max(beat, time.monotonic()) + DWELL
                     if self._waited(beat - LEAD, turn):
                         break
@@ -1012,17 +1066,19 @@ class Server:
                     made = time.perf_counter() - started
                     if self.handed.wait(max(0.0, beat - time.monotonic())):
                         break
-                    # Asked after the read on top, which can wait out a frame (the GUI
-                    # lock) in which a move lands
+                    # Asked after the read on top, which can
+                    # wait out a frame in which a move lands.
                     on_top = slide and topmost_window_id() == turn.window_id
                     if not self._turning(turn):
                         break
                     if on_top:
                         params = infolabel(f"Control.GetLabel({probe})")
                         if topmost_window_id() != turn.window_id:
-                            continue  # a dialog answered the read: no slide this beat
+                            # A dialog answered the read: no slide this beat.
+                            continue
                         if params != slide[1]:
-                            break  # its params moved on (the rail no longer focused)
+                            # Its params moved on (the rail is no longer focused).
+                            break
                         self._bind(
                             turn.window_id, slides, slide[0], turn.request.value, ""
                         )
@@ -1033,7 +1089,8 @@ class Server:
             except Exception:
                 log.exception(f"{self.__class__.__name__} → turn {turn.request}")
             if self.turn is turn:
-                self.turn = None  # ended or failed: the same family handed again turns
+                # Ended or failed: the same family handed again turns.
+                self.turn = None
 
     def _waited(self, until: float, turn: Turn) -> bool:
         """
@@ -1082,14 +1139,16 @@ class Server:
         params = parse_plugin_argv(["", "", query], raw=ART_URLS)
         art = slide_art(params | read_art_urls(params, infolabel, True), url)
         if topmost_window_id() != turn.window_id:
-            return None  # a dialog that opened during the reads answered them
-        # A skin drawing no blur asks slide_check=open: the slide opens, unprocessed
+            # A dialog that opened during the reads answered them.
+            return None
+        # A skin drawing no blur asks slide_check=open: the slide opens unprocessed.
         if params.get("slide_check") == "open":
             opened = slide_opens(url)
         else:
             opened = "background" in art
         if not opened:
-            return None  # it wouldn't open: the slide on screen holds
+            # It wouldn't open: the slide on screen holds.
+            return None
         item = {
             "file": plugin_path("artwork"),
             "art": art,
@@ -1123,16 +1182,15 @@ class Server:
         """
         listitems = []
         for url, listitem, _ in items:
-            listitem.setPath(url)  # a bind keeps no tuple url
+            # A bind keeps no tuple url.
+            listitem.setPath(url)
             listitems.append(listitem)
         listitems = listitems or [ListItem(offscreen=True)]
         listitems[0].setProperties(
             {"current": current, "item": item, "echo": echo, "params": params}
         )
-        # Tokens before Kodi has the item: bind names this bind, for a fit to see it land;
-        # row_fit the measure the skin compares, kept over a re-serve of the same item
-        # (the net's), whose text seldom changes; not a late answer's (an again, or
-        # one owed to its arrival)
+        # Set before Kodi has the item: bind to see it
+        # land, row_fit kept over a same-item re-serve.
         key, fit = (window_id, list_id), None
         with _FIT_LOCK:
             bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"
@@ -1146,8 +1204,9 @@ class Server:
                 _FITS[window_id] = fit
                 listitems[0].setProperty("row_fit", token)
         listitems[0].setProperty("bind", bind)
-        # A new Window each bind: a kept one's ControlList rebinds all it was ever given
+        # A new Window each bind: a kept one's ControlList rebinds all it was given.
         window = Window(window_id)
         window.getControl(list_id).addItems(listitems)
-        if fit:  # aside: the bind lands on Kodi's next frame
+        # On a thread, as the bind lands on Kodi's next frame.
+        if fit:
             Thread(target=_fit, args=(fit, (list_id, bind)), daemon=True).start()
