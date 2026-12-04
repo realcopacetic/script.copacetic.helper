@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Content-path picker for menu items and widgets: Kodi's libraries, sources,
+add-ons, playlists, favourites and commands, walked in select dialogs. Called by
+onclick_actions.browse_content.
+"""
+
 import os
 import re
 import xml.etree.ElementTree as ETree
@@ -14,10 +20,6 @@ from resources.lib.plugin.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, json_call, paramify
 
-# ---------------------------------------------------------------------------
-# Localisation
-# ---------------------------------------------------------------------------
-
 
 def _L(string_id: int) -> str:
     """
@@ -29,8 +31,7 @@ def _L(string_id: int) -> str:
     return ADDON.getLocalizedString(string_id)
 
 
-# The getters below are cached on first use so Kodi's language system is
-# fully initialised before any getLocalizedString() calls.
+# Cached on first use, not at import, so Kodi's language system is ready first.
 
 
 @cache
@@ -41,36 +42,36 @@ def _get_strings() -> dict[str, str]:
     :return: Dict of string keys to localised values.
     """
     return {
-        "video_library": xbmc.getLocalizedString(14236),  # Video library
-        "music_library": xbmc.getLocalizedString(14237),  # Music library
-        "pictures": xbmc.getLocalizedString(1),  # Pictures
-        "media_sources": xbmc.getLocalizedString(20094),  # Media sources
-        "none": xbmc.getLocalizedString(231),  # None
-        "video_playlists": xbmc.getLocalizedString(20012),  # Video playlists
-        "music_playlists": xbmc.getLocalizedString(20011),  # Music playlists
-        "addons": xbmc.getLocalizedString(24001),  # Add-ons
-        "custom_path": _L(32804),  # Custom path…
-        "video_addons": xbmc.getLocalizedString(1037),  # Video add-ons
-        "music_addons": xbmc.getLocalizedString(1038),  # Music add-ons
-        "program_addons": xbmc.getLocalizedString(1043),  # Program add-ons
-        "picture_addons": xbmc.getLocalizedString(1039),  # Picture add-ons
-        "game_addons": xbmc.getLocalizedString(35049),  # Game add-ons
+        "video_library": xbmc.getLocalizedString(14236),
+        "music_library": xbmc.getLocalizedString(14237),
+        "pictures": xbmc.getLocalizedString(1),
+        "media_sources": xbmc.getLocalizedString(20094),
+        "none": xbmc.getLocalizedString(231),
+        "video_playlists": xbmc.getLocalizedString(20012),
+        "music_playlists": xbmc.getLocalizedString(20011),
+        "addons": xbmc.getLocalizedString(24001),
+        "custom_path": _L(32804),
+        "video_addons": xbmc.getLocalizedString(1037),
+        "music_addons": xbmc.getLocalizedString(1038),
+        "program_addons": xbmc.getLocalizedString(1043),
+        "picture_addons": xbmc.getLocalizedString(1039),
+        "game_addons": xbmc.getLocalizedString(35049),
         "back": "..",
-        "use_this_path": _L(32809),  # Use this path
-        "my_playlists": _L(32810),  # My playlists
-        "skin_playlists": _L(32811),  # Skin playlists
-        "finding_playlists": _L(32812),  # Finding playlists…
-        "no_playlists_found": _L(32813),  # No playlists found
-        "no_favourites_found": _L(32814),  # No favourites found
-        "no_sources_found": _L(32806),  # No sources found
-        "cannot_list": _L(32807),  # Can't open this folder
-        "getting_directory": _L(32815),  # Getting directory listing…
-        "enter_path": _L(32816),  # Enter content path
-        "select_content": _L(32817),  # Select content
-        "common": _L(32818),  # Common
-        "settings": xbmc.getLocalizedString(5),  # Settings
-        "favourites": xbmc.getLocalizedString(1036),  # Favourites
-        "kodi_commands": _L(32819),  # Kodi commands
+        "use_this_path": _L(32809),
+        "my_playlists": _L(32810),
+        "skin_playlists": _L(32811),
+        "finding_playlists": _L(32812),
+        "no_playlists_found": _L(32813),
+        "no_favourites_found": _L(32814),
+        "no_sources_found": _L(32806),
+        "cannot_list": _L(32807),
+        "getting_directory": _L(32815),
+        "enter_path": _L(32816),
+        "select_content": _L(32817),
+        "common": _L(32818),
+        "settings": xbmc.getLocalizedString(5),
+        "favourites": xbmc.getLocalizedString(1036),
+        "kodi_commands": _L(32819),
     }
 
 
@@ -118,9 +119,9 @@ def _get_source_media() -> list[tuple[str, str]]:
     :return: List of (label, media) tuples; media is Files.GetSources' name.
     """
     return [
-        (xbmc.getLocalizedString(3), "video"),  # Videos
-        (xbmc.getLocalizedString(2), "music"),  # Music
-        (xbmc.getLocalizedString(1), "pictures"),  # Pictures
+        (xbmc.getLocalizedString(3), "video"),
+        (xbmc.getLocalizedString(2), "music"),
+        (xbmc.getLocalizedString(1), "pictures"),
     ]
 
 
@@ -141,14 +142,7 @@ def _get_addon_sources() -> list[tuple[str, str]]:
     ]
 
 
-# ---------------------------------------------------------------------------
-# Configuration
-# ---------------------------------------------------------------------------
-
-# Playlist source paths per media type.
-# "my"   — user playlists (flat, single directory)
-# "skin" — skinner-provided playlists (walked recursively); a skin may have either
-#          folder, and one it lacks is skipped
+# 'my' is flat, 'skin' is walked recursively; either folder may be missing.
 _PLAYLIST_SOURCES = {
     "video": {
         "my": ["special://videoplaylists/"],
@@ -160,18 +154,14 @@ _PLAYLIST_SOURCES = {
     },
 }
 
-# Smart playlist types each media lists (CSmartPlaylist::IsVideoType, IsMusicType)
+# Smart playlist types each media lists (CSmartPlaylist::IsVideoType, IsMusicType).
 _PLAYLIST_TYPES = {
     "video": {"movies", "tvshows", "episodes", "musicvideos", "mixed"},
     "music": {"artists", "albums", "songs", "mixed"},
 }
 
-# Old smart playlist types Kodi still loads, as their types (CSmartPlaylist::readName)
+# Old smart playlist types Kodi still loads, as their types (CSmartPlaylist::readName).
 _OLD_XSP_TYPES = {"music": "songs", "video": "musicvideos"}
-
-# ---------------------------------------------------------------------------
-# Menu-mode static shortcut sources
-# ---------------------------------------------------------------------------
 
 
 @cache
@@ -186,88 +176,88 @@ def _get_common_shortcuts() -> list[tuple[str, str, str]]:
             xbmc.getLocalizedString(3),
             "ActivateWindow(Videos)",
             "DefaultVideo.png",
-        ),  # Videos
+        ),
         (
             xbmc.getLocalizedString(342),
             "ActivateWindow(Videos,videodb://movies/titles/,return)",
             "DefaultMovies.png",
-        ),  # Movies
+        ),
         (
             xbmc.getLocalizedString(20343),
             "ActivateWindow(Videos,videodb://tvshows/titles/,return)",
             "DefaultTVShows.png",
-        ),  # TV Shows
+        ),
         (
             xbmc.getLocalizedString(2),
             "ActivateWindow(Music,musicdb://,return)",
             "DefaultMusicAlbums.png",
-        ),  # Music
+        ),
         (
             xbmc.getLocalizedString(20389),
             "ActivateWindow(Videos,videodb://musicvideos/titles/,return)",
             "DefaultMusicVideos.png",
-        ),  # Music Videos
+        ),
         (
             xbmc.getLocalizedString(589),
             "PlayerControl(PartyMode)",
             "DefaultAudio.png",
-        ),  # Party Mode
+        ),
         (
             xbmc.getLocalizedString(589) + " (" + xbmc.getLocalizedString(20389) + ")",
             "PlayerControl(PartyMode(video))",
             "DefaultMusicVideos.png",
-        ),  # Party Mode (Music Videos)
+        ),
         (
             xbmc.getLocalizedString(1),
             "ActivateWindow(Pictures)",
             "DefaultPicture.png",
-        ),  # Pictures
+        ),
         (
             xbmc.getLocalizedString(8),
             "ActivateWindow(Weather)",
             "DefaultAddonWeather.png",
-        ),  # Weather
+        ),
         (
             xbmc.getLocalizedString(350),
             "ActivateWindow(Programs)",
             "DefaultProgram.png",
-        ),  # Programs
-        (xbmc.getLocalizedString(341), "PlayDVD", "DefaultDVDFull.png"),  # Play disc
+        ),
+        (xbmc.getLocalizedString(341), "PlayDVD", "DefaultDVDFull.png"),
         (
             xbmc.getLocalizedString(13391),
             "EjectTray()",
             "DefaultDVDFull.png",
-        ),  # Eject Tray
+        ),
         (
             xbmc.getLocalizedString(5),
             "ActivateWindow(Settings)",
             "DefaultAddon.png",
-        ),  # Settings
+        ),
         (
             xbmc.getLocalizedString(7),
             "ActivateWindow(FileManager)",
             "DefaultFolder.png",
-        ),  # File manager
+        ),
         (
             xbmc.getLocalizedString(13200),
             "ActivateWindow(LoginScreen)",
             "DefaultUser.png",
-        ),  # Profiles
+        ),
         (
             xbmc.getLocalizedString(10007),
             "ActivateWindow(SystemInformation)",
             "DefaultAddon.png",
-        ),  # System information
+        ),
         (
             xbmc.getLocalizedString(14111),
             "ActivateWindow(EventLog)",
             "DefaultAddon.png",
-        ),  # Events
+        ),
         (
             xbmc.getLocalizedString(10134),
             "ActivateWindow(FavouritesBrowser)",
             "DefaultFavourites.png",
-        ),  # Favourites
+        ),
     ]
 
 
@@ -283,37 +273,37 @@ def _get_settings_shortcuts() -> list[tuple[str, str, str]]:
             xbmc.getLocalizedString(14200),
             "ActivateWindow(Settings,player)",
             "DefaultAddon.png",
-        ),  # Player
+        ),
         (
             xbmc.getLocalizedString(14211),
             "ActivateWindow(Settings,media)",
             "DefaultAddon.png",
-        ),  # Media
+        ),
         (
             xbmc.getLocalizedString(14204),
             "ActivateWindow(Settings,pvr)",
             "DefaultAddon.png",
-        ),  # PVR & Live TV
+        ),
         (
             xbmc.getLocalizedString(14206),
             "ActivateWindow(Settings,interface)",
             "DefaultAddon.png",
-        ),  # Interface
+        ),
         (
             xbmc.getLocalizedString(14036),
             "ActivateWindow(Settings,services)",
             "DefaultAddon.png",
-        ),  # Services
+        ),
         (
             xbmc.getLocalizedString(13000),
             "ActivateWindow(Settings,system)",
             "DefaultAddon.png",
-        ),  # System
+        ),
         (
             xbmc.getLocalizedString(10035),
             "ActivateWindow(SkinSettings)",
             "DefaultAddon.png",
-        ),  # Skin Settings
+        ),
     ]
 
 
@@ -325,81 +315,75 @@ def _get_kodi_commands() -> list[tuple[str, str, str]]:
     :return: List of (label, action, icon) tuples.
     """
     return [
-        (xbmc.getLocalizedString(13013), "Reboot", "DefaultShortcut.png"),  # Reboot
+        (xbmc.getLocalizedString(13013), "Reboot", "DefaultShortcut.png"),
         (
             xbmc.getLocalizedString(13005),
             "Shutdown",
             "DefaultShortcut.png",
-        ),  # Shut down
+        ),
         (
             xbmc.getLocalizedString(13016),
             "Powerdown",
             "DefaultShortcut.png",
-        ),  # Power off
-        (xbmc.getLocalizedString(13009), "Quit", "DefaultShortcut.png"),  # Quit
+        ),
+        (xbmc.getLocalizedString(13009), "Quit", "DefaultShortcut.png"),
         (
             xbmc.getLocalizedString(13010),
             "Hibernate",
             "DefaultShortcut.png",
-        ),  # Hibernate
-        (xbmc.getLocalizedString(13011), "Suspend", "DefaultShortcut.png"),  # Suspend
+        ),
+        (xbmc.getLocalizedString(13011), "Suspend", "DefaultShortcut.png"),
         (
             xbmc.getLocalizedString(20150),
             "AlarmClock(shutdowntimer,Shutdown())",
             "DefaultShortcut.png",
-        ),  # Custom shutdown timer
+        ),
         (
             xbmc.getLocalizedString(20151),
             "CancelAlarm(shutdowntimer)",
             "DefaultShortcut.png",
-        ),  # Cancel shutdown timer
+        ),
         (
             xbmc.getLocalizedString(360),
             "ActivateScreensaver",
             "DefaultShortcut.png",
-        ),  # Screensaver
-        (xbmc.getLocalizedString(13014), "Minimize", "DefaultShortcut.png"),  # Minimise
+        ),
+        (xbmc.getLocalizedString(13014), "Minimize", "DefaultShortcut.png"),
         (
             xbmc.getLocalizedString(20045),
             "MasterMode",
             "DefaultShortcut.png",
-        ),  # Master mode
+        ),
         (
             xbmc.getLocalizedString(653) + " (" + xbmc.getLocalizedString(3) + ")",
             "UpdateLibrary(video)",
             "DefaultMovies.png",
-        ),  # Update library (Videos)
+        ),
         (
             xbmc.getLocalizedString(653) + " (" + xbmc.getLocalizedString(2) + ")",
             "UpdateLibrary(music)",
             "DefaultMusicAlbums.png",
-        ),  # Update library (Music)
+        ),
         (
             xbmc.getLocalizedString(334) + " (" + xbmc.getLocalizedString(3) + ")",
             "CleanLibrary(video)",
             "DefaultMovies.png",
-        ),  # Clean library... (Videos)
+        ),
         (
             xbmc.getLocalizedString(334) + " (" + xbmc.getLocalizedString(2) + ")",
             "CleanLibrary(music)",
             "DefaultMusicAlbums.png",
-        ),  # Clean library... (Music)
+        ),
     ]
 
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
-
-# Returned by _browse_level when the user presses "..".
-# Distinct from None (hard cancel / dialog dismissed).
+# _browse_level returns this for "..", and None for a cancel.
 _BACK_SENTINEL = object()
 
-# videodb:// and musicdb:// are direct content endpoints — never fetched.
+# Database paths are content endpoints and are never listed.
 _ENDPOINT_PREFIXES = ("videodb://", "musicdb://")
 
-# Files Kodi lists as folders but plays as playlists or feeds: PlayListFactory's
-# IsPlaylist extensions, smart playlists and RSS. Archives stay browsable.
+# Files Kodi lists as folders but plays (PlayListFactory IsPlaylist, .xsp, RSS).
 _FOLDER_PLAYLISTS = (
     ".m3u",
     ".m3u8",
@@ -416,22 +400,21 @@ _FOLDER_PLAYLISTS = (
     ".rss",
 )
 
-# A real path (vs an action string): a URL scheme, a local path or a Windows drive.
+# A real path rather than an action: a URL scheme, a local path or a Windows drive.
 _PATH_RE = re.compile(r"[a-z][a-z0-9+.-]*://|/|[a-z]:[\\/]", re.IGNORECASE)
 
-# A standalone game in addons://sources/game, a file: Kodi plays it, nothing lists it.
+# A standalone game in addons://sources/game is a file Kodi plays; nothing lists it.
 _GAME_SCHEME = "game://"
 
-# A script add-on in an add-on source, a file too: Kodi runs it (CExecString::Parse).
+# A script add-on in an add-on source is a file too: Kodi runs it (CExecString::Parse).
 _SCRIPT_SCHEME = "script://"
 
-# Kodi's favourites files, read in this order (CFavouritesService::ReInit)
+# Kodi's favourites files, read in this order (CFavouritesService::ReInit).
 _FAVOURITES_XML = (
     "special://xbmc/system/favourites.xml",
     "special://profile/favourites.xml",
 )
-# Favourites.GetFavourites' type for a builtin and the parameter it gives as the
-# path or windowparameter (FavouritesOperations.cpp); any other builtin is unknown
+# GetFavourites' type and path parameter per builtin (FavouritesOperations.cpp).
 _FAVOURITE_TYPE = {
     "activatewindow": ("window", 1),
     "playmedia": ("media", 0),
@@ -439,11 +422,10 @@ _FAVOURITE_TYPE = {
     "startandroidactivity": ("androidapp", 0),
 }
 
-# An & that starts no XML entity, which CXBMCTinyXML2::ParseHelper escapes
+# An & that starts no XML entity, which CXBMCTinyXML2::ParseHelper escapes.
 _BARE_AMP = re.compile(r"&(?!(?:amp|lt|gt|quot|apos|#x[a-fA-F0-9]{1,4}|#[0-9]{1,5});)")
-# A comment, a CDATA section or (group 1) a start tag; a quoted attribute value in
-# a start tag; and the whitespace an XML parser makes a space there, which tinyxml2
-# keeps, a line break (CR LF, LF CR, CR or LF) as one LF (StrPair::GetStr)
+# Comments, CDATA and start tags (group 1), quoted values in them, and the whitespace
+# tinyxml2 keeps there, a line break as one LF (StrPair::GetStr).
 _MARKUP = re.compile(
     r"""<!--.*?-->|<!\[CDATA\[.*?\]\]>"""
     r"""|(<[^\s<>/!?][^<>"']*(?:(?:"[^"]*"|'[^']*')[^<>"']*)*>)""",
@@ -452,13 +434,13 @@ _MARKUP = re.compile(
 _ATTR_VALUE = re.compile(r""""[^"]*"|'[^']*'""")
 _ATTR_BREAK = re.compile(r"\r\n?|\n\r?|\t")
 
-# Paths where "Use this path" is suppressed in widget mode.
+# Widget mode offers no "Use this path" in these.
 _NO_USE_PATH = {
     "library://video/",
     "library://music/",
 }
 
-# Items suppressed from library listings — handled by dedicated top-level entries.
+# Hidden from library listings, as the top level has their own entries.
 _SUPPRESS_ITEMS = {
     "library://video/playlists.xml/",
     "library://music/playlists.xml/",
@@ -468,20 +450,18 @@ _SUPPRESS_ITEMS = {
     "library://music/files.xml/",
 }
 
-# Menu mode offers these nodes as targets, opened at the folder they point to.
-# Kodi's window adds its New playlist items there; JSON-RPC listings don't have them.
+# Kodi's window adds New playlist items in these folders; JSON-RPC lists lack them.
 _PLAYLIST_NODES = {
     "library://video/playlists.xml/": "special://videoplaylists/",
     "library://music/playlists.xml/": "special://musicplaylists/",
 }
 
-# Those folders as targets take the icons their nodes name, not their media type's.
+# Those folders take the icons their nodes name, not their media type's.
 _PLAYLIST_ICON = {
     "special://videoplaylists/": "DefaultVideoPlaylists.png",
     "special://musicplaylists/": "DefaultMusicPlaylists.png",
 }
 
-# library:// node paths (by suffix) whose contents are always flat media items.
 _FLAT_XML_SUFFIXES = {
     "titles.xml/",
     "recentlyaddedmovies.xml/",
@@ -491,7 +471,7 @@ _FLAT_XML_SUFFIXES = {
     "inprogressepisodes.xml/",
 }
 
-# Ordered prefix → content type mapping for _derive_type().
+# First matching prefix wins, so _derive_type needs this order.
 _PATH_TYPE_PREFIXES = [
     ("videodb://movies/", "movies"),
     ("videodb://tvshows/", "tvshows"),
@@ -515,7 +495,6 @@ _PATH_TYPE_PREFIXES = [
     ("addons://sources/game", "games"),
 ]
 
-# Content type → the Kodi window that lists it; any other type is Videos'
 _TYPE_WINDOW = dict.fromkeys(("music", "albums", "artists", "songs"), "Music") | {
     "programs": "Programs",
     "pictures": "Pictures",
@@ -525,7 +504,6 @@ _TYPE_WINDOW = dict.fromkeys(("music", "albums", "artists", "songs"), "Music") |
 # Items _item_type reads, so a few untyped rows at the top don't hide the type.
 _TYPE_PROBE_LIMIT = 10
 
-# Content type → Kodi default icon
 _TYPE_ICON = {
     "movies": "DefaultMovies.png",
     "tvshows": "DefaultTVShows.png",
@@ -541,7 +519,6 @@ _TYPE_ICON = {
     "games": "DefaultAddonGame.png",
 }
 
-# Add-on source type → Kodi default icon, for a plugin picked under that source
 _ADDON_ICON = {
     "video": "DefaultAddonVideo.png",
     "music": "DefaultAddonMusic.png",
@@ -550,7 +527,6 @@ _ADDON_ICON = {
     "games": "DefaultAddonGame.png",
 }
 
-# item type → library path template for constructing db paths from individual items.
 _LIBRARY_PATH_MAP = {
     "movie": "videodb://movies/titles/{id}/",
     "tvshow": "videodb://tvshows/titles/{id}/",
@@ -560,9 +536,8 @@ _LIBRARY_PATH_MAP = {
     "song": "musicdb://songs/{id}/",
 }
 
-# A filter node's <content> → the database folder its grouped list sits in
-# (CSmartPlaylistDirectory::GetDirectory) and the groups that folder lists (its
-# overview node's children)
+# A filter node's <content> → the database folder of its groups and the groups listed
+# there (CSmartPlaylistDirectory::GetDirectory).
 _MUSIC_GROUPS = ("musicdb://", "genres years originalyears roles sources".split())
 _FILTER_GROUPS = {
     "movies": (
@@ -579,19 +554,14 @@ _FILTER_GROUPS = {
     "songs": _MUSIC_GROUPS,
 }
 
-# A node's visible condition that only hides a list that would be empty: the
-# Library.HasContent of its own content. Not MovieSets: false while every set holds
-# one movie (HasSets), which a list of sets still shows with single-movie sets on
+# A visible condition that only hides an empty list; not MovieSets, as HasSets is false
+# while every set holds one movie.
 _LIBRARY_GATE = re.compile(r"Library\.HasContent\((\w+)\)", re.IGNORECASE)
 _CONTENT_GATE = dict.fromkeys(("artists", "albums", "songs"), "music") | {
     "movies": "movies",
     "tvshows": "tvshows",
     "musicvideos": "musicvideos",
 }
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 
 def _is_endpoint(path: str) -> bool:
@@ -684,7 +654,8 @@ def _db_path(path: str) -> str:
         data = bytes(file.readBytes())
     try:
         root = ETree.fromstring(data)
-    except ETree.ParseError:  # a missing node reads empty
+    except ETree.ParseError:
+        # xbmcvfs reads a missing node as empty, which fails to parse.
         return path
     content = root.findtext("content")
     base, groups = _FILTER_GROUPS.get(content, ("", []))
@@ -770,7 +741,8 @@ def _read_xsp_type(path: str) -> str:
             data = f.read()
         root = ETree.fromstring(data)
         if root.tag.lower() == "smartplaylist":
-            kind = root.get("type", "songs")  # CSmartPlaylist::Reset's default
+            # CSmartPlaylist::Reset's default.
+            kind = root.get("type", "songs")
             return _OLD_XSP_TYPES.get(kind, kind)
     except Exception:
         log.exception(
@@ -823,8 +795,6 @@ def _build_result(
     :return: Result dict.
     """
 
-    # Action strings (commands, builtins) bypass path-based derivation; a standalone
-    # game (game://<add-on id>) plays and a script (script://<add-on id>) runs
     if mode == "menu" and _is_action_string(path):
         if path.startswith(_GAME_SCHEME):
             icon, action = _TYPE_ICON["games"], 'PlayMedia("%s")' % path
@@ -844,8 +814,7 @@ def _build_result(
         }
 
     content_type, icons = _derive_type(path), _TYPE_ICON
-    # A path with no type of its own (a plugin, a folder) takes its origin's: an add-on
-    # source's (the window Kodi lists it in, its add-on icon) or a media source's
+    # A path with no type (a plugin, a folder) takes its add-on or media source's.
     if content_type == "unknown" and origin:
         content_type, icons = origin
     icon = _PLAYLIST_ICON.get(path) or icons.get(content_type, "DefaultFolder.png")
@@ -871,11 +840,6 @@ def _build_result(
     return result
 
 
-# ---------------------------------------------------------------------------
-# Static list browsers (menu mode only)
-# ---------------------------------------------------------------------------
-
-
 def _browse_static_list(
     shortcuts: list[tuple[str, str, str]], heading: str
 ) -> tuple[str, str, str] | None:
@@ -891,7 +855,7 @@ def _browse_static_list(
     idx = Dialog().select(heading, labels)
 
     if idx < 1:
-        return None  # cancel or ".." — back to top level
+        return None
 
     label, action, icon = shortcuts[idx - 1]
     return action, label, icon
@@ -925,16 +889,15 @@ def _read_favourites() -> list[tuple[str, str, str | None]]:
     """
     favourites = {}
     for path in _FAVOURITES_XML:
-        # Through Kodi's VFS, as CFile reads it (path substitution too); a missing
-        # file reads empty
+        # Read through Kodi's VFS as CFile does; a missing file reads empty.
         with xbmcvfs.File(path) as file:
             data = bytes(file.readBytes())
         if not data:
             continue
         # Kodi takes the bytes as UTF-8 unchecked and escapes a bare & first
         text = _BARE_AMP.sub("&amp;", data.decode("utf-8", errors="replace"))
-        # tinyxml2 keeps a tab or line break in a name or thumb, which ElementTree
-        # would read as a space: as a character reference it stays
+        # tinyxml2 keeps a tab or line break in a name or thumb, which ElementTree reads
+        # as a space unless it is a character reference.
         text = _MARKUP.sub(_keep_breaks, text)
         try:
             root = ETree.fromstring(text)
@@ -961,7 +924,7 @@ def _favourite_key(action: str, label: str, thumb: str) -> tuple[str, str, str, 
     :return: (title, thumbnail, type, path or windowparameter).
     """
     function, params = split_exec(action)
-    kind, index = _FAVOURITE_TYPE.get(function, ("unknown", None))  # unknown: no path
+    kind, index = _FAVOURITE_TYPE.get(function, ("unknown", None))
     in_range = index is not None and index < len(params)
     return label, thumb, kind, deparamify(params[index]) if in_range else ""
 
@@ -985,14 +948,14 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
 
     :return: (action, label, thumb) tuples, in Kodi's order.
     """
-    # Never listed, so never counted against a parsed one alike
+    # Kodi never lists a favourite whose builtin has no parameters, so drop those first.
     favourites = [fav for fav in _read_favourites() if split_exec(fav[0])[1]]
     response = json_call(
         "Favourites.GetFavourites",
         properties=["path", "thumbnail", "windowparameter"],
         parent="browse_favourites",
     )
-    if "result" not in response:  # nothing to check against: none, so none locked
+    if "result" not in response:
         log.warning(f"browse → Favourites.GetFavourites failed: {response}")
     listed = Counter(
         (
@@ -1004,8 +967,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
         for row in response.get("result", {}).get("favourites") or []
     )
     keys = [_favourite_key(*favourite) for favourite in favourites]
-    # More in the file than Kodi lists under one key (two path-less favourites alike,
-    # one locked): which one Kodi hid can't be told, so all of them stay hidden
+    # Kodi hid one of several alike, and which can't be told: all of them stay hidden.
     in_file = Counter(keys)
     return [fav for fav, key in zip(favourites, keys) if in_file[key] <= listed[key]]
 
@@ -1028,15 +990,10 @@ def _browse_favourites(heading: str) -> tuple[str, str, str] | None:
     idx = Dialog().select(heading, labels)
 
     if idx < 1:
-        return None  # cancel or ".." — back to top level
+        return None
 
     action, label, thumb = favourites[idx - 1]
     return action, label, thumb or "DefaultFavourites.png"
-
-
-# ---------------------------------------------------------------------------
-# Browser
-# ---------------------------------------------------------------------------
 
 
 def _browse_level(path: str, heading: str, mode: str = "widget", folders: bool = False):
@@ -1116,7 +1073,6 @@ def _browse_level(path: str, heading: str, mode: str = "widget", folders: bool =
         selected = items[idx - offset]
 
         if selected["filetype"] != "directory":
-            # For menu mode, prefer library paths over raw file paths
             if mode == "menu" and selected.get("id") and selected.get("type"):
                 db_path = _build_library_path(selected["type"], selected["id"])
                 if db_path:
@@ -1131,7 +1087,7 @@ def _browse_level(path: str, heading: str, mode: str = "widget", folders: bool =
         result = _browse_level(next_path, selected["label"], mode, folders)
         if result is _BACK_SENTINEL:
             continue
-        return result  # (path, label) or None — propagate as-is
+        return result
 
 
 def _browse_playlist_list(playlist_items, heading: str):
@@ -1182,7 +1138,7 @@ def _browse_playlists(
         idx = Dialog().select(heading, labels)
 
         if idx < 1:
-            return None  # cancel or ".." — back to top-level picker
+            return None
 
         skin = idx == 2
         paths = sources["skin"] if skin else sources["my"]
@@ -1192,7 +1148,7 @@ def _browse_playlists(
         playlist_items = [
             item
             for path in paths
-            # Kodi logs an error for a folder it can't list; a skin lacks one or both
+            # Kodi logs an error for a folder it can't list, and a skin may lack either.
             if xbmcvfs.exists(path)
             for item in _walk_playlists(path)
             if item["file"] not in hidden
@@ -1208,7 +1164,7 @@ def _browse_playlists(
 
         if result is _BACK_SENTINEL:
             continue
-        return result  # (path, label) or None
+        return result
 
 
 def _browse_addons(
@@ -1229,7 +1185,7 @@ def _browse_addons(
         idx = Dialog().select(heading, labels)
 
         if idx < 1:
-            return None, None  # cancel or ".." — back to top-level picker
+            return None, None
 
         label, path = addon_sources[idx - 1]
         result = _browse_level(path, label, mode)
@@ -1263,14 +1219,14 @@ def _browse_sources(media: str, heading: str) -> tuple[str, str] | None:
         idx = Dialog().select(heading, labels)
 
         if idx < 1:
-            return None  # cancel or ".." — back to top-level picker
+            return None
 
         source = sources[idx - 1]
         result = _browse_level(source["file"], source["label"], folders=True)
 
         if result is _BACK_SENTINEL:
             continue
-        return result  # (path, label) or None
+        return result
 
 
 def _choose_media(heading: str, more: bool) -> str | None:
@@ -1326,11 +1282,6 @@ def _custom_path(
     return ((path, ""), (media, _TYPE_ICON)) if media else (None, None)
 
 
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
-
-
 def browse_content(cfg) -> dict[str, str] | str | None:
     """
     Entry point for content path browsing. Called from onclick_actions.
@@ -1359,7 +1310,6 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     ]
 
     while True:
-        # None sits at the top; the cursor starts below it
         idx = Dialog().select(heading, labels, preselect=len(clear))
 
         if idx == -1:
@@ -1403,7 +1353,6 @@ def browse_content(cfg) -> dict[str, str] | str | None:
         if isinstance(result, tuple) and len(result) == 3:
             action, label, icon = result
             built = _build_result(action, label, mode)
-            # Preserve the specific icon from the static list
             built["icon"] = icon
             return built
 

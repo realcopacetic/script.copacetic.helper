@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+The dialogs a control's onclick opens (select, browse, input, colour picker and
+so on), each returning the picked value or None. Called by controls.ButtonHandler.
+"""
+
 import xbmc
 from xbmcgui import Dialog
 
@@ -40,7 +45,7 @@ def browse(cfg: dict) -> str | list[str] | None:
     ``enableMultiple``), or None if cancelled.
     """
     args = _browse_args(cfg, "directories")
-    # Kodi returns the default, or [] for several, on cancel (Dialog.cpp browse)
+    # On cancel Kodi returns the default, or [] for several (Dialog.cpp browse).
     path = Dialog().browse(*args, cfg.get("enableMultiple", False))
     return None if path in (args[-1], []) else path
 
@@ -101,14 +106,12 @@ def browse_image(cfg: dict) -> str | None:
     if not folder.endswith("/"):
         folder += "/"
 
-    # Seed the scratchpad; one-arg Skin.SetImage uses the current string
-    # value as its starting hint.
+    # One-arg Skin.SetImage opens the browser at the string's current value, so seed it.
     skin_string(SCRATCHPAD, folder)
     log.execute(f"Skin.SetImage({SCRATCHPAD})")
 
     monitor = xbmc.Monitor()
 
-    # Wait for the dialog to open (bounded against silent failure).
     waited = 0
     while not condition("Window.IsActive(FileBrowser)") and waited < 60:
         if monitor.waitForAbort(0.05):
@@ -119,14 +122,11 @@ def browse_image(cfg: dict) -> str | None:
         skin_string(SCRATCHPAD)
         return None
 
-    # Wait for the dialog to close.
     while condition("Window.IsActive(FileBrowser)"):
         if monitor.waitForAbort(0.05):
             return None
 
-    # Poll for writeback — Kodi commits the new value shortly after the
-    # dialog closes, not synchronously with it. Bounded to ~1s.
-    # Loop exits early as soon as the value differs from the seed.
+    # Kodi writes the value just after the dialog closes, not with it: poll up to 1 s.
     result = ""
     waited = 0
     while waited < 20:
@@ -137,7 +137,7 @@ def browse_image(cfg: dict) -> str | None:
             return None
         waited += 1
 
-    skin_string(SCRATCHPAD)  # clear
+    skin_string(SCRATCHPAD)
 
     return None if (not result or result == folder) else result
 

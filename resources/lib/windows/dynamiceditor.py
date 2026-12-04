@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The dynamic editor dialog: a list of runtime-setting entries, the skin's
+controls that edit them, and add, delete, move and reset. Opened by the
+dynamic_settings_window script action.
+"""
+
 import copy
 import time
 from functools import partial
@@ -49,16 +55,13 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.optional_buttons = {"reset", "close"}
 
         self.runtime_manager = RuntimeStateManager.from_templates()
-        # Snapshot here, not in onInit — the post-doModal rebuild comparison
-        # must work even if onInit aborts (e.g. contract controls missing
-        # from the window XML).
+        # Here, not in onInit, so the post-doModal check works if onInit aborts.
         self._runtime_state_snapshot = copy.deepcopy(self.runtime_manager.runtime_state)
 
         self.handlers = {}
         self.dynamic_controls = {}
         self.container_position = -1
         self.current_listitem = None
-        # What each row and the description show, so a refresh writes only changes
         self._rows_shown = {}
         self._description = None
         self._prev_focus_id = -1
@@ -126,9 +129,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         """
         if self.current_listitem and self.current_listitem in self.listitems:
             return self.listitems[self.current_listitem]["runtime_index"]
-        # No valid selection: never fall back to container_position — under
-        # parent_filter a display index is not a source index, so a write
-        # through it would land on an arbitrary unfiltered entry.
+        # Under parent_filter a display index isn't a source index: no fallback.
         return -1
 
     def onInit(self) -> None:
@@ -137,20 +138,18 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         initial list.
         """
         window_property("editor_label", value=infolabel("System.CurrentWindow"))
-        # Its own id, read while it is the top dialog: a picker it opens later is not
+        # Read while this is the top dialog: a picker it opens later would be instead.
         self._window_id = str(xbmcgui.getCurrentWindowDialogId())
         self._description_label = self.getControl(6)
         self._list_container = self.getControl(100)
 
-        # Colour contract: hidden labels name the palette roles. getControl() wraps
-        # a skin label without its text, so read it as the topmost dialog's label.
+        # Hidden labels 420 and 421 hold the palette; getControl() can't read them.
         color_map = {"focused": (420, "FFFFFFFF"), "unfocused": (421, "80FFFFFF")}
         self._colors = {
             role: infolabel(f"Control.GetLabel({cid})").strip() or default
             for role, (cid, default) in color_map.items()
         }
 
-        # Build listitems and refresh list
         self._scan_controls()
         self._build_dicts()
         if self.listitems:
@@ -166,18 +165,14 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         if self.listitems:
             self._list_container.selectItem(self.container_position)
 
-        # Management buttons — reset/close are optional in every window;
-        # mutation buttons (add/delete/move) are required in a governed one.
-        # Every editor mapping is runtime-backed, so governor presence is
-        # the sole gate: governed windows manage their entry list, seeded
-        # windows edit fields on a fixed one.
+        # Only a governed window (one with a picker or add action) manages its entry
+        # list and needs the add, delete and move buttons.
         self._has_governor = any(
             ctrl.get("role") in ("item_picker", "add_action")
             for ctrl in self.dynamic_controls.values()
         )
         self._attach_mgmt_buttons()
 
-        # Attach handlers to dynamic controls
         for control_id, control in self.dynamic_controls.items():
             cid = control.get("id")
             if cid is None:
@@ -193,31 +188,25 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 handler.parent = self
                 self.handlers[control_id] = handler
 
-        # Build focus-ID → handler index for direct dispatch
         self._handler_by_focus_id = {}
         for h in self.handlers.values():
             for fid in h.focus_ids:
                 self._handler_by_focus_id[fid] = h
 
-        # Empty list (e.g. filtered view with no children): a governed one adds.
         if not self.listitems and self._has_governor:
             self._on_add()
-        # Still empty after a cancelled add, or no state row yet with no tab strip
-        # to focus: no key could reach the window to close it.
+        # Still empty with nothing to focus: no key could reach the window to close it.
         if not self.listitems and (self._has_governor or not self.host_focus):
             self.close()
             return
 
         if self.listitems:
-            # Focus lands on the skin-declared host_focus, else on the list.
             if self.host_focus:
                 log.execute(f"SetFocus({self.host_focus})")
-                # onAction runs after Kodi has handled the key, so it acts on the
-                # focus the last action left: the first press must find it here.
+                # onAction runs after Kodi moves focus, so seed the focus it leaves.
                 self._prev_focus_id = int(self.host_focus)
             else:
                 log.execute(f"SetFocus({self._list_container.getId()})")
-            # Delete stays off on a one-entry list from the start, not only once moved
             self._update_mgmt_buttons()
             self._refresh_ui(update_row=False)
 
@@ -236,7 +225,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 self._mgmt_ids.add(entry["id"])
             else:
                 # Kodi logs a missing control as an EXCEPTION before raising
-                # (PythonSwig.cpp.template), so look up only those the skin names
+                # (PythonSwig.cpp.template), so look up only the ones the skin names.
                 if key.removeprefix("btn_") not in self.optional_buttons:
                     continue
                 try:
@@ -255,8 +244,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         sources = [self.mapping] + list(self.controls_from)
         filtered = self.runtime_manager.controls.for_mappings(sources)
         for cid, ctrl in filtered.items():
-            # Rebrand borrowed controls to the session mapping; preserve
-            # the original on source_mapping for native-vs-borrowed checks.
             ctrl = {
                 **ctrl,
                 "mapping": self.mapping,
@@ -271,8 +258,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         """
         Rebuild listitem entries from runtime state, optionally filtered by parent.
         """
-        # A stored label, icon or description reaches the row only through the
-        # template's {token}, never as a template of its own: blank before **tpl.
+        # Blank stored values before **tpl: they reach the row only through {tokens}.
         self.listitems = {
             entry["runtime_id"]: {
                 **entry,
@@ -303,9 +289,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         mk, idx = item["mapping"], item["runtime_index"]
         fmt = partial(self.runtime_manager.format_metadata, mk, idx, localize=True)
         label = fmt(item.get("label", "")) or ""
-        # A row with no icon template keeps the art it has
         icon = fmt(raw_icon) if (raw_icon := item.get("icon")) else shown.get("icon")
-        # Expose resolved entry (metadata + stored + config defaults) as properties
         properties = {"content_id": runtime_id} | {
             key: value
             for key, value in self.runtime_manager.resolved_entry(mk, idx).items()
@@ -363,7 +347,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
     def _ring(self) -> None:
         """Send the served ring the skin passed (``ring``), if any, in this window."""
-        if self.ring:  # its token, a Home property
+        if self.ring:
             LockedCalls.write(ring, self.ring, window=self._window_id)
 
     def _refresh_ui(self, update_row: bool = True, focus_id: int | None = None) -> None:
@@ -380,7 +364,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         for h in self.handlers.values():
             h.update_value()
         self._draw_handlers(focus_id)
-        # A page with nothing to focus: the rail's Right stays put (editor.xml)
+        # With nothing to focus on the page, editor.xml keeps the rail's Right in place.
         locked = not any(h.focusable for h in self.handlers.values())
         if locked != self._page_locked:
             self._page_locked = locked
@@ -407,12 +391,12 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             for h in self.handlers.values():
                 h.update_labels(focus_id)
             return
-        # Labels and visibility each wait for Python's once-a-frame slot
-        # (Application.cpp:1849-1862): the time shows whether the burst straddled a
-        # frame. The labels go inside, or a row about to hide shows the new one's
+        # Each write waits for Python's once-a-frame slot (Application.cpp:1849-1862),
+        # so the time shows whether the burst straddled a frame.
         start = time.perf_counter()
         LockedCalls.write(self.setProperty, "page_turning", "true")
-        try:  # a failed label mustn't leave the skin's column hidden
+        try:
+            # Labels change inside page_turning, or a hiding row shows the next one's.
             for h in self.handlers.values():
                 h.update_labels(focus_id)
             for h, visible in flips:
@@ -479,7 +463,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             ("btn_up", has_items and self.container_position > 0),
             ("btn_down", has_items and self.container_position < n - 1),
         ):
-            # As BaseControlHandler.set_enabled: an unchanged state isn't written
             if m[key].get("enabled") != enabled:
                 m[key]["enabled"] = enabled
                 LockedCalls.write(m[key]["btn"].setEnabled, enabled)
@@ -516,7 +499,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
         :param action: xbmcgui.Action object.
         """
-        # A mouse click acts as Select: the window has no onClick.
+        # A mouse click acts as Select, since the window has no onClick.
         a_id = action.getId()
         if a_id == ACTION_MOUSE_LEFT_CLICK:
             a_id = ACTION_SELECT_ITEM
@@ -525,8 +508,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         if self._page_changed and current_focus in self._handler_by_focus_id:
             self._set_page_changed(False)
 
-        # Exit targets are only recorded by actions on host_focus; seeing
-        # one ⇒ close, the exit router performs the window change.
+        # Only host_focus records an exit target: close and let the exit router move.
         if (
             self.host
             and str(current_focus) == str(self.host_focus)
@@ -534,7 +516,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         ):
             return self._on_close()
 
-        # Move Up/Down on management buttons
         if (
             a_id in (ACTION_MOVE_UP, ACTION_MOVE_DOWN)
             and current_focus in self._mgmt_ids
@@ -549,14 +530,12 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             self._on_list_scroll(current_focus)
             return
 
-        # List or handler interactions
         if current_focus == self._list_container.getId():
             if prev_focus != current_focus:
                 self._refresh_ui(update_row=False, focus_id=current_focus)
             self._on_list_scroll(current_focus)
         else:
-            # Kodi redraws a pressed control itself, whether focus was already there
-            # or came with the press (a mouse click)
+            # Kodi redraws a pressed control itself, even one a mouse click focused.
             if a_id == ACTION_SELECT_ITEM:
                 for focus_id in {prev_focus, current_focus}:
                     if pressed := self._handler_by_focus_id.get(focus_id):
@@ -567,7 +546,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 and self.current_listitem in self.listitems
             )
 
-            # Handler interactions — only with valid selection
             if has_valid_selection:
                 requested_focus = None
                 focused_handler = self._handler_by_focus_id.get(prev_focus)
@@ -581,15 +559,12 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                     log.execute(f"Control.SetFocus({requested_focus})")
                     current_focus = requested_focus
 
-                # Back leaves the row for the list, refreshed for the list below
                 if a_id not in (ACTION_NAV_BACK, ACTION_PREVIOUS_MENU):
                     self._draw_handlers(current_focus)
 
-            # Description — always update (mgmt buttons have descriptions too)
             self._set_description(current_focus)
 
-            # Management buttons looked up at open — Add works on empty lists;
-            # up/down/delete need a selection
+            # Add works on an empty list; up, down and delete need a selection.
             if a_id == ACTION_SELECT_ITEM:
                 entry = next(
                     (
@@ -603,17 +578,16 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                     return entry["action"]()
 
         if a_id in (ACTION_NAV_BACK, ACTION_PREVIOUS_MENU):
-            # Back on host_focus exits the host's system, not into the editor.
             if self.host_focus and str(current_focus) == str(self.host_focus):
                 return self._on_close()
             list_id = self._list_container.getId()
             if current_focus != list_id:
                 log.execute(f"Control.SetFocus({list_id})")
-                # SetFocus is queued, so getFocusId() still gives the row: name the list
+                # SetFocus is queued; getFocusId() still gives the row: name the list.
                 self._refresh_ui(update_row=False, focus_id=list_id)
                 self._prev_focus_id = list_id
-                return  # don't fall through to super
-            if self.host_focus:  # hosted: the list steps back to the tab strip first
+                return
+            if self.host_focus:
                 log.execute(f"Control.SetFocus({self.host_focus})")
                 self._prev_focus_id = int(self.host_focus)
                 return
@@ -639,12 +613,11 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
         self.container_position = idx
         self._update_mgmt_buttons()
-        # Rows hide and show one at a time: no flag meanwhile, or a Right finding no
-        # row sends FirstPage to the rail.
+        # Rows change one at a time: unflagged, a Right finding no row turns the page.
         self._set_page_changed(False)
         self.current_listitem = content_id
         self._refresh_ui(update_row=False, focus_id=focus_id)
-        self._refresh_list_row(idx, moved=True)  # rings once for the move
+        self._refresh_list_row(idx, moved=True)
         self._set_page_changed(True)
 
     def _set_page_changed(self, changed: bool) -> None:
@@ -710,8 +683,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             if not mk:
                 return
 
-        # Find the governing handler. Prefer one native to the session
-        # mapping; fall back to a borrowed one if none is native.
         governors = [
             h
             for h in self.handlers.values()
@@ -722,13 +693,10 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             None,
         ) or next(iter(governors), None)
         if governing is None:
-            # Control definitions promised a governor but its XML control
-            # failed to attach — abort rather than silently inserting a
-            # preset the mapping may not define.
+            # Abort rather than insert a preset the mapping may not define.
             log.warning("_on_add: no governing handler attached; aborting")
             return
 
-        # Dialog before insert — determines preset and/or field data
         chosen = "custom"
         browse_result = None
         then_data = None
@@ -743,11 +711,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 return
             chosen = cfg["items"][result]
 
-            # Optional chained action declared per-item on the picker.
-            # If the chosen item maps to a handler name, run that handler's
-            # onclick action (e.g. browse, input, select, colorpicker)
-            # before inserting. User cancel of the chained action = no
-            # insert.
+            # A picker item may chain a handler's onclick; a cancel inserts nothing.
             then_map = governing.control.get("onclick", {}).get("then", {})
             then_name = then_map.get(chosen)
             then_handler = self.handlers.get(then_name) if then_name else None
@@ -764,7 +728,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 return
             browse_result = result
 
-        # Insert entry
         source_insert = self.runtime_manager.insert_position_for(
             mk,
             self.parent_filter,
@@ -778,21 +741,17 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
         new_id = new_entry["runtime_id"]
 
-        # Select the new entry first — handlers resolve their target entry
-        # through the editor's selection state, so this must precede apply.
+        # Select it before applying: handlers find their entry by the selection.
         self.current_listitem = new_id
         self._build_dicts()
 
-        # Apply browse data (add_action only — picker seeds via metadata)
         if browse_result is not None:
             governing.apply_result(browse_result, cfg)
 
-        # Apply picker chained action result (if any)
         if then_data is not None:
             handler, result, handler_cfg = then_data
             handler.apply_result(result, handler_cfg)
 
-        # Re-sync listitem visuals with any fields the applies just wrote
         self._build_dicts()
 
         display_keys = list(self.listitems.keys())
@@ -801,8 +760,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         )
 
         self._refresh_list()
-        # mapping_changed=True refreshes handlers (a new entry's metadata resolves at
-        # read time, resolved_entry: no _seed_metadata needed)
         self._finalize_selection(mapping_changed=True, list_rebuilt=True)
 
     def _on_delete(self) -> None:
@@ -817,7 +774,6 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         mk = self.listitems[self.current_listitem]["mapping"]
         self.runtime_manager.delete_mapping_item(mk, self._source_index)
 
-        # Clean up children that referenced the deleted entry
         for other_key in self.runtime_manager.runtime_state:
             if other_key != mk:
                 self.runtime_manager.delete_orphans(other_key)
@@ -896,9 +852,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             parent_item = self.runtime_manager.mapping_item_for_runtime_id(
                 self.parent_filter
             )
-            # Delete descending — each removal shifts later indices left, so
-            # ascending deletion with pre-captured indices removes the wrong
-            # entries once two or more children exist.
+            # Delete from the end, as each removal shifts later indices left.
             for item in sorted(
                 self.listitems.values(),
                 key=lambda i: i["runtime_index"],
@@ -945,9 +899,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             self._list_container.selectItem(self.container_position)
 
         if mapping_changed:
-            # Picker path calls _refresh_handlers_after_mapping_change
-            # directly, so that method must validate+render as a unit; the
-            # extra pass here for _on_add/_on_reset is redundant but cheap.
+            # The picker calls this too, so it renders as a unit; the repeat is cheap.
             self._refresh_handlers_after_mapping_change()
 
         self._update_mgmt_buttons()

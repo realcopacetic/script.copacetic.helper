@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Handlers behind the dynamic editor's skin controls (buttons, cycles, edits,
+radio buttons, sliders): they read and write runtime settings and redraw their
+controls. Built by control_factory.py.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -53,9 +59,8 @@ class BaseControlHandler:
     Manages visibility, config references, and dynamic linking.
     """
 
-    # Value controls that accept a declarative onclick ('confirm' gates the
-    # intrinsic write; any other type runs after it). Buttons consume their
-    # onclick inside _on_interact and must stay False.
+    # Value controls set this to run an onclick ('confirm' before their write, any other
+    # after); buttons run theirs in _on_interact.
     _onclick_capable = False
     _needs_link = False
     _updates_labels = True
@@ -84,16 +89,14 @@ class BaseControlHandler:
         self.placeholders = mapping_def.get("placeholders", {})
         self._link_data_cache = None
         self._link_cache_key = None
-        # Storage semantics come from the session mapping, not the control:
-        # controls carry no mode of their own.
         self.is_dynamic_linked = mapping_def.get("mode") == "dynamic" and bool(
             self.field
         )
         self.focus_target_id = None
-        self.parent = None  # set by DynamicEditor.onInit
-        # Last values written to the GUI, keyed by control id: each write
-        # waits for the main thread's once-a-frame window, so repeat none.
-        # shown, the visibility, is read by the editor to find the rows that change.
+        # Set by DynamicEditor.onInit.
+        self.parent = None
+        # Each GUI write waits for the once-a-frame slot, so the last values written are
+        # kept to skip repeats; the editor reads shown.
         self.shown = None
         self._enabled_by_id = {}
         self._labels_by_id = {}
@@ -240,8 +243,7 @@ class BaseControlHandler:
                 self.mapping_key, self.source_index, self.field or "mapping_item"
             )
         except (IndexError, KeyError):
-            # Entries are universally seeded, so a miss means an invalid
-            # index — don't mask it with a positional default_order guess.
+            # Every entry is seeded, so a miss is a bad index: no default_order guess.
             return None
 
     def _set_setting_value(self, value: str) -> None:
@@ -252,7 +254,7 @@ class BaseControlHandler:
         """
         if self._get_setting_value() == value:
             return
-        # A linked config implies a field (is_dynamic_linked), so one write serves both
+        # A linked config always has a field, so one write serves both.
         self.runtime_manager.update_runtime_setting(
             self.mapping_key,
             self.source_index,
@@ -292,14 +294,12 @@ class BaseControlHandler:
         if "label2" in link:
             return raw_label, link["label2"]
 
-        # Pure navigation controls (no field, no role) get no value echo —
-        # the identity fallback below exists for item pickers.
         if not self.field and not self.control.get("role"):
             return raw_label, ""
 
         cfg_labels = link.get("config", {}).get("labels", {})
         separator = link.get("config", {}).get("separator")
-        if separator and current and separator in current:  # a multiselect's values
+        if separator and current and separator in current:
             labels = (
                 cfg_labels.get(value, value) for value in current.split(separator)
             )
@@ -309,8 +309,7 @@ class BaseControlHandler:
             .get("metadata", {})
             .get(self._preset_key(), {})
         )
-        # A config's items are the skin's and may carry {tokens}; any other value
-        # is the user's text, shown as it is: a folder can be named {2020}.
+        # Only a config's items resolve {tokens}: a folder named {2020} shows as is.
         value = (
             current
             if link.get("linked_config") or not current
@@ -478,9 +477,7 @@ class BaseControlHandler:
             self._run_action_list(onclick.get("yes", []))
         else:
             self._run_action_list(onclick.get("no", []))
-        # Kodi flips a radiobutton's drawn selected state natively on the
-        # press, before python runs; re-assert every control from stored
-        # truth so a cancelled confirm doesn't leave the optimistic flip.
+        # Kodi flips a radiobutton before Python runs: redraw if a confirm is cancelled.
         self.parent._refresh_ui()
 
     def _run_action_list(self, actions: list | None) -> None:
@@ -590,7 +587,6 @@ class ButtonHandler(BaseControlHandler):
             "hide_playlists",
         )
 
-        # Fetch items, then resolve display labels from config labels, metadata, or title-case
         items = onclick.get("items") or self._allowed_items()
         if multiple := onclick.get("type", "").lower() == "multiselect":
             items = [item for item in items if item != onclick.get("empty")]
@@ -612,7 +608,7 @@ class ButtonHandler(BaseControlHandler):
         ]
         current_value = self._get_setting_value()
         separator = link.get("config", {}).get("separator", "|")
-        if multiple:  # every chosen value, stored joined by the config's separator
+        if multiple:
             chosen = (current_value or "").split(separator)
             preselect = [i for i, item in enumerate(items) if item in chosen]
         else:
@@ -696,8 +692,7 @@ class ButtonHandler(BaseControlHandler):
         if preflight is None:
             return
 
-        # Script actions mutate runtime state in-process during preflight;
-        # resync the session instead of entering the value-apply path.
+        # Script actions change runtime state in-process: resync, don't apply a value.
         onclick_type = str((self.control.get("onclick") or {}).get("type", ""))
         if onclick_type.lower() == "runtime_script":
             self.parent._resync_session()
@@ -715,7 +710,6 @@ class ButtonHandler(BaseControlHandler):
             result = cfg["separator"].join(chosen) or cfg.get("empty", "")
 
         if result is not None:
-            # Same-preset re-pick is a no-op — leave the entry untouched
             if self.control.get("role") == "item_picker":
                 try:
                     current = self.runtime_manager.get_runtime_setting(
@@ -810,7 +804,7 @@ class EditHandler(BaseControlHandler):
         :param focused_control_id: ID of the focused control.
         :param a_id: Kodi action ID.
         """
-        # Compare before filtering: leaving an unchanged field must not rewrite it
+        # Compare before filtering, so leaving an unchanged field doesn't rewrite it.
         text = self.instance.getText()
         value = text.strip()
         if value != self._cached_text:
@@ -820,7 +814,7 @@ class EditHandler(BaseControlHandler):
             self._set_setting_value(value)
             self.parent._build_dicts()
             self.parent._refresh_list_row(self.parent.container_position)
-        if value != text:  # shown as saved: stripped, filtered for plain text
+        if value != text:
             self.instance.setText(value)
 
     def update_value(self) -> None:
@@ -838,10 +832,9 @@ class EditHandler(BaseControlHandler):
             if raw
             else ""
         )
-        # An unresolved fallback comes back as its own token: show nothing
+        # An unresolved fallback comes back as its own token, so show nothing.
         if not current and display == raw:
             display = ""
-        # The text shown: as last set, or as typed and saved since
         if display != self._cached_text:
             self._cached_text = display
             self.instance.setText(display)
@@ -895,8 +888,7 @@ class RadioButtonHandler(BaseControlHandler):
         super().update_value()
         allowed = self._allowed_items()
         current = self._coerce_to_allowed()
-        # The first item is "on", as in _on_interact (vertical, not only true);
-        # a config filtered to one item can't toggle, so its own value decides.
+        # The first item is "on", as in _on_interact; one item shows its own value.
         on_value = allowed[0] if len(allowed) > 1 else "true"
         if (selected := current == on_value) != self._selected:
             self._selected = selected
@@ -925,7 +917,7 @@ class SliderHandler(BaseControlHandler):
         """
         super().__init__(control, instance, runtime_manager)
         self._enabled = False
-        self._stepping = False  # True during the refresh the slider's own step runs
+        self._stepping = False
 
     def _on_interact(self, focused_control_id: int, a_id: int) -> None:
         """
@@ -938,8 +930,7 @@ class SliderHandler(BaseControlHandler):
         idx = self.instance.getInt()
         if 0 <= idx < len(values):
             self._set_setting_value(values[idx])
-            # Kodi moved the slider before this ran: setting it again in this refresh
-            # would undo a step a held key took meanwhile.
+            # Kodi has moved the slider already: a second set undoes a held key's step.
             self._stepping = True
             try:
                 self.parent._refresh_ui()
@@ -1010,7 +1001,7 @@ class SliderExHandler(SliderHandler):
             if focused_control_id == self.button_id:
                 self.request_focus_change(self.instance.getId())
             else:
-                # A mouse click (read as Select) has moved the slider itself: keep it
+                # A mouse click (read as Select) has already moved the slider: keep it.
                 super()._on_interact(focused_control_id, a_id)
                 self.request_focus_change(self.button_instance.getId())
             return
