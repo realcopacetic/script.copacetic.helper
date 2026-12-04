@@ -182,10 +182,49 @@ class MetadataHandlers:
         caption = self._probe_text("truncate_label_id")
         title = self._probe_text("truncate_title_id")
         target = self.target_item
+        counts = parse_bool(self.params.get("name_counts"), True)
+        data = self._library_data(target, counts)
+
+        if not guard.alive():
+            return
+
+        self._genre_props(data["properties"])
+        own_plot, own_tagline = data["Plot"], data["TagLine"]
+        data, language = self._tmdb_story(data)
+        # Omega's library keeps no show tagline (Kodi 22
+        # scrapes one), so TMDb's is used.
+        if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
+            data["properties"]["tagline"] = data["TagLine"]
+        self._story_props(data, target, counts, language)
+
+        if not guard.alive():
+            return
+
+        # A probe can read the wrong text (a season's reads its
+        # show's plot), so some types skip it.
+        skip = self.params.get("truncate_probe", "true")
+        self._apply_truncated_label(
+            data,
+            target=target,
+            default_text=data.get("Plot"),
+            probe=skip != self.dbtype
+            and (skip != "false" or self.dbtype in MUSIC_TYPES)
+            and (bool(own_plot) or not data.get("Plot")),
+            probed=caption,
+        )
+        self._apply_truncated_title(data, title)
+        if self.params.get("tagline_quotes") == "single" and data["TagLine"]:
+            data["properties"]["clean_tagline"] = single_quotes(data["TagLine"])
+
+        return set_items([data], tag_applier=apply_videoinfotag)
+
+    def _library_data(self, target: str, counts: bool) -> dict:
+        """
+        The item's library metadata, with the picks, chips and counts the params ask.
+        """
         aliases = self.params.get("genre_aliases", "")
         pick = self.params.get("random_pick", "")
-        counts = parse_bool(self.params.get("name_counts"), True)
-        data = DataHandler(
+        return DataHandler(
             target=target,
             dbtype=self.dbtype,
             dbid=self.dbid,
@@ -193,7 +232,7 @@ class MetadataHandlers:
             random_pick=("director", "genre") if parse_bool(pick) else pick.split(","),
             genre_aliases=[p.split(":", 1) for p in aliases.split(",") if p],
             genre_chips=to_int(self.params.get("genre_chips")),
-            genre_row=(row := to_int(self.params.get("genre_row"))),
+            genre_row=to_int(self.params.get("genre_row")),
             mood_chips=to_int(self.params.get("mood_chips")),
             album_format=parse_bool(self.params.get("album_format")),
             most_played=parse_bool(self.params.get("most_played")),
@@ -201,11 +240,11 @@ class MetadataHandlers:
             name_counts=counts,
         )
 
-        if not guard.alive():
-            return
-
-        if row:
-            props = data["properties"]
+    def _genre_props(self, props: dict) -> None:
+        """
+        Add the genre row's chip shifts and genre paths to props, when asked.
+        """
+        if row := to_int(self.params.get("genre_row")):
             names = [
                 props[key] for n in range(1, row + 1) if (key := f"genre_{n}") in props
             ]
@@ -215,7 +254,11 @@ class MetadataHandlers:
             if parse_bool(self.params.get("genre_paths")):
                 props |= genre_paths(self.dbtype, names)
 
-        own_plot, own_tagline = data["Plot"], data["TagLine"]
+    def _tmdb_story(self, data: dict) -> tuple[dict, str]:
+        """
+        data enriched from TMDb (the item, or a season's show) as the params ask, and
+        the original language for the story chip ("" when not asked).
+        """
         enrich_with_tmdb = parse_bool(self.params.get("enrich_with_tmdb"))
         tmdb_art = enrich_with_tmdb and parse_bool(self.params.get("tmdb_art"))
         wants_language = (
@@ -236,32 +279,7 @@ class MetadataHandlers:
             )
             tmdb_found, tmdb_read = tmdb_item, self.dbtype != "season"
             if tmdb_item:
-                trailers = tmdb_item["properties"].pop("tmdb_trailers", "")
-                if trailers and parse_bool(self.params.get("random_trailer")):
-                    # Seeded per item and Kodi session, so the pick
-                    # holds until Kodi restarts.
-                    rng = random.Random(f"{session_salt()}:{trailers}")
-                    tmdb_item["Trailer"] = rng.choice(trailers.split(" | "))
-                if parse_bool(self.params.get("tmdb_trailer_only")):
-                    tmdb_item = {"Trailer": tmdb_item.get("Trailer")}
-                # Library plot, title and tagline keep their language, and
-                # a trailer file always plays first.
-                fill_only = ("Plot", "Title", "TagLine", "Trailer")
-                # Kodi gives seasons their show's plot.
-                if self.dbtype == "season":
-                    fill_only = fill_only[1:]
-                online = data["Trailer"].startswith(
-                    ("plugin://", "http://", "https://")
-                )
-                if online and parse_bool(self.params.get("prefer_tmdb_trailer")):
-                    fill_only = fill_only[:-1]
-                data = merge_metadata(
-                    base=data,
-                    incoming=tmdb_item,
-                    prefer_incoming=True,
-                    fill_only=fill_only,
-                    ignore_keys=("art", "file"),
-                )
+                data = self._merge_tmdb(data, tmdb_item)
             if asked and masked:
                 data["properties"]["tmdb_pending"] = "true"
         creators = parse_bool(self.params.get("show_creators"))
@@ -276,10 +294,6 @@ class MetadataHandlers:
                 data["Writers"] = data["Writers"] or (show or {}).get("Writers", [])
             if asked and masked:
                 data["properties"]["tmdb_pending"] = "true"
-        # Omega's library keeps no show tagline (Kodi 22
-        # scrapes one), so TMDb's is used.
-        if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
-            data["properties"]["tagline"] = data["TagLine"]
         language = ""
         if wants_language:
             if not tmdb_read:
@@ -292,6 +306,45 @@ class MetadataHandlers:
                 if asked:
                     data["properties"]["tmdb_pending"] = "true"
             language = self._language(tmdb_found)
+        return data, language
+
+    def _merge_tmdb(self, data: dict, tmdb_item: dict) -> dict:
+        """
+        data with TMDb's item merged in: the library's own text kept, and the trailer
+        picked as the params ask.
+        """
+        trailers = tmdb_item["properties"].pop("tmdb_trailers", "")
+        if trailers and parse_bool(self.params.get("random_trailer")):
+            # Seeded per item and Kodi session, so the pick
+            # holds until Kodi restarts.
+            rng = random.Random(f"{session_salt()}:{trailers}")
+            tmdb_item["Trailer"] = rng.choice(trailers.split(" | "))
+        if parse_bool(self.params.get("tmdb_trailer_only")):
+            tmdb_item = {"Trailer": tmdb_item.get("Trailer")}
+        # Library plot, title and tagline keep their language, and
+        # a trailer file always plays first.
+        fill_only = ("Plot", "Title", "TagLine", "Trailer")
+        # Kodi gives seasons their show's plot.
+        if self.dbtype == "season":
+            fill_only = fill_only[1:]
+        online = data["Trailer"].startswith(("plugin://", "http://", "https://"))
+        if online and parse_bool(self.params.get("prefer_tmdb_trailer")):
+            fill_only = fill_only[:-1]
+        return merge_metadata(
+            base=data,
+            incoming=tmdb_item,
+            prefer_incoming=True,
+            fill_only=fill_only,
+            ignore_keys=("art", "file"),
+        )
+
+    def _story_props(
+        self, data: dict, target: str, counts: bool, language: str
+    ) -> None:
+        """
+        Add the story and heading properties to data: Wikidata, bio, band info, heading
+        lines, the set's short name and an artist's years, each as the params ask.
+        """
         if parse_bool(self.params.get("wikidata")):
             data["properties"] |= self._wikidata(
                 data["Title"], data["Writers"], counts, language
@@ -314,27 +367,6 @@ class MetadataHandlers:
             fields = ("yearsactive", "type", "born", "formed", "died", "disbanded")
             artist = {f: infolabel(f"{target}.Property(artist_{f})") for f in fields}
             data["properties"]["artist_years"] = artist_years(artist, present)
-
-        if not guard.alive():
-            return
-
-        # A probe can read the wrong text (a season's reads its
-        # show's plot), so some types skip it.
-        skip = self.params.get("truncate_probe", "true")
-        self._apply_truncated_label(
-            data,
-            target=target,
-            default_text=data.get("Plot"),
-            probe=skip != self.dbtype
-            and (skip != "false" or self.dbtype in MUSIC_TYPES)
-            and (bool(own_plot) or not data.get("Plot")),
-            probed=caption,
-        )
-        self._apply_truncated_title(data, title)
-        if self.params.get("tagline_quotes") == "single" and data["TagLine"]:
-            data["properties"]["clean_tagline"] = single_quotes(data["TagLine"])
-
-        return set_items([data], tag_applier=apply_videoinfotag)
 
     def _wikidata(
         self, title: str, writers: list[str], counts: bool, language: str = ""
