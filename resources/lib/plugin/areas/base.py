@@ -16,7 +16,9 @@ from xbmcgui import getCurrentWindowDialogId, getCurrentWindowId
 from resources.lib.plugin.registry import LOG_TAG
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
+    BUSY_DIALOG,
     INFO_DIALOGS,
+    NO_DIALOG,
     condition,
     focused_control_id,
     infolabel,
@@ -50,8 +52,6 @@ _SERVE_DIALOGS = (*INFO_DIALOGS, 10120, 10600, 10601)
 # The slideshow is a modal dialog; a run guarded by
 # SLIDESHOW_PICTURE carries on under it.
 _SLIDESHOW = 12007
-_NO_DIALOG = 9999
-_BUSY_DIALOG = 10138
 # The slide index never holds "|" or "&", so a plugin URL carries it intact.
 SLIDESHOW_PICTURE = ("Slideshow.SlideIndex",)
 _TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
@@ -160,7 +160,7 @@ class _FocusGuard:
         # A modal dialog on top answers the reads below, and an info
         # dialog shares the window's rail ids.
         modal = getCurrentWindowDialogId()
-        if modal != _NO_DIALOG and self.window_id == getCurrentWindowId():
+        if modal != NO_DIALOG and self.window_id == getCurrentWindowId():
             if self.picture and modal == _SLIDESHOW:
                 return self._same_item()
             if self.through_info or not _info_open():
@@ -338,7 +338,7 @@ class BaseHandlers:
         active = (wid for wid in _SERVE_DIALOGS if condition(f"Window.IsActive({wid})"))
         # Never another window, whose same-id controls a late
         # serve would read; 9999 fails the guards.
-        return next(active, _NO_DIALOG)
+        return next(active, NO_DIALOG)
 
     def _info_on_top(self) -> bool:
         """
@@ -351,7 +351,7 @@ class BaseHandlers:
         while (top := topmost_window_id()) != self._info_window:
             # Kodi's Information shows the busy dialog and swaps the
             # item; a trailer resolve swaps nothing.
-            if top == _BUSY_DIALOG:
+            if top == BUSY_DIALOG:
                 busy_left -= 1
                 swap |= not condition(_TRAILER_PENDING)
             else:
