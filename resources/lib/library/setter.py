@@ -26,8 +26,7 @@ _STREAM_DETAIL_MAP = {
     "subtitle": ("SubtitleStream", xbmc.SubtitleStreamDetail),
 }
 
-# Canonical ListItem names to their value type and
-# JSON-RPC field; json None is set otherwise (DbId).
+# ListItem name to value type and JSON-RPC field; json None is set otherwise (DbId).
 TAG_TYPES = {
     "Album": {"type": "str", "json": "album"},
     "Artists": {"type": "list", "json": "artist"},
@@ -124,8 +123,7 @@ def build_listitem(
     art = dict(item.get("art", {}))
     fallback = _DEFAULT_ICONS.get(media_type or "", "DefaultVideo.png")
     art.setdefault("icon", fallback)
-    # A library item's missing thumb stays Kodi's to find (local, embedded,
-    # extracted) and the skin's to fall back from, as on Kodi's own items.
+    # A library item's missing thumb is left to Kodi to find and the skin to replace.
     if not item.get("DbId"):
         art.setdefault("thumb", fallback)
     li.setArt(art)
@@ -234,8 +232,7 @@ def joined(value: str | list[str]) -> str:
 _MUSIC_SETTERS = {
     "album": ("setAlbum", str),
     "artist": ("setArtist", joined),
-    # An album's artist credit as Kodi's own album items carry it ("A & B", "A feat.
-    # B"), which its songs' AlbumArtist matches; artist would join the names.
+    # Kodi's album items carry this credit ("A feat. B"); artist would join the names.
     "displayartist": ("setArtist", str),
     "duration": ("setDuration", int),
     "genre": ("setGenres", list),

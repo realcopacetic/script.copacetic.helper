@@ -14,12 +14,10 @@ from xbmcgui import ListItem, getCurrentWindowId
 from resources.lib.shared.utilities import ADDON, set_plugincontent
 
 _OPENED_FROM = {"video": "video", "audio": "music"}
-# Add-on info's Open runs the helper in Videos (Kodi
-# picks video first), so it lists that group alone.
+# Add-on info's Open runs the helper in Videos (Kodi picks video first).
 _WINDOWS = {10025: "video", 10502: "music"}
 _RANDOM = {"limit": "20"}
-# Per group, Kodi's string and icon, then each Home
-# rail's; paths carry no stamps so they stay live.
+# Paths carry no stamps, so they stay live.
 GROUPS = {
     "video": (
         3,
@@ -87,7 +85,6 @@ class PluginListing(object):
                 for key, (label, icon, _) in GROUPS.items()
             ]
         elif group not in GROUPS:
-            # An empty listing, as an unknown info= gives.
             return []
         else:
             label, _, folders = GROUPS[group]

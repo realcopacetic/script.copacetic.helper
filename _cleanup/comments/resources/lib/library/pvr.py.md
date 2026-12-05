@@ -21,3 +21,14 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # not a favourite: its path is no item (ContextMenus.cpp:79-82)
   ```
   → rewritten: Its path is no item, so the favourite toggle hides (ContextMenus.cpp:79-82).
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### module level (line 16) — rewritten
+
+```python
+# Timer and recording fields are looked up per
+# tag by JSON-RPC (FileItemHandler.cpp GetField).
+```

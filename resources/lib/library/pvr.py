@@ -13,8 +13,7 @@ from xbmc import getRegion
 from resources.lib.shared.helpers import hours_minutes
 from resources.lib.shared.utilities import plugin_path
 
-# Timer and recording fields are looked up per
-# tag by JSON-RPC (FileItemHandler.cpp GetField).
+# JSON-RPC looks timer and recording fields up per tag (FileItemHandler.cpp GetField).
 BROADCAST_FIELDS = [
     "title",
     "thumbnail",

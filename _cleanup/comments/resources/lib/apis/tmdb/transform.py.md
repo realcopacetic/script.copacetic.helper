@@ -127,3 +127,55 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # backdrop_path or poster_path in the list: the filtered list decides
   ```
   → rewritten: A backdrop_path or poster_path also in the list gives way to the filtered list.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### tmdb_lookup (line 124) — removed
+
+```python
+        # TMDb off: not even the cache is read.
+```
+
+### tmdb_lookup (line 144) — rewritten
+
+```python
+    # Both stale: the art entry wins, which the
+    # metadata serve renews when TMDb multiart is on.
+```
+
+### tmdb_lookup (line 150) — rewritten
+
+```python
+            # A copy, as the caller changes the answer
+            # it is handed (metadata's trailers).
+```
+
+### tmdb_lookup (line 173) — rewritten
+
+```python
+    # Stamped once a fetch ends, answered or
+    # refused, so a past airing waits for tomorrow.
+```
+
+### _cached (line 211) — rewritten
+
+```python
+            # TMDb can name a past airing a day late, so
+            # ask once a day; offline the item stays.
+```
+
+### module level (line 240) — rewritten
+
+```python
+# Fetches for served calls, keyed by tmdb_to_canonical's
+# arguments; a dead network's stale answer is no news.
+```
+
+### _handle_image_list_art (line 391) — rewritten
+
+```python
+            # A backdrop_path or poster_path also in
+            # the list gives way to the filtered list.
+```

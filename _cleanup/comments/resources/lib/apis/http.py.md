@@ -55,3 +55,14 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # URLError, timeout; a malformed URL; a body cut short (IncompleteRead too)
   ```
   → removed
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### _read (line 122) — rewritten
+
+```python
+    # Imported here, not at the top: they pull in ssl and
+    # email (about 30 ms), which only a request needs.
+```

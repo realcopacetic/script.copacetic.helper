@@ -28,3 +28,14 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # CFavouritesURL::Parse
   ```
   → rewritten: Which parameter holds the target, as CFavouritesURL::Parse reads it.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### module level (line 16) — rewritten
+
+```python
+# Library folders a favourite can open; an all-seasons
+# or all-albums node is the show or artist.
+```

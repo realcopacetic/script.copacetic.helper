@@ -181,3 +181,63 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # one asker's error: the others are still told
   ```
   → rewritten: One asker's error must not stop the others being told.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### module level (line 30) — rewritten
+
+```python
+# The service's Asides threads share each queue,
+# so a slot is read and taken under one lock.
+```
+
+### cached (line 148) — rewritten
+
+```python
+                # On exit or a stopped look-up, return None unnoted
+                # so the caller stops rather than asks again.
+```
+
+### cached (line 168) — rewritten
+
+```python
+            # Never move back slots other calls reserved
+            # past the hold, nor a longer earlier hold.
+```
+
+### cached (line 175) — rewritten
+
+```python
+        # A racing call's fresh answer stands; its
+        # failure row would hold the same stale payload.
+```
+
+### cached (line 179) — rewritten
+
+```python
+        # Store no row while the queue is held, so a
+        # call waiting it out asks again once it frees.
+```
+
+### Asides._turn (line 313) — rewritten
+
+```python
+                # Popped after the fetch, so a later ask
+                # of the key queues a fetch of its own.
+```
+
+### Asides._turn (line 318) — rewritten
+
+```python
+        # No answer counts as news when no asker was
+        # current: each then owes its list and asks again.
+```
+
+### Asides._turn (line 323) — rewritten
+
+```python
+        # An unchanged answer still clears a masked
+        # asker's mask, so its list never stays pending.
+```

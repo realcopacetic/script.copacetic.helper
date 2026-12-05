@@ -21,8 +21,7 @@ _SEASONS = re.compile(
 )
 _SEASON_TOKEN = re.compile(rf"{_NUMBER}|[-–]|\bto\b", re.I)
 _SPLIT = re.compile(r"\s*(?::|\s[-–—]\s|,|[()\[\]])\s*")
-# Wording a soundtrack's title adds after the film or show's: "Original Motion
-# Picture Soundtrack", "Music from the HBO Series", "Season 3", "Vol. 2" …
+# Wording added after the film's title: "Music from the HBO Series", "Vol. 2" …
 _QUALIFIER = re.compile(
     r"\b(?:soundtracks?|ost|score|music|songs|original|motion picture|album|"
     r"series|seasons?|vol|volume|edition|expanded|deluxe|complete|remastered|"
@@ -169,8 +168,7 @@ def owner(
     ]
     fits = [fit for fit in fits if fit[0] == claim.medium] or fits
     if len(fits) > 1:
-        # Same-titled films such as Dune (1984) and
-        # Dune (2021): the linked or scored one wins.
+        # Same-titled films (Dune 1984 and 2021): the linked or scored one wins.
         ranks = [rank(fit) for fit in fits]
         best = max(ranks)
         fits = [fit for fit, ties in zip(fits, ranks) if ties == best]

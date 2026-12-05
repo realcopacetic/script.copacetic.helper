@@ -152,3 +152,20 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # focused(); addon.xml rows hide on it
   ```
   → rewritten: focused() reads it; addon.xml's context rows hide on it.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### uncensored (line 224) — rewritten
+
+```python
+    if not any(pieces):  # "***" would fit any title that long
+```
+
+### song_finder (line 302) — rewritten
+
+```python
+        # Symbol-only titles key to "", and generic
+        # ones such as "Intro" name no one song.
+```

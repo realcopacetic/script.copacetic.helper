@@ -233,3 +233,75 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # (Wikibase's redirects), which the query service's statements are under
   ```
   → rewritten: A merged item comes keyed by its old id, with the id it went into, which the statements use.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### module level (line 32) — removed
+
+```python
+# The painter occupation (P106) the artist search asks for.
+```
+
+### module level (line 34) — removed
+
+```python
+# The painting class (P31) an artist's paintings are counted by.
+```
+
+### module level (line 58) — rewritten
+
+```python
+# Kept as [ISO time, precision (9 year, 10 month,
+# 11 day), calendar]; no calendar is Gregorian.
+```
+
+### module level (line 75) — rewritten
+
+```python
+# The painter is bound first: joined to the search,
+# the service read every artist's works (504).
+```
+
+### module level (line 87) — rewritten
+
+```python
+# One painting's fields, a row per value, best-rank
+# only; a collection it has left is ended.
+```
+
+### module level (line 108) — rewritten
+
+```python
+# An artist's page, a row per value; nationality
+# as demonyms with country and citizenship year.
+```
+
+### module level (line 142) — rewritten
+
+```python
+# Rail rows are items with a picture (P18); an
+# artist needs an English label to open its page.
+```
+
+### module level (line 181) — rewritten
+
+```python
+# The details' statements (wikidata_details.py) and
+# the external ids that lead back to the library.
+```
+
+### module level (line 187) — rewritten
+
+```python
+# Raise the version when CLAIMS gains a statement,
+# so items kept without it are asked again.
+```
+
+### _shape (line 608) — rewritten
+
+```python
+    # A merged item comes keyed by its old id, with
+    # the id it went into, which the statements use.
+```

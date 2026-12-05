@@ -13,8 +13,7 @@ from resources.lib.plugin.registry import LOG_TAG
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import home, json_call, window_property
 
-# Library folders a favourite can open; an all-seasons
-# or all-albums node is the show or artist.
+# Library folders a favourite opens; an all-seasons or all-albums node is the parent.
 _SHOW_NODE = (
     r"videodb://(?:inprogresstvshows|tvshows/(?:titles|(?!titles/)[a-z]+/[^/]+))"
     r"/(\d+)/"

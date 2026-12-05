@@ -221,7 +221,8 @@ def uncensored(title: str, keys: Iterable[str]) -> str | None:
     if "*" not in title:
         return None
     pieces = [*map(fold, VERSION.sub("", title.casefold()).split("*"))]
-    if not any(pieces):  # "***" would fit any title that long
+    # Only wildcards ("***") would fit any title that long.
+    if not any(pieces):
         return None
     pattern = re.compile(".".join(pieces))
     found = [key for key in keys if pattern.fullmatch(key)]
@@ -299,8 +300,7 @@ def song_finder(songs: list[dict]) -> Callable[..., dict | None]:
         by_title.setdefault(key, song)
     by_mbid.pop("", None)
     for key in ("", *GENERIC):
-        # Symbol-only titles key to "", and generic
-        # ones such as "Intro" name no one song.
+        # Symbol-only titles key to "", and generic ones like "Intro" name no one song.
         by_title.pop(key, None)
 
     def find(mbid: str, title: str, album: str = "") -> dict | None:
