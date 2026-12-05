@@ -100,7 +100,7 @@ full action reference.
 | `trailer` | Player path or plugin URL | *(required, or `trailer_info`)* | The trailer to play. Nothing happens if empty. |
 | `trailer_info` | An info label, e.g. `Container(50).ListItem.Trailer` | empty | Read the trailer from this info label, so `RunScript`'s escapes can't change the path (`\\NAS\…`, a `"` in a name). It wins over `trailer` when it reads a value; pass both, as a busy dialog opened since the request, or focus moved to an item with no trailer, makes it read empty, and then `trailer` and `item` are used. |
 | `item` | Any text, usually `$INFO[ListItem.Label]` | empty | Label of the item the trailer is for. Used to detect that focus moved to another item. |
-| `item_info` | An info label, e.g. `Container(50).ListItem.Label` | empty | Read `item` from this info label, only when `trailer_info` reads a value: both read or both passed, so they name one item. Name the container `trailer_info` reads. |
+| `item_info` | An info label, e.g. `Container(50).ListItem.Label` | empty | Read `item` from this info label, only when `trailer_info` reads a value: both read or both passed, so they name one item. Name the container `trailer_info` reads. It is read first, so focus moving between the two reads gives the old label, and the trailer is found stale. With it given, a request whose `trailer_info` read empty and whose `item` is empty does nothing. |
 | `focus_ids` | Comma-separated control ids | empty | Controls that must keep focus while the trailer plays. Empty means no focus check. |
 | `source_prefix` | A container id (e.g. `50`) or an infolabel prefix (e.g. `ListItem`) | empty | Where to read the item's label and aspect ratio. A number becomes `Container(<id>).ListItem`. |
 | `viewport` | `WxH` in skin coordinates, e.g. `1088x612` | empty | Size of the video window the trailer plays in. Turns on zoom. |
@@ -223,7 +223,10 @@ names that request's item: a newer item may have set it before its own request
 arrived. Likewise a trailer that fails while a newer request waits behind it leaves
 the stamp, which is that request's. `action=play_trailer` clears it too when it drops
 a request made just before a modal dialog opened, again only while it names that
-request's item.
+request's item, or whatever it holds when `trailer_info` read empty: the passed `item`
+then went through `RunScript`'s parsing, so a title with `\` or `"` differs from a
+stamp written with `$ESCINFO`. It also clears it when it drops a request that passed
+`item_info` but whose `trailer_info` read empty and whose `item` is empty.
 
 ## What your skin should do
 
