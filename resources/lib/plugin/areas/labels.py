@@ -54,8 +54,7 @@ class LabelHandlers:
         """
         if not self._require("path"):
             return
-        # Kodi passes the values raw; decoding again would split
-        # a name at its encoded "?" or "#".
+        # Kodi passes params raw: decoding again splits a name at an encoded "?" or "#".
         path = parse_plugin_argv(["", "", self.query], raw={"path"})["path"]
         names = file_clean_name(path)
         return set_items(
@@ -177,7 +176,6 @@ class LabelHandlers:
             window = Window(guard.window_id)
             try:
                 window.getControl(target_id).setHeight(height)
-            # The window was replaced, as when a rail opens another item.
             except RuntimeError:
                 log.debug(f"text: control {target_id} gone from {guard.window_id}")
                 return
@@ -250,6 +248,6 @@ class LabelHandlers:
         """
         try:
             run()
-        # In its own thread nothing above would log the error.
         except Exception:
+            # In its own thread nothing above would log the error.
             log.exception(f"{self.__class__.__name__} → typewriter '{label}'")

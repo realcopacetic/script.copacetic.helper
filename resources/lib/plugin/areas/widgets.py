@@ -135,8 +135,7 @@ class WidgetHandlers:
             category=ADDON.getLocalizedString(32600),
             sort_method=SORT_METHOD_LASTPLAYED,
         )
-        # Without "end" Kodi returns every show, and a start
-        # past the end returns them all again.
+        # Without "end", Kodi returns every show, as it does for a start past the end.
         page = self.limit
         rounds = [{"start": 0, "end": page}, {"start": page}] if page else [None]
         ordered_episodes, seen = [], set()
@@ -236,13 +235,11 @@ class WidgetHandlers:
             .get("result", {})
             .get("seasons", [])
         )
-        # Specials sort last; All is added below as Kodi does.
         seasons = [
             (row["season"], row["label"])
             for row in sorted(rows, key=lambda r: (r["season"] == 0, r["season"]))
         ]
-        # Kodi's own All item rule; its count also takes linked
-        # movies, which GetSeasons leaves out.
+        # Kodi's All item rule; its count takes linked movies, which GetSeasons omits.
         if listed == "-1" or (
             len(seasons) > 1 and condition("System.GetBool(videolibrary.showallitems)")
         ):
@@ -335,8 +332,7 @@ class WidgetHandlers:
                 (key, kept_mix(key, seeds, owned))
                 for key, seeds in leading_cards(played_songs())
             )
-            # A card whose genres a clean removed has nothing to
-            # open, so the next one takes its place.
+            # A card left with no genres by a clean opens nothing; the next replaces it.
             live = ((key, mix) for key, mix in drawn if ids.keys() & mix["genres"])
             mixes = [*islice(live, self.limit)]
         return mix_cards(mixes, ids) if mixes else None
@@ -367,14 +363,12 @@ class WidgetHandlers:
                 self.dbtype, None, None, None, "random_genre", ["songgenres"]
             )
             listed = json_call("AudioLibrary.GetGenres", parent="random_genre")
-            # The songgenres titles swap commas for hyphens,
-            # but the rule needs the label.
+            # The songgenres titles swap commas for hyphens; the rule needs the label.
             labels = {
                 row["genreid"]: row["label"]
                 for row in listed.get("result", {}).get("genres", [])
             }
-            # Kodi left-joins genres, so an artist's song with
-            # no genre comes back as id 0.
+            # Kodi left-joins genres: an artist's song with no genre comes back as id 0.
             sizes = Counter(
                 labels[genre["genreid"]]
                 for row in rows
@@ -414,7 +408,8 @@ class WidgetHandlers:
         rows = random_rows(
             lambda filters, properties: library_rows(
                 media_type,
-                {"and": filters} if filters else None,  # "and" needs at least one rule
+                # An "and" needs at least one rule.
+                {"and": filters} if filters else None,
                 None,
                 None,
                 parent,

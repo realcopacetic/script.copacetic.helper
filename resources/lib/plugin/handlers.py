@@ -27,8 +27,7 @@ _AREAS = (
     MusicHandlers,
 )
 
-# One flat class body, not subclasses: the registry collects only the class's own
-# namespace, so every area's methods are copied into it.
+# One flat class: the registry collects only the class's own namespace, not its bases.
 PluginHandlers = PluginInfoRegistry(
     "PluginHandlers",
     (),

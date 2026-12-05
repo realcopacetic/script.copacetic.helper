@@ -1329,3 +1329,17 @@ Copied verbatim by cleanup batch H1; line numbers are main at 8b0d9de. Deleted i
   # no uniqueid filter: every id, then the one's details
   ```
   → rewritten: JSON-RPC has no uniqueid filter, so read every id, then the match's details.
+
+
+## R1 (re-cut)
+
+Line numbers are main at ed1207e.
+
+### (module)
+
+- L30:
+  ```
+  # One flat class body, not subclasses: the registry collects only the class's own
+  # namespace, so every area's methods are copied into it.
+  ```
+  → rewritten: One flat class: the registry collects only the class's own namespace, not its bases.

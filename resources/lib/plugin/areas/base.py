@@ -49,8 +49,7 @@ _MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}
 _INFO_OPEN = " | ".join(f"Window.IsVisible({wid})" for wid in INFO_DIALOGS)
 # Also the music OSD (10120), PVR guide info (10600) and recording info (10601).
 _SERVE_DIALOGS = (*INFO_DIALOGS, 10120, 10600, 10601)
-# The slideshow is a modal dialog; a run guarded by
-# SLIDESHOW_PICTURE carries on under it.
+# The slideshow is a modal dialog; a run guarded by SLIDESHOW_PICTURE goes on under it.
 _SLIDESHOW = 12007
 # The slide index never holds "|" or "&", so a plugin URL carries it intact.
 SLIDESHOW_PICTURE = ("Slideshow.SlideIndex",)
@@ -134,8 +133,7 @@ class _FocusGuard:
             log.debug(f"{LOG_TAG} → {self.caller_name}: ABORTED → superseded")
             return False
 
-        # The visualisation takes no focus, so its window and the
-        # song decide; a stop clears the song.
+        # The visualisation takes no focus: window and song decide; a stop clears it.
         if self.player:
             if getCurrentWindowId() != self.window_id or (
                 self.expected_identity
@@ -157,8 +155,7 @@ class _FocusGuard:
             )
             return False
 
-        # A modal dialog on top answers the reads below, and an info
-        # dialog shares the window's rail ids.
+        # A modal on top answers the reads below; info dialogs share the rail ids.
         modal = getCurrentWindowDialogId()
         if modal != NO_DIALOG and self.window_id == getCurrentWindowId():
             if self.picture and modal == _SLIDESHOW:
@@ -239,8 +236,7 @@ class BaseHandlers:
         self.target_container = (
             f"Container({self.target})" if self.target is not None else "Container"
         )
-        # A bare ListItem prefix reads the window's own item; a
-        # Container one reads the focused list.
+        # A bare ListItem reads the window's own item; Container's the focused list.
         self.item = params.get("target") == "item"
         self.player = params.get("target") == "player"
         self.target_item = (
@@ -292,13 +288,11 @@ class BaseHandlers:
         """
         labels = PLAYING_SONG if self.player else self.identity_labels
         if labels:
-            # A "|" ends a plugin URL's options, so the live
-            # identity is cut there to match the URL's.
+            # A "|" ends a plugin URL's options, so the live identity is cut there too.
             getter = lambda: ",".join(infolabel(p) for p in labels).partition("|")[0]
         else:
             getter = lambda: infolabel(f"{self.identity_container}.CurrentItem")
-        # With no guard in the URL (a "|" in an earlier param can
-        # cut it off), use the live identity.
+        # With no guard in the URL (an earlier "|" cuts it), use the live identity.
         key = "song" if self.player else "focus_guard"
         if (expected := self.params.get(key)) is None and labels:
             expected = getter()
@@ -336,8 +330,7 @@ class BaseHandlers:
         if (top := topmost_window_id()) in _SERVE_DIALOGS:
             return top
         active = (wid for wid in _SERVE_DIALOGS if condition(f"Window.IsActive({wid})"))
-        # Never another window, whose same-id controls a late
-        # serve would read; 9999 fails the guards.
+        # Never another window: a late serve would read its same-id controls.
         return next(active, NO_DIALOG)
 
     def _info_on_top(self) -> bool:
@@ -349,8 +342,7 @@ class BaseHandlers:
         """
         monitor, left, busy_left, swap = Monitor(), 10, 50, False
         while (top := topmost_window_id()) != self._info_window:
-            # Kodi's Information shows the busy dialog and swaps the
-            # item; a trailer resolve swaps nothing.
+            # Information swaps the item behind the busy dialog; a trailer doesn't.
             if top == BUSY_DIALOG:
                 busy_left -= 1
                 swap |= not condition(_TRAILER_PENDING)
@@ -362,8 +354,7 @@ class BaseHandlers:
                 or monitor.waitForAbort(0.1)
             ):
                 return False
-        # The item may have swapped behind the busy dialog, which
-        # a guard cut by "|" can't see: stop.
+        # The item may have swapped behind the busy dialog, unseen by a "|"-cut guard.
         return (
             not swap or self.expected_identity is not None or not self.identity_labels
         )

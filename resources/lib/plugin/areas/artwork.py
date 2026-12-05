@@ -124,8 +124,7 @@ class ArtworkHandlers:
         shown = f"Container({key}).ListItem"
         props = self._bridge_props()
         on_top = topmost_window_id() == self.window_id
-        # Kodi reads a non-numeric id as 0, the focused container,
-        # which another window on top answers.
+        # Kodi reads a non-numeric id as 0, the focused container of the window on top.
         if key.isdigit() and on_top and infolabel(f"{shown}.Art(background)"):
             # Holds scope/pos/dbid/visit, or held/scope/key after an earlier hold.
             current = infolabel(f"{shown}.Property(current)")
@@ -159,8 +158,7 @@ class ArtworkHandlers:
         (artwork_holds_unstamped). The URL carries the count only on that position.
         """
         position = self.expected_identity
-        # The cursor's container must be in this window, else the
-        # guard read another window's item.
+        # The cursor's container must be in this window, or the guard read elsewhere.
         if key := self.params.get("hold_key"):
             scope = self.target
         elif key := self.params.get("cursor_key"):
@@ -172,8 +170,7 @@ class ArtworkHandlers:
             return
         if not infolabel(f"Container({scope}).CurrentItem"):
             return
-        # Name first, so a URL read in between never pairs a new
-        # count with the cursor's position.
+        # Name first, so no URL read in between pairs a new count with the old position.
         window_property(f"artwork_held_{key}", position)
         unstamped = to_int(
             infolabel("Window(home).Property(artwork_holds_unstamped)"), 0
@@ -191,8 +188,7 @@ class ArtworkHandlers:
         """
         from resources.lib.art.multiart import build_multiart_dict
 
-        # Cache only, so the seed never waits on the network;
-        # the metadata serve fills the cache.
+        # The metadata serve fills the cache, so the seed never waits on the network.
         extra = multiart_type and parse_bool(self.params.get("get_extra_multiart"))
         tmdb_item = (
             self._get_tmdb_item(
@@ -201,8 +197,7 @@ class ArtworkHandlers:
             if extra
             else None
         )
-        # Read from the serve's own item; a skin icon or a
-        # thumb:// pseudo-path is no drawable image.
+        # From the serve's own item: a skin icon or thumb:// pseudo-path can't be drawn.
         art = self.params.get("multiart_first")
         first = (
             infolabel(f"{self.target_item}.Art({art})") if art and multiart_type else ""
@@ -242,12 +237,10 @@ class ArtworkHandlers:
         multiart_type = self.params.get("multiart")
         alive = guard.alive
         family = {}
-        # Read before the image jobs: a seeded family's first
-        # slide is the backdrop the blur uses.
+        # Before the image jobs: a seeded family's first slide is the blur's backdrop.
         if source := self.params.get("multiart_target"):
             multiart_item = f"Container({source}).ListItem"
-            # A target reading as another item (not landed, or under
-            # a modal) holds: no seed or clear.
+            # A target reading another item (not landed, under a modal) is left alone.
             key = self.params.get("multiart_target_key")
             alive = lambda: guard.alive() and (
                 key is None or self._item_key(multiart_item) == key
@@ -258,8 +251,7 @@ class ArtworkHandlers:
             if len(multiart_dict) > 1:
                 family = {"background_url": multiart_dict["multiart"]}
         params, on_top = self._art_params(family, window_id)
-        # A dialog that opened during the reads answered them:
-        # stop, and the service re-reads later.
+        # A dialog opened during the reads answered them: stop; the service re-reads.
         if self.superseded and on_top and topmost_window_id() != window_id:
             return None
         art_opts, jobs = art_jobs(params)
@@ -275,8 +267,7 @@ class ArtworkHandlers:
         if not alive():
             return self._artwork_held(guard.lost_to)
 
-        # An info dialog's rails share this window's ids, so
-        # nothing is written under one.
+        # An info dialog's rails share this window's ids: nothing is written under one.
         covered = lambda: not (self.dialog or self.player) and _info_open()
         blind = covered()
         if not source:
@@ -289,8 +280,7 @@ class ArtworkHandlers:
         if not alive():
             return self._artwork_held(guard.lost_to)
         folder = infolabel(f"{self.identity_container}.FolderPath")
-        # A serve whose visit ended (A, B, then A again) leaves
-        # the live visit's register alone.
+        # An ended visit's serve (A, B, then A again) leaves the live register alone.
         hands_off = blind or self._visit_superseded()
         art = seed_multiart(
             fadelabel_id=None if hands_off else self.params.get("multiart_fadelabel"),
@@ -307,8 +297,6 @@ class ArtworkHandlers:
         self._cover_size(art, snap.played, alive)
         self._fit_clearlogo(art, window_id, focus, alive)
 
-        # Skip under an info dialog, or once the cursor has moved on:
-        # the properties belong to another item.
         if not covered() and (not snap.cursor_key or snap.cursor_held()):
             for field, prop in self._bridge_props():
                 window_property(prop, art.get(field, ""))
@@ -336,8 +324,7 @@ class ArtworkHandlers:
         The serve's item as it reads now: position, ids, the skin's cursor and visit,
         and the scope stamped with them.
         """
-        # The window's own item or the playing song has no
-        # position, and a modal would answer for it.
+        # The window's item and the playing song have no position; a modal would answer.
         current_position = (
             None
             if self.item or self.player or topmost_window_id() != window_id
@@ -365,8 +352,7 @@ class ArtworkHandlers:
                 if served_cursor is not None
                 else infolabel("Window(home).Property(artwork_visit)")
             )
-        # Scope comes before seeding: the seeder must know if the
-        # register's content is same-container.
+        # Scope before seeding: the seeder must know if the register is same-container.
         if self.item or self.player:
             stamp_scope = self.params["target"]
         elif self.target is not None:
@@ -393,9 +379,8 @@ class ArtworkHandlers:
         """
         from resources.lib.art.opts import read_art_urls
 
-        # Kodi ends a plugin URL's options at the first "|", so
-        # each art URL is read whole by its label.
         on_top = topmost_window_id() == window_id
+        # A "|" ends a plugin URL's options, so each art URL is read by its label.
         params = self.params | read_art_urls(self.params, infolabel, on_top) | family
         if on_top and params.get("icon_source") and "icon_darken_label" not in params:
             params = params | {
@@ -433,8 +418,6 @@ class ArtworkHandlers:
         Size clearlogo_fit_ids to the cropped logo, only for the serve's own item and
         window while topmost.
         """
-        # A cancelled job still sizes, but only for its own item and
-        # window while topmost (ids are shared).
         if (
             (fit := self.params.get("clearlogo_fit"))
             and alive()
@@ -474,8 +457,7 @@ class ArtworkHandlers:
         prev_item = identity.neighbour(-1, total)
         next_item = identity.neighbour(1, total)
 
-        # With no skin-side cursor write this run, a passed guard
-        # proves currency; a writer mid-run wins.
+        # No cursor write yet this run: a passed guard proves currency; a writer wins.
         stamped = (
             str(identity)
             if snap.cursor_key
