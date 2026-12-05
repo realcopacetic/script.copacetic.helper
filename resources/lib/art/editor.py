@@ -22,7 +22,7 @@ import xbmcvfs
 
 from resources.lib.art import compose, policy
 from resources.lib.art.cache import ArtworkCacheManager, CacheContext
-from resources.lib.plugin.opts import ArtOpts
+from resources.lib.art.opts import ArtOpts
 from resources.lib.shared import logger as log
 from resources.lib.shared.hash import HashManager
 from resources.lib.shared.sqlite import ArtworkCacheHandler

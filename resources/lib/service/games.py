@@ -12,7 +12,7 @@ from pathlib import Path
 import xbmcvfs
 
 from resources.lib.art.editor import ImageEditor
-from resources.lib.plugin.opts import ArtOpts
+from resources.lib.art.opts import ArtOpts
 from resources.lib.shared.json import JSONHandler
 from resources.lib.shared.utilities import (
     BLURS,

@@ -198,7 +198,7 @@ def slide_art(params: Mapping[str, str], slide: str) -> dict[str, str]:
     :return: Art for 9400's item, "slide" among it.
     """
     from resources.lib.art.editor import ImageEditor
-    from resources.lib.plugin.opts import art_jobs
+    from resources.lib.art.opts import art_jobs
 
     art_opts, jobs = art_jobs(params | {"background_url": slide, "icon_url": slide})
     return ImageEditor().image_processor(jobs=jobs, art_opts=art_opts) | {

@@ -17,7 +17,7 @@ import xbmcvfs
 
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
-from resources.lib.plugin.opts import ArtOpts
+from resources.lib.art.opts import ArtOpts
 from resources.lib.shared import logger as log
 from resources.lib.shared.logger import ADDON_ID
 from resources.lib.shared.utilities import create_dir

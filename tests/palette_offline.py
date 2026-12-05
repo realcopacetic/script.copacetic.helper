@@ -24,7 +24,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.art import compose, policy  # noqa: E402
 from resources.lib.art.color import from_hex, luminance  # noqa: E402
 from resources.lib.art.editor import ImageEditor  # noqa: E402
-from resources.lib.plugin.opts import ArtOpts  # noqa: E402
+from resources.lib.art.opts import ArtOpts  # noqa: E402
 
 CFG = policy.ColorConfig()
 GHOSTED = CFG.element_overlay_color

@@ -231,7 +231,7 @@ class ArtworkHandlers:
 
         from resources.lib.art.editor import ImageEditor
         from resources.lib.art.multiart import seed_multiart
-        from resources.lib.plugin.opts import art_jobs
+        from resources.lib.art.opts import art_jobs
 
         guard = self._guard(through_info=True)
         if not guard.alive():
@@ -391,7 +391,7 @@ class ArtworkHandlers:
         The params with each art URL read whole by its label, and whether window_id
         was on top for the reads.
         """
-        from resources.lib.plugin.opts import read_art_urls
+        from resources.lib.art.opts import read_art_urls
 
         # Kodi ends a plugin URL's options at the first "|", so
         # each art URL is read whole by its label.
