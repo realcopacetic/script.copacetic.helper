@@ -84,16 +84,14 @@ CHECK_WORKERS = 8
 # Seconds refresh_cached waits for its sources to answer.
 READ_WITHIN = 6
 URL_SAFE = ":/?&=%#+@;,!$'()*[]~"
-# Past the GUI's filters: broken-art checks song artists and singles; cache cleaning
-# every role.
+# Past the GUI's filters: CHECKED adds song artists and singles, EVERYTHING every role.
 CHECKED = {"artists": {"albumartistsonly": False}, "albums": {"includesingles": True}}
 EVERYTHING = {**CHECKED, "artists": {"albumartistsonly": False, "allroles": True}}
 SILENT_AFTER = 3
 # A silenced host still gets one link in 50 checked, so it can come back.
 PROBE_EVERY = 50
 UNREACHABLE = {errno.EHOSTUNREACH, errno.ENETUNREACH}
-# Failures and skips per host this run; past SILENT_AFTER its links are skipped bar
-# probes.
+# Failures and skips per host this run; past SILENT_AFTER, links skip bar probes.
 _silence = Counter()
 
 
@@ -109,8 +107,7 @@ def library_art(
     :return: (id, label, {art type: URL as Kodi returns it}) per item.
     """
     method, key, id_key, _ = LIBRARY[kind]
-    # Songs ask for albumid, as Kodi reads song art quicker with it (AudioLibrary.cpp
-    # GetSongs).
+    # Kodi reads song art quicker with albumid asked for (AudioLibrary.cpp GetSongs).
     properties = ["art", "albumid"] if kind == "songs" else ["art"]
     items = json_call(
         method, properties=properties, params=params, parent="library_art"
@@ -220,8 +217,7 @@ def remove_textures(urls: Iterable[str] = (), prefixes: Iterable[str] = ()) -> i
     ]
     if not rules:
         return 0
-    # Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp), so match again
-    # here.
+    # Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp), so match again.
     textures = [
         texture
         for texture in json_call(
@@ -260,15 +256,13 @@ def refresh_cached(type: str, dbid: int) -> int:
         for name, url in _details(type, dbid, "art")["art"].items()
         if "." not in name
     ]
-    # Processed rows hold url_decode_path's form, older ones the URL unquoted once: try
-    # all three.
+    # Rows hold url_decode_path's form, older ones the URL unquoted once: try all three.
     forms = set()
     for url in art:
         decoded = url_decode_path(url)
         forms |= {url, decoded, unquote(decoded)}
     count += ArtworkCacheHandler().delete_sources(forms)
-    # Outputs of a source Kodi hadn't cached are named by its URL (art/cache.py): drop
-    # Kodi's copies.
+    # Outputs of a source Kodi hadn't cached are named by its URL (art/cache.py).
     stems = {
         getCacheThumbName(url_decode_path(form)).removesuffix(".tbn") for form in forms
     }
@@ -321,7 +315,6 @@ def _readable(url: str) -> bool:
             with urlopen(Request(url, method=method, headers=headers), timeout=5) as r:
                 if r.headers.get_content_type().startswith("image/"):
                     return True
-        # This also covers HTTPError and URLError.
         except (OSError, ValueError, HTTPException):
             pass
     return False
@@ -406,7 +399,6 @@ def _share_status(path: str) -> str | None:
     :return: "gone", "skipped" (the share didn't answer) or None.
     """
     if _listing(_gate(path)) is None:
-        # The share is asleep or refuses this device.
         return "skipped"
     if xbmcvfs.exists(path):
         return None
@@ -446,8 +438,8 @@ def _web_status(url: str) -> str | None:
     """
     try:
         host = urlsplit(url).hostname
-    # A malformed host, such as an unclosed [, raises ValueError.
     except ValueError:
+        # A malformed host, such as an unclosed [, raises ValueError.
         return None
     if (failures := _silence[host]) >= SILENT_AFTER:
         # Counted before the request, so workers rarely probe one host at once.
@@ -462,17 +454,15 @@ def _web_status(url: str) -> str | None:
             with urlopen(Request(url, method=method, headers=headers), timeout=10):
                 _silence[host] = 0
                 return None
-        # Caught before URLError, as HTTPError is one.
         except HTTPError as exc:
+            # Caught before URLError, as HTTPError is one.
             if exc.code not in DEAD_STATUS:
                 _silence[host] = 0
                 return None
-        # Connecting failed: no name, refused or timed out.
         except URLError as exc:
             if isinstance(exc.reason, socket.gaierror):
                 if exc.reason.errno in NO_HOST:
                     return "host"
-                # The name lookup timed out or failed for now.
                 _silence[host] += 1
                 return "skipped"
             silent = isinstance(exc.reason, (TimeoutError, ConnectionRefusedError))
@@ -480,11 +470,10 @@ def _web_status(url: str) -> str | None:
                 _silence[host] += 1
                 return "skipped"
             return None
-        # Connected, then no reply: a hung server.
         except TimeoutError:
+            # Connected, then no reply: a hung server.
             _silence[host] += 1
             return "skipped"
-        # A reset mid-reply, or a bad URL.
         except (OSError, ValueError, HTTPException):
             return None
     # Both answered 404 or 410, so the server is up.
@@ -505,7 +494,6 @@ def check(url: str) -> str | None:
         return _web_status(path)
     if path.startswith(SHARE_SCHEMES):
         return _share_status(path)
-    # Local paths, embedded art, transforms and add-on schemes aren't checked.
     return None
 
 

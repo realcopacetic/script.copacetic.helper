@@ -183,3 +183,112 @@ Copied verbatim by cleanup batch H3; line numbers are main at 0af9588. Deleted i
   # don't wait on checks still running: a cancel closes the dialog at once
   ```
   → rewritten: Don't wait on running checks, so a cancel closes the dialog at once.
+
+## R3 (re-cut)
+
+Line numbers are main at 1ca431b.
+
+### (module)
+
+- L87:
+  ```
+  # Past the GUI's filters: broken-art checks song artists and singles; cache cleaning
+  # every role.
+  ```
+  → rewritten: Past the GUI's filters: CHECKED adds song artists and singles, EVERYTHING every role.
+- L95:
+  ```
+  # Failures and skips per host this run; past SILENT_AFTER its links are skipped bar
+  # probes.
+  ```
+  → rewritten: Failures and skips per host this run; past SILENT_AFTER, links skip bar probes.
+
+### library_art
+
+- L112:
+  ```
+  # Songs ask for albumid, as Kodi reads song art quicker with it (AudioLibrary.cpp
+  # GetSongs).
+  ```
+  → rewritten: Kodi reads song art quicker with albumid asked for (AudioLibrary.cpp GetSongs).
+
+### remove_textures
+
+- L223:
+  ```
+  # Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp), so match again
+  # here.
+  ```
+  → rewritten: Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp), so match again.
+
+### refresh_cached
+
+- L263:
+  ```
+  # Processed rows hold url_decode_path's form, older ones the URL unquoted once: try
+  # all three.
+  ```
+  → rewritten: Rows hold url_decode_path's form, older ones the URL unquoted once: try all three.
+- L270:
+  ```
+  # Outputs of a source Kodi hadn't cached are named by its URL (art/cache.py): drop
+  # Kodi's copies.
+  ```
+  → rewritten: Outputs of a source Kodi hadn't cached are named by its URL (art/cache.py).
+
+### _readable
+
+- L324:
+  ```
+  # This also covers HTTPError and URLError.
+  ```
+  → removed
+
+### _share_status
+
+- L409:
+  ```
+  # The share is asleep or refuses this device.
+  ```
+  → removed
+
+### _web_status
+
+- L449:
+  ```
+  # A malformed host, such as an unclosed [, raises ValueError.
+  ```
+  → moved into the block below, unchanged
+- L465:
+  ```
+  # Caught before URLError, as HTTPError is one.
+  ```
+  → moved into the block below, unchanged
+- L470:
+  ```
+  # Connecting failed: no name, refused or timed out.
+  ```
+  → removed
+- L475:
+  ```
+  # The name lookup timed out or failed for now.
+  ```
+  → removed
+- L483:
+  ```
+  # Connected, then no reply: a hung server.
+  ```
+  → moved into the block below, unchanged
+- L487:
+  ```
+  # A reset mid-reply, or a bad URL.
+  ```
+  → removed
+
+### check
+
+- L508:
+  ```
+  # Local paths, embedded art, transforms and add-on schemes aren't checked.
+  ```
+  → removed
