@@ -45,8 +45,8 @@
       </item>
       <!-- Played state: album_played / album_unplayed / album_resume (part-heard, past its
            first track) hold the focused album's DBID, published by the progress serve
-           (plugin/handlers.py progressbar). Not a music video album node (its DBID is a
-           videodb id) or a disc node -->
+           (plugin/areas/progress.py progressbar). Not a music video album node (its DBID
+           is a videodb id) or a disc node -->
       <item library="context.py" args="action=play_album_resume,resume=true">
         <label>32844</label>
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Integer.IsGreater(ListItem.DBID,0) + String.IsEqual(ListItem.DBType,album) + String.IsEmpty(ListItem.Property(musicvideomediatype)) + String.IsEmpty(ListItem.DiscNumber) + String.IsEqual(Window(home).Property(album_resume),ListItem.DBID)</visible>
@@ -60,8 +60,8 @@
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Integer.IsGreater(ListItem.DBID,0) + String.IsEqual(ListItem.DBType,album) + String.IsEmpty(ListItem.Property(musicvideomediatype)) + String.IsEmpty(ListItem.DiscNumber) + !String.IsEqual(Window(home).Property(album_unplayed),ListItem.DBID)</visible>
       </item>
       <!-- Rewatch: rewatch holds the focused show's or season's DBID while its bar shows a
-           rewatch, published by the progress serve (plugin/handlers.py progressbar), and
-           rewatch_show its show's, which the action marks stopped on this device -->
+           rewatch, published by the progress serve (plugin/areas/progress.py progressbar),
+           and rewatch_show its show's, which the action marks stopped on this device -->
       <item library="context.py" args="action=stop_rewatch">
         <label>32850</label>
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Integer.IsGreater(ListItem.DBID,0) + [String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season)] + String.IsEqual(Window(home).Property(rewatch),ListItem.DBID)</visible>
@@ -71,8 +71,8 @@
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Integer.IsGreater(ListItem.DBID,0) + [String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,set) | String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,episode) | String.IsEqual(ListItem.DBType,musicvideo) | String.IsEqual(ListItem.DBType,artist) | String.IsEqual(ListItem.DBType,album) | String.IsEqual(ListItem.DBType,song)]</visible>
       </item>
       <!-- Folder state: art_details_unmarked / art_details_marked hold the focused Pictures
-           folder's path, published by the art_details serve (plugin/handlers.py), so a
-           folder shows one item or the other; one inside a marked folder shows neither.
+           folder's path, published by the art_details serve (plugin/areas/metadata.py), so
+           a folder shows one item or the other; one inside a marked folder shows neither.
            Not inside an archive: Kodi keeps the inner URL's user details there -->
       <item library="context.py" args="action=art_details_folder,mark=true">
         <label>32847</label>
