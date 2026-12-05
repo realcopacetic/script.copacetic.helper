@@ -11,6 +11,139 @@ Guides for skinners who want to use the helper in their own skin:
 - [Script actions](resources/docs/script/actions.md) — `RunScript(script.copacetic.helper,action=…)` for action lists.
 - [Background service](resources/docs/service/index.md) — what the helper does on its own, and the window properties it sets.
 
+### Modules
+---
+What each Python file is for, from its docstring. Everything but the entry points lives under `resources/lib/`.
+
+**Entry points (root)**
+
+- [`context.py`](context.py) — Context-menu entry: runs a script action on the clicked library item, passing its id, media type and path.
+- [`plugin.py`](plugin.py) — Plugin entry (plugin://script.copacetic.helper/): notes the start time, then hands over to plugin/main.py.
+- [`script.py`](script.py) — RunScript entry: hands the call to script/main.py, which runs the named action from script/actions.py.
+- [`service.py`](service.py) — Service entry Kodi starts with the add-on: runs the background monitor in service/monitor.py.
+
+**`plugin/`**
+
+- [`handlers.py`](resources/lib/plugin/handlers.py) — The plugin's info handlers: PluginHandlers, one method per info= request, built from the area classes in plugin/areas/ and looked up by registry.py for plugin.py and for the service's served lists.
+- [`identity.py`](resources/lib/plugin/identity.py) — ArtworkIdentity, the item identity the artwork handler's currency handshake passes in its wire form.
+- [`listing.py`](resources/lib/plugin/listing.py) — The add-on's own directory, shown when the helper opens with no info=: group folders leading to its Home rails' listings.
+- [`main.py`](resources/lib/plugin/main.py) — The plugin entry behind plugin.py: parses the URL, runs the handler its info= names or lists the add-on's own directory, and hands the items to Kodi.
+- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: the metaclass that tags PluginHandlers' public methods, and the lookup plugin/main.py and service/serve.py use.
+
+**`plugin/areas/`**
+
+- [`artwork.py`](resources/lib/plugin/areas/artwork.py) — Artwork serves: an item's art, cover sizes and held art, multiart tiles and families, and a favourite's library item.
+- [`base.py`](resources/lib/plugin/areas/base.py) — The handlers' shared core: request params, the focus guard and the info dialog reads every area leans on.
+- [`credits.py`](resources/lib/plugin/areas/credits.py) — Credits rails: an item's cast and the actor, artist, creator, director, genre, studio and writer credits lists.
+- [`labels.py`](resources/lib/plugin/areas/labels.py) — On-screen label serves: clean names, the TV guide's time left, repositioned controls, measured text and the typewriter.
+- [`metadata.py`](resources/lib/plugin/areas/metadata.py) — Info text: an item's metadata, its Wikidata band and story, and the art gallery's details, artist and search rails.
+- [`music.py`](resources/lib/plugin/areas/music.py) — Music rails: genre and similar music, top songs, discography, popularity words, lyrics and a film's soundtracks.
+- [`progress.py`](resources/lib/plugin/areas/progress.py) — TV progress: info=progressbar's bar, next episode, rewatch and airing rows for a show, season or episode.
+- [`widgets.py`](resources/lib/plugin/areas/widgets.py) — Widget lists: in progress, next up, seasons, random and rediscover rails, daily mixes, speed dial and PVR broadcasts.
+
+**`library/`**
+
+- [`favourites.py`](resources/lib/library/favourites.py) — Kodi favourites read as Kodi reads them (exec strings ported from Omega) and the library item each one opens.
+- [`json_map.py`](resources/lib/library/json_map.py) — Kodi JSON-RPC video library rows as the helper's canonical item dicts, and the properties each media type asks for.
+- [`library.py`](resources/lib/library/library.py) — Video library reads for the plugin: JSON-RPC fetches with filters and seeded random order built into directory items, and role credits.
+- [`music.py`](resources/lib/library/music.py) — Music library reads and rankings: library items, daily mix cards, Top songs and albums fused from Deezer and ListenBrainz, play places and similar artists.
+- [`pvr.py`](resources/lib/library/pvr.py) — PVR guide rows for a channel from JSON-RPC broadcasts: local times, time left and the guide's state icon.
+- [`setter.py`](resources/lib/library/setter.py) — Kodi ListItems from canonical item dicts: video and music info tags, art and properties.
+- [`soundtracks.py`](resources/lib/library/soundtracks.py) — A soundtrack album matched to its film or show by its title's wording, seasons and release year.
+
+**`apis/`**
+
+- [`cache.py`](resources/lib/apis/cache.py) — The API cache's front door: cached() answers from api_cache or fetches, one queue per host with 429 holds.
+- [`deezer.py`](resources/lib/apis/deezer.py) — Deezer, keyless: matches a library artist to its Deezer artist and reads its top tracks, related artists and the daily artist chart, cached through apis/cache.
+- [`http.py`](resources/lib/apis/http.py) — The helper's HTTP client: JSON or bytes with a contact User-Agent and size limits, every failure raised as one HttpError.
+- [`listenbrainz.py`](resources/lib/apis/listenbrainz.py) — ListenBrainz, with the user's token: an artist's most listened recordings and similar artists from LB Radio, cached and queued through apis/cache.
+- [`lrclib.py`](resources/lib/apis/lrclib.py) — LRCLIB lyrics for a song by its tags and length, synced where it has them, cached through apis/cache.
+- [`theintrodb.py`](resources/lib/apis/theintrodb.py) — TheIntroDB skip segments (recap, intro, credits, preview) for a film or episode by its TMDb, TVDb or IMDb id, cached and queued through apis/cache.
+- [`wikidata.py`](resources/lib/apis/wikidata.py) — Wikidata and Wikipedia, keyless: painters, works and paintings by SPARQL, artist pages and rails, items by external id from the wiki's API, and article summaries.
+
+**`apis/tmdb/`**
+
+- [`client.py`](resources/lib/apis/tmdb/client.py) — The TMDb client: the user's token (v3 key or v4 read token) and language, and one request for every field a kind needs.
+- [`context.py`](resources/lib/apis/tmdb/context.py) — The TMDb kind and ids for a list item, a library movie's or show's TMDb id read once per process.
+- [`fields.py`](resources/lib/apis/tmdb/fields.py) — TMDB_FIELD_MAP, the TMDb answer field behind each item field, and the transforms that shape them (creators, trailers, image URLs and lists).
+- [`transform.py`](resources/lib/apis/tmdb/transform.py) — A TMDb movie, show or season as a cached Kodi-shaped item (labels, properties, art); served calls fetch it aside on worker threads.
+
+**`service/`**
+
+- [`clashes.py`](resources/lib/service/clashes.py) — Add-ons that clash with a helper feature: once Home settles, the service asks once per add-on whether to switch it off, and applies the answers.
+- [`games.py`](resources/lib/service/games.py) — Game playback for service/player.py: an emulator's display name and system from the skin's mapping, and a blurred picture of the latest autosave for the OSD.
+- [`lyrics.py`](resources/lib/service/lyrics.py) — Lyrics for the playing song: the file beside it, its tags or LRCLIB, published line by line to Home properties while the service keeps the skin's lyric lists in step.
+- [`monitor.py`](resources/lib/service/monitor.py) — The helper's service: watches Kodi's notifications and settings, builds and reloads an opted-in skin, and runs the player monitor and the serve worker.
+- [`player.py`](resources/lib/service/player.py) — The player monitor: publishes the playing item's properties, runs trailer flights, the endless music queue, skip segments, lyrics and Play next.
+- [`playnext.py`](resources/lib/service/playnext.py) — Play next: queues the next episode after the playing one and withdraws it again.
+- [`segments.py`](resources/lib/service/segments.py) — Skip segments (intro, recap, credits, preview) for the playing video, from TheIntroDB and the file's chapters, published as the playhead moves.
+- [`serve.py`](resources/lib/service/serve.py) — Served focus calls: when an item settles the skin rings, naming lists and the probe labels holding their params, and the warm service fills each list in turn.
+- [`trailer.py`](resources/lib/service/trailer.py) — Trailer playback for service/player.py and script/actions.py: starts a trailer flight, goes full screen, and zooms the frame to fit the content's aspect ratio.
+
+**`script/`**
+
+- [`actions.py`](resources/lib/script/actions.py) — Every RunScript action the skin and context menu call, registered in REGISTRY by @action.
+- [`library.py`](resources/lib/script/library.py) — Library art upkeep for script/actions.py: lists items' art, checks links for broken ones, removes Kodi's cached textures and refreshes an item's API answers.
+- [`main.py`](resources/lib/script/main.py) — Parses a RunScript call and runs the action it names from the registry script.py passes in.
+
+**`windows/`**
+
+- [`browse.py`](resources/lib/windows/browse.py) — Content-path picker for menu items and widgets: Kodi's libraries, sources, add-ons, playlists, favourites and commands, walked in select dialogs.
+- [`control_factory.py`](resources/lib/windows/control_factory.py) — Builds the handler for each dynamic editor control after checking its skin control has the declared type.
+- [`controls.py`](resources/lib/windows/controls.py) — Handlers behind the dynamic editor's skin controls (buttons, cycles, edits, radio buttons, sliders): they read and write runtime settings and redraw their controls.
+- [`dynamiceditor.py`](resources/lib/windows/dynamiceditor.py) — The dynamic editor dialog: a list of runtime-setting entries, the skin's controls that edit them, and add, delete, move and reset.
+- [`onclick_actions.py`](resources/lib/windows/onclick_actions.py) — The dialogs a control's onclick opens (select, browse, input, colour picker and so on), each returning the picked value or None.
+
+**`art/`**
+
+- [`analyzer.py`](resources/lib/art/analyzer.py) — Colour analysis of a picture: dominant and accent colours, the palette's extremes and whether it has alpha.
+- [`cache.py`](resources/lib/art/cache.py) — Texture-cache paths and processed-art lookups for one artwork URL: Kodi's cached thumb, unique output names and the artwork database rows.
+- [`color.py`](resources/lib/art/color.py) — Colour maths for the analyser and compose; no PIL, so a cached serve never imports it.
+- [`compose.py`](resources/lib/art/compose.py) — Compose maths: the second pass over prepared art, run once per serve from each art's measurement and never cached.
+- [`darken.py`](resources/lib/art/darken.py) — Darken measurement and the per-pixel band: luminance, the fade ramp, and the pull and lift tables an element's step 3 bakes into its blur.
+- [`editor.py`](resources/lib/art/editor.py) — Runs an artwork serve: prepares each art (crop, blur, measure) through the cache, then composes its darken, element steps and palette.
+- [`io.py`](resources/lib/art/io.py) — Saves a PIL image to a VFS path as JPEG or PNG with ColorConfig's settings.
+- [`multiart.py`](resources/lib/art/multiart.py) — Multiart: builds each item's slide sequence from library art and TMDb extras, and seeds the skin's registers that rotate it.
+- [`opts.py`](resources/lib/art/opts.py) — Artwork options from plugin params: which art URLs are read whole and what each art type runs (crop, blur, darken, palette).
+- [`policy.py`](resources/lib/art/policy.py) — Artwork policy: database field names, which art types each process reads, and ColorConfig, the tuning numbers for colour analysis and contrast.
+- [`processor.py`](resources/lib/art/processor.py) — PIL transforms for one art: crop, blur and the darken measurement compose reads.
+- [`slideshow.py`](resources/lib/art/slideshow.py) — The global background slideshow: picks art from the skin's chosen source and publishes one set of window properties per slide on an interval.
+- [`splash.py`](resources/lib/art/splash.py) — Splash and login-screen backgrounds: blurred fanart saved in the master profile's add-on data for every profile.
+- [`text.py`](resources/lib/art/text.py) — Renders wrapped text to a cached white-on-transparent PNG mask that the skin colours.
+
+**`builders/`**
+
+- [`build_elements.py`](resources/lib/builders/build_elements.py) — Runs the skin's template build: merges mappings, hands each template folder to its builder and writes the outputs.
+- [`builder_config.py`](resources/lib/builders/builder_config.py) — Which builder handles each template folder and how its output is written, plus the resolvers' read-side folders.
+- [`logic.py`](resources/lib/builders/logic.py) — RuleEngine: evaluates template conditions (constants, xml(), focused(), | and +, named evaluators) and builds inversion expressions.
+- [`modules.py`](resources/lib/builders/modules.py) — The template builders (expressions, includes, variables): each expands mappings into Kodi XML values through BaseBuilder.
+- [`resolver.py`](resources/lib/builders/resolver.py) — Configs and controls resolvers for the dynamic editor: pure resolution from pre-merged template data (templates.py loads it).
+- [`runtime.py`](resources/lib/builders/runtime.py) — Runtime state for the dynamic editor: RuntimeStateManager reads, seeds and writes the skin's runtime state file and holds the configs and controls resolvers.
+- [`substitution.py`](resources/lib/builders/substitution.py) — Mapping-to-substitution expansion, shared by the build-time BaseBuilder (with per-template items) and the runtime resolvers (without).
+- [`templates.py`](resources/lib/builders/templates.py) — Template loading for the resolvers: the build writes a consolidated cache, which the dynamic editor reads on open, falling back to the source folders on a miss.
+
+**`shared/`**
+
+- [`art_details.py`](resources/lib/shared/art_details.py) — Art details: a picture named "Artist - 'Title' (Year)" in a marked folder matched to its painting on Wikidata, the verdict kept by path and mtime; its artist's page; a gallery work saved to Pictures.
+- [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
+- [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.
+- [`hash.py`](resources/lib/shared/hash.py) — File and text hashes: a file's SHA-256, kept by path, mtime and size, and short hashes for cache keys.
+- [`helpers.py`](resources/lib/shared/helpers.py) — Shared helpers for the plugin, service and script: an item's metadata (DataHandler), album and rewatch progress, chips, control geometry, the progress bar and typewriter text.
+- [`json.py`](resources/lib/shared/json.py) — JSON files and folders: JSONHandler loads a file, or a folder's files by name, and writes them back; JSONMerger merges a folder's.
+- [`keyboard.py`](resources/lib/shared/keyboard.py) — Kodi's keyboard layouts (special://xbmc/system/keyboardlayouts) and a layout's letters then digits, for the skin's own keyboard.
+- [`logger.py`](resources/lib/shared/logger.py) — The helper's Kodi log: lines tagged with the add-on id, debug lines shown by setting or muted in a block, builtins run with a log line, and the duration decorator.
+- [`lrc.py`](resources/lib/shared/lrc.py) — LRC lyrics as timed lines and as plain text, and the Home properties the lyrics service publishes them in.
+- [`mix.py`](resources/lib/shared/mix.py) — Music mixes: songs drawn around seed songs, artists or genres and spread so no artist bunches; the daily mix cards from what you played lately.
+- [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
+- [`speed_dial.py`](resources/lib/shared/speed_dial.py) — Speed dial: the music a user pins and recently played (albums, artists, songs, playlists), kept in add-on data and published for the skin's widgets.
+- [`sqlite.py`](resources/lib/shared/sqlite.py) — The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped text and API answers, a handler per table, one connection per thread.
+- [`streams.py`](resources/lib/shared/streams.py) — The playing video's audio and subtitle streams, and the subtitle to pick for a preferred language and kind (forced, full, impaired).
+- [`tags.py`](resources/lib/shared/tags.py) — A song file's embedded lyrics, from the tags Kodi's own loader reads them from (music/tags/TagLoaderTagLib.cpp): ID3v2 USLT, Vorbis LYRICS and APEv2 Lyrics.
+- [`text.py`](resources/lib/shared/text.py) — Text measured as Kodi draws it (skin fonts in Pillow, wrapping, fitting, clamping) and label clean-up: Kodi tags, Markdown, quotes, sentence case.
+- [`utilities.py`](resources/lib/shared/utilities.py) — Base utilities every part of the helper imports: add-on paths, Kodi window and JSON-RPC wrappers, playlists, cache clearing, file names as Kodi cleans them, and value parsing.
+- [`wikidata_details.py`](resources/lib/shared/wikidata_details.py) — Wikidata details for library films, shows, artists and albums, found by their TMDb, IMDb or MusicBrainz ids and kept per item; and the story and Biography bands' fitting.
+- [`xml.py`](resources/lib/shared/xml.py) — XML for the skin builder: dicts written as Kodi include, variable and expression files, files merged and read back.
+
 ### Changelog
 ---
 **2.0.0** 
