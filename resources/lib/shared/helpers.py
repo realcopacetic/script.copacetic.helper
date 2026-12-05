@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Shared helpers for the plugin, service and script: an item's metadata
+(DataHandler), album and rewatch progress, chips, control geometry, the
+progress bar and typewriter text.
+"""
+
 from __future__ import annotations
 
 import json
@@ -47,16 +53,18 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# Music genres are single names ("Drum & Bass"); " & " joins TMDb's video ones
+# Music genres are whole names ("Drum & Bass"); in TMDb's video ones " & " joins two.
 _WHOLE_GENRES = frozenset({"album", "artist", "song", "musicvideo"})
-# Lossless audio by file extension; an .m4a (ALAC or AAC) by its bitrate, kbps
+# Lossless audio by file extension; an .m4a (ALAC or AAC) by its bitrate in kbps.
 LOSSLESS_EXTENSIONS = frozenset(
     {"aif", "aiff", "alac", "ape", "dff", "dsf", "flac", "tta", "wav", "wv"}
 )
 M4A_LOSSLESS_KBPS = 320
-VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"  # MusicBrainz's artist id
-COMPILATION_NAMES = 2  # a compilation's track artists named, the rest counted (+N)
-# Each type's genre listing: its library's VideoLibrary.GetGenres type, "" for music's
+# MusicBrainz's artist id for Various Artists.
+VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"
+# A compilation's track artists named before the rest are counted (+N).
+COMPILATION_NAMES = 2
+# The VideoLibrary.GetGenres type of each type's genres; "" for the music library.
 GENRE_LIBRARIES = {
     "movie": "movie",
     "set": "movie",
@@ -68,27 +76,26 @@ GENRE_LIBRARIES = {
     "artist": "",
     "song": "",
 }
-# Home properties a library's scan end moves (service), cleared before each ReloadSkin
-# and at the service's start: a reloaded skin's lists start empty, so a set one would
-# fetch each twice. Kodi's own reloads for a setting change leave them set
+# Moved by the service at a scan's end; cleared before each ReloadSkin and at
+# service start, so a reloaded skin's empty lists don't fetch each one twice.
 SCAN_VERSIONS = {
     "VideoLibrary": "scan_version_video",
     "AudioLibrary": "scan_version_music",
 }
-GENRE_IDS = "library:genres"  # library_genres' cache keys: a scan's end drops them
-# Seconds they stay fresh: a scan on another device sharing the library announces
-# nothing here (a one-item video refresh drops its library's: service)
+# library_genres' cache key; the service drops it at a scan's end.
+GENRE_IDS = "library:genres"
+# Seconds: a scan on another device sharing the library sends no notice here.
 GENRE_IDS_TTL = 3600
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
 _CLAMP_VERSION = "5"
 
-# The identity lockup's logo (osd.xml blk_osd_identity) and its box, W x H; full-screen
-# info's logo (DialogFullScreenInfo.xml, same id) fits its own box by height instead
+# osd.xml's blk_osd_identity logo and its W x H box; DialogFullScreenInfo.xml's
+# logo (same id) fits its own box by height.
 IDENTITY_LOGO_ID = 4045
 IDENTITY_LOGO_BOX = (600, 90)
 INFO_LOGO_BOX = (840, 200)
-# The windows that mount it: id, and the logo side sized (player_clearlogo_<side>)
+# Windows that mount it: id, and the logo side sized (player_clearlogo_<side>).
 IDENTITY_WINDOWS = {
     "seekbar": (10115, "width"),
     "videoosd": (12901, "width"),
@@ -134,18 +141,19 @@ def reposition_control(
     """
     if window_id is None:
         window_id = topmost_window_id()
-        # Probe first: a getControl miss logs an engine error even when caught.
-        # Control.IsEnabled reads the same window and is false for a missing control.
+        # Probe first: a getControl miss logs an engine error even when caught, and
+        # Control.IsEnabled is false for a missing control.
         if not condition(f"Control.IsEnabled({control_id})"):
             log.debug(
                 f"reposition_control: control {control_id} not found "
                 f"in window {window_id}"
             )
             return False
-    window = Window(window_id)  # keep: the window holds the control's only native ref
+    # Kept bound: the window holds the control's only native reference.
+    window = Window(window_id)
     try:
         ctrl = window.getControl(control_id)
-    except RuntimeError:  # a named window not loaded, or a skin without the control
+    except RuntimeError:
         log.debug(f"reposition_control: no control {control_id} in {window_id}")
         return False
 
@@ -173,9 +181,10 @@ def size_identity(window: str) -> None:
     window_id, side = IDENTITY_WINDOWS[window]
     size = to_int(infolabel(f"Window(home).Property(player_clearlogo_{side})"))
     if size and not reposition_control(
-        IDENTITY_LOGO_ID, window_id=window_id, **{side[0]: size}  # w= or h=
+        IDENTITY_LOGO_ID, window_id=window_id, **{side[0]: size}
     ):
-        return  # unsized: the label stays hidden rather than beside the wrong width
+        # Unsized, the label stays hidden rather than sit beside the wrong width.
+        return
     logo = infolabel("Window(home).Property(player_clearlogo)")
     window_property(f"player_identity_{window}", value=logo)
 
@@ -315,7 +324,6 @@ class DataHandler:
         label = self.infolabels["Label"]
         directors, genres = self.infolabels["Director"], self.infolabels["Genre"]
         pick_genre, pick_director = "genre" in random_pick, "director" in random_pick
-        # dbid: whose metadata
         properties = self._albumartist() | self._set_years() | {"dbid": self.dbid}
         if genre_chips or genre_row:
             names = self._genres(genres)
@@ -324,7 +332,7 @@ class DataHandler:
             properties |= {
                 f"genre_{n}": name for n, name in enumerate(names[:genre_row], 1)
             }
-        if mood_chips and self.dbtype == "artist":  # its moods, as its genres
+        if mood_chips and self.dbtype == "artist":
             moods = infolabel(f"{self.target}.Property(artist_mood)")
             names = moods.split(" / ") if moods else []
             properties |= chip_names(names, mood_chips, "mood")
@@ -335,9 +343,8 @@ class DataHandler:
         if compilation_artists and self.dbtype == "album":
             properties |= self._compilation_artists(name_counts)
         if pick_genre or pick_director:
-            # One pick per item and Kodi session, so a refire (closing info, back
-            # from a rail) keeps the rails it fed. The genre is drawn first, so a
-            # genre-only pick matches a full one's; genre_query is the whole pick.
+            # Seeded per item and Kodi session, so a refire keeps the rails it fed;
+            # drawing the genre first makes a genre-only pick match a full one's.
             rng = random.Random(f"{session_salt()}:{self.dbtype}:{self.dbid}:{label}")
             if pick_genre:
                 properties["genre_query"], genres = split_random(
@@ -346,7 +353,8 @@ class DataHandler:
                     aliases=genre_aliases,
                     parts=self.dbtype not in _WHOLE_GENRES,
                 )
-            if pick_director:  # whole, for credits queries
+            # Directors stay whole names, for the credits queries.
+            if pick_director:
                 directors, _ = split_random(directors, rng=rng)
         return {
             "file": plugin_path("metadata"),
@@ -429,7 +437,7 @@ class DataHandler:
 
         :return: most_played, with most_played_artist as above; {} for none.
         """
-        response = json_call(  # the top two, sorted and cut in the database
+        response = json_call(
             "AudioLibrary.GetSongs",
             properties=[
                 "title",
@@ -704,14 +712,15 @@ def album_resume(order: list[dict], heard: list[dict]) -> tuple[int, dict[str, s
     :param heard: The songs heard lately, some but not all, as album counts them.
     :return: Its index, album_next_track and album_next_title (+ album_next_disc).
     """
-    # Songs marked played together share a last played: the latest track wins
+    # Songs marked played together share a last played, so the latest track wins.
     after = order.index(max(heard, key=itemgetter("lastplayed", "disc", "track"))) + 1
     if after == len(order):
         after = next(i for i, s in enumerate(order) if s not in heard)
     if not (song := order[after])["track"]:
         return 0, {}
     resume = {"album_next_track": str(song["track"]), "album_next_title": song["title"]}
-    if len({s["disc"] for s in order} - {0}) > 1:  # disc 0: untagged, the same disc
+    # Disc 0 is untagged, so it counts as the same disc.
+    if len({s["disc"] for s in order} - {0}) > 1:
         resume["album_next_disc"] = str(song["disc"])
     return after, resume
 
@@ -743,12 +752,12 @@ def album_progress(album_id: int, days: int, *fields: str) -> AlbumProgress:
         parent="album_progress",
     )
     if not (songs := response.get("result", {}).get("songs")):
-        # An error answer: no state, so both menu items show
+        # An error answer has no state, so both menu items show.
         return AlbumProgress(0, 0, "", {}, 0, [])
     since = f"{datetime.now() - timedelta(days=days):%Y-%m-%d %H:%M:%S}"
     songs.sort(key=itemgetter("disc", "track"))
-    # Unplayed songs keep their last played (CMusicDatabase::UpdateSong), so the
-    # play count gates it; JSON-RPC's date strings sort as times
+    # An unplayed song keeps its last played (CMusicDatabase::UpdateSong), so the
+    # play count gates it; JSON-RPC's date strings sort as times.
     played = [s for s in songs if s["playcount"]]
     recent = [s for s in played if s["lastplayed"] >= since]
     heard = sum(s["duration"] for s in recent)
@@ -762,8 +771,10 @@ def album_progress(album_id: int, days: int, *fields: str) -> AlbumProgress:
     return AlbumProgress(0, total, state, {}, 0, songs)
 
 
-ARTIST_HISTORY = 10  # artists the artist page's Back steps through
-ARTIST_STEP = "artist_step"  # art_artist's word to the service: take this step
+# How many artists the artist page's Back steps through.
+ARTIST_HISTORY = 10
+# The word art_artist sends the service to take this step.
+ARTIST_STEP = "artist_step"
 
 
 def step_artist(prop: str, qid: str = "", ring: str = "") -> None:
@@ -779,7 +790,8 @@ def step_artist(prop: str, qid: str = "", ring: str = "") -> None:
     shown, trail = home().getProperty(prop), home().getProperty(f"{prop}_back").split()
     if qid == shown or not (qid or trail):
         return
-    if qid and shown:  # a first artist, set this way, has none before it
+    # A first artist, set this way, has none before it.
+    if qid and shown:
         trail = [*trail, shown][-ARTIST_HISTORY:]
     elif not qid:
         qid = trail.pop()
@@ -791,9 +803,10 @@ def step_artist(prop: str, qid: str = "", ring: str = "") -> None:
         send(ring)
 
 
-# This device's Stop rewatch marks (rewatch_stops), in the add-on's own storage
+# Stop rewatch marks are this device's own, kept in the add-on's storage.
 REWATCH_STOPS = Path(ADDONDATA, "rewatch_stopped.json")
-REWATCH_STOPPED = "rewatch_stopped"  # the action's word to the service: serve the bar
+# The word the action sends the service to serve the bar.
+REWATCH_STOPPED = "rewatch_stopped"
 
 
 def rewatch_stops() -> dict[str, str]:
@@ -827,8 +840,8 @@ def region_date(label: str) -> str:
     :param label: The label, e.g. "3/12/2026".
     :return: E.g. "2026-12-03"; "" when not read.
     """
-    # getRegion gives the format as strftime's, Kodi's D and M as %-d and %-m (%#d and
-    # %#m on Windows): %d and %m read a day or month with or without its zero
+    # getRegion gives strftime's format with Kodi's D and M as %-d and %-m (%#d,
+    # %#m on Windows); %d and %m read a day or month with or without its zero.
     fmt = re.sub(r"%[-#]", "%", getRegion("dateshort"))
     try:
         return time.strftime("%Y-%m-%d", time.strptime(label, fmt))
@@ -847,9 +860,11 @@ class ShowItem(NamedTuple):
     show_id: int
     season: int | None
     watched: int
-    started: bool  # an episode watched or part-watched
+    # Any episode watched or part-watched.
+    started: bool
     left: int
-    last_played: str  # a show's ListItem.LastPlayed; "" for a season, which has none
+    # A show's ListItem.LastPlayed; "" for a season, which has none.
+    last_played: str
 
     @property
     def done(self) -> bool:
@@ -883,7 +898,7 @@ def rewatch_pass(episodes: list[dict]) -> int:
     """
     first = episodes[0]["lastplayed"]
     run = next((i for i, ep in enumerate(episodes) if ep["lastplayed"] < first), 0)
-    # The first episode alone is no pass: a start by mistake, or shown to a visitor
+    # The first episode alone is no pass: a start by mistake, or shown to a visitor.
     if run < 2 or any(ep["lastplayed"] >= first for ep in episodes[run:]):
         return 0
     return run - bool(episodes[run - 1]["resume"]["position"])
@@ -940,7 +955,8 @@ class ProgressBarManager:
         :return: (percent [0-100], unwatched label as string)
         """
 
-        if resolution_span:  # Kodi's "1920 x 1520"; empty for a file it can't read
+        # Kodi's label reads "1920 x 1520", or "" for a file it can't read.
+        if resolution_span:
             edges = re.findall(r"\d+", self.picture["PictureResolution"])
             return min(max(map(int, edges), default=0) / resolution_span * 100, 100), ""
 
@@ -1095,7 +1111,6 @@ class ProgressBarManager:
             )
             return
 
-        # Position/sizing
         base.setPosition(posx, posy)
         progress.setWidth(width)
         progress.setHeight(height)
@@ -1122,7 +1137,7 @@ class ProgressBarManager:
             img.setHeight(img_h)
             img.setPosition(img.getX(), align_y(0, height, img_h, "center", 0))
 
-        if centre_id is not None:  # opt-in: a pill on the bar, at any bar's width
+        if centre_id is not None:
             try:
                 centre = self.window.getControl(centre_id)
             except RuntimeError:
@@ -1227,8 +1242,10 @@ class TypewriterAnimation:
     Height grows per line up to max_lines unless track_h is provided.
     """
 
-    leases = {}  # control id → the token this process's last run took for it
-    lease_lock = Lock()  # a claim and a stopped run's hand-back, one at a time
+    # Control id to the token this process's last run took for it.
+    leases = {}
+    # A claim and a stopped run's hand-back take it one at a time.
+    lease_lock = Lock()
 
     def __init__(
         self,
@@ -1323,7 +1340,7 @@ class TypewriterAnimation:
         log.debug(f"{self.__class__.__name__} → START → '{label}'")
         control_id = self.control_id
 
-        # Ownership lease. Isolated typewriter instances share prop
+        # Separate typewriter instances share this Home property as the control's lease.
         owner_key = f"typewriter_current_{control_id}"
         my_token = token or self.claim()
 
@@ -1332,7 +1349,8 @@ class TypewriterAnimation:
 
         def _retire() -> None:
             """A run that stops with the lease still its own hands it back: no line."""
-            with TypewriterAnimation.lease_lock:  # a claim can't land in between
+            # Held so a claim can't land between the check and the hand-back.
+            with TypewriterAnimation.lease_lock:
                 if not _superseded():
                     home().setProperty(owner_key, "scroll")
 
@@ -1394,7 +1412,6 @@ class TypewriterAnimation:
         control.setHeight(line_h)
         control.setPosition(posx, posy)
 
-        # Animate: add line_h per wrap, up to max_lines
         current_height = line_h
         current_posy = posy
         valign = (opts.valign or "center").lower()
@@ -1447,8 +1464,8 @@ class TypewriterAnimation:
             sub = label[:i]
             control.setText(sub)
 
-            # Step wait: paces the typing. The lockless reads below can land before
-            # Kodi lays out sub, so _pages skips the check until the box holds it.
+            # The lockless reads below can land before Kodi lays out sub, so _pages
+            # skips the check until the box holds it.
             if monitor.waitForAbort(self.step_time):
                 return
 
@@ -1463,9 +1480,8 @@ class TypewriterAnimation:
             if pages := _pages(sub):
                 _grow(sub, pages)
 
-        # The last character's check was skipped: give its layout up to four steps.
-        # A dialog over the window answers the reads, so those wait for it to close,
-        # at a slower pace: under a dialog each guard check waits for a frame.
+        # The last character's check was skipped: allow its layout four steps, slower
+        # under a dialog, which answers the reads and makes each guard wait a frame.
         steps = 4
         while pages is None and steps:
             covered = topmost_window_id() != self.window_id

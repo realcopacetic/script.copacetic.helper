@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+XML for the skin builder: dicts written as Kodi include, variable and
+expression files, files merged and read back. Used by builders/ and
+shared/keyboard.py.
+"""
+
 import xml.etree.ElementTree as ET
 from functools import wraps
 from pathlib import Path
@@ -17,10 +23,8 @@ def sort_outer_keys(func):
     @wraps(func)
     def wrapper(data_dict: dict, **kwargs):
         if not isinstance(data_dict, dict):
-            # In case someone passes a non-dict, just forward as-is
             return func(data_dict, **kwargs)
 
-        # Case-insensitive alphabetical order for top-level keys only
         sorted_keys = sorted(data_dict.keys(), key=str.casefold)
         sorted_data = {k: data_dict[k] for k in sorted_keys}
 
@@ -43,7 +47,6 @@ def xml_functions(func):
         sub_element_tag = kwargs.get("sub_element_tag")
         transform_func = kwargs.get("transform_func")
 
-        # Inject the retrieved parameters into kwargs before calling the original function
         kwargs.update(
             {
                 "root_tag": root_tag,
@@ -115,7 +118,6 @@ class XMLHandler:
                     data[xml_file.stem] = tree
             return data
         else:
-            # Handle single file
             return self._parse_single_xml(self.path)
 
     def _parse_single_xml(self, file_path: Path) -> ET.ElementTree | None:
@@ -174,10 +176,8 @@ class XMLHandler:
         root = ET.Element(root_tag)
 
         for outer_key, outer_value in data_dict.items():
-            # Flat structure
             if isinstance(outer_value, str):
                 ET.SubElement(root, element_tag, name=outer_key).text = outer_value
-            # Nested structure
             elif isinstance(outer_value, list) and all(
                 isinstance(item, dict) for item in outer_value
             ):
@@ -446,7 +446,6 @@ class XMLDictConverter:
                 if isinstance(value, dict):
                     for inner_key, inner_value in value.items():
                         if isinstance(inner_value, list):
-                            # Explicitly handle lists at the top level
                             for item in inner_value:
                                 child_elem = self.dict_to_element({inner_key: item})
                                 root_elem.append(child_elem)
