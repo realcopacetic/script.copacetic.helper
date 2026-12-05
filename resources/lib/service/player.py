@@ -37,6 +37,9 @@ from resources.lib.shared.speed_dial import (
 )
 from resources.lib.shared.streams import player_streams, subtitle_status
 from resources.lib.shared.utilities import (
+    BUSY_DIALOG,
+    BUSY_NOCANCEL_DIALOG,
+    NO_DIALOG,
     add_songs,
     condition,
     file_clean_name,
@@ -51,8 +54,8 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# No modal (9999) or a busy dialog (10138, 10160), as a trailer resolve shows one.
-_NO_MODAL_OR_BUSY = frozenset({9999, 10138, 10160})
+# A trailer resolve shows a busy dialog.
+_NO_MODAL_OR_BUSY = frozenset({NO_DIALOG, BUSY_DIALOG, BUSY_NOCANCEL_DIALOG})
 ENDLESS_QUEUE = (
     "Skin.HasSetting(endless_queue) + !MusicPartyMode.Enabled + !Playlist.IsRepeat"
 )
@@ -789,7 +792,7 @@ class PlayerMonitor(Player):
             return True
         source = trailer_source()
         expected = infolabel("Window(home).Property(trailer_item)")
-        if not (source and expected) or dialog != 9999:
+        if not (source and expected) or dialog != NO_DIALOG:
             return False
         current = infolabel(f"{source}.Label")
         return bool(current) and current != expected
