@@ -3528,7 +3528,7 @@ class ProgressbarTest(unittest.TestCase):
         # French with short_months=3: three letters, not Kodi's janv., juill. or déc.
         self.handler.params["short_months"] = "3"
         with mock.patch.object(
-            utilities.ADDON, "getLocalizedString", lambda id: french
+            utilities.ADDON, "getLocalizedString", {32618: french}.get
         ):
             for month, short in ((1, "jan"), (7, "jul"), (8, "aoû"), (12, "déc")):
                 day = date(date.today().year + 1, month, 8)
