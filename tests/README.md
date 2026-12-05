@@ -249,10 +249,11 @@ python tests/wikidata_details_offline.py
 # height in skin pixels, cached apart (needs Pillow and the skin's fonts)
 python tests/text_offline.py [../skin.copacetic2]
 
-# The on-screen keys' delete (script/actions.py search_backspace) with Kodi's
-# SetProperty run on a fake Home, split as Omega's SplitParams splits it: the query
-# from the key log, a key pressed meanwhile, quotes and backslashes kept; hold's
-# property written back to back with it, only while it equals the query and
+# The on-screen keys' delete (script/actions.py search_backspace) and the edit's
+# set_search_query with Kodi's SetProperty run on a fake Home, split as Omega's
+# SplitParams splits it: the query from the key log, a key pressed meanwhile, quotes
+# and backslashes kept; the edit's text encoded, empty below min_length; hold's
+# property written back to back with the query, only while it equals it and
 # hold_while's condition holds
 python tests/search_keys_offline.py
 
