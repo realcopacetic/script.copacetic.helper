@@ -28,7 +28,7 @@ vars(sys.modules["xbmcgui"]).update(  # what windows/controls.py imports
 )
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.plugin import favourites  # noqa: E402
+from resources.lib.library import favourites  # noqa: E402
 from resources.lib.windows import browse  # noqa: E402
 from resources.lib.windows.controls import ButtonHandler  # noqa: E402
 
@@ -852,7 +852,7 @@ class LibraryNodes(Browser):
 
 
 class KodiParams(unittest.TestCase):
-    """plugin/favourites.py's port of Omega's SplitParams and DeParamify."""
+    """library/favourites.py's port of Omega's SplitParams and DeParamify."""
 
     def test_reviewers_cases_split_as_omega_does(self):
         # Expected: Omega's ExecString.cpp:62-179 compiled and run on each case

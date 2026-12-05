@@ -1854,7 +1854,7 @@ class FavouriteTest(unittest.TestCase):
         guard = Mock()
         with (
             patch.object(handlers.PluginHandlers, "_guard", return_value=guard),
-            patch("resources.lib.plugin.favourites.library_key", return_value=""),
+            patch("resources.lib.library.favourites.library_key", return_value=""),
         ):
             self.assertEqual(ph.favourite(), [])  # served: 9040's blank, then 9000
             guard.alive.return_value = False
@@ -2603,7 +2603,7 @@ class RotateTest(unittest.TestCase):
         with (
             patch.object(serve, "infolabel", side_effect=labels.get) as read,
             patch("resources.lib.art.multiart.slide_art") as art,
-            patch("resources.lib.plugin.setter.set_items", side_effect=list),
+            patch("resources.lib.library.setter.set_items", side_effect=list),
         ):
             art.return_value = {"background": "b.png", "slide": "b.jpg"}
             items, made_with = serve.Server._slide(TURN, "b.jpg")
@@ -2630,7 +2630,7 @@ class RotateTest(unittest.TestCase):
             patch.object(serve, "infolabel", return_value="slide_check=open"),
             patch("resources.lib.art.multiart.slide_art", return_value={"slide": "x"}),
             patch("resources.lib.art.multiart.slide_opens") as opens,
-            patch("resources.lib.plugin.setter.set_items", side_effect=list),
+            patch("resources.lib.library.setter.set_items", side_effect=list),
         ):
             opens.return_value = True
             (item,), _ = serve.Server._slide(TURN, "x")

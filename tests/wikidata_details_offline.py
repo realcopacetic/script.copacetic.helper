@@ -67,7 +67,8 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.apis import cache, wikidata  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
-from resources.lib.plugin import handlers, music  # noqa: E402
+from resources.lib.library import music  # noqa: E402
+from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import library  # noqa: E402

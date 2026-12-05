@@ -1,6 +1,6 @@
 """
 Offline checks for the on-screen keys' delete (script/actions.py search_backspace)
-with Kodi's builtins run on a fake Home, split by plugin/favourites.py's port of
+with Kodi's builtins run on a fake Home, split by library/favourites.py's port of
 Omega's SplitParams: the query rewritten from the key log, quotes and backslashes
 kept; hold's property written back to back with it, only while it equals the
 query and hold_while holds. Run from the helper root:
@@ -28,7 +28,7 @@ vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patch
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.plugin.favourites import _split_params  # noqa: E402
+from resources.lib.library.favourites import _split_params  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 
 

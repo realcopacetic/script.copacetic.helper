@@ -404,7 +404,7 @@ class Monitor(xbmc.Monitor):
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
             patterns = [f"{GENRE_IDS}:%"]
             if library == "AudioLibrary":
-                from resources.lib.plugin.music import ARTIST_PLACES
+                from resources.lib.library.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES
 
                 # A clean deletes artists (ids reused) and

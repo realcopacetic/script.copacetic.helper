@@ -3,7 +3,7 @@
 """
 Video library reads for the plugin: JSON-RPC fetches with filters and seeded random
 order built into directory items, and role credits. Used by the handlers and
-plugin/music.py.
+library/music.py.
 """
 
 import json
@@ -13,9 +13,9 @@ from hashlib import blake2b
 from operator import itemgetter
 from typing import Any, Callable, Iterable
 
-from resources.lib.plugin.json_map import JSON_PROPERTIES, json_to_canonical
+from resources.lib.library.json_map import JSON_PROPERTIES, json_to_canonical
+from resources.lib.library.setter import TagApplier, apply_videoinfotag, set_items
 from resources.lib.plugin.registry import LOG_TAG
-from resources.lib.plugin.setter import TagApplier, apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, json_call, set_plugincontent
 

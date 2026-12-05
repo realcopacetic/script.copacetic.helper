@@ -711,7 +711,7 @@ class PlayerMonitor(Player):
         playlist = PlayList(PLAYLIST_MUSIC)
         if self._growing or position < 0 or playlist.size() - position - 1 >= QUEUE_LOW:
             return False
-        from resources.lib.plugin.music import artist_names, similar_artists
+        from resources.lib.library.music import artist_names, similar_artists
 
         queued, queue = self._queue_ids(), _queue_key(playlist)
         genres = infolabel("MusicPlayer.Property(mix_genres)")

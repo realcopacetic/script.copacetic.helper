@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import Callable, NamedTuple
 
+from resources.lib.library.json_map import JSON_PROPERTIES, json_to_canonical
+from resources.lib.library.library import DirectoryItem, enrich_with_tvshow
+from resources.lib.library.music import details_item
+from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.helpers import fit_height, reposition_control
 from resources.lib.plugin.identity import ArtworkIdentity
-from resources.lib.plugin.json_map import JSON_PROPERTIES, json_to_canonical
-from resources.lib.plugin.library import DirectoryItem, enrich_with_tvshow
-from resources.lib.plugin.music import details_item
-from resources.lib.plugin.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import markdown_label
@@ -608,7 +608,7 @@ class ArtworkHandlers:
 
         :return: The item; none when it names no library item; None if aborted.
         """
-        from resources.lib.plugin.favourites import forget, library_key, listed_path
+        from resources.lib.library.favourites import forget, library_key, listed_path
 
         if not self._require("path"):
             return

@@ -73,8 +73,7 @@ from resources.lib.apis.tmdb.fields import filter_tmdb_images_by_size  # noqa: E
 from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches, patch_areas  # noqa: E402
-from resources.lib.shared import helpers, utilities  # noqa: E402
-from resources.lib.plugin.music import (  # noqa: E402
+from resources.lib.library.music import (  # noqa: E402
     ALBUM_RANK_PROPERTIES,
     PLACES,
     POPULAR,
@@ -88,7 +87,8 @@ from resources.lib.plugin.music import (  # noqa: E402
     song_play_place,
     title_key,
 )
-from resources.lib.plugin.setter import apply_musicinfotag  # noqa: E402
+from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
+from resources.lib.shared import helpers, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -512,8 +512,8 @@ class MatchTest(unittest.TestCase):
 
 
 class LibraryItemTest(unittest.TestCase):
-    @mock.patch("resources.lib.plugin.music.apply_musicinfotag")
-    @mock.patch("resources.lib.plugin.music.ListItem")
+    @mock.patch("resources.lib.library.music.apply_musicinfotag")
+    @mock.patch("resources.lib.library.music.ListItem")
     def test_properties_as_kodi_sets_them(self, list_item, _):
         artist = {
             "artistid": 4,
@@ -2740,7 +2740,7 @@ class DirectorPickTest(unittest.TestCase):
         self.assertEqual(picks, [both, {"genre"}, both, set(), set()])
 
     def test_director_credits_match_any_joined_name(self):
-        from resources.lib.plugin import library as plugin_library
+        from resources.lib.library import library as plugin_library
 
         calls = []
 

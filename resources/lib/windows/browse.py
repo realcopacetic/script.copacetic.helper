@@ -16,7 +16,7 @@ import xbmc
 import xbmcvfs
 from xbmcgui import Dialog, DialogProgress
 
-from resources.lib.plugin.favourites import deparamify, split_exec
+from resources.lib.library.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, json_call, paramify
 

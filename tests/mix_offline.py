@@ -37,7 +37,7 @@ vars(sys.modules["xbmc"]).update(
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0  # handlers imports it
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.plugin import music  # noqa: E402
+from resources.lib.library import music  # noqa: E402
 from resources.lib.service import player  # noqa: E402
 from resources.lib.shared import mix  # noqa: E402
 

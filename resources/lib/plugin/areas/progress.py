@@ -15,6 +15,8 @@ from operator import itemgetter
 
 from xbmc import getLocalizedString
 
+from resources.lib.library.library import DirectoryItem, fetch_raw
+from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.geometry import PlacementOpts
 from resources.lib.shared.helpers import (
     ProgressBarManager,
@@ -26,8 +28,6 @@ from resources.lib.shared.helpers import (
     rewatch_pass,
     rewatch_stops,
 )
-from resources.lib.plugin.library import DirectoryItem, fetch_raw
-from resources.lib.plugin.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     ADDON,

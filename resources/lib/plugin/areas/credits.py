@@ -10,8 +10,8 @@ from __future__ import annotations
 from heapq import merge
 from itertools import islice
 
-from resources.lib.plugin.json_map import JSON_PROPERTIES
-from resources.lib.plugin.library import (
+from resources.lib.library.json_map import JSON_PROPERTIES
+from resources.lib.library.library import (
     DirectoryItem,
     build_items,
     enrich_with_tvshow,
@@ -19,7 +19,7 @@ from resources.lib.plugin.library import (
     role_endpoint,
     title_filter,
 )
-from resources.lib.plugin.setter import apply_videoinfotag, set_items
+from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     ADDON,

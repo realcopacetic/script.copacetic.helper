@@ -2,10 +2,10 @@
 
 """
 Kodi JSON-RPC video library rows as the helper's canonical item dicts, and the
-properties each media type asks for. Used by plugin/library.py and the handlers.
+properties each media type asks for. Used by library/library.py and the handlers.
 """
 
-from resources.lib.plugin.setter import TAG_TYPES
+from resources.lib.library.setter import TAG_TYPES
 
 _JSON_TO_CANONICAL = {
     spec["json"]: canonical for canonical, spec in TAG_TYPES.items() if spec.get("json")

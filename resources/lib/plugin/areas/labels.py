@@ -15,6 +15,8 @@ from typing import Callable
 
 from xbmcgui import Window
 
+from resources.lib.library.library import DirectoryItem
+from resources.lib.library.setter import set_items
 from resources.lib.shared.geometry import PlacementOpts
 from resources.lib.shared.helpers import (
     TypewriterAnimation,
@@ -23,9 +25,7 @@ from resources.lib.shared.helpers import (
     hours_minutes,
     reposition_control,
 )
-from resources.lib.plugin.library import DirectoryItem
 from resources.lib.plugin.registry import ongoing
-from resources.lib.plugin.setter import set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.utilities import (
