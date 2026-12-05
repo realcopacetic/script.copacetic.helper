@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Base utilities every part of the helper imports: add-on paths, Kodi window
+and JSON-RPC wrappers, playlists, cache clearing, file names as Kodi cleans
+them, and value parsing.
+"""
+
 import ast
 import json
 import math
@@ -132,7 +138,8 @@ def reset_dev_state() -> None:
     pin_dev_reset()
     if dev_reset_due():
         ADDON.setSettingBool("dev_reset", False)
-        DEV_RESET.unlink(missing_ok=True)  # the service's settings hook may be first
+        # The service's settings hook may have removed it first.
+        DEV_RESET.unlink(missing_ok=True)
     for config in BUILDER_CONFIG.values():
         write_path = config.get("write_path")
         if write_path:
@@ -246,13 +253,14 @@ def play_files(
     if condition("MusicPartyMode.Enabled"):
         # Off first: clearing the queue leaves it on, and it would refill the queue
         xbmc.executebuiltin("PlayerControl(PartyMode)", wait=True)
-    # The service holds playlist_revision meanwhile: a queue list fetched mid-fill
-    # walks the playlist as it grows
+    # The service holds playlist_revision while this is set, so a queue list isn't
+    # fetched from a playlist still filling.
     window_property("playlist_replacing", value="true")
     try:
         xbmc.PlayList(xbmc.PLAYLIST_VIDEO).clear()
         playlist = xbmc.PlayList(xbmc.PLAYLIST_MUSIC)
-        playlist.clear()  # keeps a previous shuffle's flag: set it explicitly below
+        # clear() keeps a previous shuffle's flag, so it is set explicitly below.
+        playlist.clear()
         add_songs(playlist, songs, **properties)
         if shuffled:
             playlist.shuffle()
@@ -273,7 +281,7 @@ def add_songs(playlist: xbmc.PlayList, songs: list[dict], **properties: str) -> 
     :param properties: ListItem properties for every song.
     """
     for song in songs:
-        item = ListItem(song["file"], offscreen=True)  # a bare add's label
+        item = ListItem(song["file"], offscreen=True)
         if "songid" in song:
             item.getMusicInfoTag().setDbId(song["songid"], "song")
         item.setProperties(properties)
@@ -319,8 +327,8 @@ def focused_control_id(window_id: int) -> int:
     return Window(window_id).getFocusId()
 
 
-# Kodi's info dialogs: video, song, music (album, artist) and add-on information. Song
-# comes before music: Kodi opens song info over an album's.
+# Kodi's info dialogs: video, song, music (album, artist) and add-on; song comes
+# before music, as Kodi opens song info over an album's.
 INFO_DIALOGS = (12003, 10135, 12001, 10146)
 
 
@@ -442,7 +450,8 @@ def clear_cache(**kwargs: str) -> None:
     handlers = ArtworkCacheHandler(), ApiCacheHandler(), TruncateCacheHandler()
     for handler in handlers:
         handler.clear_all()
-    handlers[-1].vacuum()  # every table lives in the one LOOKUPS file
+    # Every table lives in the one LOOKUPS file, so one vacuum covers them.
+    handlers[-1].vacuum()
 
     readable_size = readable_bytes(size_before - get_total_size(ADDONDATA))
     log.info(f"Artwork cache cleared by user. {readable_size} freed.")
@@ -498,8 +507,9 @@ def replace_file(path: Path, data: bytes) -> None:
     try:
         with os.fdopen(fd, "wb") as file:
             file.write(data)
-        with suppress(OSError):  # a mount owned by another uid refuses chmod
-            os.chmod(tmp, 0o644)  # mkstemp creates 0600
+        # mkstemp creates 0600; a mount owned by another uid refuses chmod.
+        with suppress(OSError):
+            os.chmod(tmp, 0o644)
         os.replace(tmp, path)
     except BaseException:
         with suppress(OSError):
@@ -847,10 +857,12 @@ def return_label(
     return label.replace(find, replace)
 
 
-_EPISODE_CODE = re.compile(  # not \b, as "_" is a word character
-    r"(?:(?<![a-z0-9%])|(?<=%[0-9a-f]{2}))"  # not in a word or an escape; after one
-    r"(?:s(\d{1,2})[ ._-]?e(\d{1,3})(?:[ ._-]?e\d{1,3})*"  # S01E02, S01E02E03
-    r"|(\d{1,2})x(\d{2,3}))(?![0-9])",  # 1x07
+# S01E02, S01E02E03 or 1x07, not inside a word or a %xx escape but after one;
+# lookbehinds, not \b, as "_" is a word character.
+_EPISODE_CODE = re.compile(
+    r"(?:(?<![a-z0-9%])|(?<=%[0-9a-f]{2}))"
+    r"(?:s(\d{1,2})[ ._-]?e(\d{1,3})(?:[ ._-]?e\d{1,3})*"
+    r"|(\d{1,2})x(\d{2,3}))(?![0-9])",
     re.IGNORECASE,
 )
 
@@ -883,8 +895,8 @@ def clean_name(path: str) -> dict[str, str]:
         return {k: v for k, v in (("title", title), ("year", year)) if v}
     season, episode = map(int, filter(None, match.groups()))
     before, after = stem[: match.start()], stem[match.start() :]
-    # A bare name as the "path": the extension keeps the last word from reading as one.
-    # The title keeps the code in front while cleaned: Kodi cuts no tag at position 0
+    # A bare name as the "path" needs an extension, or its last word reads as one;
+    # the title keeps the code in front, as Kodi cuts no tag at position 0.
     show = _clean_title(f"{before}.mkv")[0] if before else ""
     title = _clean_title(f"{after}.mkv")[0]
     show, title = show.strip(" .-"), _EPISODE_CODE.sub("", title, 1).strip(" .-")
@@ -959,11 +971,12 @@ def file_clean_name(path: str, title: str | None = None) -> dict[str, str]:
     :param title: VideoPlayer.Title; None to clean whatever the title.
     :return: clean_name's values; empty for a title of its own.
     """
-    if path.startswith("stack://"):  # its GetMovieName names the stack, as its label
+    # Kodi's GetMovieName names the stack as a whole, as its label does.
+    if path.startswith("stack://"):
         name, year = found = _clean_title(path)
         if title is not None and not (title and _clean_title(title) == found):
             return {}
-        if _EPISODE_CODE.search(name):  # split the stack's name, not a part's
+        if _EPISODE_CODE.search(name):
             return clean_name(f"{name.translate(_REENCODE)}.mkv")
         # Kodi's name is cut at a year (Show.2005.S01E02): the episode is read from the
         # first part, without its title, which ends in the volume (Rose part1)
@@ -1158,7 +1171,7 @@ def evaluate_expression(expr: str, names: Mapping[str, Any]) -> str | None:
     :return: Stringified result (int when whole), or None if it cannot be evaluated.
     """
     try:
-        # Only the names it reads: the builder passes its whole token table
+        # _eval_node reads only the names used: the builder passes all its tokens.
         result = _eval_node(ast.parse(expr, mode="eval").body, names)
     except (SyntaxError, ValueError, TypeError, ZeroDivisionError):
         return None

@@ -1,5 +1,10 @@
 # author: realcopacetic
 
+"""
+The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped
+text and API answers, a handler per table, one connection per thread.
+"""
+
 import json
 import sqlite3
 import threading
@@ -20,8 +25,10 @@ TRUNCATE_DB_SCHEMA = (
 
 TRUNCATE_DB_FIELDS = tuple(name for name, _ in TRUNCATE_DB_SCHEMA)
 
-_threads = threading.local()  # sqlite3 refuses another thread's connection
-_schemas = set()  # (handler class, db path) whose schema this process has checked
+# sqlite3 refuses another thread's connection, so each thread keeps its own.
+_threads = threading.local()
+# (handler class, db path) pairs whose schema this process has checked.
+_schemas = set()
 
 
 class SQLiteHandler:
@@ -39,7 +46,7 @@ class SQLiteHandler:
         :param db_path: Optional sqlite database path override.
         """
         self.db_path = db_path or LOOKUPS
-        # Once per process and table: the service builds handlers on every serve
+        # Once per process and table, as the service builds handlers on every serve.
         if (key := (type(self), self.db_path)) not in _schemas:
             create_dir(str(Path(self.db_path).parent))
             self._initialize_database()
@@ -183,7 +190,8 @@ class ArtworkCacheHandler(SQLiteHandler):
             missing = [(n, d) for n, d in policy.ART_DB_SCHEMA if n not in have]
             for name, decl in missing:
                 conn.execute(f"ALTER TABLE {self.TABLE_NAME} ADD COLUMN {name} {decl}")
-            if missing:  # an older cache: drop its pre two-pass rows, once
+            # An older cache: drop its rows from before two-pass, once.
+            if missing:
                 conn.execute(
                     f"DELETE FROM {self.TABLE_NAME}"
                     f" WHERE {policy.ART_FIELD_PROCESS} = 'analyze'"
@@ -334,7 +342,8 @@ class ApiCacheHandler(SQLiteHandler):
                 CREATE INDEX IF NOT EXISTS idx_api_cache_expires
                 ON {self.TABLE_NAME}(expires_at)
                 """)
-            conn.execute("DROP TABLE IF EXISTS tmdb_cache")  # TMDb's own, pre api_cache
+            # tmdb_cache was TMDb's own table before api_cache.
+            conn.execute("DROP TABLE IF EXISTS tmdb_cache")
 
     def get(self, key: str) -> tuple[Any, bool] | None:
         """

@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Text measured as Kodi draws it (skin fonts in Pillow, wrapping, fitting,
+clamping) and label clean-up: Kodi tags, Markdown, quotes, sentence case.
+Used by the plugin, service and art/.
+"""
+
 from __future__ import annotations
 
 import io
@@ -25,7 +31,7 @@ from resources.lib.shared.utilities import (
 if TYPE_CHECKING:
     from PIL import ImageFont
 
-# Kodi wraps at U+0020 only; tabs and newlines fold into a break as before
+# Kodi wraps at U+0020 only; tabs and newlines fold into a break.
 _WORDS = re.compile(r"[^ \t\n\r\f\v]+")
 
 # Kodi's label formatting (CGUITextLayout::ParseText): a [CR] is a newline, tabs a space
@@ -340,7 +346,8 @@ def sentence_cap(text: str, abbrev: set[str] | None = None) -> str | None:
             j += 1
         prev = text[:i].rstrip().rsplit(" ", 1)[-1].strip(" \"')]}»”’").lower()
         prev = prev.rstrip(".")
-        if len(prev) == 1 and prev.isalpha():  # an initial
+        # A single letter is an initial, not a sentence's end.
+        if len(prev) == 1 and prev.isalpha():
             continue
         if prev not in abbrev and (j >= len(text) or text[j].isupper()):
             end = i
