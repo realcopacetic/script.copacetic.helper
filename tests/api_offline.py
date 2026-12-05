@@ -28,6 +28,7 @@ helper root: python tests/api_offline.py
 
 import io
 import json
+import re
 import sys
 import tempfile
 import threading
@@ -1082,7 +1083,6 @@ class TmdbTest(Base):
         with (
             mock.patch("resources.lib.apis.tmdb.context.infolabel", label),
             patch_areas(getLocalizedString="#{}".format),
-            patch_areas(getLanguage=lambda code: "en"),
         ):
             empty = {"show_status": ""}  # what doesn't apply is left out
             self.assertEqual(news(handler, 7), empty)  # nothing cached: no request
@@ -3097,9 +3097,7 @@ class ProgressbarTest(unittest.TestCase):
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches("getCurrentWindowId", lambda: 10025),
             *area_patches("getLocalizedString", "#{}".format),
-            *area_patches("getLanguage", lambda code: self.language),
         )
-        self.language = "en"  # Kodi's GUI language, ISO 639-1
         self.handler = object.__new__(handlers.PluginHandlers)
         self.handler.params = {"target_id": "4010"}
         self.handler.target_item = "Container(50).ListItem"
@@ -3523,17 +3521,22 @@ class ProgressbarTest(unittest.TestCase):
         self.handler._get_tmdb_item = lambda **kwargs: ({"properties": props}, False)
         show = {"DBType": "tvshow", "DBID": "7", "Property(WatchedEpisodes)": "9"}
         show["Property(UnwatchedEpisodes)"] = "0"
+        po = HELPER / "resources/language/resource.language.fr_fr/strings.po"
+        (french,) = re.findall(
+            r'"#32618"\nmsgid ".*"\nmsgstr "(.*)"', po.read_text("utf-8")
+        )
         # French with short_months=3: three letters, not Kodi's janv., juill. or déc.
-        self.language = "fr"
         self.handler.params["short_months"] = "3"
-        for month, short in ((1, "jan"), (7, "jul"), (8, "aoû"), (12, "déc")):
-            day = date(date.today().year + 1, month, 8)
-            props["tmdb_next_air_date"] = day.isoformat()
-            self.assertEqual(self.prop("next_air", **show), f"8 {short}")
-        self.language = "it"  # any other: Kodi's own (51-62)
-        self.assertEqual(self.prop("next_air", **show), "8 #62")
-        self.language = "fr"  # opt-in: without the param, Kodi's own
-        del self.handler.params["short_months"]
+        with mock.patch.object(
+            utilities.ADDON, "getLocalizedString", lambda id: french
+        ):
+            for month, short in ((1, "jan"), (7, "jul"), (8, "aoû"), (12, "déc")):
+                day = date(date.today().year + 1, month, 8)
+                props["tmdb_next_air_date"] = day.isoformat()
+                self.assertEqual(self.prop("next_air", **show), f"8 {short}")
+            del self.handler.params["short_months"]  # opt-in: without it, Kodi's own
+            self.assertEqual(self.prop("next_air", **show), "8 #62")
+        self.handler.params["short_months"] = "3"  # en_gb's "-": Kodi's own (51-62)
         self.assertEqual(self.prop("next_air", **show), "8 #62")
 
     def test_air_day_writes_its_own_unpadded_day(self):

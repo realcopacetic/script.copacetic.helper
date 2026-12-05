@@ -13,7 +13,7 @@ import re
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 
-from xbmc import ISO_639_1, getLanguage, getLocalizedString
+from xbmc import getLocalizedString
 
 from resources.lib.shared.geometry import PlacementOpts
 from resources.lib.shared.helpers import (
@@ -30,6 +30,7 @@ from resources.lib.plugin.library import DirectoryItem, fetch_raw
 from resources.lib.plugin.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
+    ADDON,
     clipped,
     library_details,
     parse_bool,
@@ -39,9 +40,6 @@ from resources.lib.shared.utilities import (
 )
 
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
-# Kodi's French short months run past three letters (janv.,
-# juill.); short_months=3 uses these.
-_SHORT_MONTHS = {"fr": "jan fév mar avr mai jun jul aoû sep oct nov déc".split()}
 
 
 class ProgressHandlers:
@@ -531,14 +529,15 @@ class ProgressHandlers:
     def _air_day(self, day: date) -> str:
         """
         An air date in date_format (strftime, default "%-d %b"): its %b Kodi's own
-        short month (51-62) in its language (with short_months=3, _SHORT_MONTHS' first);
-        its %-d the day with no zero pad, written here as Windows' strftime has no %-d.
+        short month (51-62), or with short_months=3 string 32618's where its language
+        gives one; its %-d the day with no zero pad, as Windows' strftime has no %-d.
 
         :param day: The date.
         :return: E.g. "4 Nov".
         """
         three = self.params.get("short_months") == "3"
-        if three and (months := _SHORT_MONTHS.get(getLanguage(ISO_639_1))):
+        # Only a language whose Kodi short months run longer gives twelve here.
+        if three and len(months := ADDON.getLocalizedString(32618).split()) == 12:
             month = months[day.month - 1]
         else:
             month = getLocalizedString(50 + day.month)
