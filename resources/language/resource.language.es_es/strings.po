@@ -996,14 +996,14 @@ msgstr "Comandos de Kodi"
 
 #. A context menu item: keep it short. Plays the item's songs in a random order.
 #: /addon.xml
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32820"
 msgid "Shuffle"
 msgstr "Aleatorio"
 
 #. A context menu item: keep it short. Plays a mix of songs like the item's.
 #: /addon.xml
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32821"
 msgid "Start mix"
 msgstr "Iniciar mix"
@@ -1028,7 +1028,7 @@ msgstr "Fijar en accesos rápidos"
 
 #. A context menu item: keep it short. Takes an item off the speed dial.
 #: /addon.xml
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32825"
 msgid "Unpin"
 msgstr "Desfijar"
@@ -1111,26 +1111,26 @@ msgid "Daily mixes"
 msgstr "Mixes diarios"
 
 #. %s is a music genre, e.g. "Rock mix". A card's title: keep it short.
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32838"
 msgid "%s mix"
 msgstr "Mix de %s"
 
 #. %s is a number of songs. Keep the middle dot (·) with a space on each side. One short line.
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32839"
 msgid "Daily mix · %s songs"
 msgstr "Mix diario · %s canciones"
 
 #. First %s: artist names with commas between, e.g. "Blur, Pulp"; second %s: the last name. Reads
 #. "Blur, Pulp and Oasis."
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32840"
 msgid "%s and %s."
 msgstr "%s y %s."
 
 #. %s is eight artist names with commas between. Reads "Blur, Pulp, … and more."
-#: /resources/lib/plugin/music.py
+#: /resources/lib/library/music.py
 msgctxt "#32841"
 msgid "%s and more."
 msgstr "%s y más."
