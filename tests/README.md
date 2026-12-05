@@ -16,6 +16,11 @@ python tests/emptied_offline.py ../skin.copacetic2 [--state runtime_state.json]
 # Lint what the migrated (C2) windows load, plus a fresh build (exit 1 on errors)
 python tests/skin_lint.py ../skin.copacetic2 [--window MyPics.xml ...] [--all] [--generated /tmp/c2-build] [--exclude 'GLOB' ...] [--count] [--reach reach.json]
 
+# The comment bar: every helper module has a docstring and no comment passes 88 columns
+# (exit 1); a comment block over two lines is a warning. skin_lint's long-comment does
+# the same for 16x9: a comment over two lines or 150 characters (window names exempt)
+python tests/comment_lint.py
+
 # Every-setting reachability: a build per config option value, every window expanded in
 # each; the skin's includes, variables and expressions no build reaches (about an hour)
 python tests/skin_reach.py ../skin.copacetic2 [--json reach.json] [--list]
