@@ -73,8 +73,7 @@ class ProgressHandlers:
         )
         span = to_int(self.params.get("resolution_span"))
         resume, unwatched = pb.calculate(span)
-        # With rewatches on, episodes are read before the bar
-        # moves: a rewatch pass is its value.
+        # With rewatches on, episodes are read first: a rewatch pass is the bar's value.
         show = self._show_item(pb.infolabels)
         episodes, played = self._read_ahead(show) if show else (None, None)
         if rewatch := played and self._rewatch(played, show.show_id):
@@ -130,8 +129,7 @@ class ProgressHandlers:
         if not guard.alive():
             return set_items([item], tag_applier=apply_videoinfotag)
 
-        # The context menu's Stop rewatch shows for this item alone,
-        # so every bar serve sets or clears it.
+        # Stop rewatch shows for this item alone, so each bar serve sets or clears it.
         window_property("rewatch", value=show.dbid if rewatch else "")
         window_property("rewatch_show", value=show.show_id if rewatch else "")
         pb.update(
@@ -152,8 +150,7 @@ class ProgressHandlers:
                 **(self._show_context(show, episodes, played, rewatch) if show else {}),
                 **self._unwatched_new(pb, resume),
             }
-            # Read by the service's re-serve on song updates and
-            # the context menu's Mark and Resume.
+            # Read by the service's song re-serve and the context menu's Mark, Resume.
             if pb.infolabels["DBType"] == "album":
                 state, dbid = pb.album.state, pb.infolabels["DBID"]
                 item["properties"] |= {"album": "true", **pb.album.resume}
@@ -366,8 +363,7 @@ class ProgressHandlers:
                 "{season}x{episode:02d}".format_map(first) if regular else ""
             ),
             "next_special": "" if regular else "true",
-            # JSON-RPC's runtime is in seconds (0 when unknown);
-            # rounded, as a runtime, not time left.
+            # Seconds from JSON-RPC (0 if unknown), rounded as a runtime, not time left.
             "next_runtime": (
                 hours_minutes((first["runtime"] + 30) // 60) if first["runtime"] else ""
             ),
@@ -489,7 +485,6 @@ class ProgressHandlers:
         :return: show_status, and new_episode with its _aired and _today.
         """
         news = {"show_status": _SHOW_STATUS.get(props.get("tmdb_status"), "")}
-        # Only aired within new_days and past the library's newest counts as news.
         season = to_int(props.get("tmdb_last_air_season"))
         aired = props.get("tmdb_last_air_date", "")
         since = self._since("firstaired", self._new_days)
@@ -542,6 +537,5 @@ class ProgressHandlers:
         else:
             month = getLocalizedString(50 + day.month)
         fmt = self.params.get("date_format", "%-d %b").replace("%-d", str(day.day))
-        # Joined outside strftime, which on Windows encodes
-        # its format with the locale codec.
+        # Joined outside strftime: on Windows it encodes the format in the locale codec.
         return month.join(day.strftime(part) for part in fmt.split("%b"))

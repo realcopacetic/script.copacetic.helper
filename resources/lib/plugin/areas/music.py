@@ -143,8 +143,7 @@ class MusicHandlers:
             place = {fold(name): n for n, name in enumerate(similar)}
             rule = {"field": "artist", "operator": "is", "value": similar}
             rows = library_rows("artist", rule, None, None, "similar_music")
-            # Kodi's "is" is a LIKE, so "_" or "%" in a name
-            # can match another artist too.
+            # Kodi's "is" is a LIKE, so a "_" or "%" in a name can match another artist.
             rows.sort(key=lambda row: place.get(fold(row["artist"]), len(place)))
             items = [library_item(row, "artist") for row in rows[: self.limit]]
         else:
@@ -357,8 +356,8 @@ class MusicHandlers:
         try:
             if word(dbid) and not served and self.again.current():
                 self.again()
-        # In its own thread nothing above would log the error.
         except Exception:
+            # In its own thread nothing above would log the error.
             log.exception(f"{self.__class__.__name__} → popularity_label aside {dbid}")
 
     @staticmethod
@@ -770,8 +769,7 @@ class MusicHandlers:
         if not (films := found.get("films")):
             return None
         for type in ("movie", "tvshow"):
-            # JSON-RPC has no uniqueid filter, so read every
-            # id, then the match's details.
+            # JSON-RPC has no uniqueid filter: read every id, then the match's details.
             rows = fetch_raw(
                 f"VideoLibrary.Get{_VIDEO_METHODS[type]}s",
                 type,

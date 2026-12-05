@@ -177,8 +177,7 @@ class MetadataHandlers:
         if not guard.alive():
             return
 
-        # Read before the TMDb wait, during which the probes
-        # can follow a rail to another item.
+        # Read before the TMDb wait, during which a probe can follow a rail elsewhere.
         caption = self._probe_text("truncate_label_id")
         title = self._probe_text("truncate_title_id")
         target = self.target_item
@@ -191,8 +190,7 @@ class MetadataHandlers:
         self._genre_props(data["properties"])
         own_plot, own_tagline = data["Plot"], data["TagLine"]
         data, language = self._tmdb_story(data)
-        # Omega's library keeps no show tagline (Kodi 22
-        # scrapes one), so TMDb's is used.
+        # Omega's library keeps no show tagline (Kodi 22 scrapes one): TMDb's is used.
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
             data["properties"]["tagline"] = data["TagLine"]
         self._story_props(data, target, counts, language)
@@ -200,8 +198,7 @@ class MetadataHandlers:
         if not guard.alive():
             return
 
-        # A probe can read the wrong text (a season's reads its
-        # show's plot), so some types skip it.
+        # Some types skip the probe, as a season's reads its show's plot.
         skip = self.params.get("truncate_probe", "true")
         self._apply_truncated_label(
             data,
@@ -271,8 +268,7 @@ class MetadataHandlers:
         )
         tmdb_found, tmdb_read = None, False
         if enrich_with_tmdb:
-            # The one request also caches the art-bearing entry
-            # that get_extra_multiart reads.
+            # The one request also caches the art entry get_extra_multiart reads.
             masked = self.dbtype == "tvshow" or bool(wants_language)
             tmdb_item, asked = self._get_tmdb_item(
                 append_artwork=tmdb_art, aside=self.again, masked=masked
@@ -315,14 +311,12 @@ class MetadataHandlers:
         """
         trailers = tmdb_item["properties"].pop("tmdb_trailers", "")
         if trailers and parse_bool(self.params.get("random_trailer")):
-            # Seeded per item and Kodi session, so the pick
-            # holds until Kodi restarts.
+            # Seeded per item and Kodi session, so the pick holds until Kodi restarts.
             rng = random.Random(f"{session_salt()}:{trailers}")
             tmdb_item["Trailer"] = rng.choice(trailers.split(" | "))
         if parse_bool(self.params.get("tmdb_trailer_only")):
             tmdb_item = {"Trailer": tmdb_item.get("Trailer")}
-        # Library plot, title and tagline keep their language, and
-        # a trailer file always plays first.
+        # Library plot, title and tagline keep their language; trailer files play first.
         fill_only = ("Plot", "Title", "TagLine", "Trailer")
         # Kodi gives seasons their show's plot.
         if self.dbtype == "season":
@@ -354,7 +348,6 @@ class MetadataHandlers:
             data["properties"] |= self._bio(self.dbtype, self._about())
         if parse_bool(self.params.get("story_info")):
             data["properties"] |= self._band_info(data["properties"])
-        # An artist has no title, hence the label last.
         heading = data["TagLine"] or data["Title"] or data["label"]
         data["properties"] |= self._heading_lines(heading)
         if (suffix := self.params.get("set_suffix")) and (
@@ -641,8 +634,8 @@ class MetadataHandlers:
                 for name in ("tmdb", "imdb")
             }
             return video_key(self.dbtype, uniqueid)
-        # Seasons and episodes have no Wikidata entry of their own.
         elif self.dbtype in SHOW_PARTS:
+            # Seasons and episodes have no Wikidata entry of their own.
             return video_key("tvshow", self._show.get("uniqueid", {}))
         elif self.dbtype == "artist":
             ids = [(artist_identity(to_int(self.dbid), "metadata") or ("", ""))[1]]
@@ -740,7 +733,7 @@ class MetadataHandlers:
             return {}
         fields = found | {
             "collection": (
-                ADDON.getLocalizedString(32849)  # Wikidata's "unknown value"
+                ADDON.getLocalizedString(32849)
                 if found["collection"] is None
                 else found["collection"]
             ),
@@ -808,8 +801,7 @@ class MetadataHandlers:
 
         if not ADDON.getSettingBool("wikidata"):
             return []
-        # Undo the URL encoding, then set_search_query's JSON
-        # escapes, so "Rhône" is found as typed.
+        # Undo the URL and set_search_query's JSON escapes: "Rhône" is found as typed.
         query = _JSON_ESCAPE.sub(
             lambda m: chr(int(m[1], 16)) if m[1] else m[2], self.params.get("query", "")
         )
