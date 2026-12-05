@@ -1,0 +1,18 @@
+# Kodi Media Center language file
+# Addon Name: Copacetic Helper
+# Addon id: script.copacetic.helper
+# Addon Provider: realcopacetic
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: fr_CA\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#. Leave as - unless Kodi's own short months (its strings 51-62) run past three letters here;
+#. then the twelve months in three letters, January first, separated by spaces.
+#: /resources/lib/plugin/areas/progress.py
+msgctxt "#32618"
+msgid "-"
+msgstr "jan fév mar avr mai jun jul aoû sep oct nov déc"
