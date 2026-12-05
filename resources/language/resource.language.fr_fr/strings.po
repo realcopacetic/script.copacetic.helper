@@ -885,6 +885,13 @@ msgctxt "#32617"
 msgid "Creator credits"
 msgstr "Même créateur"
 
+#. Leave as - unless Kodi's own short months (its strings 51-62) run past three letters here;
+#. then the twelve months in three letters, January first, separated by spaces.
+#: /resources/lib/plugin/areas/progress.py
+msgctxt "#32618"
+msgid "-"
+msgstr "jan fév mar avr mai jun jul aoû sep oct nov déc"
+
 
 
 
