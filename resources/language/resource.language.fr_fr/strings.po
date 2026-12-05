@@ -765,71 +765,71 @@ msgstr "Disposition du clavier"
 #########################################################################################################
 
 #. The name of a row of items, shown as its heading: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32600"
 msgid "Next up"
 msgstr "À suivre"
 
 #. The name of a row of items, shown as its heading: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32601"
 msgid "Continue watching"
 msgstr "Continuer à regarder"
 
 #. The name of a list of items sharing a director with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32602"
 msgid "Director credits"
 msgstr "Même réalisateur"
 
 #. The name of a list of items sharing an actor with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32603"
 msgid "Actor credits"
 msgstr "Même acteur"
 
 #. The name of a list of items sharing a writer with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32604"
 msgid "Writer credits"
 msgstr "Même scénariste"
 
 #. The name of a row of items, shown as its heading: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32605"
 msgid "Random movies"
 msgstr "Films au hasard"
 
 #. The name of a row of items, shown as its heading: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32606"
 msgid "Random TV shows"
 msgstr "Séries au hasard"
 
 #. The name of a list of items sharing a genre with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32607"
 msgid "Genre credits"
 msgstr "Même genre"
 
 #. The name of a list of items sharing a studio with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32608"
 msgid "Studio credits"
 msgstr "Même studio"
 
 #. The name of a list of items sharing an artist with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32609"
 msgid "Artist credits"
 msgstr "Même artiste"
 
 #. The name of a row of items, shown as its heading: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32610"
 msgid "Random albums"
@@ -880,7 +880,7 @@ msgid "m"
 msgstr "m"
 
 #. The name of a list of TV shows sharing a creator with the open one: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/credits.py
 msgctxt "#32617"
 msgid "Creator credits"
 msgstr "Même créateur"
@@ -1035,7 +1035,7 @@ msgstr "Désépingler"
 
 #. The name of a row of items, shown as its heading: keep it short. A grid of pinned artists,
 #. albums, songs and playlists.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32826"
 msgid "Speed dial"
@@ -1098,14 +1098,14 @@ msgstr "Actualiser les données en cache"
 
 #. The name of a row of items, shown as its heading: keep it short. Songs once played often or
 #. liked, not played for 90 days.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 #: /resources/lib/plugin/listing.py
 msgctxt "#32836"
 msgid "Rediscover"
 msgstr "À redécouvrir"
 
 #. The name of a row of items, shown as its heading: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/widgets.py
 msgctxt "#32837"
 msgid "Daily mixes"
 msgstr "Mix du jour"
@@ -1178,7 +1178,7 @@ msgid "Stop looking up art details"
 msgstr "Ne plus rechercher les détails de l'œuvre"
 
 #. Where a painting is, when Wikidata knows only that its owner is private.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/metadata.py
 msgctxt "#32849"
 msgid "Private collection"
 msgstr "Collection privée"
@@ -1213,43 +1213,43 @@ msgstr "Enregistrer sous…"
 #########################################################################################################
 
 #. %d is a place from 1 to 10 by the user's own plays. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32993"
 msgid "Your #%d song"
 msgstr "Votre titre nº %d"
 
 #. By the user's own plays. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32994"
 msgid "Your #1 album"
 msgstr "Votre album nº 1"
 
 #. An artist in today's chart. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32995"
 msgid "Charting"
 msgstr "En tendance"
 
 #. An artist with a million fans or more. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32996"
 msgid "Popular"
 msgstr "Populaire"
 
 #. %d is a place from 1 to 10 among its artist's songs. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32997"
 msgid "#%d song"
 msgstr "Titre nº %d"
 
 #. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32998"
 msgid "#1 album"
 msgstr "Album nº 1"
 
 #. %d is a place from 1 to 10 by the user's own plays. A small label on music info: keep it short.
-#: /resources/lib/plugin/handlers.py
+#: /resources/lib/plugin/areas/music.py
 msgctxt "#32999"
 msgid "Your #%d artist"
 msgstr "Votre artiste nº %d"

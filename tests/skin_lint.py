@@ -95,7 +95,7 @@ PROPERTIES = {  # names written or read where the lint cannot see: where
     " and group managers (GUIDialogPVRChannelManager.cpp, GUIDialogPVRGroupManager.cpp;"
     " pvrmanagers.xml:9, :13)",
     "plugin.video.youtube-busy": "YouTube's own; trailer.py clears one it stranded",
-    "pvrosd_guide_timers": "pvr_smart_select writes the stamp= name pvr.xml gives",
+    "pvrosd_guide_timers": "pvr_smart_select writes the stamp= name pvrosd.xml gives",
     "random_seed": "roll_seed writes the prop= name loads.xml gives",
 }
 MEDIA_MESSAGE = (
