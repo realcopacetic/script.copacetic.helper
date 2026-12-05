@@ -66,7 +66,7 @@ class Claim(NamedTuple):
         return season is None or not self.seasons or season in self.seasons
 
 
-def title_key(title: str) -> str:
+def screen_key(title: str) -> str:
     """
     A film, show or album title reduced for matching: no case, accents or
     punctuation, "&" read as "and"; articles stay, so The Batman isn't Batman.
@@ -120,7 +120,7 @@ def claim(title: str) -> Claim:
         if named or _TV.search(title)
         else "movie" if _FILM.search(title) else ""
     )
-    return Claim(titles, frozenset(map(title_key, titles)), named, medium)
+    return Claim(titles, frozenset(map(screen_key, titles)), named, medium)
 
 
 def lead(title: str) -> str:
@@ -165,7 +165,7 @@ def owner(
     fits = [
         (type, row)
         for type, row in candidates
-        if claim.keys & {title_key(row["title"]), title_key(row["originaltitle"])}
+        if claim.keys & {screen_key(row["title"]), screen_key(row["originaltitle"])}
     ]
     fits = [fit for fit in fits if fit[0] == claim.medium] or fits
     if len(fits) > 1:
