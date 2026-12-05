@@ -890,11 +890,19 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     # Read as a pair, clear of RunScript and parser decoding; an empty read keeps both.
-    if (info := kwargs.get("trailer_info")) and (read := infolabel(info)):
-        trailer = read
-        if info := kwargs.get("item_info"):
-            item = infolabel(info)
+    unread = False
+    if info := kwargs.get("trailer_info"):
+        # Label first: a focus move between the reads gives an old label, found stale.
+        label = infolabel(kwargs["item_info"]) if kwargs.get("item_info") else item
+        if read := infolabel(info):
+            trailer, item = read, label
+        # Read empty: item is RunScript's parse, which may not equal the $ESCINFO stamp.
+        unread = not read
     if not trailer:
+        return
+    if unread and kwargs.get("item_info") and not item:
+        # A lone quote in the skin's token lost it; with no item, nothing is stale.
+        window_property("trailer_played_item")
         return
     # A disabled plugin needs a press: Kodi offers to install its add-on over the view.
     url = urlsplit(trailer)
@@ -912,7 +920,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         return
     if window != "infoscreen" and condition(_MODAL_OPEN):
         # A dialog opened after the gate: unstamp the item so its next focus asks again.
-        if infolabel("Window(home).Property(trailer_played_item)") == item:
+        if unread or infolabel("Window(home).Property(trailer_played_item)") == item:
             window_property("trailer_played_item")
         return
 
