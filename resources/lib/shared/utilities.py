@@ -327,6 +327,13 @@ def focused_control_id(window_id: int) -> int:
     return Window(window_id).getFocusId()
 
 
+# Kodi window ids (xbmc/guilib/WindowIDs.h); getCurrentWindowDialogId returns
+# NO_DIALOG (WINDOW_INVALID) when no dialog is open.
+NO_DIALOG = 9999
+HOME_WINDOW = 10000
+BUSY_DIALOG = 10138
+BUSY_NOCANCEL_DIALOG = 10160
+PVR_CHANNEL_MANAGER = 10604
 # Kodi's info dialogs: video, song, music (album, artist) and add-on; song comes
 # before music, as Kodi opens song info over an album's.
 INFO_DIALOGS = (12003, 10135, 12001, 10146)
@@ -340,7 +347,7 @@ def topmost_window_id() -> int:
     :return: Window id.
     """
     dialog_id = getCurrentWindowDialogId()
-    return dialog_id if dialog_id != 9999 else getCurrentWindowId()
+    return dialog_id if dialog_id != NO_DIALOG else getCurrentWindowId()
 
 
 def infolabel(infolabel: str) -> str:
@@ -392,11 +399,11 @@ def skin_string(key: str, value: str | bool = False) -> None:
 @cache
 def home() -> Window:
     """Home, kept: Kodi destroys it only at shutdown; each Window(10000) made waits."""
-    return Window(10000)
+    return Window(HOME_WINDOW)
 
 
 def window_property(
-    key: str, value: str | bool = False, window_id: int = 10000
+    key: str, value: str | bool = False, window_id: int = HOME_WINDOW
 ) -> None:
     """
     Sets or clears a window property for a specific Kodi window with optional logging.
@@ -406,7 +413,7 @@ def window_property(
     :param value: Value to assign.
     :param window_id: ID of the Kodi window, defaults to 10000 for home
     """
-    window = home() if window_id == 10000 else Window(window_id)
+    window = home() if window_id == HOME_WINDOW else Window(window_id)
     if value:
         window.setProperty(key, f"{value}")
         log.debug(f"Window property → Set, {window_id}, {key}, {value}")
