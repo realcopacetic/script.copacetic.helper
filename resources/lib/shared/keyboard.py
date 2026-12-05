@@ -1,5 +1,9 @@
 # author: realcopacetic
 
+"""
+Kodi's keyboard layouts (special://xbmc/system/keyboardlayouts) and a layout's
+letters then digits, for the skin's own keyboard. Called by script/actions.py.
+"""
 
 from xml.etree.ElementTree import Element, ElementTree
 

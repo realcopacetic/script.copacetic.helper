@@ -1,29 +1,31 @@
 # author: realcopacetic
 
 """
-A song file's embedded lyrics, from tags Kodi's own loader reads them from
-(music/tags/TagLoaderTagLib.cpp): an ID3v2 USLT frame (MP3), a LYRICS Vorbis comment
-(FLAC, Ogg Vorbis, Opus, Ogg FLAC) and an APEv2 Lyrics item (Monkey's Audio, WavPack,
-Musepack). Kodi fills a song's only at play.
+A song file's embedded lyrics, from the tags Kodi's own loader reads them from
+(music/tags/TagLoaderTagLib.cpp): ID3v2 USLT, Vorbis LYRICS and APEv2 Lyrics.
+Called by service/lyrics.py, as Kodi fills a song's lyrics only at play.
 """
 
 from collections.abc import Callable
 
 import xbmcvfs
 
-ID3 = 10  # bytes: an ID3v2 tag's header, and its footer
-ID3V1 = 128  # bytes: an ID3v1 tag, last in the file
-APE = 32  # bytes: an APEv2 tag's footer
-APE_MARKS = (b"MAC ", b"wvpk", b"MPCK", b"MP+")  # Monkey's, WavPack, Musepack 8, 7
-# ID3v2's text encodings by their byte: Latin-1, UTF-16 with a byte order mark,
-# UTF-16 big-endian, UTF-8
+# Bytes: an ID3v2 header or footer, an ID3v1 tag (last in the file), an APEv2 footer.
+ID3 = 10
+ID3V1 = 128
+APE = 32
+# Monkey's Audio, WavPack, Musepack 8 and 7.
+APE_MARKS = (b"MAC ", b"wvpk", b"MPCK", b"MP+")
+# ID3v2 text encodings by their byte.
 ENCODINGS = ("latin-1", "utf-16", "utf-16-be", "utf-8")
-MAX_TAG = 1 << 20  # bytes of an Ogg comment or APE tag read at most: lyrics are small
-OGG = 27  # bytes: an Ogg page's header, ahead of its segment table
-# The comment packet's mark: Vorbis, Opus, Ogg FLAC (a VORBIS_COMMENT block's header)
+# Most bytes of an Ogg comment or APE tag read: lyrics are small.
+MAX_TAG = 1 << 20
+# Bytes of an Ogg page header, before its segment table.
+OGG = 27
+# Comment packet marks (Vorbis, Opus, Ogg FLAC) and their lengths.
 XIPH_MARKS = {b"\x03vorbis": 7, b"OpusTags": 8, b"\x04": 4, b"\x84": 4}
-VORBIS_COMMENT = 4  # a FLAC metadata block's type
-Read = Callable[[int, int], bytes]  # (position, size) -> the bytes there
+VORBIS_COMMENT = 4
+Read = Callable[[int, int], bytes]
 
 
 def lyrics(path: str) -> str:
@@ -38,10 +40,11 @@ def lyrics(path: str) -> str:
 
         def read(pos: int, size: int) -> bytes:
             file.seek(pos, 0)
-            return bytes(file.readBytes(size)) if size else b""  # 0 reads the rest
+            # Kodi's readBytes(0) would read the rest of the file.
+            return bytes(file.readBytes(size)) if size else b""
 
         head, start = read(0, ID3), 0
-        if head[:3] == b"ID3":  # an MP3's tag, or one ahead of a FLAC stream
+        if head[:3] == b"ID3":
             start = ID3 + _syncsafe(head[6:10]) + (ID3 if head[5] & 0x10 else 0)
             if read(start, 4) != b"fLaC":
                 return _id3(read, head)
@@ -77,28 +80,31 @@ def _id3(read: Read, head: bytes) -> str:
     :return: The text; "" for none.
     """
     version, flags, end = head[3], head[5], ID3 + _syncsafe(head[6:10])
-    if version < 4 and flags & 0x80:  # the whole tag unsynchronised: undone in memory
+    # The whole tag is unsynchronised: undo it in memory.
+    if version < 4 and flags & 0x80:
         data = bytes(ID3) + read(ID3, end - ID3).replace(b"\xff\x00", b"\xff")
         read, end = (lambda pos, size: data[pos : pos + size]), len(data)
     pos = ID3
-    if flags & 0x40:  # an extended header: v2.4's size counts itself, v2.3's doesn't
+    # An extended header: v2.4's size counts itself, v2.3's doesn't.
+    if flags & 0x40:
         size = read(pos, 4)
         pos += _syncsafe(size) if version == 4 else 4 + int.from_bytes(size, "big")
-    # v2.2's frames: a 3-letter name and 3-byte size; later ones 4 and 4, then 2 flags
+    # v2.2 frames: 3-letter name and 3-byte size; later ones 4 and 4, then 2 flags.
     name, header = (b"USLT", 10) if version > 2 else (b"ULT", 6)
-    # v2.4's flags: grouping 0x40, compressed 0x08, encrypted 0x04, unsynchronised
-    # 0x02, data length 0x01; v2.3's: compressed 0x80, encrypted 0x40, grouping 0x20
+    # v2.4's flags: grouping 0x40, compressed 0x08, encrypted 0x04, unsynchronised 0x02,
+    # data length 0x01; v2.3's: compressed 0x80, encrypted 0x40, grouping 0x20.
     skipped, grouped = (0x0C, 0x40) if version == 4 else (0xC0, 0x20)
     found = ""
     while pos + header <= end:
         frame = read(pos, header)
         if frame[:1] in (b"", b"\0"):
-            break  # the padding after the last frame, or the file's end
+            # The padding after the last frame, or the file's end.
+            break
         field = frame[len(name) : len(name) * 2]
         size = _syncsafe(field) if version == 4 else int.from_bytes(field, "big")
         status = frame[9] if version > 2 else 0
         if frame[: len(name)] == name and not status & skipped:
-            # A grouping byte, then v2.4's data length, ahead of the text
+            # A grouping byte, then v2.4's data length, come before the text.
             ahead = bool(status & grouped) + (4 if version == 4 and status & 1 else 0)
             body = read(pos + header, size)[ahead:]
             if version == 4 and status & 0x02:
@@ -116,7 +122,8 @@ def _uslt(body: bytes) -> str:
     :return: The text; "" for none.
     """
     encoding, rest = body[:1], body[4:]
-    wide = encoding in (b"\x01", b"\x02")  # UTF-16: a two-byte terminator, aligned
+    # UTF-16 has a two-byte terminator, aligned.
+    wide = encoding in (b"\x01", b"\x02")
     step = 2 if wide else 1
     cut = next(
         (
@@ -167,8 +174,10 @@ def _ogg(read: Read) -> str:
             packet += body[at : at + size]
             at += size
             if size == 255 and len(packet) < MAX_TAG:
-                continue  # the packet goes on
-            if ended:  # the comment, cut at MAX_TAG
+                # A 255 lacing value means the packet goes on.
+                continue
+            # The second packet is the comment, cut at MAX_TAG.
+            if ended:
                 return next(
                     (
                         _comment(packet[skip:])
@@ -195,21 +204,25 @@ def _ape(read: Read, end: int) -> str:
     footer = read(max(end - APE, 0), APE)
     if footer[:8] != b"APETAGEX":
         return ""
-    # the tag's size counts its items and footer, not a header ahead of them
+    # The tag's size counts its items and footer, not a header before them.
     size, count = (int.from_bytes(footer[at : at + 4], "little") for at in (12, 16))
     if not APE < size <= end:
         return ""
     items, pos, found = read(end - size, min(size - APE, MAX_TAG)), 0, ""
     for _ in range(count):
         if (cut := items.find(b"\0", pos + 8)) < 0:
-            break  # past the items read: a count too high, or the cut at MAX_TAG
+            # Past the items read: a count too high, or the cut at MAX_TAG.
+            break
         length = int.from_bytes(items[pos : pos + 4], "little")
-        kind = items[pos + 4] & 0x06  # 0 text, 2 binary, 4 a link
+        # 0 text, 2 binary, 4 a link.
+        kind = items[pos + 4] & 0x06
         key, value = items[pos + 8 : cut], items[cut + 1 : cut + 1 + length]
         if len(value) < length:
-            break  # cut at MAX_TAG: a part of lyrics would win over LRCLIB's
+            # Cut at MAX_TAG: partial lyrics would win over LRCLIB's.
+            break
         pos = cut + 1 + length
-        if key.upper() == b"LYRICS":  # TagLib keeps the last of a key
+        # TagLib keeps the last of a key.
+        if key.upper() == b"LYRICS":
             found = "" if kind else value.partition(b"\0")[0].decode("utf-8", "replace")
     return found
 
@@ -224,11 +237,11 @@ def _comment(block: bytes) -> str:
     pos = 4 + int.from_bytes(block[:4], "little")
     count = int.from_bytes(block[pos : pos + 4], "little")
     pos += 4
-    for _ in range(min(count, (len(block) - pos) // 4)):  # a field takes 4 at least
+    for _ in range(min(count, (len(block) - pos) // 4)):
         size = int.from_bytes(block[pos : pos + 4], "little")
         field = block[pos + 4 : pos + 4 + size]
         if len(field) < size:
-            break  # cut at MAX_TAG: a part of lyrics would win over LRCLIB's
+            break
         pos += 4 + size
         key, _, value = field.partition(b"=")
         if key.upper() == b"LYRICS":

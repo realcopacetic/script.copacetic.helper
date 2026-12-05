@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Rect maths for placing a control: a rect from coords or an anchor control, inset,
+then aligned inside it or placed beside it. Called by shared/helpers.py and
+plugin/areas (labels, progress).
+"""
+
 from __future__ import annotations
 
 from typing import Mapping, NamedTuple, Optional
@@ -161,7 +167,8 @@ class PlacementOpts(NamedTuple):
     vpad: int = 0
     hpad: int = 0
     inset: str = ""
-    outside: Optional[str] = None  # "below"|"above"|"left"|"right"
+    # One of below, above, left or right.
+    outside: Optional[str] = None
 
     @classmethod
     def from_params(cls, params: Mapping[str, str]) -> PlacementOpts:
@@ -206,7 +213,6 @@ def compute_rect(
     :return: Final (x, y, w, h) rect.
     """
 
-    # Resolve base rect
     rect = resolve_rect(
         coords=opts.coords,
         window=window,
@@ -217,19 +223,16 @@ def compute_rect(
         return None
     posx, posy, width, height = rect
 
-    # Keep raw anchor bounds for 'outside' placement
+    # The anchor's bounds before the inset, for outside placement.
     anchor_x, anchor_y, anchor_w, anchor_h = posx, posy, width, height
 
-    # Inset inside the base rect
     posx, posy, width, height = apply_inset(
         (posx, posy, width, height), parse_inset(opts.inset)
     )
 
-    # Size/align inside
     target_w = opts.track_w or content_w or width
     target_h = opts.track_h or content_h or height
 
-    # Outside placement if requested
     mode = (opts.outside or "").lower()
     if mode and opts.anchor_id:
         if opts.inset:
@@ -265,7 +268,6 @@ def compute_rect(
             )
             return out_x, out_y, target_w, target_h
 
-    # Inside placement (default)
     if target_w <= width:
         posx = align_x(posx, width, target_w, align=opts.halign, pad=opts.hpad)
         width = target_w

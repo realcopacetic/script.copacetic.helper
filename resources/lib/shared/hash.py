@@ -1,3 +1,9 @@
+"""
+File and text hashes: a file's SHA-256, kept by path, mtime and size, and short
+hashes for cache keys. Called by builders/, art/ (cache, editor, text) and
+shared/helpers.py.
+"""
+
 import hashlib
 import os
 from functools import lru_cache
