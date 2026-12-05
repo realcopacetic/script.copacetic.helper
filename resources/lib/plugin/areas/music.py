@@ -48,7 +48,7 @@ from resources.lib.library.soundtracks import (
     lead,
     owner,
     release_year,
-    title_key,
+    screen_key,
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.lrc import LINES, LONG, NEIGHBOURS, PLAIN
@@ -582,7 +582,7 @@ class MusicHandlers:
         ):
             return
         names = {item["title"], item["originaltitle"]}
-        keys = set(map(title_key, filter(None, names)))
+        keys = set(map(screen_key, filter(None, names)))
         properties = [
             *ALBUM_RANK_PROPERTIES,
             "originaldate",

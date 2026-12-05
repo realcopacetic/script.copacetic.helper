@@ -18,8 +18,8 @@ from resources.lib.library.soundtracks import (  # noqa: E402
     lead,
     owner,
     release_year,
+    screen_key,
     seasons,
-    title_key,
 )
 
 
@@ -33,10 +33,10 @@ UNRANKED = lambda fit: (False, False)  # no Wikidata ties: title and year alone
 
 class Claims(unittest.TestCase):
     def assertNames(self, album, title):
-        self.assertIn(title_key(title), claim(album).keys, album)
+        self.assertIn(screen_key(title), claim(album).keys, album)
 
     def assertNotNames(self, album, title):
-        self.assertNotIn(title_key(title), claim(album).keys, album)
+        self.assertNotIn(screen_key(title), claim(album).keys, album)
 
     def test_whole_title(self):
         for album in (
@@ -89,9 +89,9 @@ class Claims(unittest.TestCase):
         )
 
     def test_keys(self):
-        self.assertEqual(title_key("Fast & Furious"), title_key("Fast and Furious"))
-        self.assertEqual(title_key("Amélie"), title_key("Amelie"))
-        self.assertNotEqual(title_key("The Batman"), title_key("Batman"))
+        self.assertEqual(screen_key("Fast & Furious"), screen_key("Fast and Furious"))
+        self.assertEqual(screen_key("Amélie"), screen_key("Amelie"))
+        self.assertNotEqual(screen_key("The Batman"), screen_key("Batman"))
 
     def test_seasons(self):
         for album, named in (
@@ -127,7 +127,7 @@ class Claims(unittest.TestCase):
         self.assertEqual(claim("Black Swan").medium, "")
 
     def test_fits_season(self):
-        keys = {title_key("Person of Interest")}
+        keys = {screen_key("Person of Interest")}
         both = claim(
             "Person of Interest: Seasons 3 & 4: Original Television Soundtrack"
         )
@@ -139,7 +139,7 @@ class Claims(unittest.TestCase):
         volume = claim(
             "Halt and Catch Fire, Vol. 2 (Original Television Series Soundtrack)"
         )
-        self.assertTrue(volume.fits({title_key("Halt and Catch Fire")}, 1))
+        self.assertTrue(volume.fits({screen_key("Halt and Catch Fire")}, 1))
 
 
 class Owners(unittest.TestCase):
