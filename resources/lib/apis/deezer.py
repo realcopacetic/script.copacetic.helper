@@ -3,7 +3,7 @@
 """
 Deezer, keyless: matches a library artist to its Deezer artist and reads its top
 tracks, related artists and the daily artist chart, cached through apis/cache.
-Rankings for plugin/music.py.
+Rankings for library/music.py.
 """
 
 from operator import itemgetter

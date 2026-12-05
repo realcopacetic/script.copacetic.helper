@@ -1,6 +1,6 @@
 """
 Offline checks for the soundtracks listing's title matching
-(resources/lib/plugin/soundtracks.py): how album titles read as a film or show plus
+(resources/lib/library/soundtracks.py): how album titles read as a film or show plus
 soundtrack wording, the seasons they name, and which library item owns each one.
 Album titles are from a MusicBrainz-tagged library (Oct 2026); the Watchmen
 volumes are MusicBrainz's release titles. Run from the helper root:
@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from resources.lib.plugin.soundtracks import (  # noqa: E402
+from resources.lib.library.soundtracks import (  # noqa: E402
     claim,
     lead,
     owner,

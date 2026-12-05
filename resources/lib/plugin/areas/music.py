@@ -15,14 +15,14 @@ from threading import Thread
 from typing import Any, Callable
 
 from resources.lib.apis.cache import cache_only
-from resources.lib.plugin.json_map import JSON_PROPERTIES
-from resources.lib.plugin.library import (
+from resources.lib.library.json_map import JSON_PROPERTIES
+from resources.lib.library.library import (
     DirectoryItem,
     build_items,
     fetch_raw,
     title_filter,
 )
-from resources.lib.plugin.music import (
+from resources.lib.library.music import (
     ALBUM_RANK_PROPERTIES,
     ALBUM_SONG_PROPERTIES,
     POPULAR,
@@ -41,8 +41,8 @@ from resources.lib.plugin.music import (
     song_place,
     song_play_place,
 )
-from resources.lib.plugin.setter import apply_videoinfotag, set_items
-from resources.lib.plugin.soundtracks import (
+from resources.lib.library.setter import apply_videoinfotag, set_items
+from resources.lib.library.soundtracks import (
     SOUNDTRACK,
     claim,
     lead,

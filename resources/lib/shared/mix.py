@@ -3,7 +3,7 @@
 """
 Music mixes: songs drawn around seed songs, artists or genres and spread so no
 artist bunches; the daily mix cards from what you played lately. Called by
-plugin/music.py, plugin/areas/widgets.py, service/ (monitor, player), script/actions.py.
+library/music.py, plugin/areas/widgets.py, service/ (monitor, player), script/actions.py.
 """
 
 import random
@@ -368,7 +368,7 @@ def genre_mix(
     :param owned: Returns the album artists' names (similar_to), when draws share it.
     :return: Mix dict: songs in play order, leads, similar artists, genres by plays.
     """
-    from resources.lib.plugin.music import similar_to
+    from resources.lib.library.music import similar_to
 
     counts = Counter(artist for song in seeds for artist in credits(song))
     leads = [artist for artist, _ in counts.most_common(DAILY_SEEDS)]
@@ -436,7 +436,7 @@ def look_up_similar(mix: dict) -> bool:
     :param mix: Mix dict (genre_mix).
     :return: Whether they answer otherwise than the mix was drawn with.
     """
-    from resources.lib.plugin.music import similar_to
+    from resources.lib.library.music import similar_to
 
     return (
         bool(mix["leads"]) and similar_to(mix["leads"], "start_mix") != mix["similar"]

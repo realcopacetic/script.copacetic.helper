@@ -1704,7 +1704,7 @@ def _mix_seed(type: str, dbid: int) -> dict | None:
         return library_details("song", dbid, properties, "start_mix")
     # An artist's own songs, not guest spots on others' albums, while they have any.
     if type == "artist":
-        from resources.lib.plugin.music import artist_identity
+        from resources.lib.library.music import artist_identity
 
         if not (identity := artist_identity(dbid, "start_mix")):
             return None
@@ -1837,7 +1837,7 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
     dbid = to_int(id or infolabel("ListItem.DBID"))
     if not (seed := _mix_seed(type, dbid)):
         return
-    from resources.lib.plugin.music import artist_names, similar_artists
+    from resources.lib.library.music import artist_names, similar_artists
 
     mark_source(dial_entry(type, dbid))
     # Album artists alone, as a mix plays an artist's own albums and a top song may be a

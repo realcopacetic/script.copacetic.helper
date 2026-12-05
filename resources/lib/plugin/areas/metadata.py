@@ -15,6 +15,14 @@ from typing import Any, Callable
 
 from xbmc import ENGLISH_NAME, convertLanguage
 
+from resources.lib.library.library import DirectoryItem
+from resources.lib.library.music import (
+    PEOPLE,
+    artist_identity,
+    artist_years,
+    library_artist_ids,
+)
+from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.helpers import (
     DataHandler,
     chip_shifts,
@@ -23,14 +31,6 @@ from resources.lib.shared.helpers import (
     genre_paths,
     merge_metadata,
 )
-from resources.lib.plugin.library import DirectoryItem
-from resources.lib.plugin.music import (
-    PEOPLE,
-    artist_identity,
-    artist_years,
-    library_artist_ids,
-)
-from resources.lib.plugin.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.speed_dial import MUSIC_TYPES

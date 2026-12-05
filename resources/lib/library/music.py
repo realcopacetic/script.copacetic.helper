@@ -16,8 +16,8 @@ from typing import Callable, Collection, Iterable, Iterator
 from xbmc import getLocalizedString
 from xbmcgui import ListItem
 
-from resources.lib.plugin.library import DirectoryItem
-from resources.lib.plugin.setter import apply_musicinfotag, joined
+from resources.lib.library.library import DirectoryItem
+from resources.lib.library.setter import apply_musicinfotag, joined
 from resources.lib.shared.genres import genre_bucket
 from resources.lib.shared.mix import credits
 from resources.lib.shared.utilities import (

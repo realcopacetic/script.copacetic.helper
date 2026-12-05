@@ -1,5 +1,5 @@
 """
-Offline checks for the live channel list's guide (plugin/pvr.py and the broadcasts
+Offline checks for the live channel list's guide (library/pvr.py and the broadcasts
 handler): programmes from the one on air on, start and end as local clock times,
 time left to the end by the clock, the state icon's order, and the handler's calls;
 the smart select on a later programme (script/actions.py pvr_smart_select); and the
@@ -34,7 +34,8 @@ sys.path.insert(0, str(HELPER))
 os.environ["TZ"] = "Europe/London"
 time.tzset()
 
-from resources.lib.plugin import handlers, pvr  # noqa: E402
+from resources.lib.library import pvr  # noqa: E402
+from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.script import actions  # noqa: E402

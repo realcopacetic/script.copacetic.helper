@@ -48,7 +48,7 @@ python tests/artwork_serve_offline.py
 # accent's floor (the logo's when it has colour, else the art's), the darken unchanged
 python tests/palette_offline.py
 
-# Soundtrack title matching (plugin/soundtracks.py) against real album titles
+# Soundtrack title matching (library/soundtracks.py) against real album titles
 python tests/soundtracks_offline.py
 
 # Mixes and the endless queue (shared/mix.py, service/player.py) with the library
@@ -139,7 +139,7 @@ python tests/clashes_offline.py
 # chapters taking over on entry, and what is published as the playhead moves
 python tests/segments_offline.py
 
-# The live channel list's guide (plugin/pvr.py, info=broadcasts) with JSON-RPC
+# The live channel list's guide (library/pvr.py, info=broadcasts) with JSON-RPC
 # stubbed: programmes from the one on air, start and end as local clock times
 # (Europe/London, GMT and BST), time left to the end by the clock (empty once ended),
 # Kodi's label and no image when parental locked, no favourite in the menu, the state
@@ -290,7 +290,7 @@ python tests/games_offline.py [../skin.copacetic2]
 # alike ones Kodi lists fewer of all hidden, one Kodi can't parse hiding none alike, a
 # tab or line break in a name or thumb kept, comments and CDATA left as they are, none
 # offered when JSON-RPC fails),
-# plugin/favourites.py's port of Kodi's
+# library/favourites.py's port of Kodi's
 # SplitParams and DeParamify (the reviewers' cases, as Omega's compiled code splits them),
 # and db_paths (a node that only groups saved as its videodb:// or musicdb:// list; one
 # with a rule, order, limit or other gate kept, a missing node too; a profile's own node

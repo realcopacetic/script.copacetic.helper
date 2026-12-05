@@ -1053,7 +1053,7 @@ class Server:
         """
         from resources.lib.art.multiart import slide_art, slide_opens
         from resources.lib.plugin.opts import ART_URLS, read_art_urls
-        from resources.lib.plugin.setter import set_items
+        from resources.lib.library.setter import set_items
 
         if topmost_window_id() != turn.window_id:
             return None

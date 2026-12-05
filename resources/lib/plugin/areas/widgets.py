@@ -18,8 +18,8 @@ from xbmc import getLocalizedString
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
 from resources.lib.apis.cache import cache_only
-from resources.lib.plugin.json_map import HEAVY_FIELDS, trim_properties
-from resources.lib.plugin.library import (
+from resources.lib.library.json_map import HEAVY_FIELDS, trim_properties
+from resources.lib.library.library import (
     DirectoryItem,
     build_items,
     enrich_with_tvshow,
@@ -29,15 +29,15 @@ from resources.lib.plugin.library import (
     seeded_sort,
     title_filter,
 )
-from resources.lib.plugin.music import (
+from resources.lib.library.music import (
     artist_names,
     dial_item,
     library_item,
     library_rows,
     mix_cards,
 )
-from resources.lib.plugin.pvr import BROADCAST_FIELDS, broadcast_items
-from resources.lib.plugin.setter import apply_videoinfotag, set_items
+from resources.lib.library.pvr import BROADCAST_FIELDS, broadcast_items
+from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
 from resources.lib.shared.mix import genre_ids, kept_mix, leading_cards, played_songs
 from resources.lib.shared.speed_dial import SpeedDial
