@@ -8,8 +8,7 @@ else a MusicBrainz genre no term finds, a whole tag, by its parent's (SUBGENRES)
 from functools import cache
 from string import ascii_lowercase, ascii_uppercase
 
-# Genres a later, shorter keyword would mis-file (dancehall and dance, rave hardcore
-# and punk hardcore, wassoulou and soul): their bucket, or None for the fallback
+# Genres a shorter keyword would mis-file (dancehall as dance); None is the fallback.
 EXCEPTIONS = (
     ("Reggae", ("dancehall", "dance hall")),
     ("Country", ("country dance",)),
@@ -46,8 +45,7 @@ EXCEPTIONS = (
         ),
     ),
 )
-# Each bucket's keywords; narrow buckets before the broad one they split from (Blues
-# before Rock, Techno before Electronic), Rock and Pop near the end as the broadest
+# Narrow buckets go before their broad ones; Rock and Pop, the broadest, go last.
 KEYWORDS = {
     "Christmas": ("christmas", "xmas", "holiday"),
     "Kids": ("children", "kids", "lullab", "nursery"),
@@ -172,7 +170,8 @@ KEYWORDS = {
 }
 
 
-TAG_SEPARATOR = " / "  # Kodi's music itemseparator by default, joining ListItem.Genre
+# Kodi's default music itemseparator, joining ListItem.Genre.
+TAG_SEPARATOR = " / "
 # Kodi lower-cases ASCII alone (StringUtils::ToLower, ToLowerAscii)
 _LOWER = str.maketrans(ascii_uppercase, ascii_lowercase)
 

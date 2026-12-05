@@ -1,22 +1,28 @@
 # author: realcopacetic
 
+"""
+LRC lyrics as timed lines and as plain text, and the Home properties the lyrics
+service publishes them in. Called by service/lyrics.py, apis/lrclib.py and
+plugin/areas/music.py.
+"""
+
 import re
 from operator import itemgetter
 
-LINES = "lyrics_lines"  # Home property: the service's synced lines as JSON, for plugins
-LONG = "lyrics_long"  # Home property: those too long for the playing line's box, JSON
-PLAIN = "lyrics_plain"  # Home property: the plain text, for the skin and plugins
-# A line's neighbours by offset, for the skin's distance fade: the service publishes
-# the playing line's as lyrics_<key>, the info=lyrics items carry their own
+# Home properties: synced lines and those too long for the box as JSON; the plain text.
+LINES = "lyrics_lines"
+LONG = "lyrics_long"
+PLAIN = "lyrics_plain"
+# Neighbour offsets for the skin's distance fade, published as lyrics_<key>.
 NEIGHBOURS = {"m2": -2, "m1": -1} | {f"p{n}": n for n in range(1, 6)}
 
-# A line's leading time stamps: [mm:ss], [mm:ss.xx] or [mm:ss.xxx], some writers' colon
+# Leading time stamps: [mm:ss], [mm:ss.xx] or [mm:ss.xxx], some writers using a colon.
 STAMPS = re.compile(r"(?:\[\d+:\d{1,2}(?:[.:]\d{1,3})?\])+")
 STAMP = re.compile(r"\[(\d+):(\d{1,2})(?:[.:](\d{1,3}))?\]")
 OFFSET = re.compile(r"\[offset:\s*([+-]?\d+)\s*\]", re.IGNORECASE)
-WORD = re.compile(r"<\d+:\d{1,2}(?:[.:]\d{1,3})?>")  # enhanced LRC's word stamps
-# LRC's tags ([ar:...], [offset:...]: lowercase keys) and stamps, timed or not; a
-# lyric's own [Chorus] or [Verse 1: Name] has neither form
+# Enhanced LRC's word stamps.
+WORD = re.compile(r"<\d+:\d{1,2}(?:[.:]\d{1,3})?>")
+# LRC tags ([ar:...]) and stamps; a lyric's own [Chorus] or [Verse 1: Name] is neither.
 TAG = re.compile(r"\[(?:[a-z#]+:[^\]]*|\d+[:.,][\d:.,]*)\]")
 
 

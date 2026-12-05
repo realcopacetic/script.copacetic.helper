@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Music mixes: songs drawn around seed songs, artists or genres and spread so no
+artist bunches; the daily mix cards from what you played lately. Called by
+plugin/music.py, plugin/areas/widgets.py, service/ (monitor, player), script/actions.py.
+"""
+
 import random
 from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
@@ -13,19 +19,25 @@ from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import json_call
 
 MIX_SIZE = 50
-# A mix's share by its seed's artists, as radios lean 12–36 % on theirs (coding-notes
-# audits/2026-11-12-music-popularity.md); Ash, 12 Nov
+# Fraction of a mix by its seed's artists; radios lean 12–36 % on theirs.
 SEED_SHARE = {"song": 0.25, "album": 0.35, "artist": 0.35}
-SIMILAR_CAP = 6  # most songs of a mix by any one similar artist
-FILL_CAP = 3  # and by any one artist of its genre fill, while others have songs
-DAILY_ARTIST_SHARE = 0.3  # a genre's mix leans harder on the artists you played in it
+# Song caps per similar artist, and per genre-fill artist while others have songs.
+SIMILAR_CAP = 6
+FILL_CAP = 3
+# Fraction of a genre mix by the artists you played in it.
+DAILY_ARTIST_SHARE = 0.3
 DAILY_MIXES = 6
-DAILY_SEEDS = 3  # artists a genre's played songs need to make a daily mix; its leads
-DAILY_WINDOW = "30"  # days of plays the daily mixes read
-HALF_LIFE = 7  # days for a play's weight to halve (N88; Ash, 14 Nov)
-HEARD = 3  # days a song just heard is drawn only once the rest run short (Ash, 14 Nov)
+# Artists a genre's played songs need for a daily mix, and how many lead it.
+DAILY_SEEDS = 3
+# Days of plays the daily mixes read.
+DAILY_WINDOW = "30"
+# Days for a play's weight to halve.
+HALF_LIFE = 7
+# Days a heard song is drawn only once the rest run short.
+HEARD = 3
 RANDOM = {"method": "random"}
-KEPT_MIXES = "library:mix:%"  # every card's kept mix (_mix_key): a music clean's end
+# Every card's kept mix (_mix_key), cleared at the end of a music clean.
+KEPT_MIXES = "library:mix:%"
 SONG_PROPERTIES = ["file", "artist", "albumartist", "genre"]
 
 
@@ -166,7 +178,7 @@ def spread(own: list, others: list) -> list:
     :param others: Items to spread them through.
     :return: Merged list.
     """
-    # gap j is the keys in (j - 1, j): before others[j], or after the last
+    # Gap j holds the keys in (j - 1, j): before others[j], or after the last.
     step, start = (len(others) + 1) / len(own), random.random()
     keyed = [
         *enumerate(others),
@@ -221,7 +233,8 @@ def mix_songs(
         songs: Iterable[dict], count: int, cap: int = 0, tally: Counter | None = None
     ) -> list[dict]:
         taken, tally = [], Counter() if tally is None else tally
-        if count <= 0:  # before songs is read: pick's draw is lazy
+        # Before songs is read, as pick's draw is lazy.
+        if count <= 0:
             return taken
         for song in songs:
             artist = song["artist"][0]
@@ -235,7 +248,6 @@ def mix_songs(
         return taken
 
     def drawn(rule: dict, limit: int) -> Iterator[dict]:
-        # Songs not just heard (or never played) first; the rest only when short
         for operator in ("notinthelast", "inthelast"):
             when = {"field": "lastplayed", "operator": operator, "value": str(HEARD)}
             yield from random_songs({"and": [rule, when]}, limit)
@@ -247,22 +259,22 @@ def mix_songs(
         limit = count * (3 if cap else 1) + len(exclude)
         return take(drawn(rule, limit), count, cap, tally)
 
-    def by(names: Sequence[str]) -> dict:  # their own albums' songs, within keep
+    def by(names: Sequence[str]) -> dict:
         rule = {"field": "albumartist", "operator": "is", "value": [*names]}
         return {"and": [rule, keep]} if keep else rule
 
     leads = Counter(artist for song in seeds for artist in credits(song))
     artists = [artist for artist, _ in leads.most_common()]
-    similar = [artist for artist in similar if artist not in leads]  # no second share
+    similar = [artist for artist in similar if artist not in leads]
     fill = keep
-    if seeds and not keep:  # the seeds' genres, else their artists'
+    if seeds and not keep:
         genres = [*dict.fromkeys(g for song in seeds for g in song["genre"])]
         if genres := genres or artist_genres(artists):
             fill = genre_rule(genres)
     own = []
     if artists:
         want = max(1, round(size * share))
-        cap, theirs = ceil(want / len(artists)), Counter()  # a fair share each
+        cap, theirs = ceil(want / len(artists)), Counter()
         own = take(seeds, min(familiar, want), cap, theirs)
         own += pick(by(artists), want - len(own), cap, theirs)
     songs = own + (pick(by(similar), size - len(own), SIMILAR_CAP) if similar else [])
@@ -273,7 +285,8 @@ def mix_songs(
         rule = {"and": [fill, strangers]} if names else fill
         songs += pick(rule, size - len(songs), FILL_CAP)
         uncapped.append(rule)
-    for rule in uncapped:  # what the caps left short: the artists' own, then the fill's
+    # Uncapped, for what the caps left short: the artists' own first, then the fill's.
+    for rule in uncapped:
         songs += pick(rule, size - len(songs))
     return shuffled(songs)
 
@@ -334,7 +347,7 @@ def leading_cards(played: Sequence[dict]) -> list[tuple[str, list[dict]]]:
         chosen.append((genre, songs))
         if len(chosen) == DAILY_MIXES:
             break
-    # the genre you're on now leads (N88), "YYYY-MM-DD HH:MM:SS" sorting as dates
+    # Kodi's "YYYY-MM-DD HH:MM:SS" sorts as dates, so the genre played last leads.
     return sorted(
         chosen, key=lambda pair: max(s["lastplayed"] for s in pair[1]), reverse=True
     )
@@ -406,7 +419,8 @@ def kept_mix(
         return hit[0]
     genres = card_genres(key)
     mix = genre_mix(genres, played_songs(genres) if seeds is None else seeds, owned)
-    if (hit := store.get(cache_key)) and hit[1]:  # another call kept one meanwhile
+    # Another call may have kept one meanwhile.
+    if (hit := store.get(cache_key)) and hit[1]:
         return hit[0]
     now = datetime.now()
     midnight = datetime.combine(now.date() + timedelta(days=1), time())
@@ -437,5 +451,6 @@ def recheck_similar(key: str, mix: dict) -> None:
     :param key: Card (card).
     :param mix: Its kept mix dict.
     """
-    if look_up_similar(mix):  # this key alone, and only while it still holds this mix
+    # Only while this key still holds this mix.
+    if look_up_similar(mix):
         ApiCacheHandler().expire_held(_mix_key(key), mix)

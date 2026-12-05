@@ -1,11 +1,9 @@
 # author: realcopacetic
 
 """
-Art details: a picture file named "Artist - 'Title' (Year)" matched to its painting
-on Wikidata, on demand, in folders the user marks (subfolders follow). Each file's
-verdict, a match or a miss, is kept by path and mtime until it is refreshed. Then
-its artist's page: the artist's details and biography, and three rails; and a work
-on its gallery rail saved to Pictures, named so it matches.
+Art details: a picture named "Artist - 'Title' (Year)" in a marked folder matched to
+its painting on Wikidata, the verdict kept by path and mtime; its artist's page; a
+gallery work saved to Pictures. Called by plugin/areas/metadata.py, script/actions.py.
 """
 
 import io
@@ -37,40 +35,31 @@ from resources.lib.shared.utilities import (
 )
 from resources.lib.shared.wikidata_details import BIOS, Unanswered, answer
 
-FOLDERS = Path(ADDONDATA, "art_details_folders.json")  # the marked folders' paths
-# A verdict stands until refreshed or the file changes; a year, so a moved or deleted
-# file's row is pruned in time
+FOLDERS = Path(ADDONDATA, "art_details_folders.json")
+# A year, so the row of a moved or deleted file is pruned in time.
 TTL_FILE = 365 * DAY
-THRESHOLD = 0.8  # the least score a match needs; below it the file shows nothing
-# A label whose words are some of the title's scores the share it covers: from
-# CONTAIN up when it has CONTAIN_WORDS or more and covers half the title (Hokusai's
-# Great Wave); otherwise at most SHARE_MAX, which no year bonus lifts to THRESHOLD
-# ("Green Forest" in "Yellow and Green Forest")
+THRESHOLD = 0.8
+# SHARE_MAX plus any year bonus stays under THRESHOLD (see title_score).
 CONTAIN, CONTAIN_WORDS, SHARE_MAX = 0.75, 3, 0.6
 # Kodi browses these as folders, so a mark inside one never matches its own path again
 ARCHIVES = ("zip://", "rar://", "archive://")
 # Kodi's picture extensions it lists as folders or feeds, not pictures
 NOT_PICTURES = frozenset((".cbz", ".cbr", ".zip", ".rar", ".rss"))
-# Supports a painting is made on, as Wikidata names them: the surface when no
-# applies-to-part qualifier says so
+# Supports taken as the painting surface when no applies-to-part qualifier says so.
 SURFACES = frozenset(
     "canvas, panel, wood, paper, board, cardboard, paperboard, copper, linen, "
     "oak panel, poplar panel, wood panel, hardboard, plywood, vellum, parchment, "
     "silk".split(", ")
 )
-YEAR_SAME, YEAR_NEAR, YEAR_FAR = 0.15, 0.05, -0.1  # in the file's years, one off, more
-DEPICTS = 3  # values kept
-NAMES = 2  # teachers and influences named on the artist page, the rest counted
-# The Biography tab's line and band's columns (wikidata_details.BIOS), the page's kinds
+YEAR_SAME, YEAR_NEAR, YEAR_FAR = 0.15, 0.05, -0.1
+DEPICTS = 3
+NAMES = 2
 BIO_KINDS = ("member_of", *BIOS["painter"][0])
-# A demonym's adjective endings: Wikidata lists a country's noun too, in no set order
-# (Briton before British, Spaniard after Spanish); the shortest of them wins
+# Demonym adjective endings, as Wikidata also lists a country's noun (Briton).
 ADJECTIVES = ("sh", "ch", "an", "ese", "ic", "i")
-_ORDINALS = {1: "st", 2: "nd", 3: "rd"}  # by last digit, else th (and 11th to 13th)
-# Widths Commons scales a picture to, two of its standard thumbnail steps: the 600
-# squares (portrait, rails) at a 4K GUI's 1200 near enough, and full screen
+_ORDINALS = {1: "st", 2: "nd", 3: "rd"}
+# Commons thumbnail widths in pixels: 600 squares at a 4K GUI's 1200, and full screen.
 TILE, FULL = 1280, 1920
-# Words a title is matched without: articles and the small words around them
 _MINOR = frozenset(
     "a an the of off at in on by to and with from over under "
     "la le les l los las el il der die das de het".split()
@@ -80,18 +69,17 @@ _NUMBERS = (
     "one two three four five six seven eight nine ten eleven twelve thirteen "
     "fourteen fifteen sixteen seventeen eighteen nineteen twenty"
 )
-# One to twenty, written or in figures, as Roman numerals: "Composition Seven" is VII
 _ROMAN = {
     **dict(zip(_NUMBERS.split(), _NUMERALS.split())),
     **{str(n): numeral for n, numeral in enumerate(_NUMERALS.split(), 1)},
 }
 _NAME = re.compile(r"(?P<artist>.+?)\s+[-–—]\s+(?P<title>.+)")
 _YEARS = re.compile(r"\((\d{3,4})(?:\s*[-–]\s*(\d{2,4}))?\)")
-_QID = re.compile(r"\s*\[([Qq][1-9][0-9]*)\]$")  # a Wikidata id ending the name
+_QID = re.compile(r"\s*\[([Qq][1-9][0-9]*)\]$")
 _QUOTE = r"['‘’\"“”]"
-_FROM = re.compile(rf"(.*?{_QUOTE})\s+from\s.*", re.I)  # 'Title' from Cycle '…'
-_QUOTES = re.compile(rf"(?<!\w){_QUOTE}|{_QUOTE}(?!\w)")  # not an apostrophe
-_USER = re.compile(r"^([a-z][a-z0-9+.-]*://)[^/@]*@", re.I)  # smb://user:pass@
+_FROM = re.compile(rf"(.*?{_QUOTE})\s+from\s.*", re.I)
+_QUOTES = re.compile(rf"(?<!\w){_QUOTE}|{_QUOTE}(?!\w)")
+_USER = re.compile(r"^([a-z][a-z0-9+.-]*://)[^/@]*@", re.I)
 
 
 class Name(NamedTuple):
@@ -120,7 +108,8 @@ def parse(path: str) -> Name | None:
     if found := [*_YEARS.finditer(title)]:
         first, last = found[-1].groups()
         last = last or first
-        last = int(first[: -len(last)] + last)  # a short range's end: (1894-95)
+        # A short range's end takes the first year's century: (1894-95).
+        last = int(first[: -len(last)] + last)
         years, title = (int(first), last), title[: found[-1].start()]
     if cut := _FROM.fullmatch(title.strip()):
         title = cut[1]
@@ -172,11 +161,12 @@ def title_score(title: list[str], labels: list[str], floor: float = 0) -> float:
     :return: 0 to 1.
     """
     have, best = set(title), 0
-    matcher = SequenceMatcher(b=" ".join(title))  # b's index is built once
+    # Set as b, which SequenceMatcher indexes once, as the labels change seq1.
+    matcher = SequenceMatcher(b=" ".join(title))
     for label in labels:
         if not (own := words(label)):
             continue
-        if (part := set(own)) < have:  # "Green Forest" in "Yellow and Green Forest"
+        if (part := set(own)) < have:
             share = len(part) / len(have)
             if len(part) >= max(CONTAIN_WORDS, len(have) / 2):
                 share = CONTAIN + (1 - CONTAIN) * share
@@ -185,7 +175,8 @@ def title_score(title: list[str], labels: list[str], floor: float = 0) -> float:
             best = max(best, share)
             continue
         matcher.set_seq1(" ".join(own))
-        bar = max(best, floor)  # the quick ratios are upper bounds: cheap rejects
+        # The quick ratios are upper bounds of ratio, so they reject cheaply.
+        bar = max(best, floor)
         if matcher.real_quick_ratio() > bar and matcher.quick_ratio() > bar:
             best = max(best, matcher.ratio())
     return best
@@ -201,11 +192,10 @@ def match(name: Name, works: list[list]) -> tuple[str, float] | None:
     :param works: The artist's works, as wikidata.works gives them.
     :return: The work's Q-id and its score; None below the threshold.
     """
-    # Untitled alone names no work: an artist may have dozens labelled so, and a
-    # saved one renamed without its [Q-id] would match the first
+    # An artist may have dozens of Untitled works: a bare Untitled would match one.
     if not (title := words(name.title)) or title == words(UNTITLED):
         return None
-    floor = THRESHOLD - YEAR_SAME  # no title under this reaches the threshold
+    floor = THRESHOLD - YEAR_SAME
 
     def score(labels: list[str], inception: list[int]) -> float:
         """A work's score, to two places: closer than that is a tie."""
@@ -231,7 +221,7 @@ def _medium(materials: list[list]) -> str:
     :param materials: [label, is the painting surface] pairs.
     :return: The medium, or "".
     """
-    paints, surfaces = {}, {}  # dicts: each label once, in Wikidata's order
+    paints, surfaces = {}, {}
     for label, surface in materials:
         on = surface or label.casefold() in SURFACES
         (surfaces if on else paints)[label.removesuffix(" paint")] = None
@@ -293,8 +283,7 @@ def _kept(path: str, fields: dict[str, Any]) -> dict[str, Any]:
     """
     if not fields:
         return fields
-    # The file's own Q-id: a merged match keeps the id it went into as qid. A match's
-    # name parsed when kept, but a later parse may not read an old one
+    # The file's own Q-id, not qid: a merged match's qid is the id it went into.
     given = name.qid if (name := parse(path)) else ""
     return fields | {"title": _untitled(fields["title"], given)}
 
@@ -331,9 +320,10 @@ def look_up(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     :param live: Tested before each request; False stops the look-up.
     :return: Its fields; {} for a miss; None when unanswered or stopped.
     """
-    with while_live(live):  # tested again after each queue wait
+    with while_live(live):
         found = _found(path, live)
-    if found is None or not live():  # stopped: a stale answer keeps no verdict
+    # A look-up stopped meanwhile keeps no verdict, as its answer may be stale.
+    if found is None or not live():
         return None
     kept = {"mtime": _mtime(path), "fields": found}
     ApiCacheHandler().put(_key(path), kept, TTL_FILE)
@@ -349,21 +339,19 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     :param live: Tested before each request; False stops the look-up.
     :return: Its fields; {} for a miss; None when unanswered or stopped.
     """
-    # An artist of quote marks or punctuation alone folds empty: a search for ""
-    # finds any painter
+    # An artist that folds empty would search for "", which finds any painter.
     if not (name := parse(path)) or not fold(name.artist):
         return {}
     ask = partial(answer, live)
     try:
-        # A Q-id in the name whose work's creator is the name's artist is the match,
-        # by id: no search, so no namesake ranked first nor painter test between
+        # A given Q-id by the named artist matches by id, so no namesake ranks first.
         if name.qid and (given := _given(name, ask)):
             (qid, artist), score = given, 1.0
         else:
             if not (artist := ask(wikidata.works, name.artist, live)):
-                return {}  # no such painter
+                return {}
             if name.qid in {work[0] for work in artist["works"]}:
-                best = name.qid, 1.0  # still the match when one of the painter's
+                best = name.qid, 1.0
             elif not (best := match(name, artist["works"])):
                 return {}
             qid, score = best
@@ -378,10 +366,9 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
 
 def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
     """
-    A name's given Q-id, by id from the wiki's API, when one of its work's creators
-    (P170) is the name's artist, case, accents and punctuation aside, or as a save cut
-    it: a typo'd id, or another artist's work, isn't the match. A merged id gives the
-    one it went into.
+    A name's given Q-id, read by id, when one of the work's creators (P170) is the
+    name's artist (folded, or as a save cuts it), so a typo'd id or another artist's
+    work isn't the match. A merged id gives the one it went into.
 
     :param name: The file's name, with a Q-id.
     :param ask: answer, bound to the look-up's live test.
@@ -398,7 +385,6 @@ def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
 
     if not (found := [qid for qid in creators if named(labels[qid])]):
         return None
-    # Its label, not the file's spelling: the same name, Wikidata's case and accents
     return item.get("merged", name.qid), {"qid": found[0], "label": labels[found[0]]}
 
 
@@ -413,7 +399,7 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
     """
     typed = query.split()
     if not (terms := [*filter(None, map(fold, typed))]) and typed:
-        return []  # text with no word, such as emoji alone: nothing holds it
+        return []
     folders, movements = marked(), {}
 
     def movement(qid: str) -> str:
@@ -443,19 +429,18 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
             continue
         if (tier := rank(path, fields)) is None:
             continue
-        if fields or terms:  # no words: the matches alone
+        if fields or terms:
             found.append((tier, path, fields))
     found.sort(
         key=lambda hit: (
             hit[0],
-            not hit[2],  # matches before misses
+            not hit[2],
             fold(hit[2].get("artist", "")),
             int(hit[2].get("year") or 0),
             fold(hit[2].get("title") or file_label(hit[1])),
         )
     )
-    # A picture moved or deleted keeps its verdict: dropped, as it won't open. The
-    # page alone is checked, with no refill: a sleeping NAS stalls each check
+    # Only the page returned is checked for gone files: each check can stall on a NAS.
     return [(path, fields) for _, path, fields in found[:limit] if xbmcvfs.exists(path)]
 
 
@@ -470,13 +455,15 @@ def forget(path: str) -> None:
     row = db.get(_key(path))
     found = row and row[0] and row[0]["fields"] or {}
     artist, given = (name.artist, name.qid) if name else ("", "")
-    matched = found.get("qid") or given  # a miss's given id too
+    matched = found.get("qid") or given
     wikidata.forget(
         artist, matched, found.get("enwiki", ""), found.get("artist_qid", "")
     )
-    if given and given != matched:  # a merged id: its own item is the row _given read
+    # A merged id's own item is the row _given read.
+    if given and given != matched:
         db.expire(f"wikidata:{wikidata.ITEMS}:{given}")
-    db.drop(_key(path))  # exactly: a path's % or _ would match other files
+    # Exactly this key: a path's % or _ would match other files.
+    db.drop(_key(path))
 
 
 """Marked folders"""
@@ -557,9 +544,7 @@ def mark(path: str, on: bool) -> list[str]:
     return folders
 
 
-# Files looked up for served calls, one at a time as the query service asks; before
-# each request the file is still wanted and an asker still current. A verdict, a
-# match or a miss, is news
+# Look-ups for served calls, one at a time; each request rechecks the file is wanted.
 ASIDES = Asides(lambda path, live: look_up(path, lambda: live() and wanted(path)))
 
 
@@ -605,7 +590,7 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
 
     if not wanted():
         return None
-    with while_live(wanted):  # tested again after each queue wait
+    with while_live(wanted):
         if kind != "painter":
             wikidata.rail(kind, qid)
         elif (found := wikidata.artist(qid)) and found.get("enwiki") and wanted():
@@ -613,7 +598,6 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
     return page(kind, qid)[0]
 
 
-# Artist pages' parts for served calls, one request at a time as for files
 PAGES = Asides(_ask)
 
 
@@ -635,15 +619,15 @@ def _date(time: str, precision: int, calendar: str = "", limit: int = 14) -> str
     Kodi's month names; a decade (1600s) or century (17th century, as Wikidata's); BC.
     """
     year, month, day = map(int, re.match(r"(-?\d+)-(\d\d)-(\d\d)", time).groups())
-    # The query service gives a Julian date as Gregorian from a day's precision on
+    # The query service gives a Julian date as Gregorian from a day's precision on.
     if calendar == wikidata.JULIAN and precision >= 11:
         year, month, day = _julian(year, month, day)
-    # From a year's precision on, years are astronomical (0 is 1 BC); coarser, not
+    # Years are astronomical (0 is 1 BC) from a year's precision on, not coarser.
     bc = 1 - year if precision >= 9 else -year
     era, year = (" BC", bc) if bc > 0 else ("", year)
     precision = min(precision, limit)
     if precision == 7:
-        century = -(-year // 100)  # 1601 to 1700: the 17th
+        century = -(-year // 100)
         teens = century % 100 in (11, 12, 13)
         text = (
             f"{century}{'th' if teens else _ORDINALS.get(century % 10, 'th')} century"
@@ -653,7 +637,8 @@ def _date(time: str, precision: int, calendar: str = "", limit: int = 14) -> str
     elif precision < 10:
         text = str(year)
     else:
-        name = getLocalizedString(20 + month)  # 21-32: January to December
+        # Kodi's strings 21 to 32 are January to December.
+        name = getLocalizedString(20 + month)
         text = f"{day} {name} {year}" if precision > 10 else f"{name} {year}"
     return text + era
 
@@ -683,15 +668,15 @@ def artist_fields(found: dict[str, Any]) -> dict[str, str]:
         more = str(len(labels[names:]) or "")
         return {kind: ", ".join(labels[:names]), f"{kind}_more": more}
 
-    occupations = dict(found.get("occupation", []))  # qid → label, in order
+    occupations = dict(found.get("occupation", []))
     occupation = occupations.get(wikidata.PAINTER) or next(
         iter(occupations.values()), ""
     )
-    # Years, or a coarser precision's decade or century
+    # Limit 9 is Wikidata's year precision: a coarser one gives its decade or century.
     born, died = (
         first(kind) and _date(*first(kind), limit=9) for kind in ("born", "died")
     )
-    # Each country's demonyms, the earliest citizenship first (one with no start first)
+    # Earliest citizenship first; one with no start sorts first.
     countries = {}
     for country, _, name in sorted(found.get("nationality", []), key=itemgetter(1)):
         countries.setdefault(country, []).append(name)
@@ -699,7 +684,7 @@ def artist_fields(found: dict[str, Any]) -> dict[str, str]:
     return {
         "name": first("name"),
         "occupation": occupation[:1].upper() + occupation[1:],
-        "life": f"{born}–{died}" if died else born,  # –1851: the death year alone
+        "life": f"{born}–{died}" if died else born,
         "born": event("born", "birthplace"),
         "died": event("died", "deathplace"),
         **named("teacher", NAMES),
@@ -734,24 +719,22 @@ def _labels(found: dict[str, Any], kind: str) -> list[str]:
 """Saving"""
 
 
-SAVE = 3840  # the width a work is saved at, a 4K screen's; a narrower one comes whole
-NAME_BYTES = 255  # the longest file name most file systems and shares take, in UTF-8
-# An artist's name at most, in a saved name and its folder: with " - ''", a year, a
-# Q-id and ".jpg" (about 30), the title keeps about 75, Untitled whole
+# Saved width in pixels, a 4K screen's; Commons serves a narrower original whole.
+SAVE = 3840
+# Longest file name, in UTF-8 bytes, that most file systems and shares take.
+NAME_BYTES = 255
+# Artist name limit in bytes, leaving the title about 75 and Untitled whole.
 ARTIST_BYTES = 150
-# A work's title where it has none, in its saved name and so its details, which read
-# the name back: English, as the labels every saved name holds
+# English, like the labels in every saved name, as details read the title back from it.
 UNTITLED = "Untitled"
-# Characters a file name can't hold on Windows or an SMB share: left out, a tab or
-# line break a space, a slash or bar a hyphen
+# Characters a Windows or SMB file name can't hold.
 _UNSAFE = str.maketrans(
     dict.fromkeys(map(chr, range(32)))
     | dict.fromkeys('<>:"?*')
     | dict.fromkeys("\t\n\r", " ")
     | dict.fromkeys("/\\|", "-")
 )
-# A dash after a space, between words or at the end: in an artist's saved name, parse
-# would end the name there (" - " follows it)
+# A spaced dash in a saved artist name would end the name when parse reads it back.
 _SPACED_DASH = re.compile(r"\s+([-–—])(?:\s+|$)")
 
 
@@ -767,7 +750,7 @@ def _cut(text: str, size: int) -> str:
     """Text in at most size UTF-8 bytes, cut at a word unless that loses half of it."""
     if len(text.encode()) <= size:
         return text
-    cut = text.encode()[:size].decode(errors="ignore")  # no half character
+    cut = text.encode()[:size].decode(errors="ignore")
     head = cut.rpartition(" ")[0]
     return head if len(head) > len(cut) // 2 else cut
 
@@ -778,11 +761,11 @@ def save_artist(name: str) -> str:
     parse would drop, nor a dash between spaces, which ends the name in parse; one
     over ARTIST_BYTES cut, at a word.
     """
-    # Its dashes closed up before the cut measures it, as the name keeps them
+    # Close up dashes before the cut measures the name, as the name keeps them closed.
     name = _SPACED_DASH.sub(r"\1", _unquote(safe(name)))
-    # Cleaned again after the cut, as save_name's title: it can end on a quote mark
+    # Cleaned again after the cut, which can end on a quote mark (as save_name's title).
     name = safe(_unquote(_cut(name, ARTIST_BYTES)))
-    # And closed up again, as a quote mark or a dot gone can leave one at the end
+    # Closed up again, as a dropped quote mark or dot can leave a dash at the end.
     return _SPACED_DASH.sub(r"\1", name)
 
 
@@ -801,8 +784,7 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     artist, year = save_artist(artist), f" ({year})" if year else ""
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
     title = _cut(_unquote(safe(title)) or UNTITLED, room)
-    # Cleaned again: a cut, or a quote mark gone, can leave an edge safe drops; the
-    # artist's cut leaves room for UNTITLED whole
+    # Cleaned again, as a cut or a dropped quote mark can leave an edge safe drops.
     return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year} [{qid}]"
 
 
@@ -840,7 +822,8 @@ def save_path(directory: str, name: str, qid: str = "") -> str | None:
     """
     directory = folder(directory)
     xbmcvfs.mkdirs(directory)
-    if not xbmcvfs.exists(directory):  # a trailing separator: a folder's test
+    # With its trailing separator, exists tests a folder.
+    if not xbmcvfs.exists(directory):
         raise OSError(f"no folder: {directory}")
     if qid and any(
         file.lower().endswith(".jpg")
@@ -863,13 +846,14 @@ def save(url: str, path: str) -> bool:
     :return: False when a file took the path meanwhile (another press's save).
     """
     body = http.get_bytes(url)
-    if not body.startswith(b"\xff\xd8\xff"):  # not a JPEG: a PNG or TIFF original
+    # No JPEG magic bytes: a PNG or TIFF original.
+    if not body.startswith(b"\xff\xd8\xff"):
         from PIL import Image
 
         converted = io.BytesIO()
         Image.open(io.BytesIO(body)).convert("RGB").save(converted, "JPEG", quality=95)
         body = converted.getvalue()
-    folder_end = max(path.rfind("/"), path.rfind("\\")) + 1  # its separator kept
+    folder_end = max(path.rfind("/"), path.rfind("\\")) + 1
     part = f"{path[:folder_end]}{token_hex(4)}.part"
     try:
         with xbmcvfs.File(part, "wb") as file:
@@ -881,6 +865,7 @@ def save(url: str, path: str) -> bool:
         if not xbmcvfs.rename(part, path):
             raise OSError(f"not renamed: {part}")
     except BaseException:
-        xbmcvfs.delete(part)  # its own part only: a torn file never takes the path
+        # Only this save's own part file, so a torn file never takes the path.
+        xbmcvfs.delete(part)
         raise
     return True

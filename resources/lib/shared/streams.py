@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The playing video's audio and subtitle streams, and the subtitle to pick for a
+preferred language and kind (forced, full, impaired). Called by service/player.py
+and script/actions.py.
+"""
+
 import re
 from collections.abc import Sequence
 
@@ -13,9 +19,7 @@ _STREAMS = {
     "subtitle": ["subtitles", "currentsubtitle", "subtitleenabled"],
     "video": ["videostreams", "currentvideostream"],
 }
-# Words in a subtitle's name that mark it for the hearing impaired
 _IMPAIRED_WORDS = frozenset({"cc", "hi", "sdh"})
-# Words in a subtitle's name that mark a commentary, never picked as preferred
 _COMMENTARY_WORDS = frozenset({"commentary", "commentaries"})
 # "forced" negated in a subtitle's name: Non-Forced, Not forced (not "non-English")
 _NOT_FORCED = re.compile(r"\bno[nt][\s-]*forced\b")
@@ -39,10 +43,12 @@ def player_streams(type: str) -> tuple[list[dict], dict | None, dict | None]:
     result = json_call(
         "Player.GetProperties",
         properties=_STREAMS[type],
-        params={"playerid": 1},  # 1 = video player
+        # Player id 1 is Kodi's video player.
+        params={"playerid": 1},
         parent="player_streams",
     ).get("result", {})
-    selected = result.get(current) or None  # {} when no stream is selected
+    # Kodi gives {} when no stream is selected.
+    selected = result.get(current) or None
     shown = result.get("subtitleenabled", True)
     return result.get(listed, []), selected if shown else None, selected
 

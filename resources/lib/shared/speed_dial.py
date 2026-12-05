@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+Speed dial: the music a user pins and recently played (albums, artists, songs,
+playlists), kept in add-on data and published for the skin's widgets. Called by
+plugin/areas, service/ (monitor, player) and script/actions.py.
+"""
+
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -18,12 +24,15 @@ from resources.lib.shared.utilities import (
 
 RECENT_MAX = 30
 SOURCE_PROPERTY = "speed_dial_source"
-VERSION_PROPERTY = "speed_dial_version"  # widgets put it in their URL to refetch
-HELD_PROPERTY = "speed_dial_held"  # a version waiting for focus to leave speed dial
+# Widgets put it in their URL so they refetch.
+VERSION_PROPERTY = "speed_dial_version"
+# A version waiting for focus to leave speed dial.
+HELD_PROPERTY = "speed_dial_held"
 MUSIC_TYPES = ("album", "artist", "song")
 PLAYLIST_SUFFIXES = (".xsp", ".m3u")
 PLAYLISTS = "special://profile/playlists/music/"
-PLAYLISTS_ALIAS = "special://musicplaylists/"  # same folder, as library nodes say it
+# The same folder, as library nodes name it.
+PLAYLISTS_ALIAS = "special://musicplaylists/"
 # addon.xml's Pin/Unpin rows test one property per type and ID length (IDs to 7 digits)
 PIN_KEYS = (*(f"{t}{n}" for t in MUSIC_TYPES for n in range(1, 8)), "playlist")
 
@@ -151,8 +160,7 @@ def queue_source(songid: int) -> dict:
         parent="speed_dial",
     )["result"].get("items", [])
     if len(songs) > 1:
-        # albumid is -1 in a tag Kodi hasn't loaded (songs play_files queues) and
-        # missing with no tag at all: neither names an album
+        # albumid is -1 in a tag Kodi hasn't loaded, missing with no tag: no album.
         album, *others = {s.get("albumid", -1) for s in songs}
         if not others and album > 0:
             return entry("album", album)

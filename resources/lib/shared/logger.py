@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+The helper's Kodi log: lines tagged with the add-on id, debug lines shown by setting
+or muted in a block, builtins run with a log line, and the duration decorator.
+Imported by nearly every module.
+"""
+
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar

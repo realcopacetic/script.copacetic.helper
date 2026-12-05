@@ -1,5 +1,11 @@
 # author: realcopacetic
 
+"""
+JSON files and folders: JSONHandler loads a file, or a folder's files by name, and
+writes them back; JSONMerger merges a folder's. Called by builders/, service/
+(clashes, games) and shared/speed_dial.py.
+"""
+
 import json
 from pathlib import Path
 
@@ -51,11 +57,9 @@ class JSONHandler:
 
         data = {}
         if self.path.is_dir():
-            # Handle directory, merge json files
             for json_file in sorted(self.path.glob("*.json")):
                 self._load_single_file(json_file, data)
         else:
-            # Handle single file
             self._load_single_file(self.path, data)
         return data
 
@@ -71,7 +75,7 @@ class JSONHandler:
         try:
             with open(file_path, "r", encoding="utf-8") as file:
                 content = json.load(file)
-                data[file_path] = content  # Store JSON content under its filename
+                data[file_path] = content
         except json.JSONDecodeError as e:
             log.error(f"{self.__class__.__name__} → Error parsing {file_path}: {e}")
         except OSError as e:

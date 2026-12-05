@@ -1,13 +1,9 @@
 # author: realcopacetic
 
 """
-Wikidata details for library films, TV shows, artists and albums, found by their
-TMDb, IMDb and MusicBrainz ids alone (no id, no look-up): a film's composers, the
-written work it is based on, where and when it is set, what it is about, its
-universe, where it was filmed and its awards; a show's creators; an artist's labels,
-place, instruments, members, memberships, awards and influences; an album's
-producers; the soundtrack albums and films they link. Kept per item. Also the story
-band's and the Biography bands' fitting.
+Wikidata details for library films, shows, artists and albums, found by their TMDb,
+IMDb or MusicBrainz ids and kept per item; and the story and Biography bands' fitting.
+Called by plugin/areas (metadata, music), shared/art_details.py and script/library.py.
 """
 
 import re
@@ -29,54 +25,50 @@ from resources.lib.apis.cache import (
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDON, fold, named
 
-# A film's or show's TMDb id property; IMDb's (P345) is the fallback for both
+# Wikidata's TMDb id properties; IMDb's (P345) is the fallback for both.
 TMDB = {"movie": "P4947", "tvshow": "P4983"}
-# The ids a linked film or show is found by in the library, named as Kodi's uniqueid
+# Wikidata id properties as Kodi's uniqueid names them, to find a linked film or show.
 VIDEO_IDS = {
     "P4947": ("movie", "tmdb"),
     "P4983": ("tvshow", "tmdb"),
     "P345": ("", "imdb"),
 }
-# Written works a story is based on, as instance of (P31), form of creative work
-# (P7937) or genre (P136) names them, and their word on screen. Novels are mostly a
-# literary work with the form novel (Dune, Slow Horses); games, toys, characters and
-# films are out
+# Written works a story is based on (P31, P7937 or P136) and their word on screen;
+# literary work (Q7725634), written work (Q47461344) and the series show plainly.
 WRITTEN = {
-    "Q36279": "biography",  # a genre: American Prometheus is a written work
+    # A genre, so American Prometheus counts as a written work.
+    "Q36279": "biography",
     "Q8261": "novel",
     "Q1667921": "novel series",
     "Q149537": "novella",
     "Q49084": "short story",
     "Q5185279": "poem",
     "Q25379": "play",
-    "Q7725634": "book",  # literary work
-    "Q47461344": "book",  # written work
+    "Q7725634": "book",
+    "Q47461344": "book",
     "Q571": "book",
     "Q277759": "book series",
     "Q1004": "comic",
-    "Q14406742": "comic",  # comic book series
+    "Q14406742": "comic",
     "Q725377": "graphic novel",
-    "Q21198342": "manga",  # manga series
+    "Q21198342": "manga",
     "Q8274": "manga",
 }
-# Kept details' cache kind, raised when a look-up gains a value (2: filming places,
-# awards, N260): an OLDER kind's are read as stale, and dropped once new ones are kept
+# Cache kind, raised when a look-up gains a value; OLDER kinds read as stale.
 DETAILS = "details:2"
 OLDER = ("details",)
-NAMES = 2  # an artist's labels and instruments named, the rest counted (+N)
-LOOKED = 6  # periods and subjects labelled, Wikidata's first: some don't show
-PLACES, SUBJECTS = 2, 3  # chips at most
-# Times by their label, finer first, each with the years it spans: a year (1940), a
-# decade (1940s), a century (20th century, 20. century, XX century)
+NAMES = 2
+# More periods and subjects labelled than shown, as some are filtered out.
+LOOKED = 6
+PLACES, SUBJECTS = 2, 3
 TIMES = (
     (re.compile(r"(\d{4})"), 0),
     (re.compile(r"(\d{3}0)s"), 9),
     (re.compile(r"(?:\d+(?:st|nd|rd|th|\.)|[IVXLC]+) century", re.IGNORECASE), None),
 )
-NEAR = 5  # a year or decade this close to the release year is its own time: not shown
-# Words a universe's name is matched without (Despicable Me universe, … Collection)
+# Years: a period this close to the release year is its own time, so not shown.
+NEAR = 5
 GENERIC = frozenset({"universe", "collection", "franchise", "series"})
-# The story band's columns, as drawn
 COLUMNS = (
     "set_in",
     "about",
@@ -86,7 +78,6 @@ COLUMNS = (
     "original_language",
     "awards",
 )
-# The story band's cuts, in turn, while it overflows: a column to so many chips
 DROPS = (
     ("awards", 0),
     ("original_language", 0),
@@ -98,23 +89,18 @@ DROPS = (
     ("places", 1),
     ("period", 0),
 )
-BIO = 2  # a Biography band column's chips at most
-LISTED = 6  # an artist's members or memberships labelled for its Biography line
-# An award category's family, its name up to that word before " for ": Primetime
-# Emmy Award for Outstanding Drama Series is a Primetime Emmy Award
+BIO = 2
+LISTED = 6
 FAMILY = re.compile(r"(.+?\b(?:awards?|prize)) for ", re.IGNORECASE)
-# Awards labelled, Wikidata's first: one family's categories often lead, so BIO
-# families are reached where they exist (labels kept one by one, 50 a request)
+# More awards than shown, as one family's categories often lead; labels go 50 a request.
 AWARDS = 24
-# A Biography line's and band's statements on an artist's item, and the labels asked
 ARTIST_BIO = {
     "members": ("P527", LISTED),
     "member_of": ("P463", LISTED),
     "awards": ("P166", AWARDS),
     "influences": ("P737", BIO),
 }
-# The Biography and About tabs' bands by kind: their columns as drawn, then their cuts
-# in turn while one overflows, as the story band's (the last column first, then chips)
+# Each kind's band: its columns as the skin draws them, then its overflow cuts in turn.
 BIOS = {
     "artist": (("awards", "influences"), (("influences", 0), ("awards", 1))),
     "painter": (
@@ -131,7 +117,7 @@ BIOS = {
     ),
     "painting": (("depicts", "collection"), (("collection", 0), ("depicts", 1))),
 }
-ARTISTS = ("lyricist", "producer", "influences")  # the band columns naming artists
+ARTISTS = ("lyricist", "producer", "influences")
 
 
 class Unanswered(Exception):
@@ -168,7 +154,7 @@ def properties(
         values = {
             "labels": named(found["labels"], found["more"] if counts else 0),
             "place": found["place"],
-            # details kept before instruments were looked up have none
+            # Details kept before instruments were looked up have none.
             "instruments": named(
                 found.get("instruments", []),
                 found.get("instruments_more", 0) if counts else 0,
@@ -176,13 +162,13 @@ def properties(
         }
     elif kind == "album":
         values = {"producer": " / ".join(found["producer"])}
-    elif kind == "season":  # Created by, as its show's
+    elif kind == "season":
         values = {"created_by": " / ".join(found.get("created_by", []))}
     else:
         source = found["source"]
         values = {
             "music_by": kind == "movie" and " / ".join(found["music_by"]),
-            # details kept before creators were looked up have none
+            # Details kept before creators were looked up have none.
             "created_by": kind == "tvshow" and " / ".join(found.get("created_by", [])),
             "based_on": source and based_on(source),
         }
@@ -387,7 +373,8 @@ def _time(label: str) -> tuple[int, range]:
     """
     for rank, (pattern, span) in enumerate(TIMES):
         if match := pattern.fullmatch(label):
-            if span is None:  # a century: never its release's own time
+            # A century is never its release's own time.
+            if span is None:
                 return rank, range(0)
             return rank, range(int(match[1]), int(match[1]) + span + 1)
     return -1, range(0)
@@ -428,7 +415,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     periods, subjects = (claims.get(p, [])[:LOOKED] for p in ("P2408", "P921"))
     awards = claims.get("P166", [])[:AWARDS]
     universes = (claims.get("P1434") or claims.get("P8345", []))[:1]
-    creators = claims.get("P170", []) if kind == "tvshow" else []  # only shows serve
+    creators = claims.get("P170", []) if kind == "tvshow" else []
     albums = _once(claims.get("P406", []), ask(wikidata.having, "P9899", qid))
     linked = ask(wikidata.items, [*composers, *sources, *albums])
     source = next(
@@ -440,7 +427,7 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         None,
     )
     authors = source["claims"].get("P50", []) if source else []
-    story = [*universes, *places, *periods, *subjects, *filmed, *awards]  # labels
+    story = [*universes, *places, *periods, *subjects, *filmed, *awards]
     names = ask(wikidata.labels, [*authors, *creators, *story])
     return {
         "music_by": [*filter(None, (linked[q]["label"] for q in composers))],
@@ -476,7 +463,7 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
         return {}
     claims = found[1]
     signed, played = claims.get("P264", []), claims.get("P1303", [])
-    # A group's formation, else a person's birth
+    # A group's formation, else a person's birth.
     place = (claims.get("P740") or claims.get("P19") or [""])[0]
     bio = {
         key: claims.get(prop, [])[:asked] for key, (prop, asked) in ARTIST_BIO.items()
@@ -490,8 +477,9 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
             *(qid for qids in bio.values() for qid in qids),
         ],
     )
-    shown = [*filter(None, map(names.get, signed[:NAMES]))]  # an unlabelled one counts
-    influences = ask(wikidata.items, bio["influences"])  # for their MusicBrainz ids
+    # An unlabelled label is left out of the names, so it counts in more.
+    shown = [*filter(None, map(names.get, signed[:NAMES]))]
+    influences = ask(wikidata.items, bio["influences"])
     instruments = [n[:1].upper() + n[1:] for q in played[:NAMES] if (n := names[q])]
     return {
         "labels": shown,
@@ -500,13 +488,13 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
         "instruments": instruments,
         "instruments_more": len(played) - len(instruments),
         **{key: _labelled(names, qids) for key, qids in bio.items()},
-        # a library artist's match (story_info): each labelled influence's
+        # story_info matches library artists by these.
         "influence_mbids": {
             names[q]: mbids[0]
             for q in bio["influences"]
             if names[q] and (mbids := influences[q]["claims"].get("P434"))
         },
-        # more than were asked: a line of them reads as cut short (joined)
+        # More than were asked, so joined reads the line as cut short.
         **{
             f"{key}_cut": len(claims.get(prop, [])) > asked
             for key, (prop, asked) in ARTIST_BIO.items()
@@ -539,7 +527,6 @@ def _album(ask: Callable, group: str) -> dict[str, Any]:
     }
 
 
-# Each kind's look-up, given the request asker and the key's ids
 LOOK_UPS = {
     "movie": partial(_video, "movie"),
     "tvshow": partial(_video, "tvshow"),
@@ -582,7 +569,8 @@ def built_from(key: tuple[str, ...] | None) -> list[str]:
 
     def ask(call: Callable, *args: Any) -> Any:
         read.extend(wikidata.keys(call, *args))
-        if (found := call(*args)) is None:  # not kept: the look-up read no further
+        # Not kept, so the look-up read no further.
+        if (found := call(*args)) is None:
             raise Unanswered
         return found
 
@@ -603,8 +591,7 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     :return: Its answer.
     """
     tries, queue, first = 2, wikidata.queue(call), True
-    # unasked: a skip or 429 answers None, not a stale answer, its key noted; an exit
-    # or a stopped look-up, None unnoted
+    # busy_unanswered notes a skip's or 429's key; an exit or stop answers None unnoted.
     with busy_unanswered() as unasked:
         while tries and live():
             if first or not busy(queue):
@@ -612,9 +599,11 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
                 unasked.clear()
                 if (found := call(*args)) is not None:
                     return found
-                if not unasked:  # refused, failed, timed out, or an exit or stop
+                # Refused, failed, timed out, exited or stopped: no retry.
+                if not unasked:
                     break
-                if hold(queue) != last:  # a 429 held the queue meanwhile
+                # A 429 held the queue meanwhile.
+                if hold(queue) != last:
                     tries -= 1
             if Monitor().waitForAbort(1):
                 break
@@ -634,16 +623,17 @@ def details(key: tuple[str, ...], live: Callable[[], bool]) -> dict[str, Any] | 
     if fresh:
         return found
     try:
-        with while_live(live):  # tested again after each queue wait
+        with while_live(live):
             found = LOOK_UPS[key[0]](partial(answer, live), *key[1:])
     except Unanswered:
         return None
-    if not live():  # stopped: a stale answer keeps no details
+    # A look-up stopped meanwhile keeps no details, as its answer may be stale.
+    if not live():
         return None
     ttl = wikidata.TTL_HIT if found else wikidata.TTL_EMPTY
     cache = ApiCacheHandler()
     cache.put(_key(key), found, ttl)
-    # an older helper's row goes: it outlives a new empty one, read once that's pruned
+    # An older row would outlive a new empty one and be read once that is pruned.
     for kind in OLDER:
         cache.drop(_key(key, kind))
     return found
@@ -680,6 +670,5 @@ def linked(key: tuple[str, ...] | None) -> dict[str, Any]:
     return kept(key)[0] or {}
 
 
-# Details looked up for served calls, one request at a time as the queue asks; before
-# each request the setting is still on and an asker still current
+# Look-ups for served calls, one request at a time; each rechecks setting and asker.
 ASIDES = Asides(lambda key, live: details(key, lambda: live() and wanted()))
