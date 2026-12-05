@@ -121,7 +121,6 @@ def tmdb_lookup(
 
     language_key = tmdb_language(language)
     if not (client := get_tmdb_client(language_key)):
-        # TMDb off: not even the cache is read.
         return {}, False
     cache_kind = (
         f"season_{season_number}"
@@ -141,14 +140,12 @@ def tmdb_lookup(
     payload, fresh = _cached(cache, key, cache_kind)
     if fresh:
         return payload or full or {}, False
-    # Both stale: the art entry wins, which the
-    # metadata serve renews when TMDb multiart is on.
+    # Both stale: the art entry wins; the metadata serve renews it under TMDb multiart.
     if cache_only or aside:
         if aside:
             # A served call: the network never holds up the pipeline.
             args = kind, tmdb_id, season_number, language, append_artwork
-            # A copy, as the caller changes the answer
-            # it is handed (metadata's trailers).
+            # A copy, as the caller changes what it is handed (metadata's trailers).
             ASIDES.ask(args, aside, deepcopy(full or payload or {}), masked)
             return full or payload or {}, True
         # A fetch that ended since the read isn't joined: nothing to re-serve or unmask.
@@ -170,8 +167,7 @@ def tmdb_lookup(
     except HttpError as error:
         # Rebound because Python unbinds the except's name after the block.
         exc = error
-    # Stamped once a fetch ends, answered or
-    # refused, so a past airing waits for tomorrow.
+    # Stamped once a fetch ends, answered or refused, so a past airing waits a day.
     if cache_kind == "tvshow":
         cache.put(f"{key}|asked", date.today().isoformat(), DAY)
     if exc:
@@ -208,8 +204,7 @@ def _cached(cache: ApiCacheHandler, key: str, kind: str) -> tuple[Any, bool]:
         if (
             airing := payload["properties"].get("tmdb_next_air_date")
         ) and airing < today:
-            # TMDb can name a past airing a day late, so
-            # ask once a day; offline the item stays.
+            # TMDb can name a past airing a day late, so ask daily; offline it stays.
             fresh = (cache.get(f"{key}|asked") or (None,))[0] == today
     return payload, fresh
 
@@ -237,8 +232,7 @@ def creator_shows(person_id: str) -> list[dict[str, Any]]:
     return cached(f"tmdb:creator:{person_id}", fetch, (TTL_HIT, TTL_MISSING)) or []
 
 
-# Fetches for served calls, keyed by tmdb_to_canonical's
-# arguments; a dead network's stale answer is no news.
+# Fetches for served calls; a dead network's stale answer is no news.
 ASIDES = Asides(lambda args, live: tmdb_to_canonical(*args), ASIDE_WORKERS)
 
 
@@ -388,8 +382,7 @@ def _handle_image_list_art(
     if roles:
         lang_items, none_items = split_tmdb_images_by_language(value, preferred_iso)
         for art_label, bucket in roles:
-            # A backdrop_path or poster_path also in
-            # the list gives way to the filtered list.
+            # A backdrop or poster path also listed yields to the filtered list.
             if minimum and art.get(art_label) in listed:
                 art.pop(art_label)
             items = _select_bucket_items(bucket, value, lang_items, none_items)

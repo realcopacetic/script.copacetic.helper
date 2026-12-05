@@ -106,3 +106,28 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # library album its top 100 misses
   ```
   → rewritten: Too few titles to tell: take the far-ahead leader, or look for a library album in its releases.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### module level (line 21) — rewritten
+
+```python
+# Unconfirmed by songs, the most followed namesake
+# needs LEAD times the next one's fans and over FANS.
+```
+
+### module level (line 28) — rewritten
+
+```python
+# Deezer answers errors with a 200 and a code;
+# each maps to the HTTP status meaning the same.
+```
+
+### _artist.find (line 144) — rewritten
+
+```python
+            # Too few titles to tell: take the far-ahead leader,
+            # or look for a library album in its releases.
+```

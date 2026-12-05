@@ -18,15 +18,13 @@ from resources.lib.shared.utilities import ADDON, VERSION, fold
 API = "https://api.deezer.com/"
 TTL_ARTIST, TTL_NO_ARTIST, TTL_TOP, TTL_NO_TOP = 90 * DAY, 7 * DAY, 7 * DAY, DAY
 CANDIDATES = 3
-# Unconfirmed by songs, the most followed namesake
-# needs LEAD times the next one's fans and over FANS.
+# An unconfirmed namesake needs LEAD times the next one's fans and over FANS.
 LEAD = 10
 FANS = 1000
 RELATED = 20
 # Deezer's chart answers 10 places unless asked for more.
 CHART = 100
-# Deezer answers errors with a 200 and a code;
-# each maps to the HTTP status meaning the same.
+# Deezer answers errors with a 200 and a code, mapped here to the matching HTTP status.
 _STATUS = {
     4: 429,
     501: 400,
@@ -141,8 +139,7 @@ def _artist(key: str, name: str, accept: Callable[..., bool | None]) -> tuple:
             unsure = verdict is None
         if tops and (artist := int(named[0]["id"])) in tops:
             fans = [row["nb_fan"] for row in named[:2]]
-            # Too few titles to tell: take the far-ahead leader,
-            # or look for a library album in its releases.
+            # Too few titles: a far-ahead leader, or a library album in its releases.
             if (unsure and fans[0] > max(LEAD * sum(fans[1:]), FANS)) or accept(
                 tops[artist], lambda: _releases(artist, folded)
             ):

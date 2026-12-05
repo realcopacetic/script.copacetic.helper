@@ -27,8 +27,7 @@ DAY = 86400
 TTL_INVALID, TTL_DOWN = 7 * DAY, 300
 # A 429 for one film or episode holds only that key, not TheIntroDB's queue.
 ONE_MEDIA = "specific_media_usage_limit_exceeded"
-# The service's Asides threads share each queue,
-# so a slot is read and taken under one lock.
+# Asides threads share each queue, so a slot is read and taken under one lock.
 _slots = Lock()
 # Per thread, so one thread's cache-only hold leaves the service's others online.
 _offline = ContextVar("cache_only", default=False)
@@ -145,8 +144,7 @@ def cached(
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
             if Monitor().waitForAbort(slot - now) or not _live.get()():
-                # On exit or a stopped look-up, return None unnoted
-                # so the caller stops rather than asks again.
+                # On exit or a stopped look-up, return None unnoted so the caller stops.
                 return None if _unanswered.get() is not None else payload
             if held(queue):
                 # A 429 hold began meanwhile: the key is asked again once it passes.
@@ -165,19 +163,16 @@ def cached(
             log.warning(f"{source} → refused the token (401)")
         wait = failure_ttl(exc)
         if holding := exc.status == 429 and queue and exc.code != ONE_MEDIA:
-            # Never move back slots other calls reserved
-            # past the hold, nor a longer earlier hold.
+            # Never move back other calls' reserved slots, nor a longer earlier hold.
             end = slot + wait
             with _slots:
                 for prop in (queue, f"{queue}.held"):
                     last = float(home().getProperty(prop) or 0)
                     home().setProperty(prop, f"{max(end, last)}")
-        # A racing call's fresh answer stands; its
-        # failure row would hold the same stale payload.
+        # A racing call's fresh answer stands over this failure's stale payload.
         if (row := cache.get(key)) and row[1] and row[0] != payload:
             return row[0]
-        # Store no row while the queue is held, so a
-        # call waiting it out asks again once it frees.
+        # No row while the queue is held, so a call waiting it out asks again.
         if holding:
             return _unasked(key, payload)
         cache.put(key, payload, wait)
@@ -310,18 +305,15 @@ class Asides:
             log.exception(f"Asides → {key!r}")
         if not skipped:
             with self.lock:
-                # Popped after the fetch, so a later ask
-                # of the key queues a fetch of its own.
+                # Popped after the fetch, so a later ask of the key queues its own.
                 askers, stale = self.asked.pop(key)
                 followers = self.followers.pop(key, set())
                 masked = self.masked.pop(key, set())
-        # No answer counts as news when no asker was
-        # current: each then owes its list and asks again.
+        # A missing answer is news when no asker was current, so each asks again.
         news = (answer is not None and answer != stale) or (
             answer is None and (skipped or not any(asker.current() for asker in askers))
         )
-        # An unchanged answer still clears a masked
-        # asker's mask, so its list never stays pending.
+        # An unchanged answer still unmasks masked askers, so no list stays pending.
         if not news and answer is not None:
             followers |= {asker for asker in masked if asker.current()}
         for asker in (askers if news else set()) | followers:

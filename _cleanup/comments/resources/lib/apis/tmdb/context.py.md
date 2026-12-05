@@ -29,3 +29,14 @@ Copied verbatim by cleanup batch H2; line numbers are main at 8d42c42. Deleted i
   # its UniqueID(tmdb) is the episode's: look up the show
   ```
   → rewritten: An episode's UniqueID(tmdb) is its own, not the show's.
+
+## R2 (re-cut)
+
+Line numbers from main `9c2c995`.
+
+### module level (line 15) — rewritten
+
+```python
+# Kept until Kodi next updates the item, so a
+# season's bar and metadata serve look it up once.
+```

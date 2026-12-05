@@ -29,9 +29,7 @@ TIMEOUT = 15
 # The wiki's API answers in well under a second, so Kodi's exit waits less.
 API_TIMEOUT = 6
 ENTITY = "http://www.wikidata.org/entity/"
-# The painter occupation (P106) the artist search asks for.
 PAINTER = "Q1028181"
-# The painting class (P31) an artist's paintings are counted by.
 PAINTING = "Q3305213"
 # Painting surface, as a material's applies-to-part (P518).
 SURFACE = f"{ENTITY}Q861259"
@@ -55,8 +53,7 @@ _PEOPLE = (
     "genre",
     "worked_in",
 )
-# Kept as [ISO time, precision (9 year, 10 month,
-# 11 day), calendar]; no calendar is Gregorian.
+# Kept as [ISO time, precision (9 year, 10 month, 11 day), calendar]; none is Gregorian.
 _DATES = ("born", "died")
 # The calendar model of a date entered as Julian.
 JULIAN = "Q1985786"
@@ -72,8 +69,7 @@ _SEARCH = """SELECT ?artist ?artistLabel WHERE {
   OPTIONAL { ?artist rdfs:label ?artistLabel FILTER(LANG(?artistLabel) = "en") }
 } ORDER BY ?ordinal LIMIT 1"""
 
-# The painter is bound first: joined to the search,
-# the service read every artist's works (504).
+# The painter is bound first: joined to the search, the service read every work (504).
 _WORKS = """SELECT ?work ?links
   (GROUP_CONCAT(DISTINCT ?label; separator="\\t") AS ?labels)
   (GROUP_CONCAT(DISTINCT ?year; separator=" ") AS ?years) WHERE {
@@ -84,8 +80,7 @@ _WORKS = """SELECT ?work ?links
   OPTIONAL { ?work wdt:P571 ?date BIND(YEAR(?date) AS ?year) }
 } GROUP BY ?work ?links"""
 
-# One painting's fields, a row per value, best-rank
-# only; a collection it has left is ended.
+# One painting's fields, a row per value, best-rank only; a collection it left is ended.
 _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
   VALUES ?work { wd:%s }
   { ?work rdfs:label ?value FILTER(LANG(?value) = "en") BIND("title" AS ?kind) }
@@ -105,8 +100,7 @@ _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
   OPTIONAL { ?value rdfs:label ?valueLabel FILTER(LANG(?valueLabel) = "en") }
 }"""
 
-# An artist's page, a row per value; nationality
-# as demonyms with country and citizenship year.
+# An artist's page, a row per value; nationality as demonym, country and since-year.
 _ARTIST = """SELECT ?kind ?value ?valueLabel ?precision ?calendar ?country ?since
 WHERE {
   VALUES ?artist { wd:%(qid)s }
@@ -139,8 +133,7 @@ WHERE {
   OPTIONAL { ?value rdfs:label ?valueLabel FILTER(LANG(?valueLabel) = "en") }
 }"""
 
-# Rail rows are items with a picture (P18); an
-# artist needs an English label to open its page.
+# Rail rows are items with a picture (P18); an artist needs an English label to open.
 RAILS = {
     # Notable works (the artist's P800) first, then by sitelinks.
     "gallery": """SELECT ?item ?links ?notable (SAMPLE(?name) AS ?label)
@@ -178,14 +171,12 @@ ORDER BY DESC(?links) LIMIT 30""",
 HITS = 10
 # The most ids wbgetentities answers in one request.
 BATCH = 50
-# The details' statements (wikidata_details.py) and
-# the external ids that lead back to the library.
+# wikidata_details.py's statements and the external ids leading back to the library.
 CLAIMS = frozenset(
     "P19 P31 P50 P86 P136 P144 P162 P166 P170 P264 P345 P406 P434 P436 P463 P527 "
     "P737 P740 P840 P915 P921 P1303 P1434 P2408 P4947 P4983 P7937 P8345 P9899".split()
 )
-# Raise the version when CLAIMS gains a statement,
-# so items kept without it are asked again.
+# Raise the version when CLAIMS gains a statement, so older items are asked again.
 ITEMS = "items:2"
 YEARS = 35
 PAINTINGS = 5
@@ -605,8 +596,7 @@ def _shape(item: dict) -> dict[str, Any]:
         if values:
             claims[prop] = values
     shaped = {"label": label.get("value", ""), "claims": claims}
-    # A merged item comes keyed by its old id, with
-    # the id it went into, which the statements use.
+    # A merged item comes under its old id; the statements use the id it went into.
     return shaped | ({"merged": item["redirects"]["to"]} if "redirects" in item else {})
 
 

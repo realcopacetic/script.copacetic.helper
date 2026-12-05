@@ -119,8 +119,7 @@ def _read(
     :return: The answer's bytes.
     :raises HttpError: On an HTTP error status, no connection or a body cut short.
     """
-    # Imported here, not at the top: they pull in ssl and
-    # email (about 30 ms), which only a request needs.
+    # Imported here, as they pull in ssl and email (about 30 ms) only a request needs.
     from http.client import HTTPException
     from urllib.request import Request, urlopen
 

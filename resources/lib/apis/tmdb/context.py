@@ -12,8 +12,7 @@ from resources.lib.shared.utilities import infolabel, library_details, to_int
 
 _TMDB_KINDS = ("movie", "tvshow")
 
-# Kept until Kodi next updates the item, so a
-# season's bar and metadata serve look it up once.
+# Kept until Kodi next updates the item, so a season's bar and metadata look it up once.
 _TMDB_IDS = {}
 
 
