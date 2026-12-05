@@ -431,3 +431,12 @@ Copied verbatim by cleanup batch H3; line numbers are main at 0af9588. Deleted i
   # been gone for 2 s
   ```
   → rewritten: Polled, as wait=True holds the GIL through Kodi's question: done once enabled or its dialogs are gone for 2 s.
+
+## X3 (window-id names)
+
+### `pvr_manager_back`
+
+  ```
+  # 10604 is WINDOW_DIALOG_PVR_CHANNEL_MANAGER.
+  ```
+  → removed: the id is now `PVR_CHANNEL_MANAGER` (shared/utilities.py).

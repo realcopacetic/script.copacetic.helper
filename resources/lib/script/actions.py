@@ -54,7 +54,10 @@ from resources.lib.shared.streams import (
 from resources.lib.shared.utilities import (
     ADDON,
     DETAILS,
+    HOME_WINDOW,
     INFO_DIALOGS,
+    NO_DIALOG,
+    PVR_CHANNEL_MANAGER,
     SKINXML,
     clear_cache as _clear_cache_util,
     clear_label as _clear_label_util,
@@ -648,7 +651,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
             # builtins address it.
             monitor = xbmc.Monitor()
             for _ in range(50):
-                if xbmcgui.getCurrentWindowDialogId() == 9999:
+                if xbmcgui.getCurrentWindowDialogId() == NO_DIALOG:
                     break
                 if monitor.waitForAbort(0.02):
                     return
@@ -1266,7 +1269,7 @@ def pvr_smart_select(
     :param window_id: The window holding stamp and busy.
     """
     text = xbmc.getLocalizedString
-    window = to_int(window_id, 10000)
+    window = to_int(window_id, HOME_WINDOW)
     try:
         broadcast = _broadcast(id)
         if broadcast["isactive"]:
@@ -1323,8 +1326,7 @@ def pvr_manager_back(focus: str, busy: str, **kwargs: str) -> None:
                 {-1: f"SetFocus({focus})", 0: "SendClick(6)", 1: "SendClick(4)"}[choice]
             )
     finally:
-        # 10604 is WINDOW_DIALOG_PVR_CHANNEL_MANAGER.
-        window_property(busy, window_id=10604)
+        window_property(busy, window_id=PVR_CHANNEL_MANAGER)
 
 
 @action
@@ -1507,7 +1509,7 @@ def remove_broken_art(**kwargs: str) -> None:
 
 
 @action
-def roll_seed(prop: str, window_id: int | str = 10000, **kwargs: str) -> None:
+def roll_seed(prop: str, window_id: int | str = HOME_WINDOW, **kwargs: str) -> None:
     """
     Set a fresh random seed into the named window property.
 
@@ -1518,7 +1520,9 @@ def roll_seed(prop: str, window_id: int | str = 10000, **kwargs: str) -> None:
         log.debug("roll_seed → 'prop' kwarg is required")
         return
     window_property(
-        prop, value=str(random.randrange(2**31)), window_id=to_int(window_id, 10000)
+        prop,
+        value=str(random.randrange(2**31)),
+        window_id=to_int(window_id, HOME_WINDOW),
     )
 
 
