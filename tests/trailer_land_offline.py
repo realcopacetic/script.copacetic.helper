@@ -1,0 +1,102 @@
+"""
+Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
+Home's properties faked: a landing nobody waits for is stopped, a stale one parked,
+one with a newer request behind it paused while that starts; only a true
+trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed.
+Run from the helper root: python tests/trailer_land_offline.py
+"""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from build_offline import HELPER, install_stubs
+
+STAGE = Path(tempfile.mkdtemp())
+install_stubs(HELPER, STAGE, STAGE, verbose=False)
+vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patches it
+    Player=object,
+    InfoTagVideo=None,
+    Monitor=None,
+    getLocalizedString=None,
+    VideoStreamDetail=None,
+    AudioStreamDetail=None,
+    SubtitleStreamDetail=None,
+    getCacheThumbName=None,
+)
+sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
+sys.path.insert(0, str(HELPER))
+
+from resources.lib.service import player  # noqa: E402
+
+PROPERTY = "Window(home).Property("
+
+
+class LandTest(unittest.TestCase):
+    """Home's properties in self.props; what the landing did in self.did."""
+
+    def land(self, path="heat.mp4", stale=False, **props):
+        """Land path with these trailer_* properties; the steps taken, in order."""
+        self.props = {"trailer_flight": path, "trailer_request": path} | props
+        did = []
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._resume_waiting = True
+        monitor.zoom = mock.Mock(apply_zoom_if_needed=lambda: did.append("zoom"))
+        for target, name, value in (
+            (
+                player,
+                "infolabel",
+                lambda label: self.props.get(label[len(PROPERTY) : -1], ""),
+            ),
+            (
+                player,
+                "window_property",
+                lambda key, value="": self.props.update({key: value}),
+            ),
+            (player.log, "execute", did.append),
+            (player, "start_flight", lambda waiting: did.append(f"start {waiting}")),
+            (player, "enter_fullscreen", lambda: did.append("fullscreen")),
+            (monitor, "_trailer_is_stale", lambda: stale),
+            (monitor, "_pause_session", lambda: did.append("pause")),
+        ):
+            patcher = mock.patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        monitor._land(path)
+        self.assertEqual(self.props["trailer_flight"], "")  # the flight is over
+        self.assertFalse(monitor._resume_waiting)
+        return did
+
+    def test_nobody_waits(self):
+        for state in ("", "cancelled", "playing"):
+            with self.subTest(state=state):
+                self.assertEqual(
+                    self.land(trailer_state=state), ["PlayerControl(Stop)"]
+                )
+
+    def test_stale_is_parked(self):
+        self.assertEqual(self.land(stale=True, trailer_state="pending"), ["pause"])
+        self.assertEqual(self.props["trailer_state"], "orphaned")
+
+    def test_a_newer_request_starts(self):
+        did = self.land(trailer_state="pending", trailer_request="ronin.mp4")
+        self.assertEqual(did, ["pause", "start ronin.mp4"])
+        self.assertEqual(self.props["trailer_state"], "pending")
+
+    def test_fullscreen_only_when_true(self):
+        for value in ("true", "1", "yes"):
+            with self.subTest(value=value):
+                did = self.land(trailer_state="pending", trailer_fullscreen=value)
+                self.assertEqual(did, ["fullscreen"])
+                self.assertEqual(self.props["trailer_state"], "pending")
+        for value in ("", "x", "false"):
+            with self.subTest(value=value):
+                did = self.land(trailer_state="pending", trailer_fullscreen=value)
+                self.assertEqual(did, ["zoom"])
+                self.assertEqual(self.props["trailer_state"], "playing")
+
+
+if __name__ == "__main__":
+    unittest.main()

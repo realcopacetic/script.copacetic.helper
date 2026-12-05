@@ -1110,9 +1110,11 @@ watches it:
   nothing, so it plays on instead of restarting.
 - A request made while a modal dialog is up (busy spinners aside) does nothing, so a
   request the skin made just before a dialog opened can't play under it. It clears
-  `trailer_played_item` if that names its `item`, so the item can ask again on its next
-  focus or listing refresh (closing the dialog alone doesn't refocus it). The info
-  dialog's own trailer (`window=infoscreen`) is exempt.
+  `trailer_played_item` if that names its `item`, or whatever it holds when
+  `trailer_info` read empty (the passed `item` then went through `RunScript`'s parsing,
+  so it can differ from a stamp written with `$ESCINFO`), so the item can ask again on
+  its next focus or listing refresh (closing the dialog alone doesn't refocus it). The
+  info dialog's own trailer (`window=infoscreen`) is exempt.
 - A `plugin://` trailer whose add-on isn't enabled does nothing, as Kodi would offer
   to install the add-on over the view. Only a request with `fullscreen` set to `true`
   (or `1`, `yes`, `on`), such as a press, goes ahead and lets Kodi ask.
@@ -1125,7 +1127,7 @@ watches it:
 | `trailer` | path or `plugin://` URL | required, or `trailer_info` | The trailer to play. Empty does nothing. |
 | `trailer_info` | an info label, such as `Container(50).ListItem.Trailer` | none | Read the trailer from this info label; when it reads a value it wins over `trailer`. Kodi's `RunScript` takes a `\` before a `\` or `"` as an escape, so `"trailer=$INFO[…]"` loses one from a UNC path (`\\NAS\…`) or a name with `"`, and the helper %-decodes every param; read here, the path arrives whole. It is read when the action runs, a moment after the skin's `<onfocus>`, from the topmost dialog as `$INFO` is: a busy dialog opened since then, or focus moved to an item with no trailer, makes it read empty, so pass `trailer` (and `item`) as well, which are used then. |
 | `item` | text | none | The focused item's label when the request was made. If the item under `source_prefix` has a different label when playback starts, the trailer is treated as out of date. |
-| `item_info` | an info label, such as `Container(50).ListItem.Label` | none | Read `item` from this info label, with `trailer_info`: only when `trailer_info` reads a value, so the trailer and the label are both read or both passed and name one item. Name the item of the container `trailer_info` reads. |
+| `item_info` | an info label, such as `Container(50).ListItem.Label` | none | Read `item` from this info label, with `trailer_info`: only when `trailer_info` reads a value, so the trailer and the label are both read or both passed and name one item. Name the item of the container `trailer_info` reads. It is read first, so focus moving between the two reads gives the old label, and the service finds the trailer out of date. With `item_info` given, a request whose `trailer_info` read empty and whose passed `item` is empty (a lone `"` in the skin's tokens can lose it) does nothing and clears `trailer_played_item`, as with no item the trailer could never be found out of date. |
 | `focus_ids` | control ids, comma separated | none | If none of these has focus when playback starts, the trailer is treated as out of date |
 | `source_prefix` | container id, or an infolabel prefix such as `Container(50).ListItem` | none | Where to read the current item's label for the `item` check. A plain number means `Container(<id>).ListItem`. |
 | `viewport` | `WxH`, in skin coordinates, with a lower-case `x` | none | Size of the area the trailer is shown in. Turns on zoom to fill it. Not checked: see [Zoom](../service/trailers.md#zoom). |
