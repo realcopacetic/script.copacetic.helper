@@ -1703,15 +1703,19 @@ Example from Copacetic, the view menu's clear button, which empties the filter b
 Copies an edit control's text into a window property, ready to use in a search
 path: JSON-escaped and URL-encoded, so it drops between `$ESCINFO[…]`'s quotes in an
 xsp value and `&`, `+` and `%` survive. It isn't meant for a label (a space shows as
-`%20`). Text shorter than `min_length` clears the property instead.
+`%20`). Text shorter than `min_length` empties the property instead. The write is a
+`SetProperty` builtin run with `wait`, as [`search_backspace`](#search_backspace)'s.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `id` | edit control id | required | The edit control to read |
 | `min_length` | whole number | `3` | Fewest characters before the text is copied |
+| `hold` | a Home property name | none | Written with the query, back to back with it (almost always the same frame), when it equals `search_query` at that moment: a property the skin compares with `search_query` stays equal through the edit. Clear it in the `<ontextchange>` to let it go |
+| `hold_while` | a Kodi condition, such as `Control.IsVisible(id)` of a probe | none | Checked with `getCondVisibility` before the write `hold` would make: the write is skipped when it is false, so a state that ended after the key (a fetch that landed) lets the property go |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent once the query is published, with a new token in its `mark`, so the served lists follow the results |
 
-**Sets:** `Window(home).Property(search_query)`, then sends `ring` if given.
+**Sets:** `Window(home).Property(search_query)` (and `hold`'s property, as above), then
+sends `ring` if given.
 
 Example from Copacetic:
 
