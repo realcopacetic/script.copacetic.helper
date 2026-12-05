@@ -4,7 +4,8 @@ Lint a skin's ``16x9/*.xml`` together with freshly generated helper outputs.
 Mirrors Omega's ``CGUIIncludes`` load and resolve rules. By default only what
 the migrated (C2) windows load is checked; ``--all``, or a skin with none (C1),
 checks everything. Also checks that ``media`` textures store white under fully
-transparent pixels, and that no string id is defined twice. Errors exit 1.
+transparent pixels, that no string id is defined twice and that comments stay
+short. Errors exit 1.
 """
 
 import argparse
@@ -43,6 +44,8 @@ LAYOUTS = {"itemlayout", "focusedlayout"}
 NUMBER = re.compile(r"\s*[-+]?\.?\d")  # the prefix sscanf's %f needs
 BUDGET = 1_000_000  # include expansions per window; C1 master's Home.xml took ~580,000
 GENERATED = "script-copacetic-helper_"
+COMMENT = re.compile(r"(<window[^>]*>)?<!--(.*?)-->", re.S)
+COMMENT_LENGTH = 150  # characters; the bar is one sentence, near 100
 UNMIGRATED = ("_addonbrowser", "_pictures")  # pre-built for windows not yet migrated
 C2_SHELLS = (
     *("tpl_window", "blk_modal_", "tpl_modal_", "img_modal_", "blk_hud_"),
@@ -1277,6 +1280,27 @@ def check_strings(skin: Path) -> Iterator[Finding]:
                     yield Finding("duplicate-string", src, message)
 
 
+def check_comments(skin: Path) -> Iterator[Finding]:
+    """
+    Report a comment in ``16x9`` over two lines or ``COMMENT_LENGTH`` characters:
+    a comment says why in one plain sentence. Window-name headers are exempt.
+
+    :param skin: Skin root directory.
+    :return: One finding per long comment, at its first line.
+    """
+    for path in sorted((skin / "16x9").glob("*.xml")):
+        text = path.read_text(encoding="utf-8")
+        for match in COMMENT.finditer(text):
+            lines = match[2].strip().splitlines()
+            longest = max((len(line.strip()) for line in lines), default=0)
+            if not match[1] and (len(lines) > 2 or longest > COMMENT_LENGTH):
+                number = text.count("\n", 0, match.start()) + 1
+                message = f"{len(lines)} lines, {longest} characters at most"
+                yield Finding(
+                    "long-comment", f"{path.relative_to(skin)}:{number}", message
+                )
+
+
 def window_metadata(skin: Path) -> dict[str, dict[str, str]]:
     """
     Builder windows and their metadata, from ``mappings_windows.json``.
@@ -1599,6 +1623,7 @@ def main() -> None:
             )
             | set(check_textures(args.skin))
             | set(check_strings(args.skin))
+            | set(check_comments(args.skin))
         )
         if windows:
             trees = [*skin.roots.values(), *skin.expanded]
