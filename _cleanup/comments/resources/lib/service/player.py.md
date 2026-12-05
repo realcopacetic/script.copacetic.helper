@@ -528,3 +528,12 @@ Copied verbatim by cleanup batch H4; line numbers are main at eff1e56. Deleted i
   # playback this stop event is for — leave its props intact.
   ```
   → rewritten: A pending state belongs to a newer request, so leave its props intact.
+
+## X3 (window-id names)
+
+### module constants (`_NO_MODAL_OR_BUSY`)
+
+  ```
+  # No modal (9999) or a busy dialog (10138, 10160), as a trailer resolve shows one.
+  ```
+  → rewritten: A trailer resolve shows a busy dialog. (The ids are now named.)
