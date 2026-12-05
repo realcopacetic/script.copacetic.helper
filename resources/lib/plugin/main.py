@@ -10,8 +10,8 @@ import time
 
 import xbmcplugin
 
+from resources.lib.art.opts import ART_URLS
 from resources.lib.plugin.listing import PluginListing
-from resources.lib.plugin.opts import ART_URLS
 from resources.lib.plugin.registry import LOG_TAG, info_handler
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv

@@ -924,7 +924,7 @@ class Server:
         :return: Its items, none for an unknown info; None if its guard stopped it.
         """
         # Imported here, as the service loads without the plugin stack.
-        from resources.lib.plugin.opts import ART_URLS
+        from resources.lib.art.opts import ART_URLS
         from resources.lib.plugin.registry import info_handler
 
         query = params.removeprefix(PLUGIN)
@@ -1052,7 +1052,7 @@ class Server:
         :return: The item and the params it was made with; None for none.
         """
         from resources.lib.art.multiart import slide_art, slide_opens
-        from resources.lib.plugin.opts import ART_URLS, read_art_urls
+        from resources.lib.art.opts import ART_URLS, read_art_urls
         from resources.lib.library.setter import set_items
 
         if topmost_window_id() != turn.window_id:

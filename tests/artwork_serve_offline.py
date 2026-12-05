@@ -40,7 +40,8 @@ sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.art import editor, multiart  # noqa: E402
-from resources.lib.plugin import handlers, opts  # noqa: E402
+from resources.lib.art import opts  # noqa: E402
+from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402

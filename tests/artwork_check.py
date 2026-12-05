@@ -155,7 +155,7 @@ def main() -> None:
     from resources.lib.art.darken import ColorDarken, ramp
     from resources.lib.art.editor import ImageEditor
     from resources.lib.art.policy import ART_PROCESS_MAP, ColorConfig
-    from resources.lib.plugin.opts import ArtOpts
+    from resources.lib.art.opts import ArtOpts
 
     def serve(params: dict[str, str]) -> tuple[dict, float]:
         art_opts = {t: ArtOpts.from_params(params, t) for t in ART_PROCESS_MAP}

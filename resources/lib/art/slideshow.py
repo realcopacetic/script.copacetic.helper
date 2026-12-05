@@ -12,8 +12,8 @@ from urllib.parse import parse_qsl, quote
 
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
+from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
-from resources.lib.plugin.opts import ArtOpts
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     condition,

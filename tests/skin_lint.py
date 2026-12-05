@@ -870,7 +870,7 @@ class Skin:
     def follow(self, queue: list[tuple[Node, bool]], context: str) -> None:
         """
         Check and follow every ``$VAR``/``$EXP`` in the queued elements' values, and
-        each variable a plugin URL's ``…_var=`` names (the helper reads it, opts.py).
+        each variable a plugin URL's ``…_var=`` names (the helper reads it, art/opts.py).
 
         :param queue: (element, live) pairs; live where media infos are checked.
         :param context: Window or ``Timers.xml`` the elements load in.

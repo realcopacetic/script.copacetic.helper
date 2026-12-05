@@ -13,7 +13,7 @@ from typing import Any
 from PIL import Image, ImageChops, ImageFilter
 
 from resources.lib.art.color import W, encode, from_hex, linear, luminance
-from resources.lib.plugin.opts import ArtOpts, DarkenOpts
+from resources.lib.art.opts import ArtOpts, DarkenOpts
 from resources.lib.shared.text import KodiMetric, load_font, skin_font, wrap_text
 
 Rect = tuple[int, int, int, int]

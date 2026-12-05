@@ -13,8 +13,8 @@ from PIL import Image, ImageFilter
 from resources.lib.art import policy
 from resources.lib.art.analyzer import ColorAnalyzer, has_alpha
 from resources.lib.art.darken import ColorDarken
+from resources.lib.art.opts import ArtOpts
 from resources.lib.art.policy import ColorConfig
-from resources.lib.plugin.opts import ArtOpts
 from resources.lib.shared import logger as log
 
 
