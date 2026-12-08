@@ -1486,20 +1486,39 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertFalse(art.TILES.queue)  # all in: nothing asked
 
     def test_a_refused_picture_waits_and_the_next_go_on(self):
-        # a 404 keeps the slot empty for a week, not asked again; the others are
-        broken, *rest = self.IMAGES[: art.SCREEN + 1]
+        # a 404 keeps the slot empty for a week, not asked again; the turn goes on
+        # past it until a screenful has landed
+        broken, *rest = self.IMAGES[: art.SCREEN + 2]
         self.refuse_picture[commons.url(broken, art.TILE)] = HttpError(404)
-        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN - 1)
+        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN)
+        self.assertEqual(self.fetched, self.scaled([broken, *rest[: art.SCREEN]]))
         self.fetched = []
         self.assertTrue(commons.refused(broken, art.TILE))
-        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN)
+        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN + 1)
         self.assertEqual(self.fetched, self.scaled(rest[-1:]))  # not the broken one
-        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN)
+        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN + 1)
         self.assertEqual(len(self.fetched), 1)  # nothing due: nothing asked
+
+    def test_a_turn_where_nothing_lands_goes_on(self):
+        # a whole screenful failing (5xx, timeouts) doesn't end the rail: the turn
+        # asks on until a screenful lands, so the rest is fetched while it is open
+        failing = self.IMAGES[: art.SCREEN]
+        self.refuse_picture |= {url: HttpError(503) for url in self.scaled(failing)}
+        self.assertEqual(art._fetch_tiles(tuple(self.IMAGES), ALIVE), 2)
+        self.assertEqual(self.fetched, self.scaled(self.IMAGES))
+
+    def test_later_turns_take_two_screens(self):
+        # the first turn a screenful (on screen first), then two a turn: fewer
+        # re-serves (rebinds) of the rail
+        images = [f"{self.IMAGES[0]}?{n}" for n in range(5 * art.SCREEN)]
+        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), art.SCREEN)
+        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 3 * art.SCREEN)
+        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 5 * art.SCREEN)
 
     def test_a_429_holds_commons_and_the_fetch_waits_it_out(self):
         # a 429 holds the host for its Retry-After: nothing is sent while it stands,
-        # Wikidata's queue stays free, and the open page's fetch goes on after it
+        # Wikidata's queue stays free, and the refused picture (here the turn's only
+        # one, as a portrait is) is asked again once the hold is waited out
         queue, first, waits = "copacetic.commons_next", self.IMAGES[0], []
         patch_queue = mock.patch.object(commons, "NEXT_CALL", queue)
         patch_queue.start()
@@ -1515,14 +1534,37 @@ class ArtDetailsTest(unittest.TestCase):
             waits.append(seconds)
             return False
 
-        with mock.patch.object(Monitor, "waitForAbort", wait):
-            self.assertEqual(art._fetch_tiles((first,), ALIVE), 0)  # held
-            self.assertTrue(cache.held(queue))
-            self.assertFalse(cache.held(wikidata.NEXT_CALL))
-            self.assertFalse(commons.refused(first, art.TILE))  # a hold keeps no row
-            self.assertEqual(art._fetch_tiles((first, *self.IMAGES[1:2]), ALIVE), 2)
+        held = []
+
+        def fetch(image, width):
+            fetch_once(image, width)
+            held.append((cache.held(queue), cache.held(wikidata.NEXT_CALL)))
+
+        fetch_once = commons.fetch
+        with (
+            mock.patch.object(Monitor, "waitForAbort", wait),
+            mock.patch.object(commons, "fetch", fetch),
+        ):
+            self.assertEqual(art._fetch_tiles((first,), ALIVE), 1)
+        self.assertEqual(held[0], (True, False))  # Commons held, Wikidata free
         self.assertEqual(waits.count(1), 1)
-        self.assertEqual(self.fetched, self.scaled([first, first, self.IMAGES[1]]))
+        self.assertEqual(self.fetched, self.scaled([first, first]))  # once more
+
+    def test_a_second_429_leaves_the_picture_for_the_next_serve(self):
+        # asked again once after its hold, not in a loop: a second 429 ends the turn
+        queue, asked = "copacetic.commons_next", []
+        self.addCleanup(HOME.clearProperty, f"{queue}.held")
+
+        def refused(image, width):
+            asked.append(image)
+            HOME.setProperty(f"{queue}.held", str(len(asked)))  # a new hold each
+
+        with (
+            mock.patch.object(commons, "NEXT_CALL", queue),
+            mock.patch.object(commons, "fetch", refused),
+        ):
+            self.assertEqual(art._fetch_tiles((self.IMAGES[0],), ALIVE), 0)
+        self.assertEqual(asked, [self.IMAGES[0]] * 2)
 
     def test_tiles_stop_when_the_page_is_left(self):
         current = [True]

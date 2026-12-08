@@ -10,6 +10,7 @@ import json
 import posixpath
 import re
 import unicodedata
+from collections import deque
 from contextlib import suppress
 from difflib import SequenceMatcher
 from functools import cache, partial
@@ -22,7 +23,7 @@ import xbmcvfs
 from xbmc import Monitor, getLocalizedString, getSupportedMedia
 
 from resources.lib.apis import commons, http, wikidata
-from resources.lib.apis.cache import DAY, Asides, Asker, busy, while_live
+from resources.lib.apis.cache import DAY, Asides, Asker, busy, hold, while_live
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import (
@@ -60,7 +61,8 @@ ADJECTIVES = ("sh", "ch", "an", "ese", "ic", "i")
 _ORDINALS = {1: "st", 2: "nd", 3: "rd"}
 # Commons thumbnail widths in pixels: 600 squares at a 4K GUI's 1200, and full screen.
 TILE, FULL = 1280, 1920
-# A rail's tiles on screen at once: fetched first, each screenful served as it lands.
+# A rail's tiles on screen at once: fetched first, then two screens a turn, each
+# turn served as it lands.
 SCREEN = 6
 _MINOR = frozenset(
     "a an the of off at in on by to and with from over under "
@@ -621,8 +623,9 @@ def tiles(images: list[str], asker: Asker | None) -> list[str]:
 
 def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | None:
     """
-    Fetch the first SCREEN pictures not in and not refused lately, in turn, each
-    while the setting is on and an asker current, waiting out a 429's hold.
+    Fetch pictures not in and not refused lately, in turn, until a turn's worth land
+    (SCREEN while none is in, then two screens) or none is left; one a 429 refused is
+    asked again once its hold is waited out. Each while the page is open.
 
     :param images: Their Commons URLs, in screen order.
     :param live: Whether an asker is still current.
@@ -632,23 +635,32 @@ def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | Non
     def wanted() -> bool:
         return live() and ADDON.getSettingBool("wikidata")
 
-    due = [
+    landed = sum(bool(commons.kept(image, TILE)) for image in images)
+    turn, new, retried = 2 * SCREEN if landed else SCREEN, 0, set()
+    due = deque(
         image
         for image in images
         if not commons.kept(image, TILE) and not commons.refused(image, TILE)
-    ]
+    )
     with while_live(wanted):
-        for image in due[:SCREEN]:
+        while due and new < turn:
             while wanted() and busy(commons.NEXT_CALL):
                 if Monitor().waitForAbort(1):
                     return None
             if not wanted():
                 break
+            image, last = due.popleft(), hold(commons.NEXT_CALL)
             commons.fetch(image, TILE)
-    return sum(bool(commons.kept(image, TILE)) for image in images)
+            if commons.kept(image, TILE):
+                new += 1
+            elif hold(commons.NEXT_CALL) != last and image not in retried:
+                # Its own 429 began a hold: first in line once it is waited out.
+                retried.add(image)
+                due.appendleft(image)
+    return landed + new
 
 
-# Commons fetches for served calls, one at a time, a screenful a turn.
+# Commons fetches for served calls, one at a time, a screen or two a turn.
 TILES = Asides(_fetch_tiles)
 
 
