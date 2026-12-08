@@ -1120,9 +1120,10 @@ class TrailerUnderAModal(unittest.TestCase):
 
 
 class TrailerFromAnInfoLabel(unittest.TestCase):
-    """trailer_info and item_info are read by the action, RunScript's parsing never
-    sees them; the trailer read empty (a busy dialog topmost, or an item with no
-    trailer), trailer and item stand together."""
+    """trailer_info and item_info are read by the action, the label first, RunScript's
+    parsing never sees them; the trailer read empty (a busy dialog topmost, or an item
+    with no trailer), trailer and item stand together, and a dropped request unstamps.
+    """
 
     PATH = '\\\\NAS\\Trailers\\Heat, "1995"\\'
     LABEL = 'Heat "1995" \\\\'
@@ -1184,6 +1185,69 @@ class TrailerFromAnInfoLabel(unittest.TestCase):
                 ),
                 (parsed, self.PARSED["item"], "", [parsed]),
             )
+
+    def test_the_label_is_read_first(self):
+        # focus moves on to Ronin after the first read: the old label is kept, so the
+        # service finds the start stale, never Ronin's label on Heat's trailer
+        reads, moved = [], {self.INFO: "ronin.mp4", self.ITEM: "Ronin"}
+        original = {self.INFO: self.PATH, self.ITEM: self.LABEL}
+
+        def infolabel(label):
+            if label in original:
+                reads.append(label)
+                return (moved if len(reads) > 1 else original)[label]
+            return props.get(label.removeprefix("Window(home).Property(")[:-1], "")
+
+        props, flights = {}, []
+        with (
+            patch.object(actions, "condition", lambda c: False),
+            patch.object(actions, "infolabel", infolabel),
+            patch.object(
+                actions, "window_property", lambda k, value="": props.update({k: value})
+            ),
+            patch.object(actions, "start_flight", flights.append),
+        ):
+            actions.play_trailer(window="videos", **self.BOTH, **self.PARSED)
+        self.assertEqual(reads, [self.ITEM, self.INFO])
+        self.assertEqual(
+            (props["trailer_request"], props["trailer_item"]), ("ronin.mp4", self.LABEL)
+        )
+
+    def unread(self, modal: bool = False, **kwargs) -> tuple:
+        """Request with trailer_info read empty, the item stamped exactly ($ESCINFO)."""
+        props, flights = {"trailer_played_item": self.LABEL}, []
+        with (
+            patch.object(
+                actions, "condition", lambda c: modal and c == actions._MODAL_OPEN
+            ),
+            patch.object(
+                actions,
+                "infolabel",
+                lambda label: props.get(
+                    label.removeprefix("Window(home).Property(").removesuffix(")"), ""
+                ),
+            ),
+            patch.object(
+                actions, "window_property", lambda k, value="": props.update({k: value})
+            ),
+            patch.object(actions, "start_flight", flights.append),
+        ):
+            actions.play_trailer(window="videos", **kwargs)
+        return props["trailer_played_item"], props.get("trailer_item"), flights
+
+    def test_unread_under_a_modal_unstamps_a_title_its_parse_changed(self):
+        # the parsed item lost a \ and a ": compared, the exact stamp was kept
+        self.assertEqual(self.unread(True, **self.BOTH, **self.PARSED), ("", None, []))
+
+    def test_unread_with_no_item_drops_the_request(self):
+        # a lone " in the label swallowed item= into trailer=: no item to find stale
+        trailer = self.PARSED["trailer"]
+        self.assertEqual(self.unread(**self.BOTH, trailer=trailer), ("", None, []))
+        # without item_info no item may be by design: it plays, the stamp kept
+        self.assertEqual(
+            self.unread(trailer_info=self.INFO, trailer=trailer),
+            (self.LABEL, "", [trailer]),
+        )
 
     def test_trailer_fullscreen_passes_them_on(self):
         self.assertEqual(

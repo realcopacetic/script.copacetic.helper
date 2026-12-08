@@ -69,6 +69,7 @@ from resources.lib.shared.utilities import (
     json_call,
     library_details,
     notify_build_failed,
+    paramify,
     parse_bool,
     play_files,
     reset_dev_state,
@@ -889,11 +890,19 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     # Read as a pair, clear of RunScript and parser decoding; an empty read keeps both.
-    if (info := kwargs.get("trailer_info")) and (read := infolabel(info)):
-        trailer = read
-        if info := kwargs.get("item_info"):
-            item = infolabel(info)
+    unread = False
+    if info := kwargs.get("trailer_info"):
+        # Label first: a focus move between the reads gives an old label, found stale.
+        label = infolabel(kwargs["item_info"]) if kwargs.get("item_info") else item
+        if read := infolabel(info):
+            trailer, item = read, label
+        # Read empty: item is RunScript's parse, which may not equal the $ESCINFO stamp.
+        unread = not read
     if not trailer:
+        return
+    if unread and kwargs.get("item_info") and not item:
+        # A lone quote in the skin's token lost it; with no item, nothing is stale.
+        window_property("trailer_played_item")
         return
     # A disabled plugin needs a press: Kodi offers to install its add-on over the view.
     url = urlsplit(trailer)
@@ -911,7 +920,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         return
     if window != "infoscreen" and condition(_MODAL_OPEN):
         # A dialog opened after the gate: unstamp the item so its next focus asks again.
-        if infolabel("Window(home).Property(trailer_played_item)") == item:
+        if unread or infolabel("Window(home).Property(trailer_played_item)") == item:
             window_property("trailer_played_item")
         return
 
@@ -1588,20 +1597,7 @@ def search_backspace(**kwargs: str) -> None:
     keys = None
     while (logged := home().getProperty("search_log")) != keys:
         keys = logged
-        query = reduce(_key, keys, "")
-        # Escaped as windows/browse.py _paramify does: SplitParams reads \" and \\.
-        value = query.replace("\\", "\\\\").replace('"', '\\"')
-        held = f'SetProperty({hold},"{value}",home)'
-        written = f'SetProperty(search_query,"{value}",home)'
-        log.log(f"search_backspace: {written}")
-        if (
-            hold
-            and home().getProperty(hold) == home().getProperty("search_query")
-            and (not hold_while or condition(hold_while))
-        ):
-            # Unwaited then waited, back to back, they almost always land in one frame.
-            xbmc.executebuiltin(held)
-        xbmc.executebuiltin(written, True)
+        _write_query(reduce(_key, keys, ""), hold, hold_while)
     _ring_search(kwargs.get("ring"))
 
 
@@ -1624,25 +1620,49 @@ def set_search_query(id: str, **kwargs: str) -> None:
 
     :param id: Edit control id to read.
     :param min_length: Minimum characters before the query is published.
+    :param hold: A Home property kept equal to the query, if it equals it now.
+    :param hold_while: A Kodi condition hold also needs.
     :param ring: A served ring to send once it is published (serve.md), with no is.
     """
     text = infolabel(f"Control.GetLabel({id}).index(1)")
-    _publish_query(text, to_int(kwargs.get("min_length"), 3))
+    query = _encode_query(text, to_int(kwargs.get("min_length"), 3))
+    _write_query(query, kwargs.get("hold"), kwargs.get("hold_while"))
     _ring_search(kwargs.get("ring"))
 
 
-def _publish_query(text: str, min_length: int) -> None:
+def _encode_query(text: str, min_length: int) -> str:
     """
-    Write text to search_query JSON-escaped and URL-encoded, so `&`, `+` and
-    `%` survive a library path's xsp option; cleared below min_length.
+    Text JSON-escaped and URL-encoded, so `&`, `+` and `%` survive a library
+    path's xsp option; empty below min_length.
 
     :param text: Query text.
     :param min_length: Minimum characters before the query is published.
+    :return: The query as search_query holds it.
     """
-    window_property(
-        "search_query",
-        value=quote(json.dumps(text)[1:-1]) if len(text) >= min_length else False,
-    )
+    return quote(json.dumps(text)[1:-1]) if len(text) >= min_length else ""
+
+
+def _write_query(query: str, hold: str | None, hold_while: str | None) -> None:
+    """
+    Write search_query on Kodi's main thread, and hold's property with it when
+    that equals search_query at this moment and hold_while, if given, is true.
+
+    :param query: The query, as search_query should hold it.
+    :param hold: A Home property kept equal to the query, or None.
+    :param hold_while: A Kodi condition hold also needs, or None.
+    """
+    held = f"SetProperty({hold},{paramify(query)},home)"
+    written = f"SetProperty(search_query,{paramify(query)},home)"
+    log.log(f"Search query: {written}")
+    if (
+        hold
+        and home().getProperty(hold) == home().getProperty("search_query")
+        and (not hold_while or condition(hold_while))
+    ):
+        # Queued back to back, they almost always run in one frame; two setProperty
+        # calls each take the GUI lock, so a frame can fall between them.
+        xbmc.executebuiltin(held)
+    xbmc.executebuiltin(written, True)
 
 
 def _ring_search(message: str | None) -> None:

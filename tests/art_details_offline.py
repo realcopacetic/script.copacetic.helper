@@ -1289,16 +1289,16 @@ class ArtDetailsTest(unittest.TestCase):
         self.gone.add(rhone)  # moved or deleted: dropped, the page not refilled
         self.assertEqual(files(query="starry", limit="1"), [])
         self.assertEqual(files(query="starry"), [starry])
-        # Past U+FFFF: a surrogate pair of escapes, as _publish_query writes it
+        # Past U+FFFF: a surrogate pair of escapes, as _encode_query writes it
         rare = f"{FOLDER}Rare.jpg"
         kept = ApiCacheHandler().get(f"wikidata:file:{starry}")[0]
         kept["fields"] |= {"title": "Night \U00020000"}
         ApiCacheHandler().put(f"wikidata:file:{rare}", kept, 600)
-        actions._publish_query("\U00020000 night", 1)
-        self.assertEqual(files(query=unquote(HOME.getProperty("search_query"))), [rare])
-        # A | and an &key= reach the handler percent-encoded, as _publish_query writes
-        actions._publish_query("Starry | &Night=", 1)
-        url = "?info=art_search&limit=30&query=" + HOME.getProperty("search_query")
+        query = actions._encode_query("\U00020000 night", 1)
+        self.assertEqual(files(query=unquote(query)), [rare])
+        # A | and an &key= reach the handler percent-encoded, as _encode_query writes
+        query = actions._encode_query("Starry | &Night=", 1)
+        url = "?info=art_search&limit=30&query=" + query
         params = parse_plugin_argv(["", "", url])
         self.assertEqual(params["query"], "Starry | &Night=")  # no param of its own
         self.assertEqual(files(**params), [starry])

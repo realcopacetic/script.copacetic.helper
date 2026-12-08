@@ -98,8 +98,9 @@ python tests/multiart_offline.py
 # serves the bar and details again, metadata first, as does a scan's or clean's end,
 # and drops the item's kept TMDb id; a closed song's play count bumps played_version;
 # a trailer's path reaches PlayMedia escaped, as a skin string's does, and
-# play_trailer and trailer_fullscreen read trailer_info and item_info whole, falling
-# back to trailer and item when they read empty
+# play_trailer and trailer_fullscreen read trailer_info and item_info whole, the label
+# first, falling back to trailer and item when they read empty (then a drop unstamps,
+# and with item_info an empty item is dropped)
 python tests/service_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;
@@ -254,12 +255,18 @@ python tests/wikidata_details_offline.py
 # height in skin pixels, cached apart (needs Pillow and the skin's fonts)
 python tests/text_offline.py [../skin.copacetic2]
 
-# The on-screen keys' delete (script/actions.py search_backspace) with Kodi's
-# SetProperty run on a fake Home, split as Omega's SplitParams splits it: the query
-# from the key log, a key pressed meanwhile, quotes and backslashes kept; hold's
-# property written back to back with it, only while it equals the query and
+# The on-screen keys' delete (script/actions.py search_backspace) and the edit's
+# set_search_query with Kodi's SetProperty run on a fake Home, split as Omega's
+# SplitParams splits it: the query from the key log, a key pressed meanwhile, quotes
+# and backslashes kept; the edit's text encoded, empty below min_length; hold's
+# property written back to back with the query, only while it equals it and
 # hold_while's condition holds
 python tests/search_keys_offline.py
+
+# A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
+# faked: stopped when nobody waits, parked when stale, paused while a newer request
+# starts; full screen only for a true trailer_fullscreen, else played and zoomed
+python tests/trailer_land_offline.py
 
 # Builder passes (builders/modules.py): an item's `also` metadata gives a pass more per
 # row, so one settings entry feeds a second window's expressions (append, assign, the
