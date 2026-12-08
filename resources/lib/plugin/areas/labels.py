@@ -288,16 +288,19 @@ class LabelHandlers:
 def trail_of(path: str, sources: list[dict]) -> list[str]:
     """
     The folders above a folder: the innermost source holding it, then each folder
-    between; outside every source, its parent's name. None at a source's top.
+    between; outside every source, its parent's name. None at a source's top, nor
+    for a path that isn't folder names (a plugin's, UPnP's, an archive's).
 
     :param path: The folder's path, as Container.FolderPath shows it.
     :param sources: Files.GetSources' sources, each with its label and file.
-    :return: The names, outermost first.
+    :return: The names, outermost first, decoded as Kodi decodes a folder's label.
     """
     # Here, not at the top: every plugin call loads this module, few need these.
     from resources.lib.shared.art_details import folder, walkable, without_user
 
     shown = folder(without_user(_members(path)[0]))
+    if not walkable(shown):
+        return []
     held = [
         (root, source["label"])
         for source in sources
@@ -306,10 +309,10 @@ def trail_of(path: str, sources: list[dict]) -> list[str]:
     ]
     if held:
         root, label = max(held, key=lambda pair: len(pair[0]))
-        return [label, *_SEPARATORS.split(shown[len(root) :])[:-1]][:-1]
-    if not walkable(shown):
-        return []
-    return [name for name in _SEPARATORS.split(shown.rstrip("/\\"))[-2:-1] if name]
+        names = _SEPARATORS.split(shown[len(root) :])
+        return [label, *map(unquote_plus, names)][:-2]
+    names = _SEPARATORS.split(shown.rstrip("/\\"))[-2:-1]
+    return [unquote_plus(name) for name in names if name]
 
 
 def _members(path: str) -> list[str]:

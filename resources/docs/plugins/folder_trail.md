@@ -29,4 +29,8 @@ It returns one item: its label is the trail, and its `path` property the path ec
   stands for it.
 - A network source's user name and password don't get in the way.
 - A folder outside every source (opened from a favourite or Files) gives its parent
-  folder's name alone; a plugin's, a UPnP server's or an archive's gives none.
+  folder's name alone.
+- A plugin's, a UPnP server's, a web server's or an archive's folder gives none, in a
+  source or not: their paths aren't folder names.
+- Folder names are decoded as Kodi decodes a folder's own label (`%20` and `+` are
+  spaces), so the trail matches what the breadcrumb showed on the way down.

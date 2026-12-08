@@ -184,7 +184,8 @@ python tests/clean_name_offline.py
 
 # A folder's trail (plugin/areas/labels.py folder_trail): the innermost source, then the
 # folders between; none at a source's top; multipath, user details, Windows paths; a
-# folder outside every source by its parent's name; the raw path echoed
+# folder outside every source by its parent's name; none for UPnP or plugin paths, in a
+# source or not; names decoded as Kodi's labels; the raw path echoed
 python tests/folder_trail_offline.py
 
 # A song title's version (shared/utilities.py song_version): a last (…), […] or " - …"
