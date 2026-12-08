@@ -1357,6 +1357,8 @@ class ArtDetailsTest(unittest.TestCase):
                 "full": "https://commons.wikimedia.org/wiki/Special:FilePath/"
                 "Dido%20building%20Carthage.jpg?width=1920",
                 "hide_add_remove_favourite": "true",  # a helper path: no favourite
+                # a plugin call's params: no ask or focused, whose flip would re-list
+                "rail": f"info=art_rail&kind=gallery&qid={TURNER}",
                 "tiles": "0",  # no picture fetched yet
                 "creator": TURNER,  # a work: the context menu's save items show
             },
