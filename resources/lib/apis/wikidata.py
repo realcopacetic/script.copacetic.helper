@@ -102,7 +102,7 @@ _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
 }"""
 
 # An artist's page, a row per value; nationality as demonym, country and since-year,
-# a notable work with its sitelinks.
+# a notable work, and each of its FAMOUS most-sitelinked works, with its sitelinks.
 _ARTIST = """SELECT ?kind ?value ?valueLabel ?precision ?calendar ?country ?since ?links
 WHERE {
   VALUES ?artist { wd:%(qid)s }
@@ -126,6 +126,9 @@ WHERE {
   UNION { ?artist wdt:P463 ?value BIND("member_of" AS ?kind) }
   UNION { ?artist wdt:P800 ?value . ?value wikibase:sitelinks ?links
     BIND("known_for" AS ?kind) }
+  UNION { SELECT ?value ?links ("known_for" AS ?kind) WHERE {
+    ?value wdt:P170 wd:%(qid)s; wikibase:sitelinks ?links }
+    ORDER BY DESC(?links) LIMIT %(famous)s }
   UNION { ?artist wdt:P136 ?value BIND("genre" AS ?kind) }
   UNION { ?artist wdt:P937 ?value BIND("worked_in" AS ?kind) }
   UNION { ?artist wdt:P18 ?value BIND("portrait" AS ?kind) }
@@ -138,12 +141,15 @@ WHERE {
 
 # Rail rows are items with a picture (P18); an artist needs an English label to open.
 RAILS = {
-    # Notable works (the artist's P800) first, then by sitelinks.
+    # Known for's works first (notable, P800, or among the FAMOUS), then by sitelinks.
     "gallery": """SELECT ?item ?links ?notable (SAMPLE(?name) AS ?label)
   (SAMPLE(?picture) AS ?image) (MIN(?made) AS ?year) WHERE {
   VALUES ?artist { wd:%(qid)s }
   ?item wdt:P170 ?artist; wdt:P18 ?picture; wikibase:sitelinks ?links .
-  BIND(EXISTS { ?artist wdt:P800 ?item } AS ?notable)
+  OPTIONAL { SELECT ?item ?famous WHERE { ?item wdt:P170 wd:%(qid)s;
+    wikibase:sitelinks ?rank BIND(true AS ?famous) } ORDER BY DESC(?rank)
+    LIMIT %(famous)s }
+  BIND(BOUND(?famous) || EXISTS { ?artist wdt:P800 ?item } AS ?notable)
   OPTIONAL { ?item rdfs:label ?name FILTER(LANG(?name) = "en") }
   OPTIONAL { ?item wdt:P571 ?date BIND(YEAR(?date) AS ?made) }
 } GROUP BY ?item ?links ?notable ORDER BY DESC(?notable) DESC(?links) LIMIT 30""",
@@ -184,6 +190,9 @@ ITEMS = "items:2"
 YEARS = 35
 PAINTINGS = 5
 CANDIDATES = 60
+# An artist's most-sitelinked works that join its notable ones: P800 can name a minor
+# version (Munch's names a Scream with 2 sitelinks, not the famous one's 80).
+FAMOUS = 3
 
 
 def sparql(query: str) -> list[dict[str, dict[str, str]]]:
@@ -366,7 +375,7 @@ def painting(qid: str) -> dict[str, Any] | None:
 def artist(qid: str) -> dict[str, list] | None:
     """
     An artist's page: name, birth and death, occupations, teachers, movements,
-    nationality, influences, memberships, notable works (most sitelinks first),
+    nationality, influences, memberships, notable and FAMOUS works (by sitelinks),
     genres, work places, portrait, paintings, article; unlabelled or unknown ones out.
 
     :param qid: The artist's Q-id.
@@ -375,7 +384,7 @@ def artist(qid: str) -> dict[str, list] | None:
 
     def fetch() -> dict[str, list]:
         fields, links = {}, {}
-        query = _ARTIST % {"qid": qid, "painting": PAINTING}
+        query = _ARTIST % {"qid": qid, "painting": PAINTING, "famous": FAMOUS}
         for row in sparql(query):
             kind, value = row["kind"]["value"], row["value"]["value"]
             if kind in _PEOPLE:
@@ -393,9 +402,14 @@ def artist(qid: str) -> dict[str, list] | None:
             elif kind == "paintings":
                 value = int(value)
             fields.setdefault(kind, []).append(value)
-        # By fame, as the gallery rail ranks works; the sort is stable on a tie.
+        # By fame, as the gallery rail ranks works; one both notable and famous once,
+        # the sort stable on a tie.
         if known := fields.get("known_for"):
-            known.sort(key=lambda work: links[work[0]], reverse=True)
+            fields["known_for"] = sorted(
+                {work[0]: work for work in known}.values(),
+                key=lambda work: links[work[0]],
+                reverse=True,
+            )
         return fields
 
     return cached(f"wikidata:painter:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
@@ -414,6 +428,7 @@ def rail(kind: str, qid: str) -> list[list] | None:
     def fetch() -> list[list]:
         query = RAILS[kind] % {
             "candidates": CANDIDATES,
+            "famous": FAMOUS,
             "qid": qid,
             "painter": PAINTER,
             "painting": PAINTING,

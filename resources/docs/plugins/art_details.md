@@ -260,7 +260,7 @@ Until its answer lands, a blank item with no properties.
 | `art_influence`, `art_influence_more` | The first two the artist was influenced by, and how many more |
 | `art_biography` | The English Wikipedia summary, whole: pass it to [`text`](text.md) to draw it as a page |
 | `wikidata_member_of` | With `story_bio`: the artist's memberships (P463), `Royal Academy of Arts`, cut as the [metadata](metadata.md) serve cuts it (`based_on_font`, `based_on_width`) |
-| `wikidata_known_for_1`, `_2`, `wikidata_genre_1`, `_2`, `wikidata_worked_in_1`, `_2` | With `story_bio`, `story_width` and `story_chip_font`: its Biography band, notable works (P800, the most Wikipedia sitelinks first, as the gallery rail ranks works), genres (P136) and work places (P937), fitted as the metadata serve's story band (the same `story_*` params, captions `story_caption_known_for`, `_genre`, `_worked_in`; `wikidata_{column}_caption_wide` too): two chips a column, no count; while they overflow, Worked in goes first, then Genre's chips, then Known for's second |
+| `wikidata_known_for_1`, `_2`, `wikidata_genre_1`, `_2`, `wikidata_worked_in_1`, `_2` | With `story_bio`, `story_width` and `story_chip_font`: its Biography band, Known for: the artist's notable works (P800) and its three works with the most Wikipedia sitelinks, ranked together by sitelinks (a notable work can be a minor version: Munch's names a *Scream* with 2 sitelinks, not the famous one), genres (P136) and work places (P937), fitted as the metadata serve's story band (the same `story_*` params, captions `story_caption_known_for`, `_genre`, `_worked_in`; `wikidata_{column}_caption_wide` too): two chips a column, no count; while they overflow, Worked in goes first, then Genre's chips, then Known for's second |
 | `heading_lines` | With `heading_font` and `heading_width`: the lines, 1 or 2, the name takes, as the metadata serve's |
 | `wikidata_pending` | `true` on a served page whose saved answer was stale and is being asked again: the page is served again when it lands, so a skin can hide it for that serve |
 | `art_portrait_pending` | `true` on a served page whose portrait is being fetched (a Commons `429` held it back): the page is served again when the fetch ends, with `thumb` or, if the picture was refused, without this property, so a skin can hold or fade in the backdrop rather than swap it in |
@@ -277,8 +277,9 @@ until they are asked again.
 | `kind` | `gallery`, `similar`, `influenced` | Which rail |
 | `ask` | `true` (default), `false` | `false`: a served rail lists what is kept and asks nothing, of Wikidata or Commons. For a rail that can't be seen yet (below the fold): pass `false` until it can come into view, then `true`, which serves it again and asks. Each rail's query costs the query service's time limit, so an artist page asking only what can be seen leaves room for the next page |
 
-- `gallery`: the artist's works with a picture, its notable works (*notable work* on the
-  artist) first, then by Wikipedia sitelinks;
+- `gallery`: the artist's works with a picture, its Known for works (as `art_artist`
+  ranks them: notable or among its three most-sitelinked) first, then by Wikipedia
+  sitelinks;
 - `similar`: painters of the artist's movements born within 35 years of it, the 60
   with the most sitelinks, of whom those with five paintings or more on Wikidata (an
   occupation and a painting let in a writer who also painted), by sitelinks;

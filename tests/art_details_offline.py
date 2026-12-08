@@ -1310,6 +1310,29 @@ class ArtDetailsTest(unittest.TestCase):
             {"member_of": [], "known_for": [], "genre": [], "worked_in": []},
         )
 
+    def test_known_for_ranks_notable_and_famous_works_together(self):
+        # Munch's shape: P800 names a minor Scream (2), the famous one comes from his
+        # most-sitelinked works, and Vampire is in both, listed once
+        work = "http://www.wikidata.org/entity/Q9{}"
+        page = [
+            ["known_for", work.format(1), "The Scream (version)", *[""] * 4, "2"],
+            ["known_for", work.format(2), "Vampire", *[""] * 4, "18"],
+            ["known_for", work.format(3), "The Scream", *[""] * 4, "80"],
+            ["known_for", work.format(4), "Madonna", *[""] * 4, "34"],
+            ["known_for", work.format(2), "Vampire", *[""] * 4, "18"],
+        ]
+        with mock.patch.dict(ARTIST["pages"], {"Q90": page}):
+            known = wikidata.artist("Q90")["known_for"]
+        self.assertEqual(
+            known,
+            [
+                ["Q93", "The Scream"],
+                ["Q94", "Madonna"],
+                ["Q92", "Vampire"],
+                ["Q91", "The Scream (version)"],
+            ],
+        )
+
     def test_the_biography_band_masks_its_landing(self):
         # a stale page is marked pending, band or not: the skin dips the page when
         # the fresh one lands; a fresh page and a plugin call aren't
