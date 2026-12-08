@@ -47,6 +47,9 @@ WALKABLE = frozenset(
 WALK_RUNS = 3
 # One walk at a time; the walk queue is read and written under its own lock.
 _walker, _queued = Lock(), Lock()
+# Folders walked since the service started: one cut short waits for its next start,
+# unless it is marked again.
+_tried = set()
 # A year, so the row of a moved or deleted file is pruned in time.
 TTL_FILE = 365 * DAY
 THRESHOLD = 0.8
@@ -641,7 +644,8 @@ def walk(path: str = "") -> None:
     :param path: A folder just marked; "" walks the queue (the service's start).
     """
     if path and walkable(path):
-        _queue(folder(path), 0)
+        _tried.discard(path := folder(path))
+        _queue(path, 0)
     if walks() and ADDON.getSettingBool("wikidata"):
         Thread(target=_walk_queue, daemon=True).start()
 
@@ -652,13 +656,12 @@ def _walk_queue() -> None:
     a folder queued as it ends is walked too. One walked whole, unmarked, or left
     unanswered WALK_RUNS times leaves; one that can't be listed stays.
     """
-    tried = set()
-    while left := [path for path in walks() if path not in tried]:
+    while left := [path for path in walks() if path not in _tried]:
         if not _walker.acquire(blocking=False):
             return
         try:
             for path in left:
-                tried.add(path)
+                _tried.add(path)
                 try:
                     unanswered = look_up_folder(path)
                 except OSError:
