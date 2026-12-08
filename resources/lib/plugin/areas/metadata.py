@@ -837,7 +837,7 @@ class MetadataHandlers:
     def art_rail(self) -> list[DirectoryItem]:
         """
         An artist's rail from Wikidata (qid=, kind=, ask=, focused=): each picture's
-        local file as thumb once fetched (tiles counts those), full, qid, a work's
+        local file as thumb once fetched (tiles counts those), full, qid, rail, a work's
         creator, no Add to favourites; a path of the artist's, per rail.
 
         :return: The rail's items, none until its answer lands.
@@ -862,6 +862,8 @@ class MetadataHandlers:
         untitled = art.UNTITLED if kind == "gallery" else ""
         # Changes as pictures land, so a list whose path reads it lists them anew.
         landed = str(sum(map(bool, thumbs)))
+        # Without ask and focused, so a skin flipping them doesn't re-list its rail.
+        rail = f"info=art_rail&kind={kind}&qid={qid}"
         return set_items(
             {
                 "file": plugin_path(f"art_rail/{qid}/{item}"),
@@ -873,6 +875,7 @@ class MetadataHandlers:
                     "qid": item,
                     "full": commons.url(image, art.FULL),
                     "hide_add_remove_favourite": "true",
+                    "rail": rail,
                     "tiles": landed,
                 }
                 | creator,

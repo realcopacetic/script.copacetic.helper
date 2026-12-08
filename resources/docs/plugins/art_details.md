@@ -234,7 +234,7 @@ The setting is tested again before each request.
 > service has already fetched for a [served](../service/serve.md) call. A skin that
 > only ever makes plugin calls gets an empty page and rails, or tiles with no picture.
 > Serve `art_artist` and each `art_rail` into a hidden list of your own; a visible
-> rail may then be a plugin call built from that list (its `qid` and `tiles`), which
+> rail may then be a plugin call built from that list (its `rail` and `tiles`), which
 > lists what the serve fetched.
 
 [`art_artist`](../script/actions.md#art_artist) moves the page to another artist (a
@@ -306,6 +306,7 @@ follow its selected item into another artist's rail), and:
 |---|---|
 | `qid` | The work's or artist's Wikidata id |
 | `full` | The picture 1920 pixels wide, Commons' URL, for `ShowPicture` |
+| `rail` | The rail's own params, `info=art_rail&kind=…&qid=…`, without `ask` or `focused`: build a plugin call that lists a served rail from it (`plugin://script.copacetic.helper/?$INFO[Container(…).ListItemAbsolute(0).Property(rail)]`), so flipping those params serves the hidden list again without re-listing the visible one |
 | `tiles` | How many of the rail's pictures are in: a list whose path reads it (`&tiles=$INFO[Container(…).ListItemAbsolute(0).Property(tiles)]`) is listed again as they land |
 | `creator` | On a work (`gallery`): its artist's Wikidata id, which the context menu's **Save to Pictures** and **Save to…** test ([`art_save`](../script/actions.md#art_save)) |
 | `hide_add_remove_favourite` | `true`: Kodi leaves out its **Add to favourites**, which would keep a helper path that opens nothing |
