@@ -113,7 +113,7 @@ class ArtworkServe(unittest.TestCase):
         handler.params = {k: v for k, v in handler.params.items() if v is not None}
         handler.__dict__["window_id"] = WINDOW
 
-        def images(jobs, art_opts, source):
+        def images(jobs, art_opts, source, alive):
             seen["logo"] = art_opts["clearlogo"].url
             seen["icon"] = art_opts["icon"].url
             seen["background"] = art_opts["background"].url

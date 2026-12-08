@@ -16,7 +16,7 @@ import time
 from contextlib import suppress
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Mapping
 
 import xbmcvfs
 
@@ -93,6 +93,10 @@ UPRIGHT = {
 FULL_SIZE = {"crop", "shape"}
 
 
+class _Stopped(Exception):
+    """The caller's item moved on mid-serve: the remaining processes are dropped."""
+
+
 class ImageEditor:
     """
     Coordinate artwork processing and caching: prepare each art (crop, blur,
@@ -123,7 +127,8 @@ class ImageEditor:
         jobs: Mapping[str, Iterable[str]],
         art_opts: Mapping[str, ArtOpts],
         source: str | None = None,
-    ) -> dict[str, Any]:
+        alive: Callable[[], bool] = lambda: True,
+    ) -> dict[str, Any] | None:
         """
         Prepare each art (cache-first, per process), then compose across them;
         returns flattened ListItem.Art-style key/value pairs.
@@ -131,7 +136,8 @@ class ImageEditor:
         :param jobs: Mapping of art_type to ordered process names.
         :param art_opts: Mapping of art_type to parsed ArtOpts.
         :param source: Kodi infolabel source prefix for Art() lookups.
-        :return: Flattened dict of ListItem.Art keys and metadata values.
+        :param alive: Asked before each uncached process; False drops the rest.
+        :return: Flattened ListItem.Art keys and metadata values; None if stopped.
         """
         art_types = tuple(jobs)
         images = {}
@@ -141,6 +147,7 @@ class ImageEditor:
                 "drafts": self._drafts(jobs, art_opts),
                 "results": {k: {} for k in art_types},
                 "contexts": {},
+                "alive": alive,
             }
             records = {
                 art_type: merged
@@ -158,6 +165,8 @@ class ImageEditor:
             }
             self._compose(records, art_opts, shared["contexts"])
             return policy.flatten_art_attributes(records.items())
+        except _Stopped:
+            return None
         except Exception:
             log.exception(f"{self.__class__.__name__} → Error during image processing")
             return {}
@@ -262,6 +271,9 @@ class ImageEditor:
                 }
                 continue
 
+            # Done processes stay cached; the rest wait for the item's next serve.
+            if not shared["alive"]():
+                raise _Stopped
             processed = self._run_processor(
                 art_type=art_type,
                 process=process,
