@@ -1,9 +1,11 @@
 # author: realcopacetic
 
 """
-Shared helpers for the plugin, service and script: an item's metadata
-(DataHandler), album and rewatch progress, chips, control geometry, the
-progress bar and typewriter text.
+An item's metadata for info=metadata (DataHandler): its labels, chips, a set's years,
+an album's format, most played song and compilation artists; TMDb's merged into the
+library's (merge_metadata); and get_infolabels, which the progress bar and multiart
+read labels with. Called by plugin/areas (metadata, progress), shared/progress.py and
+art/multiart.py.
 """
 
 from __future__ import annotations

@@ -72,7 +72,7 @@ from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import library  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared import metadata  # noqa: E402
 from resources.lib.shared import wikidata_details as wd  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
@@ -979,7 +979,7 @@ class ServeTest(WikidataCase):
         for target, name, value in (
             (cache, "Thread", thread),
             *area_patches("infolabel", lambda label: self.labels.get(label, "")),
-            (helpers, "infolabel", lambda label: self.labels.get(label, "")),
+            (metadata, "infolabel", lambda label: self.labels.get(label, "")),
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
@@ -1614,7 +1614,7 @@ class ServeTest(WikidataCase):
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("set_items", lambda items, **kwargs: items),
-            (helpers, "infolabel", lambda path: ""),
+            (metadata, "infolabel", lambda path: ""),
         ):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -1642,7 +1642,7 @@ class ServeTest(WikidataCase):
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
             *area_patches("set_items", lambda items, **kwargs: items),
-            (helpers, "infolabel", lambda path: ""),
+            (metadata, "infolabel", lambda path: ""),
             *area_patches("skin_metric", lambda name: TenWide if name else None),
             *area_patches("convertLanguage", lambda code, form: {"ko": "Korean"}[code]),
         ):
@@ -2072,7 +2072,7 @@ class HeadingTest(unittest.TestCase):
         for target, name, value in (
             *area_patches("infolabel", lambda label: self.labels.get(label, "")),
             *area_patches("set_items", lambda items, **kwargs: items),
-            (helpers, "infolabel", lambda label: self.labels.get(label, "")),
+            (metadata, "infolabel", lambda label: self.labels.get(label, "")),
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("skin_metric", lambda name: TenWide),
         ):
@@ -2203,19 +2203,19 @@ class CompilationTest(unittest.TestCase):
 
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (helpers, "get_infolabels", lambda target, keys: dict.fromkeys(keys, "")),
+            (metadata, "get_infolabels", lambda target, keys: dict.fromkeys(keys, "")),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
             self.addCleanup(patcher.stop)
 
     def fetch(self, **opts):
-        handler = helpers.DataHandler("ListItem", "album", "7")
+        handler = metadata.DataHandler("ListItem", "album", "7")
         return handler.fetch_data(**opts)["properties"].get("compilation_artists")
 
     def test_various_artists(self):
         self.album = {"compilation": False}
-        self.album["musicbrainzalbumartistid"] = [helpers.VARIOUS_ARTISTS]
+        self.album["musicbrainzalbumartistid"] = [metadata.VARIOUS_ARTISTS]
         self.songs = [
             {"artist": ["Travis Scott"]},
             {"artist": ["Glorilla", "Travis Scott"]},
