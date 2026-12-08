@@ -23,7 +23,7 @@ from threading import Lock
 from typing import Any, Callable, Collection, Iterable, Mapping, NamedTuple
 
 from xbmc import Monitor, getRegion
-from xbmcgui import Window
+from xbmcgui import Control, Window
 
 from resources.lib.apis.cache import cached
 from resources.lib.shared.geometry import (
@@ -1060,40 +1060,44 @@ class ProgressBarManager:
         now = get_infolabels(self.target, ["FileNameAndPath"])["FileNameAndPath"]
         return path if now == path else ""
 
+    def _control(self, control_id: int) -> Control | None:
+        """
+        The window's control by id; None, logged, when it has none.
+
+        :param control_id: The control's id.
+        :return: The control, or None.
+        """
+        try:
+            return self.window.getControl(control_id)
+        except RuntimeError:
+            log.debug(f"{self.__class__.__name__} → control {control_id} not found.")
+            return None
+
     def update(
         self,
         percent: float,
         *,
         opts: PlacementOpts,
-        progress_id: int | None = None,
-        btn_id: int | None = None,
-        img_id: int | None = None,
-        img_h: int | None = None,
-        centre_id: int | None = None,
+        progress_id: int,
+        btn_id: int,
+        img_id: int,
+        img_h: int | None,
+        centre_id: int | None,
     ) -> None:
         """
         Resolve rect, move/size controls, and position the thumb.
 
         :param percent: Unified progress percentage (0-100).
         :param opts: Placement options (coords/anchor/inset/track_w/track_h).
-        :param progress_id: Optional override for progress bar ID.
-        :param btn_id: Optional override for thumb button ID.
-        :param img_id: Optional override for track image ID.
-        :param img_h: Track image height, centred on the bar; defaults to the bar height.
+        :param progress_id: The progress bar's id.
+        :param btn_id: The thumb button's id, if the bar has one.
+        :param img_id: The track image's id, if the bar has one.
+        :param img_h: Track image height, centred on the bar; None for the bar height.
         :param centre_id: A control in the group centred on the bar across, y kept.
         """
-        base_id = self.base_id
-        progress_id = to_int(progress_id, self.progress_id)
-        btn_id = to_int(btn_id, self.btn_id)
-        img_id = to_int(img_id, self.img_id)
-
-        try:
-            base = self.window.getControl(base_id)
-            progress = self.window.getControl(progress_id)
-        except RuntimeError:
-            log.debug(
-                f"{self.__class__.__name__} → base_id {base_id} or progress_id {progress_id} not found."
-            )
+        if (base := self._control(self.base_id)) is None or (
+            progress := self._control(progress_id)
+        ) is None:
             return
 
         rect = compute_rect(
@@ -1115,37 +1119,18 @@ class ProgressBarManager:
         progress.setWidth(width)
         progress.setHeight(height)
 
-        try:
-            trailer = self.window.getControl(self.trailer_id)
-        except RuntimeError:
-            log.debug(
-                f"{self.__class__.__name__} → Optional trailer_id {self.trailer_id} not found."
-            )
-        else:
+        if (trailer := self._control(self.trailer_id)) is not None:
             trailer.setWidth(width)
             trailer.setHeight(height)
 
-        try:
-            img = self.window.getControl(img_id)
-        except RuntimeError:
-            log.debug(
-                f"{self.__class__.__name__} → Optional img_id {img_id} not found."
-            )
-        else:
+        if (img := self._control(img_id)) is not None:
             img_h = to_int(img_h, height)
             img.setWidth(width)
             img.setHeight(img_h)
             img.setPosition(img.getX(), align_y(0, height, img_h, "center", 0))
 
-        if centre_id is not None:
-            try:
-                centre = self.window.getControl(centre_id)
-            except RuntimeError:
-                log.debug(
-                    f"{self.__class__.__name__} → centre_id {centre_id} not found."
-                )
-            else:
-                centre.setPosition(int((width - centre.getWidth()) / 2), centre.getY())
+        if centre_id is not None and (centre := self._control(centre_id)) is not None:
+            centre.setPosition(int((width - centre.getWidth()) / 2), centre.getY())
 
         cur_w, cur_h = base.getWidth(), base.getHeight()
         new_w, new_h = max(cur_w, width), max(cur_h, height)
@@ -1153,14 +1138,7 @@ class ProgressBarManager:
             base.setWidth(new_w)
             base.setHeight(new_h)
 
-        try:
-            button = self.window.getControl(btn_id)
-        except RuntimeError:
-            button = None
-            log.debug(
-                f"{self.__class__.__name__} → Optional btn_id {btn_id} not found."
-            )
-        else:
+        if (button := self._control(btn_id)) is not None:
             btn_w, btn_h = button.getWidth(), button.getHeight()
             if not (btn_w and btn_h):
                 log.warning(
