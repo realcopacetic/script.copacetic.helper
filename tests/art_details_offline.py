@@ -412,10 +412,10 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art.match(name, works), ("Q2", 1.15))  # its year too
         # by look-up: the painter found, his Untitled not taken; by its id, it is
         rothko = {"qid": "Q900520", "label": "Mark Rothko", "works": works}
-        with mock.patch.dict(
-            FIXTURE["artists"], {"Mark Rothko": rothko}
-        ), mock.patch.dict(PAINTERS, {"Q900520": rothko}), mock.patch.dict(
-            ENTITIES, {"Q1": ("Untitled", ("Q900520",))}
+        with (
+            mock.patch.dict(FIXTURE["artists"], {"Mark Rothko": rothko}),
+            mock.patch.dict(PAINTERS, {"Q900520": rothko}),
+            mock.patch.dict(ENTITIES, {"Q1": ("Untitled", ("Q900520",))}),
         ):
             self.assertEqual(
                 art.look_up(f"{FOLDER}Mark Rothko - Untitled (1950).jpg", ALIVE), {}
@@ -1625,6 +1625,52 @@ class ArtDetailsTest(unittest.TestCase):
             item = self.artist(again=asker)
         self.assertTrue(item["art"]["thumb"])
         self.assertNotIn("art_portrait_pending", item["properties"])
+
+    def test_no_request_once_fetched_or_held_meanwhile(self):
+        # under the one-at-a-time lock: a picture another thread fetched while this
+        # one waited isn't asked again, and none is asked once a hold began
+        image, name = self.IMAGES[0], commons._file(self.IMAGES[0], art.TILE)
+
+        def meanwhile(write):
+            def cached(key, fetch, ttl, queue):
+                write()
+                return fetch()
+
+            return mock.patch.object(commons, "cached", cached)
+
+        written = lambda: (name.parent.mkdir(exist_ok=True), name.write_bytes(b"x"))
+        with meanwhile(written):
+            commons.fetch(image, art.TILE)
+        self.assertEqual(self.fetched, [])  # the other thread's file stands
+        name.unlink()
+        queue = "copacetic.commons_next"
+        self.addCleanup(HOME.clearProperty, f"{queue}.held")
+        held = lambda: HOME.setProperty(f"{queue}.held", f"{time.time() + 60}")
+        with mock.patch.object(commons, "NEXT_CALL", queue), meanwhile(held):
+            commons.fetch(image, art.TILE)
+        self.assertEqual((self.fetched, commons.kept(image, art.TILE)), ([], ""))
+
+    def test_an_empty_file_is_not_in(self):
+        # a power cut after the rename can leave an empty file: fetched again
+        name = commons._file(self.IMAGES[0], art.TILE)
+        name.parent.mkdir(exist_ok=True)
+        name.write_bytes(b"")
+        self.assertEqual(commons.kept(self.IMAGES[0], art.TILE), "")
+        commons.fetch(self.IMAGES[0], art.TILE)
+        self.assertEqual(self.fetched, self.scaled(self.IMAGES[:1]))
+        self.assertTrue(commons.kept(self.IMAGES[0], art.TILE))
+
+    def test_prune_errors_are_logged_not_raised(self):
+        # the service's loop runs the prune: an OSError must not end it
+        commons.fetch(self.IMAGES[0], art.TILE)
+        old = time.time() - commons.KEEP - 1
+        os.utime(commons.kept(self.IMAGES[0], art.TILE), (old, old))
+        with (
+            mock.patch.object(Path, "unlink", side_effect=PermissionError(13)),
+            mock.patch.object(commons.log, "exception") as logged,
+        ):
+            commons.prune()
+        logged.assert_called_once()
 
     def test_a_picture_not_read_is_refused(self):
         # a body PIL can't read (a PDF original) or a full disk: refused for 5

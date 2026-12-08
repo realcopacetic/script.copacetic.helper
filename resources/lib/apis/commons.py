@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import Lock
 
 from resources.lib.apis import http
-from resources.lib.apis.cache import DAY, cached
+from resources.lib.apis.cache import DAY, cached, held
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDONDATA, replace_file
@@ -39,9 +39,17 @@ def _file(image: str, width: int) -> Path:
     return FOLDER / f"{hashlib.sha1(url(image, width).encode()).hexdigest()}.jpg"
 
 
+def _in(file: Path) -> bool:
+    """Whether a picture's file is in: there and not empty (a power cut can leave one)."""
+    try:
+        return file.stat().st_size > 0
+    except FileNotFoundError:
+        return False
+
+
 def kept(image: str, width: int) -> str:
     """A picture's local file at a width; "" until it is fetched."""
-    return str(file) if (file := _file(image, width)).exists() else ""
+    return str(file) if _in(file := _file(image, width)) else ""
 
 
 def refused(image: str, width: int) -> bool:
@@ -59,11 +67,17 @@ def fetch(image: str, width: int) -> None:
     :param image: Its Commons URL, as Wikidata gives it.
     :param width: Its width in pixels.
     """
-    if (file := _file(image, width)).exists():
+    if _in(file := _file(image, width)):
         return
 
     def download() -> str:
         with _one:
+            # Fetched by another thread while this one waited, or a 429 it got: no
+            # request; "" keeps no refusal.
+            if _in(file):
+                return file.name
+            if held(NEXT_CALL):
+                return ""
             body = http.get_bytes(url(image, width), TIMEOUT)
         try:
             FOLDER.mkdir(exist_ok=True)
@@ -91,12 +105,18 @@ def jpeg(body: bytes) -> bytes:
 
 
 def prune() -> None:
-    """Delete the pictures fetched over KEEP ago: the next serve asks again."""
+    """
+    Delete the pictures fetched over KEEP ago: the next serve asks again. A folder or
+    file it can't read or delete is logged, as the service's loop runs it.
+    """
     if not FOLDER.exists():
         return
     old = time.time() - KEEP
-    for file in FOLDER.iterdir():
-        # A part file a fetch renames in meanwhile is gone.
-        with suppress(FileNotFoundError):
-            if file.stat().st_mtime < old:
-                file.unlink()
+    try:
+        for file in FOLDER.iterdir():
+            # A part file a fetch renames in meanwhile is gone.
+            with suppress(FileNotFoundError):
+                if file.stat().st_mtime < old:
+                    file.unlink()
+    except OSError:
+        log.exception("commons → prune")
