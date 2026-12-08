@@ -24,7 +24,6 @@ from resources.lib.art import compose, policy
 from resources.lib.art.cache import ArtworkCacheManager, CacheContext
 from resources.lib.art.opts import ArtOpts
 from resources.lib.shared import logger as log
-from resources.lib.shared.hash import HashManager
 from resources.lib.shared.sqlite import ArtworkCacheHandler
 from resources.lib.shared.utilities import (
     BLURS,
@@ -106,7 +105,7 @@ class ImageEditor:
     def __init__(self) -> None:
         """Initialize caches, processors and lookup dependencies."""
         self.sqlite = ArtworkCacheHandler()
-        self.cache_manager = ArtworkCacheManager(self.sqlite, HashManager())
+        self.cache_manager = ArtworkCacheManager(self.sqlite)
         self.temp_folder = self.cache_manager.temp_folder
         self.cfg = policy.ColorConfig()
 

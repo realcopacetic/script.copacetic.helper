@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from resources.lib.art.policy import ColorConfig
 from resources.lib.art.io import write_image
 from resources.lib.shared import logger as log
-from resources.lib.shared.hash import HashManager
+from resources.lib.shared.hash import short_hash
 from resources.lib.shared.text import fit_paragraphs, plain_text
 from resources.lib.shared.utilities import TEXTS, create_dir, validate_path
 
@@ -115,7 +115,5 @@ class TextRenderer:
 
     def _cache_path(self, *parts: object) -> str:
         """Build the content-hash cache path from output-affecting inputs."""
-        key = HashManager.short_hash_str(
-            "|".join((_RENDER_VERSION, *map(str, parts))), length=16
-        )
+        key = short_hash("|".join((_RENDER_VERSION, *map(str, parts))), length=16)
         return str(Path(TEXTS) / f"{key}.png")

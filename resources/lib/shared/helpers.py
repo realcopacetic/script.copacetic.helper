@@ -1180,7 +1180,7 @@ def clamp_text(
     :param sentences: Cap at a sentence end; False always ellipsises (a title).
     :return: Clamped lines joined with [CR].
     """
-    from resources.lib.shared.hash import HashManager
+    from resources.lib.shared.hash import short_hash
     from resources.lib.shared.sqlite import TruncateCacheHandler
 
     # Keyed by the font's file and size, so a skin's new font for the name re-clamps
@@ -1189,7 +1189,7 @@ def clamp_text(
     scale_x = to_int(infolabel("System.ScreenWidth")) / _SKIN_WIDTH
     scale_y = to_int(infolabel("System.ScreenHeight")) / _SKIN_HEIGHT
     cache = TruncateCacheHandler()
-    key = HashManager.short_hash_str(
+    key = short_hash(
         "|".join(
             (
                 _CLAMP_VERSION,

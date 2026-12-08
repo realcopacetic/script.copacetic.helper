@@ -14,7 +14,6 @@ from resources.lib.library.library import DirectoryItem, enrich_with_tvshow
 from resources.lib.library.music import details_item
 from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.helpers import fit_height, reposition_control
-from resources.lib.plugin.identity import ArtworkIdentity
 from resources.lib.shared import logger as log
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import markdown_label
@@ -56,6 +55,59 @@ class _ArtSnapshot(NamedTuple):
         return (
             infolabel(f"Window(home).Property({self.cursor})") == self.cursor_snapshot
         )
+
+
+class ArtworkIdentity(NamedTuple):
+    """
+    Scoped item identity for the artwork currency handshake.
+    Wire format is scope/pos/dbid/visit; the scope segment is omitted
+    entirely when empty, all other fields serialise even when empty.
+    """
+
+    scope: str = ""
+    pos: int | None = None
+    dbid: str = ""
+    visit: str = ""
+
+    @classmethod
+    def parse(cls, value: str) -> ArtworkIdentity:
+        """
+        Parse a wire-format identity; a value without "/" yields an empty identity.
+        The leading segment is the scope.
+
+        :param value: Serialised identity string.
+        :return: Parsed identity (fields empty where absent).
+        """
+        if "/" not in value:
+            return cls()
+        scope, _, rest = value.partition("/")
+        pos, _, rest = rest.partition("/")
+        dbid, _, visit = rest.partition("/")
+        return cls(scope=scope, pos=to_int(pos, None), dbid=dbid, visit=visit)
+
+    def place(self) -> str:
+        """The scope/pos wire form, the scope left out when empty: a neighbour's."""
+        pos = "" if self.pos is None else str(self.pos)
+        return f"{self.scope}/{pos}" if self.scope else pos
+
+    def neighbour(self, offset: int, total: int) -> ArtworkIdentity:
+        """
+        Identity at pos+offset; wraps 1-based positions when total > 1.
+        dbid and visit do not travel to neighbours.
+
+        :param offset: Position delta (e.g. -1 / +1).
+        :param total: Container item count; <= 1 disables wrapping.
+        :return: Neighbouring identity with same scope.
+        """
+        if self.pos is None:
+            return ArtworkIdentity(scope=self.scope)
+        pos = self.pos + offset
+        if total > 1:
+            pos = (pos - 1) % total + 1
+        return ArtworkIdentity(scope=self.scope, pos=pos)
+
+    def __str__(self) -> str:
+        return f"{self.place()}/{self.dbid}/{self.visit}"
 
 
 class ArtworkHandlers:
@@ -469,7 +521,7 @@ class ArtworkHandlers:
         )
         if stamped and alive() and snap.cursor_held():
             window_property(snap.cursor, stamped)
-        partial = identity.partial(("scope", "pos", "dbid"))
+        partial = f"{identity.place()}/{identity.dbid}"
         if self.superseded:
             current = (
                 snap.served_cursor or partial
@@ -486,10 +538,10 @@ class ArtworkHandlers:
                     "art": art,
                     "properties": (
                         {
-                            "previous": prev_item.partial(("scope", "pos")),
+                            "previous": prev_item.place(),
                             "current": current,
                             "identity": current,
-                            "next": next_item.partial(("scope", "pos")),
+                            "next": next_item.place(),
                             "current_pos": str(snap.position),
                             "previous_pos": str(prev_item.pos),
                             "next_pos": str(next_item.pos),

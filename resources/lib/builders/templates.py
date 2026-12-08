@@ -9,7 +9,7 @@ from pathlib import Path
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.genres import genre_mapping
-from resources.lib.shared.hash import HashManager
+from resources.lib.shared.hash import short_hash
 from resources.lib.shared.json import JSONMerger, read_json, write_json
 from resources.lib.shared.utilities import (
     ADDON,
@@ -51,7 +51,7 @@ def cache_stamp() -> str:
         for path in Path(skin, TEMPLATES).rglob("*")
         if path.is_file() and (stat := path.stat())
     )
-    templates = HashManager.compute_hash_str(repr(files))[:12]
+    templates = short_hash(repr(files), 12)
     return "/".join(
         (_CACHE_VERSION, skin_id(skin), skin_version(skin), helper, templates)
     )

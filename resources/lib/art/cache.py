@@ -17,7 +17,7 @@ import xbmcvfs
 
 from resources.lib.art import policy
 from resources.lib.shared import logger as log
-from resources.lib.shared.hash import HashManager
+from resources.lib.shared.hash import kept_hash, short_hash
 from resources.lib.shared.sqlite import ArtworkCacheHandler
 from resources.lib.shared.utilities import (
     TEMPS,
@@ -50,17 +50,13 @@ class CacheContext:
 class ArtworkCacheManager:
     """Resolve texture-cache and processing paths for a given artwork URL."""
 
-    def __init__(
-        self, sqlite_handler: ArtworkCacheHandler, hash_manager: HashManager
-    ) -> None:
+    def __init__(self, sqlite_handler: ArtworkCacheHandler) -> None:
         """
         Initialise cache manager dependencies and working folders.
 
         :param sqlite_handler: SQLite handler instance for artwork cache.
-        :param hash_manager: Hash manager for file and string hashing.
         """
         self.sqlite = sqlite_handler
-        self.hash_manager = hash_manager
         self.temp_folder = TEMPS
 
     def prepare(self, url: str) -> CacheContext:
@@ -91,7 +87,7 @@ class ArtworkCacheManager:
             suffix=suffix,
             cached_thumb=cached_thumb,
             cached_image_path=cached_image_path,
-            cached_file_hash=self.hash_manager.kept_hash(cached_image_path),
+            cached_file_hash=kept_hash(cached_image_path),
             cache_key=url,
             dest_thumb=cached_thumb,
         )
@@ -144,7 +140,7 @@ class ArtworkCacheManager:
         # Only file-writing processes (given a folder) need a unique file name.
         if folder and token:
             stem = base.cached_file_hash or Path(base.cached_thumb).stem
-            vhash = self.hash_manager.short_hash_str(token, length=8)
+            vhash = short_hash(token)
             dest_thumb = f"{stem}__{vhash}{suffix}"
         else:
             dest_thumb = str(Path(base.cached_thumb).with_suffix(suffix))

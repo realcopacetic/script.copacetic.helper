@@ -208,6 +208,11 @@ class BaseHandlers:
     Request state and the focus guard, shared by every area's handlers.
     """
 
+    sort_lastplayed = {"order": "descending", "method": "lastplayed"}
+    filter_unwatched = {"field": "playcount", "operator": "lessthan", "value": "1"}
+    filter_no_specials = {"field": "season", "operator": "greaterthan", "value": "0"}
+    filter_inprogress = {"field": "inprogress", "operator": "true", "value": ""}
+
     def __init__(
         self,
         params: dict[str, str],
@@ -254,26 +259,10 @@ class BaseHandlers:
         self.identity_item = (
             "ListItem" if self.item else f"{self.identity_container}.ListItem"
         )
-        self.sort_lastplayed = {"order": "descending", "method": "lastplayed"}
         self.limit = to_int(params.get("limit"), None)
 
         self.exclude_key = params.get("exclude_key", "title")
         self.exclude_value = params.get("exclude_value", "")
-        self.filter_unwatched = {
-            "field": "playcount",
-            "operator": "lessthan",
-            "value": "1",
-        }
-        self.filter_no_specials = {
-            "field": "season",
-            "operator": "greaterthan",
-            "value": "0",
-        }
-        self.filter_inprogress = {
-            "field": "inprogress",
-            "operator": "true",
-            "value": "",
-        }
         self.filter_exclude = {
             "field": self.exclude_key,
             "operator": "isnot",

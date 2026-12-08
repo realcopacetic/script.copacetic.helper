@@ -18,7 +18,7 @@ from resources.lib.builders.templates import (
     write_template_cache,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.hash import HashManager
+from resources.lib.shared.hash import file_hash
 from resources.lib.shared.json import JSONMerger
 from resources.lib.shared.utilities import (
     TEMPLATES,
@@ -39,7 +39,7 @@ def output_digests() -> dict[str, str]:
     return {
         builder: digest
         for builder, config in BUILDER_CONFIG.items()
-        if (digest := HashManager.compute_hash(skin_path(config["write_path"])))
+        if (digest := file_hash(skin_path(config["write_path"])))
     }
 
 
