@@ -73,6 +73,7 @@ EXCLUDED = {
     "discography",
     "epg_time_left",
     "favourite",
+    "folder_trail",
     "genre_credits",
     "genre_music",
     "lyrics",
