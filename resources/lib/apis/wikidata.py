@@ -3,15 +3,16 @@
 """
 Wikidata and Wikipedia, keyless: painters, works and paintings by SPARQL, artist pages
 and rails, items by external id from the wiki's API, and article summaries. Each host
-queues its own requests a second apart; a 429 holds only that host.
+queues its requests a second apart (a query as long as the last took); a 429 holds it.
 """
 
 import re
+import time
 from typing import Any, Callable
 from urllib.parse import quote
 
 from resources.lib.apis import http
-from resources.lib.apis.cache import DAY, cached
+from resources.lib.apis.cache import DAY, cached, pace
 from resources.lib.apis.http import HttpError
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import fold
@@ -187,18 +188,24 @@ CANDIDATES = 60
 
 def sparql(query: str) -> list[dict[str, dict[str, str]]]:
     """
-    Run a query on the Wikidata query service.
+    Run a query on the Wikidata query service; its queue's next request waits as
+    long as this one took, failed or not.
 
     :param query: SPARQL text.
     :return: The answer's bindings, one dict per row.
     :raises HttpError: On an HTTP error status, no connection or bad JSON.
     """
-    answer = http.get_json(
-        SPARQL,
-        {"query": query, "format": "json"},
-        headers={"Accept": "application/sparql-results+json"},
-        timeout=TIMEOUT,
-    )
+    start = time.monotonic()
+    try:
+        answer = http.get_json(
+            SPARQL,
+            {"query": query, "format": "json"},
+            headers={"Accept": "application/sparql-results+json"},
+            timeout=TIMEOUT,
+        )
+    finally:
+        # The service allows a client 60 s of query time a minute: this keeps to half.
+        pace(NEXT_CALL, time.monotonic() - start)
     return answer["results"]["bindings"]
 
 

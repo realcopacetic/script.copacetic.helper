@@ -1358,6 +1358,103 @@ class ArtDetailsTest(unittest.TestCase):
             [f"gallery {TURNER}", f"similar {TURNER}", f"influenced {TURNER}"],
         )
 
+    def test_a_rail_out_of_view_asks_nothing(self):
+        # ask=false: kept answers listed, nothing asked of Wikidata or Commons; the
+        # skin flips it once the rail can come into view, which serves it again
+        self.asides()
+        asker = mock.Mock(current=lambda: True)
+        params = {"info": "art_rail", "kind": "similar", "qid": TURNER, "ask": "false"}
+        rail = lambda: list(handlers.PluginHandlers(params, again=asker).art_rail())
+        self.assertEqual(rail(), [])
+        self.assertFalse(art.PAGES.queue)
+        art._ask(("similar", TURNER), ALIVE)  # kept by another serve
+        (constable,) = rail()
+        self.assertEqual(constable["art"]["thumb"], "")
+        self.assertFalse(art.TILES.queue)  # nor its pictures
+        params["ask"] = "true"
+        rail()
+        self.assertEqual(len(art.TILES.queue), 1)
+
+    def wait_out(self, queue, refused):
+        """
+        A Monitor wait that ends a 429's hold on its first one-second wait (a look-up
+        waiting out a busy queue), after checking nothing was asked meanwhile.
+        """
+        waits = []
+
+        def wait(monitor, seconds=0):
+            if seconds == 1 and not waits.count(1):
+                self.assertEqual(self.asked, refused)  # nothing sent while held
+                self.refuse = None
+                HOME.setProperty(queue, "0")  # the hold passes
+                HOME.setProperty(f"{queue}.held", "0")
+            waits.append(seconds)
+            return False
+
+        return wait, waits
+
+    def test_an_open_page_fills_in_after_a_hold(self):
+        # the query service holds its queue (a 429): a served rail's ask, aside,
+        # waits it out while the page is open, then asks, and the rail is served again
+        self.asides()
+        queue, asker = "q.next", mock.Mock(current=lambda: True)
+        self.addCleanup(HOME.clearProperty, queue)
+        self.addCleanup(HOME.clearProperty, f"{queue}.held")
+        self.refuse = HttpError(429, retry_after=60)
+        wait, waits = self.wait_out(queue, [])
+        with (
+            mock.patch.object(wikidata, "NEXT_CALL", queue),
+            mock.patch.object(Monitor, "waitForAbort", wait),
+        ):
+            self.assertEqual(self.rail("gallery", again=asker), [])
+            art.PAGES._drain()
+        self.assertEqual(waits.count(1), 1)
+        self.assertEqual(self.asked, [f"gallery {TURNER}"])  # asked once, after it
+        asker.assert_called()  # served again
+        self.assertEqual(len(self.rail("gallery")), 2)
+
+    def test_an_open_picture_fills_in_after_a_hold(self):
+        # picture info's look-up, aside, waits out a held queue and is served again
+        self.asides()
+        art.mark(FOLDER, True)
+        queue, asker = "q.next", mock.Mock(current=lambda: True)
+        self.addCleanup(HOME.clearProperty, queue)
+        self.addCleanup(HOME.clearProperty, f"{queue}.held")
+        HOME.setProperty(queue, f"{time.time() + 100}")  # held for 100 s
+        HOME.setProperty(f"{queue}.held", f"{time.time() + 100}")
+        path = f"{FOLDER}Franz Marc - 'Tiger' (1912).jpg"
+        wait, waits = self.wait_out(queue, [])
+        with (
+            mock.patch.object(wikidata, "NEXT_CALL", queue),
+            mock.patch.object(Monitor, "waitForAbort", wait),
+        ):
+            self.assertEqual(self.serve(path, again=asker), {})
+            art.ASIDES._drain()
+        self.assertEqual(waits.count(1), 1)
+        asker.assert_called_once()
+        self.assertEqual(self.serve(path)["art_title"], "Tiger")
+
+    def test_queries_paced_by_their_time(self):
+        # the query service allows 60 s of query time a minute: the next query waits
+        # as long as the last took, failed or not; the wiki's API isn't held by it
+        queue = "q.next"
+        self.addCleanup(HOME.clearProperty, queue)
+        ticks = iter([100.0, 104.0, 200.0, 207.0])
+        with (
+            mock.patch.object(wikidata, "NEXT_CALL", queue),
+            mock.patch.object(wikidata.time, "monotonic", lambda: next(ticks)),
+            mock.patch.object(cache.time, "time", lambda: 1000.0),
+        ):
+            wikidata.sparql(wikidata._SEARCH % ("Turner", wikidata.PAINTER))
+            self.assertEqual(float(HOME.getProperty(queue)), 1004.0)
+            self.refuse = HttpError(None)  # a timed-out query took its time too
+            with self.assertRaises(HttpError):
+                wikidata.sparql(wikidata._SEARCH % ("Turner", wikidata.PAINTER))
+            self.assertEqual(float(HOME.getProperty(queue)), 1007.0)
+            HOME.setProperty(queue, "2000")  # a later slot, or a hold, stays
+            cache.pace(queue, 1)
+            self.assertEqual(HOME.getProperty(queue), "2000")
+
     # Commons pictures
 
     IMAGES = [

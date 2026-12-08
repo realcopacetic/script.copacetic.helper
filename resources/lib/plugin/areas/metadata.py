@@ -827,9 +827,9 @@ class MetadataHandlers:
 
     def art_rail(self) -> list[DirectoryItem]:
         """
-        An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
-        its picture's local file as thumb once fetched (tiles counts those), full,
-        qid, a work's creator, no Add to favourites; a path of the artist's, per rail.
+        An artist's rail from Wikidata (qid=, kind=, ask=): each picture's local file as
+        thumb once fetched (tiles counts those), full, qid, a work's creator, no Add to
+        favourites; a path of the artist's, per rail.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -840,11 +840,13 @@ class MetadataHandlers:
         kind, qid = self.params.get("kind"), self.params.get("qid")
         if not (ADDON.getSettingBool("wikidata") and qid and kind in RAILS):
             return []
+        # ask=false, a rail not yet in view, lists what is kept and asks nothing.
+        again = self.again if parse_bool(self.params.get("ask"), True) else None
         found, fresh = art.page(kind, qid)
-        if not fresh and self.again:
-            art.PAGES.ask((kind, qid), self.again, found)
+        if not fresh and again:
+            art.PAGES.ask((kind, qid), again, found)
         found = found or []
-        thumbs = art.tiles([image for _, _, image, _ in found], self.again)
+        thumbs = art.tiles([image for _, _, image, _ in found], again)
         creator = {"creator": qid} if kind == "gallery" else {}
         untitled = art.UNTITLED if kind == "gallery" else ""
         # Changes as pictures land, so a list whose path reads it lists them anew.

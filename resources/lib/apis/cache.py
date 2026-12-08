@@ -181,6 +181,20 @@ def cached(
     return payload
 
 
+def pace(queue: str, seconds: float) -> None:
+    """
+    Keep a queue's next free slot at least seconds from now: for a host that limits
+    each client's processing time, the next request waits as long as one took.
+
+    :param queue: Home property holding the epoch of the next free slot.
+    :param seconds: The request's time.
+    """
+    with _slots:
+        later = time.time() + seconds
+        if later > float(home().getProperty(queue) or 0):
+            home().setProperty(queue, f"{later}")
+
+
 def hold(queue: str) -> str:
     """The end of a queue's 429 hold, the latest cached recorded; "" for none."""
     return home().getProperty(f"{queue}.held")

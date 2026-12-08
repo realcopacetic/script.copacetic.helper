@@ -10,6 +10,7 @@ import json
 import posixpath
 import re
 import unicodedata
+from contextlib import suppress
 from difflib import SequenceMatcher
 from functools import cache, partial
 from operator import itemgetter
@@ -573,7 +574,8 @@ def page(kind: str, qid: str) -> tuple[Any, bool]:
 def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
     """
     Fetch part of an artist's page, each request while the setting is on and an
-    asker current; then the part as page reads it, so an unchanged one is no news.
+    asker current, a busy queue waited out as the look-ups wait (answer); then the
+    part as page reads it, so an unchanged one is no news.
 
     :param key: (kind, Q-id), as page takes them.
     :param live: Whether an asker is still current.
@@ -586,15 +588,16 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
 
     if not wanted():
         return None
-    with while_live(wanted):
+    ask = partial(answer, wanted)
+    with suppress(Unanswered), while_live(wanted):
         if kind != "painter":
-            wikidata.rail(kind, qid)
-        elif found := wikidata.artist(qid):
-            if found.get("enwiki") and wanted():
-                wikidata.summary(found["enwiki"][0])
+            ask(wikidata.rail, kind, qid)
+        elif found := ask(wikidata.artist, qid):
             # Fetched before the page lands, so its backdrop shows with it.
             if found.get("portrait") and wanted():
                 commons.fetch(found["portrait"][0], TILE)
+            if found.get("enwiki"):
+                ask(wikidata.summary, found["enwiki"][0])
     return page(kind, qid)[0]
 
 
