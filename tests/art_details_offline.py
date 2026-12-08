@@ -1656,6 +1656,20 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(commons.kept(self.IMAGES[0], art.TILE), "")  # fetched again
         self.assertTrue(commons.kept(self.IMAGES[1], art.TILE))
 
+    def test_prune_keeps_the_newest_pictures_under_the_cap(self):
+        # each fetched file is 3 bytes plus its URL; the cap holds the two newest
+        for age, image in enumerate(reversed(self.IMAGES[:4])):
+            commons.fetch(image, art.TILE)
+            fetched = time.time() - age * 60
+            os.utime(commons.kept(image, art.TILE), (fetched, fetched))
+        files = [Path(commons.kept(image, art.TILE)) for image in self.IMAGES[:4]]
+        with mock.patch.object(
+            commons, "CAP", sum(f.stat().st_size for f in files[2:])
+        ):
+            commons.prune()
+        kept = [bool(commons.kept(image, art.TILE)) for image in self.IMAGES[:4]]
+        self.assertEqual(kept, [False, False, True, True])
+
     def test_a_held_portrait_is_marked_pending(self):
         # during a Commons hold the page's ask sends nothing for the portrait; the
         # page is served with art_portrait_pending, so the skin holds its backdrop,
