@@ -78,6 +78,12 @@ LIBRARY_ENDS = {
 }
 # Kodi's own sleep starts no screensaver: it stops the screensaver's timer.
 SLEEP_WAKE = {"System.OnSleep", "System.OnWake"}
+# The idle pause leaves playback be: Kodi's idle time counts on through a film, a game
+# or the trailers autoscroll starts, and playback needs the poller.
+IN_USE = (
+    f"{WATCHED} | Player.HasVideo"
+    " | !String.IsEmpty(Window(home).Property(trailer_flight))"
+)
 
 
 def _play_count(songid: int) -> int | None:
@@ -100,7 +106,7 @@ class Monitor(xbmc.Monitor):
 
     def __init__(self) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
-        self.screensaver = self.asleep = self.resting = False
+        self.screensaver = self.display_off = self.asleep = self.over = False
         self.idle_limit = self._idle_limit()
         self.skin = None, None
         self.reload_due = False
@@ -127,13 +133,16 @@ class Monitor(xbmc.Monitor):
         """
         Service loop: follow the loaded skin's folder, and a new version in it unless
         empty (Kodi unregisters a skin it is installing); while it opts in, poll at
-        most 1 s apart (lyrics only while resting), else every 2 s.
+        most 1 s apart (resting, only the trailer watchdog and lyrics), else every 2 s.
         """
         while not self.abortRequested():
             skin = skin_path()
             version = skin_version(skin)
             if skin != self.skin[0] or version and version != self.skin[1]:
                 self._follow(skin, version)
+            if self.player_monitor:
+                # Never rests: a trailer left unwatched plays to its end and is saved.
+                self.player_monitor.watch_trailer_session()
             if self.player_monitor and not self._rests():
                 self.poller()
             elif self.player_monitor and self.player_monitor.isPlayingAudio():
@@ -334,24 +343,26 @@ class Monitor(xbmc.Monitor):
 
     def _rests(self) -> bool:
         """
-        Whether the poll loop rests: under the screensaver, while the device sleeps, or
-        once no input has come for the idle limit, unless a film or the visualisation
-        shows. Logs each change.
+        Whether the poll loop rests: under the screensaver, with the display off, while
+        the device sleeps, or past the idle limit with no input unless IN_USE holds.
+        Logs the idle limit's crossings.
+
+        :return: True while it rests.
         """
         idle = xbmc.getGlobalIdleTime()
-        resting = (
-            self.screensaver
-            or self.asleep
-            or (0 < self.idle_limit <= idle and not condition(WATCHED))
-        )
-        if resting != self.resting:
-            self.resting = resting
+        over = 0 < self.idle_limit <= idle
+        if over != self.over:
+            self.over = over
             log.info(
-                f"{self.__class__.__name__} → Background work "
-                f"{'paused' if resting else 'resumed'}: idle {idle} s, "
-                f"screensaver {self.screensaver}, asleep {self.asleep}"
+                f"{self.__class__.__name__} → Idle {idle} s: background work "
+                f"{'rests outside playback' if over else 'resumes'}"
             )
-        return resting
+        return (
+            self.screensaver
+            or self.display_off
+            or self.asleep
+            or (over and not condition(IN_USE))
+        )
 
     @staticmethod
     def _idle_limit() -> int:
@@ -369,6 +380,14 @@ class Monitor(xbmc.Monitor):
     def onScreensaverDeactivated(self) -> None:
         """Kodi event hook: Resume monitoring when screensaver ends."""
         self.screensaver = False
+
+    def onDPMSActivated(self) -> None:
+        """Kodi event hook: the display went off (it starts no screensaver): rest."""
+        self.display_off = True
+
+    def onDPMSDeactivated(self) -> None:
+        """Kodi event hook: the display came back on: resume."""
+        self.display_off = False
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
@@ -407,6 +426,10 @@ class Monitor(xbmc.Monitor):
             return
         if method in SLEEP_WAKE:
             self.asleep = method == "System.OnSleep"
+            log.info(
+                f"{self.__class__.__name__} → {method}: background work "
+                f"{'rests' if self.asleep else 'resumes'}"
+            )
             return
         if method == "AudioLibrary.OnUpdate":
             # Music updates don't reach 9010's video item
@@ -562,7 +585,7 @@ class Monitor(xbmc.Monitor):
 
     def poller(self) -> None:
         """
-        Polling loop: trailer session watchdog, seek offset expiry, Play next's
+        Polling loop (after _run's trailer watchdog): seek offset expiry, Play next's
         switch-off, skip segments, the game OSD's blur, slideshow, held speed dial
         refreshes, clashes on a feature or add-on change, lyrics, a daily cache prune.
         """
@@ -576,7 +599,6 @@ class Monitor(xbmc.Monitor):
             else:
                 commons.prune()
                 self.prune_due = now + 86400
-        self.player_monitor.watch_trailer_session()
         self.player_monitor.expire_seek_offset()
         self.player_monitor.watch_playnext()
         self.player_monitor.watch_segments()

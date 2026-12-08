@@ -101,8 +101,9 @@ python tests/multiart_offline.py
 # play_trailer and trailer_fullscreen read trailer_info and item_info whole, the label
 # first, falling back to trailer and item when they read empty (then a drop unstamps,
 # and with item_info an empty item is dropped); the poll loop rests past idle_pause
-# with no input unless a film or the visualisation shows (0 never), and from
-# System.OnSleep to System.OnWake
+# with no input unless video, a trailer's flight, a full-screen game or the
+# visualisation is up (0 never), with the display off, and from System.OnSleep to
+# System.OnWake, logging only the limit's crossings; the trailer watchdog never rests
 python tests/service_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;
