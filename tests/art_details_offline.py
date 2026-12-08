@@ -88,7 +88,7 @@ from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor  # noqa: E402
 from resources.lib.shared import art_details as art  # noqa: E402
-from resources.lib.shared import helpers, utilities  # noqa: E402
+from resources.lib.shared import utilities  # noqa: E402
 from resources.lib.plugin.areas.metadata import SEARCH_LIMIT  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -2085,7 +2085,7 @@ class ArtDetailsTest(unittest.TestCase):
             self.assertEqual(art._date(christmas, 11, julian, limit=9), "1599")
 
     def test_artist_history(self):
-        sent, step = [], helpers.step_artist
+        sent, step = [], art.step_artist
         HOME.setProperty("page_artist", TURNER)
         HOME.clearProperty("page_artist_back")
         with mock.patch("resources.lib.service.serve.ring", sent.append):
@@ -2101,10 +2101,10 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(HOME.getProperty("page_artist_back"), "")
         step(prop="page_artist")  # none left: the skin closes the page
         self.assertEqual(HOME.getProperty("page_artist"), TURNER)
-        for n in range(helpers.ARTIST_HISTORY + 2):
+        for n in range(art.ARTIST_HISTORY + 2):
             step(prop="page_artist", qid=f"Q{n}")
         self.assertEqual(
-            len(HOME.getProperty("page_artist_back").split()), helpers.ARTIST_HISTORY
+            len(HOME.getProperty("page_artist_back").split()), art.ARTIST_HISTORY
         )
 
     def test_quick_presses_each_take_their_step(self):

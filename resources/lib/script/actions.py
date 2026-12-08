@@ -142,7 +142,7 @@ def _reload_skin() -> None:
     ReloadSkin, with helper_reloading moved on to reload and the scan versions cleared
     (the reloaded lists start empty).
     """
-    from resources.lib.shared.helpers import SCAN_VERSIONS
+    from resources.lib.shared.notices import SCAN_VERSIONS
 
     window_property("helper_reloading", value="reload")
     for name in SCAN_VERSIONS.values():
@@ -161,7 +161,7 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     :param mark: "true" marks it; anything else unmarks it.
     """
     from resources.lib.shared import art_details as art
-    from resources.lib.shared.helpers import ART_WALK
+    from resources.lib.shared.notices import ART_WALK
 
     # An archive's inner URL keeps its user details, so its mark could never match
     if path.startswith(art.ARCHIVES):
@@ -229,7 +229,7 @@ def art_artist(prop: str, qid: str = "", ring: str = "", **kwargs: str) -> None:
     :param qid: The artist to show; none for the one before.
     :param ring: A served ring to send once it is set (serve.md), with no is.
     """
-    from resources.lib.shared.helpers import ARTIST_STEP
+    from resources.lib.shared.notices import ARTIST_STEP
 
     # Each press runs a script of its own: two reading the history at once lose a step
     json_call(
@@ -1402,7 +1402,7 @@ def stop_rewatch(id: str = "", **kwargs: str) -> None:
 
     :param id: The item's DBID, as context.py passes it: only the serve's (rewatch).
     """
-    from resources.lib.shared import helpers
+    from resources.lib.shared import helpers, notices
 
     if id != home().getProperty("rewatch"):
         return
@@ -1412,7 +1412,7 @@ def stop_rewatch(id: str = "", **kwargs: str) -> None:
     window_property("rewatch_show")
     json_call(
         "JSONRPC.NotifyAll",
-        params={"sender": log.ADDON_ID, "message": helpers.REWATCH_STOPPED},
+        params={"sender": log.ADDON_ID, "message": notices.REWATCH_STOPPED},
         parent="stop_rewatch",
     )
 
