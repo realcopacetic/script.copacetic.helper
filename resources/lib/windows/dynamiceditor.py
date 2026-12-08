@@ -24,7 +24,7 @@ from resources.lib.builders.runtime import RuntimeStateManager
 from resources.lib.service.serve import ring
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, infolabel, window_property
-from resources.lib.windows.control_factory import DynamicControlFactory
+from resources.lib.windows.control_factory import create_handler
 from resources.lib.windows.controls import ButtonHandler, LockedCalls
 
 
@@ -179,7 +179,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 log.debug(f"Skipping dynamic control {control_id}: missing 'id'")
                 continue
 
-            handler = DynamicControlFactory.create_handler(
+            handler = create_handler(
                 control,
                 self.getControl,
                 self.runtime_manager,

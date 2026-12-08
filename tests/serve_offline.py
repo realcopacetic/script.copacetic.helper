@@ -100,7 +100,7 @@ from resources.lib.plugin.areas import base  # noqa: E402
 from resources.lib.service import serve  # noqa: E402
 from resources.lib.shared import helpers, sqlite, text  # noqa: E402
 from resources.lib.shared import logger as log  # noqa: E402
-from resources.lib.shared.hash import HashManager  # noqa: E402
+from resources.lib.shared.hash import file_hash, kept_hash  # noqa: E402
 
 PARAMS = "info=progressbar&label=A, B"
 CURSOR = "54/3/12/09:01:02Next"
@@ -1908,7 +1908,7 @@ class FontsTest(unittest.TestCase):
             patch.object(helpers, "infolabel", return_value="1920"),
             patch("resources.lib.shared.sqlite.TruncateCacheHandler") as cache,
             patch(
-                "resources.lib.shared.hash.HashManager.short_hash_str",
+                "resources.lib.shared.hash.short_hash",
                 side_effect=lambda joined, length: keys.append(joined),
             ),
         ):
@@ -1993,23 +1993,23 @@ class HashTest(unittest.TestCase):
     def test_a_thumbs_digest_is_kept_by_the_files_identity(self) -> None:
         thumb = STAGE / "thumb.jpg"
         thumb.write_bytes(b"one")
-        first = HashManager.kept_hash(thumb)
+        first = kept_hash(thumb)
         with patch("builtins.open", side_effect=AssertionError("read again")):
-            self.assertEqual(HashManager.kept_hash(thumb), first)
+            self.assertEqual(kept_hash(thumb), first)
         thumb.write_bytes(b"two")  # Kodi re-caches: a new file
         os.utime(thumb, ns=(1, thumb.stat().st_mtime_ns + 1))
-        self.assertNotEqual(HashManager.kept_hash(thumb), first)
+        self.assertNotEqual(kept_hash(thumb), first)
         thumb.unlink()  # Refresh removes the copy
-        self.assertIsNone(HashManager.kept_hash(thumb))
+        self.assertIsNone(kept_hash(thumb))
 
     def test_the_builders_digest_reads_the_file_each_time(self) -> None:
         output = STAGE / "output.xml"
         output.write_bytes(b"one")
-        first = HashManager.compute_hash(output)
+        first = file_hash(output)
         mtime = output.stat().st_mtime_ns
         output.write_bytes(b"two")  # a rewrite of the same size, same mtime
         os.utime(output, ns=(1, mtime))
-        self.assertNotEqual(HashManager.compute_hash(output), first)
+        self.assertNotEqual(file_hash(output), first)
 
 
 class ImagesTest(unittest.TestCase):
