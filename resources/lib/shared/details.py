@@ -134,8 +134,9 @@ def _parse(path: str) -> dict[str, Any]:
             log.debug(f"details → {path}: files ignored, not an object")
             files = {}
         defaults = _entry(path, "defaults", found.get("defaults"))
-        # A Q-id names one work, so only a file's own entry may give it.
-        if "qid" in defaults:
+        # A Q-id names one work, so only a file's own entry may give it; null (no
+        # look-ups for the folder's pictures) stays.
+        if defaults.get("qid"):
             del defaults["qid"]
             log.debug(f"details → {path}: defaults' qid ignored")
         files = {name: _entry(path, name, entry) for name, entry in files.items()}
@@ -302,7 +303,8 @@ def _write(path: str, data: bytes, made: bool) -> None:
         xbmcvfs.delete(part)
         raise OSError(f"not renamed: {part}")
     if not xbmcvfs.rename(part, path):
-        xbmcvfs.rename(old, path)
         xbmcvfs.delete(part)
+        if not xbmcvfs.rename(old, path):
+            log.error(f"details → {path} set aside as {old}: rename it back")
         raise OSError(f"not renamed: {part}")
     xbmcvfs.delete(old)

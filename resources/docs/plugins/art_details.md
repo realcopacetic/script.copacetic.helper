@@ -255,8 +255,10 @@ changes within a `version`):
   `"73.7 × 92.1 cm"`); a number is read as its text. `depicts` is a list; a single
   text is a list of one. `kind` is read in any case.
 - `qid` and `artist_qid` are Wikidata ids, `Q` and digits (in any case); anything
-  else is ignored and never sent. `qid` names one work, so it is read only in a
-  file's own entry: one in `defaults` is ignored.
+  else is ignored and never sent. `qid` names one work, so an id is read only in a
+  file's own entry: one in `defaults` is ignored. `"qid": null` in `defaults` does
+  apply: none of the folder's pictures is looked up (a subfolder of a marked folder
+  opting out), unless a file's own entry gives an id.
 - An unknown key (at the top or in an entry), and a newer `version`, are ignored
   (logged at debug), never an error, so a file written for a newer helper still
   reads. A value of the wrong kind (a list where text goes, an object, `true`) drops

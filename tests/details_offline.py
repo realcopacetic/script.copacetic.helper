@@ -320,6 +320,25 @@ class DetailsTest(unittest.TestCase):
         self.write({"defaults": {"qid": TIGER, "artist": "Franz Marc"}})
         self.assertEqual(details.entry(f"{self.folder}x.jpg"), {"artist": "Franz Marc"})
         self.assertEqual(art.given(f"{self.folder}x.jpg"), "")
+        # but null stays: a subfolder of a marked folder opts out of look-ups
+        art.mark(self.folder, True)
+        self.write({"defaults": {"qid": None}}, mtime=2000)
+        details.visit()
+        self.assertIsNone(art.given(f"{self.folder}{TIGER_NAME}"))
+        self.assertFalse(art.wanted(f"{self.folder}{TIGER_NAME}"))
+
+    def test_no_unanswered_mark_without_a_visit(self):
+        # picture info over a slideshow before any listing: no token, so nothing
+        # would end the mark; it isn't set, and the next serve asks again
+        base.HOME.clearProperty(details.VISIT)
+        self.write({"files": {TIGER_NAME: {"qid": TIGER}}})
+        path = f"{self.folder}{TIGER_NAME}"
+        self.refuse = base.HttpError(None)
+        self.assertIsNone(art._aside(path, lambda: True))
+        self.assertFalse(art.unanswered(path))
+        details.visit()
+        self.assertIsNone(art._aside(path, lambda: True))
+        self.assertTrue(art.unanswered(path))
 
     def test_a_name_as_written_first(self):
         # a case-sensitive share's Tiger.jpg and tiger.jpg keep their own entries
