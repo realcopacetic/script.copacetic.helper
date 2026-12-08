@@ -17,7 +17,7 @@ from functools import cache, partial
 from operator import itemgetter
 from pathlib import Path
 from secrets import token_hex
-from typing import Any, Callable, NamedTuple
+from typing import Any, Callable, Iterator, NamedTuple
 
 import xbmcvfs
 from xbmc import Monitor, getLocalizedString, getSupportedMedia
@@ -546,6 +546,40 @@ def mark(path: str, on: bool) -> list[str]:
     folders = [f for f in folders if f != path] + [path] * on
     replace_file(FOLDERS, json.dumps(folders, indent=1).encode())
     return folders
+
+
+def pictures(path: str) -> Iterator[str]:
+    """
+    Every picture in a folder and in the folders inside it, a folder at a time.
+
+    :param path: The folder's path.
+    :return: The pictures' paths.
+    """
+    directory = folder(path)
+    subfolders, files = xbmcvfs.listdir(directory)
+    yield from (directory + file for file in files if is_picture(file))
+    for subfolder in subfolders:
+        yield from pictures(directory + subfolder)
+
+
+def look_up_folder(path: str) -> None:
+    """
+    Look up each picture in a marked folder and the folders inside it with no verdict
+    kept, one at a time, each once Wikidata's queues are clear, so a picture rested on
+    goes first. Stops at Kodi's exit, or once the folder or the setting is undone.
+
+    :param path: The marked folder's path.
+    """
+    monitor = Monitor()
+    for picture in pictures(path):
+        while any(map(busy, wikidata.queues())):
+            if monitor.waitForAbort(1):
+                return
+        live = partial(lambda p: wanted(p) and not monitor.abortRequested(), picture)
+        if not live():
+            return
+        if verdict(picture) is None:
+            look_up(picture, live)
 
 
 # Look-ups for served calls, one at a time; each request rechecks the file is wanted.
