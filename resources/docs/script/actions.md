@@ -545,7 +545,9 @@ not touched. Also in the helper's settings, under *Library*.
 ## clear_cache
 
 After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and resets
-its artwork lookup database. It also empties the saved answers from web services
+its artwork lookup database. The images are kept in
+`special://thumbnails/script.copacetic.helper/`, which Kodi draws as they are, with no
+second copy in its texture cache. It also empties the saved answers from web services
 (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata) and the daily mix cards' kept mixes, so they are
 worked out again, and the saved text truncations,
 then compacts the database file. A notification shows how much space was saved.
@@ -1549,9 +1551,9 @@ seconds.
 - **Processed artwork** (blurred, cropped) of the item's own artwork that was made
   before Kodi had cached the image is forgotten, so it is made again. The rest is
   keyed by the image's content, so it is made again by itself once the image changes.
-- **This device's cached copies** of that artwork (`Textures.RemoveTexture`) and of
-  its processed images are removed, so an image file replaced under the same name is
-  read again when next loaded rather than after Kodi's daily check. An image on screen
+- **This device's cached copies** of that artwork (`Textures.RemoveTexture`) are
+  removed, so an image file replaced under the same name is read again when next
+  loaded rather than after Kodi's daily check. An image on screen
   at the time keeps its copy in memory: move focus off it for a few seconds (Kodi
   frees a large image two seconds after it leaves the screen) and it reloads. A
   source that can't be read right now keeps its copy, as it may be the only one

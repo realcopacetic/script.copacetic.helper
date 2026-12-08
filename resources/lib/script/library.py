@@ -13,7 +13,6 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from functools import cache
 from http.client import HTTPException
 from itertools import islice
-from pathlib import Path
 from queue import Empty, SimpleQueue
 from threading import Lock, Thread
 from time import monotonic
@@ -22,16 +21,9 @@ from urllib.parse import quote, unquote, urlsplit
 from urllib.request import Request, urlopen
 
 import xbmcvfs
-from xbmc import getCacheThumbName
 
 from resources.lib.apis.http import USER_AGENT
-from resources.lib.shared.utilities import (
-    BLURS,
-    CROPS,
-    DETAILS,
-    json_call,
-    url_decode_path,
-)
+from resources.lib.shared.utilities import DETAILS, json_call, url_decode_path
 
 # Each kind maps to its list method, result key, id key and set method.
 LIBRARY = {
@@ -201,23 +193,19 @@ def api_rows(type: str, dbid: int) -> tuple[list[str], list[str]]:
     return shows + times, wiki
 
 
-def remove_textures(urls: Iterable[str] = (), prefixes: Iterable[str] = ()) -> int:
+def remove_textures(urls: Iterable[str]) -> int:
     """
-    Remove this device's cached copies of these images and of any under these path
-    prefixes, so their next load reads them again.
+    Remove this device's cached copies of these images, so their next load reads
+    them again.
 
     :param urls: Image URLs, wrapped or plain.
-    :param prefixes: Plain path prefixes.
     :return: How many were removed.
     """
-    exact, prefixes = {url_decode_path(url) for url in urls}, tuple(prefixes)
-    rules = [
-        *({"field": "url", "operator": "is", "value": url} for url in exact),
-        *({"field": "url", "operator": "startswith", "value": p} for p in prefixes),
-    ]
-    if not rules:
+    exact = {url_decode_path(url) for url in urls}
+    if not exact:
         return 0
-    # Kodi makes both operators an unescaped LIKE (DatabaseQuery.cpp), so match again.
+    rules = [{"field": "url", "operator": "is", "value": url} for url in exact]
+    # Kodi makes the operator an unescaped LIKE (DatabaseQuery.cpp), so match again.
     textures = [
         texture
         for texture in json_call(
@@ -226,7 +214,7 @@ def remove_textures(urls: Iterable[str] = (), prefixes: Iterable[str] = ()) -> i
             query_filter={"or": rules},
             parent="remove_textures",
         )["result"].get("textures", [])
-        if (url := url_decode_path(texture["url"])) in exact or url.startswith(prefixes)
+        if url_decode_path(texture["url"]) in exact
     ]
     for texture in textures:
         json_call(
@@ -262,13 +250,8 @@ def refresh_cached(type: str, dbid: int) -> int:
         decoded = url_decode_path(url)
         forms |= {url, decoded, unquote(decoded)}
     count += ArtworkCacheHandler().delete_sources(forms)
-    # Outputs of a source Kodi hadn't cached are named by its URL (art/cache.py).
-    stems = {
-        getCacheThumbName(url_decode_path(form)).removesuffix(".tbn") for form in forms
-    }
-    prefixes = [str(Path(folder) / stem) for folder in (BLURS, CROPS) for stem in stems]
     # A source that can't be read now keeps its copy, as it may be the only one left.
-    return count + remove_textures(readable(art), prefixes)
+    return count + remove_textures(readable(art))
 
 
 def readable(urls: list[str]) -> list[str]:

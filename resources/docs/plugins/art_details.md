@@ -322,10 +322,11 @@ page stale too: its next serve asks again.
 ### Pictures from Commons
 
 The portrait and the rails' pictures are fetched by the helper, never by Kodi: each
-once, with the helper's contact User-Agent, into `commons/` in the helper's profile
-folder, and served as that local file, which a blur of it reads too. Kodi asks a web
-picture's server again on every draw that fails, which Wikimedia answers with `429
-Too Many Requests`; a local file never asks. A served call lists the pictures already
+once, with the helper's contact User-Agent, into
+`special://thumbnails/script.copacetic.helper/commons/`, and served as that local
+file, which a blur of it reads too. Kodi asks a web picture's server again on every
+draw that fails, which Wikimedia answers with `429 Too Many Requests`; a local file
+never asks. A served call lists the pictures already
 in and asks the rest aside, one at a time, a second apart, in the rail's order: a
 turn ends once six (a screenful) have landed, twelve once the rail has some, and the
 list is served again after each turn that landed any; with `focused=false`, past the
@@ -337,5 +338,5 @@ its own. A picture refused otherwise (a `404` for a week; a failure, or a file t
 isn't a picture, for 5 minutes) is passed over and its slot stays empty. A
 picture is fetched again 30 days after it was fetched (the daily prune deletes it),
 and the same prune trims the folder to 200 MB, deleting the pictures fetched longest
-ago first (between prunes it can grow past that). Kodi also keeps its own copy in its
-`Thumbnails` cache, as it does for every picture it draws.
+ago first (between prunes it can grow past that). Kodi draws a picture under
+`Thumbnails` as it is, so it keeps no second copy of its own.
