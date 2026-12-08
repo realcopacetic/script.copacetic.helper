@@ -98,7 +98,7 @@ from resources.lib.plugin import handlers, registry  # noqa: E402
 from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.areas import base  # noqa: E402
 from resources.lib.service import serve  # noqa: E402
-from resources.lib.shared import helpers, sqlite, text  # noqa: E402
+from resources.lib.shared import sqlite, text, typewriter  # noqa: E402
 from resources.lib.shared import logger as log  # noqa: E402
 from resources.lib.shared.hash import file_hash, kept_hash  # noqa: E402
 
@@ -2096,7 +2096,7 @@ class TypewriterTest(unittest.TestCase):
     setUp, tearDown, _run = ServeTest.setUp, ServeTest.tearDown, ServeTest._run
 
     def _standing(self, retired: bool = False):
-        return patch.object(helpers, "line_retired", return_value=retired)
+        return patch.object(typewriter, "line_retired", return_value=retired)
 
     def test_only_the_services_stop_ends_a_line_here(self) -> None:
         server = _server(PARAMS, TYPED)
@@ -2195,10 +2195,10 @@ class TypewriterTest(unittest.TestCase):
     def test_retired_is_any_lease_but_its_runs(self) -> None:
         home = _Home()
         with (
-            patch.object(helpers, "Window", return_value=home),
-            patch.object(helpers, "home", return_value=home),
+            patch.object(typewriter, "Window", return_value=home),
+            patch.object(typewriter, "home", return_value=home),
         ):
-            token = helpers.claim_line(4020)
+            token = typewriter.claim_line(4020)
             self.assertFalse(serve.Server._retired(f"{serve.PLUGIN}{TYPED}"))
             for lease in ("scroll", "t2"):  # the skin's retire, another run's
                 home["typewriter_current_4020"] = lease
@@ -2213,12 +2213,14 @@ class TypewriterTest(unittest.TestCase):
         windows = {10000: home, 10025: Mock()}
         took = lambda: home.setProperty("typewriter_current_4020", "t2") or False
         with (
-            patch.object(helpers, "Window", side_effect=lambda i: windows[i]),
-            patch.object(helpers, "home", return_value=home),
-            patch.object(helpers, "Monitor", return_value=monitor),
-            patch.object(helpers, "topmost_window_id", return_value=10025),
+            patch.object(typewriter, "Window", side_effect=lambda i: windows[i]),
+            patch.object(typewriter, "home", return_value=home),
+            patch.object(typewriter, "Monitor", return_value=monitor),
+            patch.object(typewriter, "topmost_window_id", return_value=10025),
         ):
-            line = partial(helpers.type_line, 10025, 4020, "A", Mock(), max_lines=None)
+            line = partial(
+                typewriter.type_line, 10025, 4020, "A", Mock(), max_lines=None
+            )
             line(start_delay=0, alive=lambda: False)  # lost focus
             self.assertEqual(home["typewriter_current_4020"], "scroll")
             windows[10025].getControl.return_value.setText.assert_called_with("")
@@ -2291,19 +2293,19 @@ class TypewriterTest(unittest.TestCase):
 
     def test_a_claim_and_a_hand_back_share_one_lock(self) -> None:
         home = _Home()
-        lock = Mock(wraps=helpers.LEASE_LOCK)
+        lock = Mock(wraps=typewriter.LEASE_LOCK)
         lock.__enter__ = Mock(side_effect=lambda *a: lock._mock_wraps.acquire())
         lock.__exit__ = Mock(side_effect=lambda *a: lock._mock_wraps.release())
         windows = {10000: home, 10025: Mock()}
         monitor = Mock(**{"abortRequested.return_value": False})
         monitor.waitForAbort.return_value = False
         with (
-            patch.object(helpers, "LEASE_LOCK", lock),
-            patch.object(helpers, "Window", side_effect=lambda i: windows[i]),
-            patch.object(helpers, "home", return_value=home),
-            patch.object(helpers, "Monitor", return_value=monitor),
+            patch.object(typewriter, "LEASE_LOCK", lock),
+            patch.object(typewriter, "Window", side_effect=lambda i: windows[i]),
+            patch.object(typewriter, "home", return_value=home),
+            patch.object(typewriter, "Monitor", return_value=monitor),
         ):
-            helpers.type_line(
+            typewriter.type_line(
                 10025,
                 4020,
                 "A",
