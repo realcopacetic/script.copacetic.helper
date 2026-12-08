@@ -28,7 +28,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`identity.py`](resources/lib/plugin/identity.py) — ArtworkIdentity, the item identity the artwork handler's currency handshake passes in its wire form.
 - [`listing.py`](resources/lib/plugin/listing.py) — The add-on's own directory, shown when the helper opens with no info=: group folders leading to its Home rails' listings.
 - [`main.py`](resources/lib/plugin/main.py) — The plugin entry behind plugin.py: parses the URL, runs the handler its info= names or lists the add-on's own directory, and hands the items to Kodi.
-- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: the metaclass that tags PluginHandlers' public methods, and the lookup plugin/main.py and service/serve.py use.
+- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: PluginHandlers' public methods, looked up for plugin/main.py and service/serve.py, and the ongoing mark.
 
 **`plugin/areas/`**
 
