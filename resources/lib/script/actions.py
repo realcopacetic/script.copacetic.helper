@@ -153,7 +153,8 @@ def _reload_skin() -> None:
 def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     """
     Mark a folder for art details look-ups (subfolders follow), or unmark it, and
-    publish its new state, as the serve does, for the context menu's next open.
+    publish its new state, as the serve does, for the context menu's next open; a
+    marked folder's pictures, its subfolders' too, are then looked up in turn.
 
     :param path: The folder's path; one inside an archive (zip://, rar://) is refused.
     :param mark: "true" marks it; anything else unmarks it.
@@ -170,6 +171,8 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     listing = infolabel("Container.FolderPath")
     covered = art.covers(folders, art.folder(listing))
     window_property("art_details_folder", value=covered and listing)
+    if mark == "true":
+        art.look_up_folder(path)
 
 
 @action

@@ -4,7 +4,8 @@ Looks up a picture file on [Wikidata](https://www.wikidata.org) as a painting an
 returns its standard fields: artist, year, medium, genre, collection, dimensions, what
 it depicts and the English Wikipedia summary. It is for folders of paintings named
 `Artist - Title (Year)`, the user's own choice of folders, and runs only on demand: for
-the item you serve it for, never as a walk through a folder.
+the item you serve it for, and for each picture of a folder the user has just marked,
+its subfolders' too (below).
 
 Three things must be true before anything is sent:
 
@@ -16,8 +17,10 @@ Three things must be true before anything is sent:
    [Items the helper adds to the context menu](../script/actions.md#items-the-helper-adds-to-the-context-menu)).
    The marks are kept in `art_details_folders.json` in the helper's profile folder.
    A folder inside an archive (`zip://`, `rar://`, `archive://`) can't be marked.
-3. Your skin asks, by serving `info=art_details` for the focused item. Only pictures
-   are looked up: a file whose extension Kodi lists as a picture
+3. Your skin asks, by serving `info=art_details` for the focused item, or the user
+   has just marked the folder: [**Look up art details**](../script/actions.md#art_details_folder)
+   then looks up each of its pictures with no verdict kept, and those of the folders
+   inside it, one at a time. Only pictures are looked up: a file whose extension Kodi lists as a picture
    (`xbmc.getSupportedMedia("picture")`), not `.cbz`, `.cbr`, `.zip`, `.rar` or `.rss`.
 
 The setting and the mark are tested again before every request, so nothing is sent
