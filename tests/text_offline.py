@@ -1,5 +1,5 @@
 """
-Offline checks for the text image (art/text.py TextRenderer, shared/helpers.py
+Offline checks for the text image (art/text.py TextRenderer, shared/text.py
 gui_scale): the scale from the GUI height, a 1x image drawn 2x and shrunk, a 2x image
 drawn 1:1, both reporting the same height in skin pixels, cached apart and from cache.
 Needs Pillow and the skin's fonts.
@@ -40,13 +40,12 @@ translate = xbmcvfs.translatePath
 xbmcvfs.translatePath = lambda path: path if path.startswith("/") else translate(path)
 xbmcvfs.mkdirs = lambda path: os.makedirs(path, exist_ok=True) or True
 xbmcvfs.File = File
-sys.modules["xbmc"].Monitor = None  # imported by shared/helpers.py
 sys.path.insert(0, str(HELPER))
 
 from PIL import Image  # noqa: E402
 
 from resources.lib.art.text import TextRenderer  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared import text  # noqa: E402
 
 PLOT = (
     "When a young boy vanishes, a small town uncovers a mystery involving secret "
@@ -56,8 +55,8 @@ PLOT = (
 
 class GuiScaleTest(unittest.TestCase):
     def scale(self, height: str) -> int:
-        with mock.patch.object(helpers, "infolabel", lambda label: height):
-            return helpers.gui_scale()
+        with mock.patch.object(text, "infolabel", lambda label: height):
+            return text.gui_scale()
 
     def test_rounds_up_from_the_skin_height(self):
         self.assertEqual([self.scale(h) for h in ("720", "1080")], [1, 1])

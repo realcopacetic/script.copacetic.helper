@@ -2,8 +2,8 @@
 
 """
 Text measured as Kodi draws it (skin fonts in Pillow, wrapping, fitting,
-clamping) and label clean-up: Kodi tags, Markdown, quotes, sentence case.
-Used by the plugin, service and art/.
+clamping, the GUI's scale) and label clean-up: Kodi tags, Markdown, quotes,
+sentence case. Used by the plugin, service and art/.
 """
 
 from __future__ import annotations
@@ -50,6 +50,13 @@ _SINGLE_QUOTES = str.maketrans({'"': "’", "“": "‘", "”": "’"})
 
 # Rendered pixels Kodi's last-glyph ink extent can add past its advance.
 _INK_OVERHANG = 2
+
+# Bump when fit_lines/wrap_text change so stale clamp results are superseded.
+_CLAMP_VERSION = "5"
+
+# Skin authoring resolution; Kodi rasterises fonts at size * ScreenHeight / height.
+_SKIN_WIDTH = 1920
+_SKIN_HEIGHT = 1080
 
 DEFAULT_ELLIPSIS = "..."
 DEFAULT_ABBREV = {
@@ -472,3 +479,67 @@ def fit_paragraphs(
     while lines and not lines[-1]:
         lines.pop()
     return lines
+
+
+def gui_scale() -> int:
+    """
+    Image pixels per skin pixel for art the helper draws, rounded up so it is never
+    stretched.
+
+    :return: 2 on a 4K GUI, 1 at 1080p or below.
+    """
+    return -(-to_int(infolabel("System.ScreenHeight"), _SKIN_HEIGHT) // _SKIN_HEIGHT)
+
+
+def clamp_text(
+    *,
+    text: str,
+    font: str,
+    max_width: int,
+    max_lines: int,
+    sentences: bool = True,
+) -> str:
+    """Clamp text to max_lines when wrapped at max_width in a Font.xml font.
+    Lines are pinned with [CR] so Kodi renders the measured breaks verbatim.
+
+    :param text: Full input string.
+    :param font: Kodi font name, e.g. "description_l".
+    :param max_width: Wrap width in skin-coordinate pixels.
+    :param max_lines: Maximum rendered lines to keep.
+    :param sentences: Cap at a sentence end; False always ellipsises (a title).
+    :return: Clamped lines joined with [CR].
+    """
+    from resources.lib.shared.hash import short_hash
+    from resources.lib.shared.sqlite import TruncateCacheHandler
+
+    # Keyed by the font's file and size, so a skin's new font for the name re-clamps
+    if (spec := skin_font(font)) is None:
+        return text
+    scale_x = to_int(infolabel("System.ScreenWidth")) / _SKIN_WIDTH
+    scale_y = to_int(infolabel("System.ScreenHeight")) / _SKIN_HEIGHT
+    cache = TruncateCacheHandler()
+    key = short_hash(
+        "|".join(
+            (
+                _CLAMP_VERSION,
+                *map(str, spec),
+                f"{scale_x:.4f}",
+                f"{scale_y:.4f}",
+                str(max_width),
+                str(max_lines),
+                str(sentences),
+                text,
+            )
+        ),
+        length=16,
+    )
+    if (cached := cache.get_entry(key)) is not None:
+        return cached
+
+    if (face := load_font(spec[0])) is None:
+        return text
+    metric = KodiMetric(face, spec[1], scale_x, scale_y)
+    lines = fit_lines(metric, text, max_width, max_lines, sentences=sentences)
+    result = "[CR]".join(lines)
+    cache.upsert_entry(key, result)
+    return result

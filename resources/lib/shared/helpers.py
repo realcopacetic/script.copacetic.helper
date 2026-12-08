@@ -32,7 +32,6 @@ from resources.lib.shared.geometry import (
     compute_rect,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.text import KodiMetric, fit_lines, load_font, skin_font
 from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
@@ -86,24 +85,6 @@ SCAN_VERSIONS = {
 GENRE_IDS = "library:genres"
 # Seconds: a scan on another device sharing the library sends no notice here.
 GENRE_IDS_TTL = 3600
-
-# Bump when fit_lines/wrap_text change so stale clamp results are superseded.
-_CLAMP_VERSION = "5"
-
-
-# Skin authoring resolution; Kodi rasterises fonts at size * ScreenHeight / height.
-_SKIN_WIDTH = 1920
-_SKIN_HEIGHT = 1080
-
-
-def gui_scale() -> int:
-    """
-    Image pixels per skin pixel for art the helper draws, rounded up so it is never
-    stretched.
-
-    :return: 2 on a 4K GUI, 1 at 1080p or below.
-    """
-    return -(-to_int(infolabel("System.ScreenHeight"), _SKIN_HEIGHT) // _SKIN_HEIGHT)
 
 
 def has_value(value: Any) -> bool:
@@ -1061,60 +1042,6 @@ class ProgressBarManager:
             f"percent={percent} "
             f"btn={'skipped' if button is None else f'({btn_posx},{btn_posy}) {btn_w}x{btn_h}'}"
         )
-
-
-def clamp_text(
-    *,
-    text: str,
-    font: str,
-    max_width: int,
-    max_lines: int,
-    sentences: bool = True,
-) -> str:
-    """Clamp text to max_lines when wrapped at max_width in a Font.xml font.
-    Lines are pinned with [CR] so Kodi renders the measured breaks verbatim.
-
-    :param text: Full input string.
-    :param font: Kodi font name, e.g. "description_l".
-    :param max_width: Wrap width in skin-coordinate pixels.
-    :param max_lines: Maximum rendered lines to keep.
-    :param sentences: Cap at a sentence end; False always ellipsises (a title).
-    :return: Clamped lines joined with [CR].
-    """
-    from resources.lib.shared.hash import short_hash
-    from resources.lib.shared.sqlite import TruncateCacheHandler
-
-    # Keyed by the font's file and size, so a skin's new font for the name re-clamps
-    if (spec := skin_font(font)) is None:
-        return text
-    scale_x = to_int(infolabel("System.ScreenWidth")) / _SKIN_WIDTH
-    scale_y = to_int(infolabel("System.ScreenHeight")) / _SKIN_HEIGHT
-    cache = TruncateCacheHandler()
-    key = short_hash(
-        "|".join(
-            (
-                _CLAMP_VERSION,
-                *map(str, spec),
-                f"{scale_x:.4f}",
-                f"{scale_y:.4f}",
-                str(max_width),
-                str(max_lines),
-                str(sentences),
-                text,
-            )
-        ),
-        length=16,
-    )
-    if (cached := cache.get_entry(key)) is not None:
-        return cached
-
-    if (face := load_font(spec[0])) is None:
-        return text
-    metric = KodiMetric(face, spec[1], scale_x, scale_y)
-    lines = fit_lines(metric, text, max_width, max_lines, sentences=sentences)
-    result = "[CR]".join(lines)
-    cache.upsert_entry(key, result)
-    return result
 
 
 # Seconds a character waits; a box's line height when opts has no track_h (px), which
