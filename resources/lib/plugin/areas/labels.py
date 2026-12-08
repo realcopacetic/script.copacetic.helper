@@ -19,11 +19,13 @@ from resources.lib.library.library import DirectoryItem
 from resources.lib.library.setter import set_items
 from resources.lib.shared.geometry import PlacementOpts
 from resources.lib.shared.helpers import (
-    TypewriterAnimation,
+    claim_line,
     fit_height,
     gui_scale,
     hours_minutes,
     reposition_control,
+    reset_line,
+    type_line,
 )
 from resources.lib.plugin.registry import ongoing
 from resources.lib.shared import logger as log
@@ -202,7 +204,7 @@ class LabelHandlers:
 
         target_id = to_int(self.params.get("target_id"), None)
         if parse_bool(self.params.get("reset")):
-            TypewriterAnimation.reset(target_id=target_id)
+            reset_line(target_id)
             window_property("typewriter_container")
             window_property("typewriter_pos")
             return []
@@ -222,18 +224,19 @@ class LabelHandlers:
             value=str(self.identity_id) if self.identity_id is not None else "",
         )
         window_property("typewriter_pos", value=self.expected_identity)
-        t = TypewriterAnimation(control_id=target_id, window_id=self.window_id)
         run = partial(
-            t.update,
-            label=label,
-            opts=PlacementOpts.from_params(self.params),
+            type_line,
+            self.window_id,
+            target_id,
+            label,
+            PlacementOpts.from_params(self.params),
             max_lines=to_int(self.params.get("max_lines"), None),
             start_delay=to_float(self.params.get("start_delay"), 0),
             alive=guard.alive,
         )
         if self.superseded:
             # Take the lease now, so the service's next look finds this line's own.
-            run = partial(run, token=t.claim())
+            run = partial(run, token=claim_line(target_id))
             Thread(target=self._type, args=(run, label), daemon=True).start()
         else:
             run()

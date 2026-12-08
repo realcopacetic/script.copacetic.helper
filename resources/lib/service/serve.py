@@ -851,11 +851,11 @@ class Server:
         :param params: The probe's text.
         :return: True once its control's lease says so.
         """
-        from resources.lib.shared.helpers import TypewriterAnimation
+        from resources.lib.shared.helpers import line_retired
 
         query = params.removeprefix(PLUGIN)
         target_id = parse_plugin_argv(["", "", query]).get("target_id")
-        return bool(target_id) and TypewriterAnimation.retired(target_id)
+        return bool(target_id) and line_retired(target_id)
 
     def _turn(
         self, probe: int, window_id: int, stale: Callable[[], bool]
