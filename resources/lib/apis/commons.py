@@ -9,7 +9,6 @@ at a time; a 429 holds the host. Used by shared/art_details.py.
 import hashlib
 import io
 import time
-from contextlib import suppress
 from pathlib import Path
 from threading import Lock
 
@@ -40,7 +39,7 @@ def _file(image: str, width: int) -> Path:
 
 
 def _in(file: Path) -> bool:
-    """Whether a picture's file is in: there and not empty (a power cut can leave one)."""
+    """Whether a picture's file is in: there and not empty (a power cut leaves one)."""
     try:
         return file.stat().st_size > 0
     except FileNotFoundError:
@@ -78,8 +77,8 @@ def fetch(image: str, width: int) -> None:
 
     def download() -> str:
         with _one:
-            # Fetched by another thread while this one waited, or a 429 it got: no
-            # request; "" keeps no refusal.
+            # Fetched by another thread while this one waited, or a hold another
+            # thread's 429 began: no request; "" keeps no refusal.
             if _in(file):
                 return file.name
             if held(NEXT_CALL):
@@ -113,16 +112,22 @@ def jpeg(body: bytes) -> bytes:
 def prune() -> None:
     """
     Delete the pictures fetched over KEEP ago: the next serve asks again. A folder or
-    file it can't read or delete is logged, as the service's loop runs it.
+    file it can't read or delete is logged and passed over: the service's loop runs it.
     """
-    if not FOLDER.exists():
-        return
     old = time.time() - KEEP
     try:
-        for file in FOLDER.iterdir():
-            # A part file a fetch renames in meanwhile is gone.
-            with suppress(FileNotFoundError):
-                if file.stat().st_mtime < old:
-                    file.unlink()
+        files = [*FOLDER.iterdir()]
+    except FileNotFoundError:
+        return
     except OSError:
         log.exception("commons → prune")
+        return
+    for file in files:
+        try:
+            if file.stat().st_mtime < old:
+                file.unlink()
+        except FileNotFoundError:
+            # A part file a fetch renamed in meanwhile.
+            continue
+        except OSError:
+            log.exception(f"commons → prune {file.name}")

@@ -1698,16 +1698,29 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertTrue(commons.kept(self.IMAGES[0], art.TILE))
 
     def test_prune_errors_are_logged_not_raised(self):
-        # the service's loop runs the prune: an OSError must not end it
-        commons.fetch(self.IMAGES[0], art.TILE)
+        # the service's loop runs the prune: an OSError must not end it, and a file
+        # it can't delete is passed over, the others pruned
         old = time.time() - commons.KEEP - 1
-        os.utime(commons.kept(self.IMAGES[0], art.TILE), (old, old))
+        for image in self.IMAGES[:3]:
+            commons.fetch(image, art.TILE)
+            os.utime(commons.kept(image, art.TILE), (old, old))
+        # the first the prune reaches, so the others come after it
+        unlink, stuck_file = Path.unlink, next(commons.FOLDER.iterdir())
+
+        def refused(path, missing_ok=False):
+            if path == stuck_file:
+                raise PermissionError(13)
+            unlink(path, missing_ok)
+
         with (
-            mock.patch.object(Path, "unlink", side_effect=PermissionError(13)),
+            mock.patch.object(Path, "unlink", refused),
             mock.patch.object(commons.log, "exception") as logged,
         ):
             commons.prune()
         logged.assert_called_once()
+        self.assertEqual([*commons.FOLDER.iterdir()], [stuck_file])
+        shutil.rmtree(commons.FOLDER)
+        commons.prune()  # no folder yet: nothing to do
 
     def test_a_picture_not_read_is_refused(self):
         # a body PIL can't read (a PDF original) or a full disk: refused for 5
