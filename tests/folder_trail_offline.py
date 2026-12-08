@@ -87,7 +87,9 @@ class TrailTest(unittest.TestCase):
     def test_multipath_escapes(self):
         spaced = {"label": "Old Masters", "file": multipath("/mnt/old masters/")}
         path = multipath("/mnt/old masters/Dürer+Co/Prints/")
-        self.assertEqual(trail_of(path, [spaced]), ["Old Masters", "Dürer+Co"])
+        # The member decodes to the real folder; its name decodes again, as Kodi's
+        # label for a local "Dürer+Co" does (GetTitleFromPath).
+        self.assertEqual(trail_of(path, [spaced]), ["Old Masters", "Dürer Co"])
 
     def test_user_details(self):
         # JSON-RPC strips a source's user only for smb://; Container.FolderPath always.
@@ -112,6 +114,20 @@ class TrailTest(unittest.TestCase):
         self.assertEqual(trail_of("plugin://plugin.image.x/?folder=a/b/", []), [])
         self.assertEqual(trail_of("upnp://1234/0/17/", []), [])
         self.assertEqual(trail_of("zip://%2fmnt%2fa.zip/inner/", [PAINTINGS]), [])
+
+    def test_not_walkable_source(self):
+        # A UPnP item's path is its server's uuid and an object id, not names.
+        upnp = {"label": "UPnP devices", "file": "upnp://"}
+        self.assertEqual(trail_of("upnp://0f1e-uuid/64%241/", [upnp]), [])
+        addon = {"label": "Addon", "file": "plugin://plugin.image.x/"}
+        self.assertEqual(trail_of("plugin://plugin.image.x/?folder=a/b/", [addon]), [])
+
+    def test_decoded(self):
+        # Kodi's GetTitleFromPath decodes a folder's label (CURL::Decode, + a space).
+        dav = {"label": "NAS", "file": "davs://nas/My%20Pics/"}
+        path = "davs://nas/My%20Pics/Old%20Masters/Rembrandt/"
+        self.assertEqual(trail_of(path, [dav]), ["NAS", "Old Masters"])
+        self.assertEqual(trail_of("/mnt/Old+Masters/Rembrandt/", []), ["Old Masters"])
 
 
 class ServeTest(unittest.TestCase):
