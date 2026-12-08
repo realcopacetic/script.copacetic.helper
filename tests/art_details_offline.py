@@ -853,7 +853,7 @@ class ArtDetailsTest(unittest.TestCase):
         # the setting off at start: a queued walk waits, nothing listed or asked
         art.mark(root, False)
         art.mark(root, True)
-        art._queue(root, True)
+        art._queue(root, 0)
         with mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: False):
             art.walk()
         self.assertEqual(art.walks(), [root])
@@ -874,6 +874,18 @@ class ArtDetailsTest(unittest.TestCase):
         art.mark(f"{empty}/", True)
         art.walk(f"{empty}/")
         self.assertEqual(art.walks(), [])
+
+    def test_a_picture_never_answered_leaves_in_time(self):
+        # Wikidata refuses every time: the folder stays WALK_RUNS walks, then leaves
+        self.walking()
+        root = self.library()
+        art.mark(root, True)
+        self.refuse = HttpError(400)
+        art.walk(root)
+        for start in range(1, art.WALK_RUNS):
+            self.assertEqual(art.walks(), [root], start)
+            art.walk()  # the next start
+        self.assertEqual((self.kept(root), art.walks()), ([], []))
 
     def test_one_walk_at_a_time(self):
         # a mark while a walk runs queues; the running walker takes it on after
@@ -933,7 +945,7 @@ class ArtDetailsTest(unittest.TestCase):
         ), mock.patch.object(
             Monitor, "waitForAbort", lambda self, seconds=0: waits.append(seconds)
         ):
-            self.assertTrue(art.look_up_folder(root))
+            self.assertEqual(art.look_up_folder(root), 0)  # none unanswered
         self.assertEqual(waits, [1, 1])
         self.assertEqual(len(self.kept(root)), 3)
         ApiCacheHandler().clear("wikidata:%")
