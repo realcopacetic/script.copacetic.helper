@@ -1507,8 +1507,8 @@ def roll_seed(
 ) -> None:
     """
     Set a fresh random seed into the named window property. genres= then writes each
-    type's picks in that seed's genre order as random_genre_{type}_{slot}, its _xsp
-    twin (a quoted xsp rule value), and last the seed again as random_genre_seed.
+    type's picks in that seed's genre order as random_genre_{type}_{slot}, then its
+    _options: a videodb:// path's xsp=…&seed=… for the genre, in one write.
 
     :param prop: Window property name to write the seed into.
     :param window_id: ID of the Kodi window, defaults to 10000 for home.
@@ -1523,9 +1523,7 @@ def roll_seed(
     window_property(prop, value=seed, window_id=window_id)
     if not genres:
         return
-    picks = _genre_picks(genres, to_int(min_items, 10), seed)
-    # The stamp goes last: a rail's path holding it then holds its genre too.
-    for name, value in (picks | {"random_genre_seed": seed}).items():
+    for name, value in _genre_picks(genres, to_int(min_items, 10), seed).items():
         window_property(name, value=value, window_id=window_id)
 
 
@@ -1551,9 +1549,12 @@ def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
         for slot in range(slots):
             genre = order[slot % len(order)] if order else ""
             name = f"random_genre_{media_type}_{slot}"
+            # Name first: items fetched with the new seed then have their label.
             picks[name] = genre
             # With no genre, "" matches nothing, so the rail empties.
-            picks[f"{name}_xsp"] = quote(json.dumps(genre), safe="")
+            rule = {"field": "genre", "operator": "is", "value": [genre]}
+            xsp = json.dumps({"rules": {"and": [rule]}, "type": f"{media_type}s"})
+            picks[f"{name}_options"] = f"xsp={quote(xsp, safe='')}&seed={seed}"
     return picks
 
 
