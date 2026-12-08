@@ -1497,9 +1497,9 @@ def roll_seed(
     **kwargs: str,
 ) -> None:
     """
-    Set a fresh random seed into the named window property. genres= first writes each
-    type's picks in the new seed's genre order as random_genre_{type}_{slot}, and its
-    _xsp twin quoted as a smart playlist rule's value for a videodb:// path.
+    Set a fresh random seed into the named window property. genres= then writes each
+    type's picks in that seed's genre order as random_genre_{type}_{slot}, its _xsp
+    twin (a quoted xsp rule value), and last the seed again as random_genre_seed.
 
     :param prop: Window property name to write the seed into.
     :param window_id: ID of the Kodi window, defaults to 10000 for home.
@@ -1510,10 +1510,14 @@ def roll_seed(
         log.debug("roll_seed → 'prop' kwarg is required")
         return
     seed = str(random.randrange(2**31))
-    picks = _genre_picks(genres, to_int(min_items, 10), seed) if genres else {}
-    # The seed goes last: a rail's path holding it then holds its genre too.
-    for name, value in (picks | {prop: seed}).items():
-        window_property(name, value=value, window_id=to_int(window_id, HOME_WINDOW))
+    window_id = to_int(window_id, HOME_WINDOW)
+    window_property(prop, value=seed, window_id=window_id)
+    if not genres:
+        return
+    picks = _genre_picks(genres, to_int(min_items, 10), seed)
+    # The stamp goes last: a rail's path holding it then holds its genre too.
+    for name, value in (picks | {"random_genre_seed": seed}).items():
+        window_property(name, value=value, window_id=window_id)
 
 
 def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
@@ -1525,7 +1529,11 @@ def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
     from resources.lib.plugin.areas.base import _VIDEO_METHODS
 
     picks = {}
-    for media_type, count in (pair.split(":") for pair in genres.split("|")):
+    for pair in genres.split("|"):
+        media_type, _, count = pair.partition(":")
+        if media_type not in ("movie", "tvshow"):
+            log.warning(f"roll_seed → genres: skipped {pair!r}, not movie or tvshow")
+            continue
         if not (slots := to_int(count)):
             continue
         method = f"VideoLibrary.Get{_VIDEO_METHODS[media_type]}s"
@@ -1535,7 +1543,8 @@ def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
             genre = order[slot % len(order)] if order else ""
             name = f"random_genre_{media_type}_{slot}"
             picks[name] = genre
-            picks[f"{name}_xsp"] = genre and quote(json.dumps(genre), safe="")
+            # With no genre, "" matches nothing, so the rail empties.
+            picks[f"{name}_xsp"] = quote(json.dumps(genre), safe="")
     return picks
 
 
