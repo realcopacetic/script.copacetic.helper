@@ -1065,13 +1065,13 @@ def save_path(directory: str, name: str, qid: str = "") -> str | None:
     :param name: The file's name, without extension.
     :param qid: The work's Q-id; "" tests the name alone.
     :return: The file's path; None when the file, or the work, is already there.
-    :raises OSError: When the folder isn't there after making it.
+    :raises Unwritable: When the folder isn't there after making it.
     """
     directory = folder(directory)
     xbmcvfs.mkdirs(directory)
     # With its trailing separator, exists tests a folder.
     if not xbmcvfs.exists(directory):
-        raise OSError(f"no folder: {directory}")
+        raise Unwritable(f"no folder: {directory}")
     if qid and any(
         file.lower().endswith(".jpg")
         and (given := _QID.search(file[:-4]))
@@ -1082,43 +1082,59 @@ def save_path(directory: str, name: str, qid: str = "") -> str | None:
     return None if xbmcvfs.exists(path := f"{directory}{name}.jpg") else path
 
 
-def save_work(url: str, directory: str, name: str, qid: str = "") -> str | None:
-    """
-    Save a work's picture into a folder: save_path, then save.
+class Unwritable(OSError):
+    """A folder that can't be made, or a file in it that can't be written."""
 
-    :param url: The picture's URL.
+
+def save_work(
+    fetch: Callable[[], bytes], directory: str, name: str, qid: str = ""
+) -> str | None:
+    """
+    Save a work's picture into a folder: save_path, then save, fetched only then.
+
+    :param fetch: The picture's JPEG bytes, as picture fetches them.
     :param directory: The folder's path.
     :param name: The file's name, without extension.
     :param qid: As save_path takes it.
     :return: The file's path; None when it, or the work, is already there.
-    :raises OSError: When the folder can't be made or the file can't be written.
+    :raises Unwritable: When the folder can't be made or the file can't be written.
     """
     path = save_path(directory, name, qid)
-    return path if path and save(url, path) else None
+    return path if path and save(fetch(), path) else None
 
 
-def save(url: str, path: str) -> bool:
+def picture(url: str) -> bytes:
     """
-    Fetch a picture and write it as a JPEG (one in another format converted: Commons
-    serves a narrower picture whole), through a part file of this save's own beside
-    it, named by a token so its name is short, renamed in only while the path is free.
+    A picture fetched as a JPEG's bytes: one in another format converted (Commons
+    serves a narrower picture whole).
 
     :param url: The picture's URL.
+    :return: The JPEG's bytes.
+    """
+    return commons.jpeg(http.get_bytes(url))
+
+
+def save(body: bytes, path: str) -> bool:
+    """
+    Write a JPEG through a part file of this save's own beside it, named by a token so
+    its name is short, renamed in only while the path is free.
+
+    :param body: The JPEG's bytes.
     :param path: The file to save, from save_path.
     :return: False when a file took the path meanwhile (another press's save).
+    :raises Unwritable: When the part file can't be written or renamed.
     """
-    body = commons.jpeg(http.get_bytes(url))
     folder_end = max(path.rfind("/"), path.rfind("\\")) + 1
     part = f"{path[:folder_end]}{token_hex(4)}.part"
     try:
         with xbmcvfs.File(part, "wb") as file:
             if not file.write(body):
-                raise OSError(f"not written: {part}")
+                raise Unwritable(f"not written: {part}")
         if xbmcvfs.exists(path):
             xbmcvfs.delete(part)
             return False
         if not xbmcvfs.rename(part, path):
-            raise OSError(f"not renamed: {part}")
+            raise Unwritable(f"not renamed: {part}")
     except BaseException:
         # Only this save's own part file, so a torn file never takes the path.
         xbmcvfs.delete(part)
