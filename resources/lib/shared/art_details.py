@@ -595,8 +595,9 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
         if kind != "painter":
             ask(wikidata.rail, kind, qid)
         elif found := ask(wikidata.artist, qid):
-            # Fetched before the page lands, so its backdrop shows with it.
-            if found.get("portrait") and wanted():
+            # Fetched before the page lands, so its backdrop shows with it; during a
+            # 429's hold, left to TILES, which waits it out.
+            if found.get("portrait") and wanted() and not busy(commons.NEXT_CALL):
                 commons.fetch(found["portrait"][0], TILE)
             if found.get("enwiki"):
                 ask(wikidata.summary, found["enwiki"][0])

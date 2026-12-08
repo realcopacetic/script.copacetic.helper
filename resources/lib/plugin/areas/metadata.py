@@ -765,10 +765,12 @@ class MetadataHandlers:
         """
         An artist's page from Wikidata (qid=) as art_* properties, its portrait's file
         as thumb, its Biography line and band (story_bio), heading_lines (heading_*):
-        kept answers only, one missing or stale asked aside (wikidata_pending).
+        kept answers only, one missing or stale asked aside (wikidata_pending, and
+        art_portrait_pending while its portrait is fetched).
 
         :return: One item, its properties empty until the answers land.
         """
+        from resources.lib.apis import commons
         from resources.lib.shared import art_details as art
 
         item = {"file": plugin_path("art_artist"), "properties": {}}
@@ -780,15 +782,20 @@ class MetadataHandlers:
         if found:
             fields = art.artist_fields(found)
             portrait = fields.pop("portrait")
+            thumb = portrait and art.tiles([portrait], self.again)[0]
             item |= {
                 "label": fields["name"],
-                "art": {"thumb": portrait and art.tiles([portrait], self.again)[0]},
+                "art": {"thumb": thumb},
                 "properties": {f"art_{key}": value for key, value in fields.items()}
                 | self._bio("painter", art.artist_bio(found), "member_of")
                 | self._heading_lines(fields["name"]),
             }
             if asked:
                 item["properties"]["wikidata_pending"] = "true"
+            # Asked aside and served again when in, so a skin can hold the backdrop.
+            if portrait and not thumb and self.again:
+                if not commons.refused(portrait, art.TILE):
+                    item["properties"]["art_portrait_pending"] = "true"
         return set_items([item])
 
     def art_search(self) -> list[DirectoryItem]:
