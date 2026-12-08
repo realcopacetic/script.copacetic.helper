@@ -782,7 +782,8 @@ class MetadataHandlers:
         if found:
             fields = art.artist_fields(found)
             portrait = fields.pop("portrait")
-            thumb = portrait and art.tiles([portrait], self.again)[0]
+            # Masked: served again when its fetch ends, so pending always clears.
+            thumb = portrait and art.tiles([portrait], self.again, masked=True)[0]
             item |= {
                 "label": fields["name"],
                 "art": {"thumb": thumb},
@@ -792,7 +793,7 @@ class MetadataHandlers:
             }
             if asked:
                 item["properties"]["wikidata_pending"] = "true"
-            # Asked aside and served again when in, so a skin can hold the backdrop.
+            # Asked aside, served again when that ends: a skin can hold the backdrop.
             if portrait and not thumb and self.again:
                 if not commons.refused(portrait, art.TILE):
                     item["properties"]["art_portrait_pending"] = "true"

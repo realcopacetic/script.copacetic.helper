@@ -1550,21 +1550,48 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(waits.count(1), 1)
         self.assertEqual(self.fetched, self.scaled([first, first]))  # once more
 
-    def test_a_second_429_leaves_the_picture_for_the_next_serve(self):
-        # asked again once after its hold, not in a loop: a second 429 ends the turn
+    def test_a_second_429_refuses_the_picture_for_the_hold(self):
+        # asked again once after its hold, not in a loop: a second 429 refuses that
+        # picture for the rest of the new hold, and the turn goes on to the others
         queue, asked = "copacetic.commons_next", []
         self.addCleanup(HOME.clearProperty, f"{queue}.held")
+        first, other = self.IMAGES[:2]
 
-        def refused(image, width):
+        def fetch(image, width):
             asked.append(image)
-            HOME.setProperty(f"{queue}.held", str(len(asked)))  # a new hold each
+            if image == first:  # a new hold each time it is asked
+                HOME.setProperty(f"{queue}.held", f"{time.time() + 60 + len(asked)}")
+            else:  # asked once the hold is waited out
+                HOME.clearProperty(f"{queue}.held")
+                commons_fetch(image, width)
 
+        commons_fetch = commons.fetch
         with (
             mock.patch.object(commons, "NEXT_CALL", queue),
-            mock.patch.object(commons, "fetch", refused),
+            mock.patch.object(commons, "fetch", fetch),
+            mock.patch.object(art, "busy", lambda queue: False),
         ):
-            self.assertEqual(art._fetch_tiles((self.IMAGES[0],), ALIVE), 0)
-        self.assertEqual(asked, [self.IMAGES[0]] * 2)
+            self.assertEqual(art._fetch_tiles((first, other), ALIVE), 1)
+            self.assertTrue(commons.refused(first, art.TILE))  # for the hold
+        self.assertEqual(asked, [first, first, other])
+
+    def test_the_portrait_page_is_served_again_whatever_comes(self):
+        # a portrait that doesn't land (a 503, a 404, a second 429) still serves the
+        # page again, without art_portrait_pending, so a skin holding it shows it
+        self.asides()
+        portrait = "http://commons.wikimedia.org/wiki/Special:FilePath/"
+        portrait += "Turner%20selfportrait.jpg"
+        self.refuse_picture[commons.url(portrait, art.TILE)] = HttpError(503)
+        with mock.patch.object(art, "getLocalizedString", MONTHS.get):
+            art._ask(("painter", TURNER), ALIVE)  # the page's own fetch: refused
+            ApiCacheHandler().clear("commons:%")  # its refusal over
+            asker = mock.Mock(current=lambda: True)
+            props = self.artist(again=asker)["properties"]
+            self.assertEqual(props["art_portrait_pending"], "true")
+            art.TILES._drain()
+            asker.assert_called_once()  # its turn ended: served again
+            props = self.artist(again=asker)["properties"]
+        self.assertNotIn("art_portrait_pending", props)  # refused: nothing to hold
 
     def test_tiles_stop_when_the_page_is_left(self):
         current = [True]

@@ -607,18 +607,19 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
 PAGES = Asides(_ask)
 
 
-def tiles(images: list[str], asker: Asker | None) -> list[str]:
+def tiles(images: list[str], asker: Asker | None, masked: bool = False) -> list[str]:
     """
     Pictures' local files, TILE wide, "" for one not fetched yet; a served call's
     missing ones are fetched aside, and it is served again as they land.
 
     :param images: Their Commons URLs, as Wikidata gives them, in screen order.
     :param asker: A served call's re-serve; None for a plugin call, which asks nothing.
+    :param masked: It masked its wait: served again when the turn ends, landed or not.
     :return: Each one's file, in order.
     """
     files = [commons.kept(image, TILE) for image in images]
     if asker and not all(files):
-        TILES.ask(tuple(images), asker, sum(map(bool, files)))
+        TILES.ask(tuple(images), asker, sum(map(bool, files)), masked)
     return files
 
 
@@ -654,8 +655,13 @@ def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | Non
             commons.fetch(image, TILE)
             if commons.kept(image, TILE):
                 new += 1
-            elif hold(commons.NEXT_CALL) != last and image not in retried:
-                # Its own 429 began a hold: first in line once it is waited out.
+            elif hold(commons.NEXT_CALL) == last:
+                continue
+            elif image in retried:
+                # Refused for the rest of the hold, so no serve asks it into one.
+                commons.refuse(image, TILE)
+            else:
+                # A hold began (its 429, or another thread's): first in line after it.
                 retried.add(image)
                 due.appendleft(image)
     return landed + new
