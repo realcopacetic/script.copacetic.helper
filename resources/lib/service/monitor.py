@@ -25,7 +25,7 @@ from resources.lib.service import clashes
 from resources.lib.service.player import PlayerMonitor
 from resources.lib.service.serve import Server
 from resources.lib.shared import logger as log
-from resources.lib.shared.helpers import GENRE_IDS, GENRE_LIBRARIES
+from resources.lib.shared.chips import GENRE_IDS, GENRE_LIBRARIES
 from resources.lib.shared.notices import (
     ART_WALK,
     ARTIST_STEP,
