@@ -7,6 +7,7 @@ never touch the skin.
 """
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -88,7 +89,20 @@ def install_stubs(
 
     def translate_path(path: str) -> str:
         prefix = next(p for p in roots if path.startswith(p))
-        return str(roots[prefix] / path.removeprefix(prefix))
+        return str(roots[prefix] / path.removeprefix(prefix).lstrip("/"))
+
+    def rmdir(path: str, force: bool = False) -> bool:
+        # Omega: force deletes a folder only with a trailing slash, else unlinks it.
+        try:
+            if not force:
+                os.rmdir(path)
+            elif path.endswith("/"):
+                shutil.rmtree(path)
+            else:
+                os.unlink(path)
+        except OSError:
+            return False
+        return True
 
     def log(message: str, level: int = 0) -> None:
         counts[LEVELS[level]] += 1
@@ -151,8 +165,9 @@ def install_stubs(
         delete=lambda path: Path(path).unlink(missing_ok=True),
         # Omega: a trailing slash asks CDirectory::Exists, else CFile::Exists.
         exists=lambda path: getattr(
-            Path(path), "is_dir" if path.endswith("/") else "exists"
+            Path(path), "is_dir" if path.endswith("/") else "is_file"
         )(),
+        rmdir=rmdir,
         translatePath=translate_path,
     )
     _module(

@@ -458,10 +458,10 @@ def clear_cache(**kwargs: str) -> None:
     size_before = sum(map(get_total_size, homes))
 
     for folder in [BLURS, CROPS, TEXTS, TEMPS]:
-        if xbmcvfs.exists(folder):
-            # Without a trailing separator Kodi deletes the path as a file, which fails
-            # for a folder (FileUtils.cpp DeleteItem).
-            xbmcvfs.rmdir(os.path.join(folder, ""), force=True)
+        # Kodi's exists and rmdir take a path as a folder only with a trailing
+        # separator (ModuleXbmcvfs.cpp exists, FileUtils.cpp DeleteItem).
+        if xbmcvfs.exists(folder := os.path.join(folder, "")):
+            xbmcvfs.rmdir(folder, force=True)
             create_dir(folder)
     # Image folders that older helpers kept in add-on data, which Kodi copies from.
     for name in ("blur", "crop", "text", "commons"):
