@@ -326,7 +326,9 @@ all is asked of Wikidata.
   artist's folder under the **Save artworks to** setting (`art_save_folder`), made if
   missing; while the setting is empty, Kodi's folder browser asks for it (writable
   sources: your picture sources and local drives) and the choice is kept; a cancel
-  saves nothing (after a failed folder, **Couldn't save the picture**). The file is
+  saves nothing (after a failed folder, **Couldn't save the picture**). The picture is
+  fetched once, for the first folder without the work; one Commons sends broken is no
+  folder's fault, so it ends the save with **Couldn't save the picture**. The file is
   `<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
   ` (<Year>)` for a work with no year, and `Untitled` as `<Title>` for one with no
   English label, or none left once made safe (below): the id in brackets still tells

@@ -265,7 +265,7 @@ class ArtSaveTest(unittest.TestCase):
         name = art.save_name("J. M. W. Turner", long, "1815", DIDO)
         self.assertGreater(len(f"{name}.jpg".encode()), 250)
         path = art.save_path(str(self.root), name)
-        self.assertTrue(art.save("https://example.org/x.jpg", path))
+        self.assertTrue(art.save(JPEG, path))
         self.assertEqual(self.saved(), [f"{name}.jpg"])
         self.assertEqual(self.parts(), [])
 
@@ -519,6 +519,7 @@ class ArtSaveTest(unittest.TestCase):
             )
             self.assertEqual(self.toasts, [self.toast(32245), self.toast(32241)])
             self.assertEqual(self.parts(), [])
+            self.assertEqual(len(self.fetched), 1)  # fetched once, for both folders
             # neither can be written, the setting's browse cancelled: Couldn't save
             (self.root / "J. M. W. Turner" / f"{NAME}.jpg").unlink()
             self.settings["art_save_folder"], self.toasts = "", []
@@ -639,6 +640,21 @@ class ArtSaveTest(unittest.TestCase):
         with mock.patch.object(actions.log, "exception"):
             actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}Q1")
         self.assertEqual((self.toasts, self.fetched), ([(self.string(32243), "")], []))
+
+    @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
+    def test_a_bad_picture_isnt_the_folders_fault(self):
+        # Commons answers with no picture, or a cut one: Couldn't save, at once, with
+        # no second fetch and no folder browser (Pillow's errors are OSErrors)
+        self.opened_from(self.root / "Paintings" / "Edvard Munch - 'The Scream'.jpg")
+        self.settings["art_save_folder"] = ""
+        for body in (b"<html>busy</html>", b"\x89PNG\r\n\x1a\n cut"):
+            with self.subTest(body=body[:6]):
+                self.body, self.fetched, self.toasts = body, [], []
+                with mock.patch.object(actions.log, "exception"):
+                    actions.art_save(path=RAIL_PATH)
+                self.assertEqual(self.toasts, [self.toast(32245), self.toast(32243)])
+                self.assertEqual((len(self.fetched), self.browsed), (1, []))
+                self.assertEqual(self.parts(), [])
 
     def test_torn_file_removed(self):
         broken = type("Broken", (File,), {"write": lambda self, data: False})
