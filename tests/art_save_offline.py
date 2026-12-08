@@ -543,6 +543,18 @@ class ArtSaveTest(unittest.TestCase):
             self.assertFalse(art.details.write_qid("smb://nas/a.jpg", DIDO))
         self.assertEqual((share / "details.json").read_bytes(), mine)
         self.assertEqual([*share.glob("*.part")] + [*share.glob("*.old")], [])
+        # the share gone before the rename back too: an error names the .old file
+        dropped = lambda old, new: not old.endswith(("part", ".old")) and rename(
+            old, new
+        )
+        _, patcher = self.share(rename=dropped)
+        with patcher, mock.patch.object(
+            art.details.log, "exception"
+        ), mock.patch.object(art.details.log, "error") as error:
+            self.assertFalse(art.details.write_qid("smb://nas/a.jpg", DIDO))
+        (old,) = share.glob("*.old")
+        self.assertEqual(old.read_bytes(), mine)
+        self.assertIn(f"smb://nas/{old.name}", error.call_args[0][0])
 
     def test_never_written_over_a_file_not_read(self):
         # a share that says the file isn't there on a stat error (just woken, a

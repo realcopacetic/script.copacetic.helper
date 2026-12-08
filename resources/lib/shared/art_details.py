@@ -793,7 +793,8 @@ def _aside(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
         return live() and wanted(path)
 
     found = look_up(path, still)
-    if found is None and still():
+    # With no visit yet (picture info over a slideshow), none would ever end it.
+    if found is None and still() and details.token():
         _unanswered[path] = details.token()
     return found
 
