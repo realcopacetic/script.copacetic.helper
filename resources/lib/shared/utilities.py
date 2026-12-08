@@ -459,7 +459,9 @@ def clear_cache(**kwargs: str) -> None:
 
     for folder in [BLURS, CROPS, TEXTS, TEMPS]:
         if xbmcvfs.exists(folder):
-            xbmcvfs.rmdir(folder, force=True)
+            # Without a trailing separator Kodi deletes the path as a file, which fails
+            # for a folder (FileUtils.cpp DeleteItem).
+            xbmcvfs.rmdir(os.path.join(folder, ""), force=True)
             create_dir(folder)
 
     from resources.lib.shared.sqlite import (
