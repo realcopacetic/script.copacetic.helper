@@ -145,9 +145,40 @@ def tones(rgb: RGB, cfg: policy.ColorConfig) -> tuple[str, str]:
     )
 
 
+def hue_gap(a: float, b: float) -> float:
+    """Distance between two hues round the colour wheel, in turns (0-0.5)."""
+    gap = abs(a - b) % 1
+    return min(gap, 1 - gap)
+
+
+def logo_color(
+    logo: dict[str, Any], art: tuple[RGB, ...], cfg: policy.ColorConfig
+) -> RGB:
+    """
+    The logo's colour beside an art: its biggest colour family (of logo_family_floor or
+    more) whose hue is logo_hue_apart from each of the art's colours, else its biggest.
+
+    :param logo: The clearlogo's measurement: dominant, and families biggest first.
+    :param art: The art's colours; neutral ones don't count.
+    :param cfg: Colour configuration (palette chroma, family floor, hue apart).
+    :return: (r, g, b).
+    """
+    # A measurement kept without families reads as its dominant alone.
+    families = logo.get("families") or [[logo["dominant"], 1.0]]
+    hues = [rgb_to_hls(rgb)[0] for rgb in art if chroma(rgb) >= cfg.palette_chroma]
+
+    def apart(family: list) -> bool:
+        hue = rgb_to_hls(from_hex(family[0]))[0]
+        return family[1] >= cfg.logo_family_floor and all(
+            hue_gap(hue, other) >= cfg.logo_hue_apart for other in hues
+        )
+
+    return from_hex(next(filter(apart, families), families[0])[0])
+
+
 def palette(
     measure: dict[str, Any],
-    logo: str | None,
+    logo: dict[str, Any] | None,
     surface: str,
     ratio: float,
     general: int,
@@ -155,10 +186,10 @@ def palette(
 ) -> dict[str, Any]:
     """
     Colours at a fixed luminance in the art's hue (accent when it has colour,
-    else dominant) and the logo's, each with the % black its floor needs.
+    else dominant) and the logo's (logo_color), each with the % black its floor needs.
 
     :param measure: The art's measurement: colours and zones.
-    :param logo: The clearlogo's dominant colour, hex, or None.
+    :param logo: The clearlogo's measurement, or None.
     :param surface: The surface the skin darkens, "art" or "blur".
     :param ratio: Contrast target.
     :param general: The art's general darken, for a neutral base.
@@ -180,7 +211,8 @@ def palette(
             policy.ART_FIELD_PALETTE_SECONDARY: secondary,
             policy.ART_FIELD_PALETTE_DARKEN: darken(zones, [(primary, ratio)], surface),
         }
-    if logo and chroma(rgb := from_hex(logo)) >= cfg.palette_chroma:
+    rgb = logo and logo_color(logo, (accent, dominant), cfg)
+    if rgb and chroma(rgb) >= cfg.palette_chroma:
         primary, secondary = tones(rgb, cfg)
         out[policy.ART_FIELD_PALETTE_LOGO] = primary
         out[policy.ART_FIELD_PALETTE_LOGO_SECONDARY] = secondary

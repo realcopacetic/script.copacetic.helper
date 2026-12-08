@@ -378,7 +378,14 @@ luminance (`0.45`), so they keep their colour on any art: the accent when it has
 sit (see [above](#element-on-art-and-palette-background-and-icon)). With neither, the
 image is neutral: `_palette_primary` is `fff0efef`, `_palette_secondary` is empty and
 `_palette_darken` is the image's darken. `_palette_logo` is the clearlogo's hue at the
-same level, empty when the logo is white, grey or black.
+same level, empty when the logo is white, grey or black. The logo's hue is one of its
+colour families: its 8-colour palette's swatches with colour (greys, near-blacks and
+near-whites left out), joined while their hues lie within about 22°, so shaded letters
+count as one colour. It is the biggest family, of at least 5 % of the logo, whose hue is
+30° or more from each of the image's colours with colour (its accent and dominant),
+so it stands apart from the art; when none is, the biggest family.
+(Spider-Man: Brand New Day: the red letters' family is 45 % against a navy edging's
+17 %, but on its red and gold keyart the navy is the one apart.)
 
 Each colour comes with the % black it needs (`_palette_darken`, `_palette_logo_darken`),
 at the ratio or at `<prefix>_palette_ratio` when you pass it. Compare them in the skin with

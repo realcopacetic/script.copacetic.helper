@@ -247,3 +247,9 @@ class ColorConfig:
     # The secondary is lighter and softer (its luminance, and share of saturation).
     palette_secondary_luminance: float = 0.6
     palette_secondary_saturation: float = 0.5
+    # Swatches this close in hue (turns of the colour wheel: about 22°) are one family.
+    family_hue: float = 0.06
+    # The logo's colour is a family at least this far in hue from the art's (30°),
+    # and at least this share of the logo's opaque pixels.
+    logo_hue_apart: float = 1 / 12
+    logo_family_floor: float = 0.05

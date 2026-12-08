@@ -328,7 +328,8 @@ class ImageEditor:
             for art_type, attrs in records.items()
             if policy.ART_FIELD_MEASURE in attrs
         }
-        logo = measures.get("clearlogo", {}).get("dominant")
+        clearlogo = measures.get("clearlogo")
+        logo = clearlogo and clearlogo["dominant"]
         overlay = self.cfg.element_overlay_color
         for art_type, attrs in records.items():
             opts = art_opts[art_type]
@@ -350,7 +351,7 @@ class ImageEditor:
             if opts.palette:
                 out = compose.palette(
                     measure,
-                    logo,
+                    clearlogo,
                     surface,
                     opts.palette_ratio or opts.ratio,
                     pct,
