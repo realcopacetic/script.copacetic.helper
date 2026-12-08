@@ -48,11 +48,9 @@ def serve(art: str, logo: str | None, **params: str) -> dict:
     :return: The background's composed record.
     """
     measure = {"zones": ZONES, "accent": art, "dominant": art, "band": []}
-    records = {"background": {policy.ART_FIELD_MEASURE: json.dumps(measure)}}
+    records = {"background": {"measure": json.dumps(measure)}}
     if logo:
-        records["clearlogo"] = {
-            policy.ART_FIELD_MEASURE: json.dumps({"dominant": logo})
-        }
+        records["clearlogo"] = {"measure": json.dumps({"dominant": logo})}
     args = PARAMS | {f"background_{k}": v for k, v in params.items()}
     art_opts = {t: ArtOpts.from_params(args, t) for t in records}
     editor = ImageEditor.__new__(ImageEditor)
@@ -72,50 +70,46 @@ class Palette(unittest.TestCase):
     def test_logo_secondary(self) -> None:
         got = serve(BLUE, RED)
         primary, secondary = compose.tones(from_hex(RED), CFG)
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_LOGO], primary)
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_LOGO_SECONDARY], secondary)
+        self.assertEqual(got["palette_logo"], primary)
+        self.assertEqual(got["palette_logo_secondary"], secondary)
         self.assertGreater(luminance(from_hex(secondary)), luminance(from_hex(primary)))
-        self.assertNotIn(policy.ART_FIELD_PALETTE_LOGO_SECONDARY, serve(BLUE, GHOSTED))
+        self.assertNotIn("palette_logo_secondary", serve(BLUE, GHOSTED))
 
     def test_without_palette_ratio(self) -> None:
         got = serve(BLUE, RED)
-        self.assertEqual(got[policy.ART_FIELD_DARKEN], need(GHOSTED, 5))
-        self.assertEqual(
-            got[policy.ART_FIELD_PALETTE_LOGO_DARKEN], need(got["palette_logo"], 5)
-        )
+        self.assertEqual(got["darken"], need(GHOSTED, 5))
+        self.assertEqual(got["palette_logo_darken"], need(got["palette_logo"], 5))
 
     def test_logo_leads(self) -> None:
         got = serve(BLUE, RED, palette_ratio="3")
-        logo = need(got[policy.ART_FIELD_PALETTE_LOGO], 3)
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_LOGO_DARKEN], logo)
+        logo = need(got["palette_logo"], 3)
+        self.assertEqual(got["palette_logo_darken"], logo)
         self.assertGreater(logo, need(GHOSTED, 5))  # the accent at 3:1 needs more here
-        self.assertEqual(got[policy.ART_FIELD_DARKEN], need(GHOSTED, 5))
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_DARKEN], logo)
+        self.assertEqual(got["darken"], need(GHOSTED, 5))
+        self.assertEqual(got["palette_darken"], logo)
 
     def test_art_leads(self) -> None:
         got = serve(BLUE, GHOSTED, palette_ratio="3")
-        art = need(got[policy.ART_FIELD_PALETTE_PRIMARY], 3)
+        art = need(got["palette_primary"], 3)
         self.assertGreater(art, need(GHOSTED, 5))
-        self.assertEqual(got[policy.ART_FIELD_DARKEN], need(GHOSTED, 5))
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_DARKEN], art)
+        self.assertEqual(got["darken"], need(GHOSTED, 5))
+        self.assertEqual(got["palette_darken"], art)
 
     def test_neutral(self) -> None:
         got = serve(GREY, None, palette_ratio="3")
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_PRIMARY], GHOSTED)
-        self.assertEqual(got[policy.ART_FIELD_PALETTE_DARKEN], need(GHOSTED, 5))
+        self.assertEqual(got["palette_primary"], GHOSTED)
+        self.assertEqual(got["palette_darken"], need(GHOSTED, 5))
         logo = serve(GREY, RED, palette_ratio="3")  # neutral art: the logo still leads
-        self.assertEqual(
-            logo[policy.ART_FIELD_PALETTE_DARKEN], logo["palette_logo_darken"]
-        )
+        self.assertEqual(logo["palette_darken"], logo["palette_logo_darken"])
 
     def test_floor(self) -> None:
         got = serve(BLUE, RED, palette_ratio="3", darken_max="10")
-        self.assertEqual(got[policy.ART_FIELD_DARKEN], 10)
-        self.assertGreater(got[policy.ART_FIELD_PALETTE_DARKEN], 10)  # never below it
+        self.assertEqual(got["darken"], 10)
+        self.assertGreater(got["palette_darken"], 10)  # never below it
         low = serve(
             BLUE, RED, palette_ratio="1"
         )  # an accent needing less than the page
-        self.assertEqual(low[policy.ART_FIELD_PALETTE_DARKEN], need(GHOSTED, 5))
+        self.assertEqual(low["palette_darken"], need(GHOSTED, 5))
 
     def test_opt_in(self) -> None:
         self.assertIsNone(ArtOpts.from_params(PARAMS, "background").palette_ratio)

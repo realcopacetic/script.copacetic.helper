@@ -10,7 +10,6 @@ from typing import Any
 
 from PIL import Image, ImageFilter
 
-from resources.lib.art import policy
 from resources.lib.art.analyzer import ColorAnalyzer, has_alpha
 from resources.lib.art.darken import ColorDarken
 from resources.lib.art.opts import ArtOpts
@@ -92,8 +91,8 @@ class ImageProcessor:
                 "image": cropped,
                 "format": "PNG",
                 "metadata": {
-                    policy.ART_FIELD_WIDTH: cropped.width,
-                    policy.ART_FIELD_HEIGHT: cropped.height,
+                    "width": cropped.width,
+                    "height": cropped.height,
                 },
             }
         except Exception:
@@ -115,11 +114,9 @@ class ImageProcessor:
             alpha = self._ensure_mode(image, "RGBA").getchannel("A")
             return {
                 "metadata": {
-                    policy.ART_FIELD_WIDTH: image.width,
-                    policy.ART_FIELD_HEIGHT: image.height,
-                    policy.ART_FIELD_OPAQUE: int(
-                        min(map(alpha.getpixel, corners)) == 255
-                    ),
+                    "width": image.width,
+                    "height": image.height,
+                    "opaque": int(min(map(alpha.getpixel, corners)) == 255),
                 }
             }
         except Exception:
@@ -199,7 +196,7 @@ class ImageProcessor:
                 seen = cover.crop((min(x0), min(y0), max(x1), max(y1)))
             measure = self.color_analyzer.colors(seen)
             if opts.darken:
-                blur = attrs.get(policy.ART_FIELD_PROCESSED) if opts.blur else None
+                blur = attrs.get("processed_path") if opts.blur else None
                 measure |= self.darken_engine.measure(
                     self._flatten(cover),
                     Image.open(blur).convert("RGB") if blur else None,
@@ -207,9 +204,7 @@ class ImageProcessor:
                 )
             return {
                 "metadata": {
-                    policy.ART_FIELD_MEASURE: json.dumps(
-                        measure, separators=(",", ":")
-                    ),
+                    "measure": json.dumps(measure, separators=(",", ":")),
                 }
             }
         except Exception:

@@ -194,9 +194,8 @@ class ArtworkCacheHandler(SQLiteHandler):
             if missing:
                 conn.execute(
                     f"DELETE FROM {self.TABLE_NAME}"
-                    f" WHERE {policy.ART_FIELD_PROCESS} = 'analyze'"
-                    f" OR ({policy.ART_FIELD_PROCESS} = 'darken'"
-                    f" AND {policy.ART_FIELD_MEASURE} IS NULL)"
+                    " WHERE process = 'analyze'"
+                    " OR (process = 'darken' AND measure IS NULL)"
                 )
 
             for idx_name, cols in policy.ART_DB_INDEXES:
@@ -244,10 +243,7 @@ class ArtworkCacheHandler(SQLiteHandler):
         :return: List of matching row dicts.
         """
         rows = self._get_many(
-            where=(
-                f"{policy.ART_FIELD_SOURCE_URL} = ? AND "
-                f"{policy.ART_FIELD_PROCESS} = ?"
-            ),
+            where="source_url = ? AND process = ?",
             params=(source_url, process),
         )
         if not variant:
@@ -261,7 +257,7 @@ class ArtworkCacheHandler(SQLiteHandler):
         :param cache_key: Unique key of the row to remove.
         """
         self._delete_where(
-            where=f"{policy.ART_FIELD_CACHE_KEY} = ?",
+            where="cache_key = ?",
             params=(cache_key,),
         )
 
@@ -276,8 +272,8 @@ class ArtworkCacheHandler(SQLiteHandler):
         if not urls:
             return 0
         where = (
-            f"{policy.ART_FIELD_HASH} IS NULL AND "
-            f"{policy.ART_FIELD_SOURCE_URL} IN ({', '.join('?' * len(urls))})"
+            "cached_file_hash IS NULL AND "
+            f"source_url IN ({', '.join('?' * len(urls))})"
         )
         return self._delete_where(where=where, params=tuple(urls))
 

@@ -170,21 +170,19 @@ def palette(
     base = accent if chroma(accent) >= cfg.palette_chroma else dominant
     if chroma(base) < cfg.palette_chroma:
         out = {
-            policy.ART_FIELD_PALETTE_PRIMARY: cfg.element_overlay_color,
-            policy.ART_FIELD_PALETTE_DARKEN: general,
+            "palette_primary": cfg.element_overlay_color,
+            "palette_darken": general,
         }
     else:
         primary, secondary = tones(base, cfg)
         out = {
-            policy.ART_FIELD_PALETTE_PRIMARY: primary,
-            policy.ART_FIELD_PALETTE_SECONDARY: secondary,
-            policy.ART_FIELD_PALETTE_DARKEN: darken(zones, [(primary, ratio)], surface),
+            "palette_primary": primary,
+            "palette_secondary": secondary,
+            "palette_darken": darken(zones, [(primary, ratio)], surface),
         }
     if logo and chroma(rgb := from_hex(logo)) >= cfg.palette_chroma:
         primary, secondary = tones(rgb, cfg)
-        out[policy.ART_FIELD_PALETTE_LOGO] = primary
-        out[policy.ART_FIELD_PALETTE_LOGO_SECONDARY] = secondary
-        out[policy.ART_FIELD_PALETTE_LOGO_DARKEN] = darken(
-            zones, [(primary, ratio)], surface
-        )
+        out["palette_logo"] = primary
+        out["palette_logo_secondary"] = secondary
+        out["palette_logo_darken"] = darken(zones, [(primary, ratio)], surface)
     return out
