@@ -7,7 +7,8 @@ apis/lrclib.py (the search fallback's nearest hit, payload shapes, TTLs, clearin
 the blended ranking of top_songs and discography, music info's popularity words
 (popularity_label), the TMDb client and cache (apis/tmdb) and creator_credits,
 metadata's tagline_quotes (shared/text.py single_quotes) and a show's TMDb tagline
-property (Omega's library keeps none), its random_pick=genre with
+property (Omega's library keeps none), a season's plot by Kodi version (kodi_major),
+its random_pick=genre with
 every director kept and director_credits matching any of them, the plugin URL parser
 (shared/parser.py) with a focus guard cut at a "|".
 
@@ -1139,6 +1140,7 @@ class TmdbTest(Base):
             self,
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("set_items", lambda items, **kwargs: items),
+            *area_patches("kodi_major", lambda: 21),  # Omega
         )
         handler = object.__new__(handlers.PluginHandlers)
         handler.params = {"enrich_with_tmdb": "true"}
@@ -1166,10 +1168,15 @@ class TmdbTest(Base):
         self.assertEqual(item["TagLine"], "Library tagline")
         self.assertNotIn("tagline", item["properties"])  # Kodi's own (Kodi 22)
         self.assertTrue(item["Plot"].startswith("Seven noble families"))
-        handler.dbtype, library["Plot"] = "season", "The show's plot"
-        with mock.patch.object(helpers, "infolabel", label):
-            (item,) = handler.metadata()
-        self.assertTrue(item["Plot"].startswith("Seven noble families"))
+        handler.dbtype, library["Plot"] = "season", "The library's plot"
+        # Omega's season plot is its show's, so TMDb's replaces it; Kodi 22's is its own
+        for major, plot in ((21, "Seven noble families"), (22, "The library's plot")):
+            with (
+                mock.patch.object(helpers, "infolabel", label),
+                patch_areas(kodi_major=lambda: major),
+            ):
+                (item,) = handler.metadata()
+            self.assertTrue(item["Plot"].startswith(plot))
         self.assertEqual(item["TagLine"], "Library tagline")
         handler.params["truncate_probe"] = "season"
         with mock.patch.object(helpers, "infolabel", label):
@@ -1183,7 +1190,18 @@ class TmdbTest(Base):
             handler.metadata()
             handler.params["truncate_probe"], handler.dbtype = "false", "album"
             handler.metadata()  # music keeps the probe (an album caption: description)
-        self.assertEqual(probes, [True, False, True, False, True, False, False, True])
+        expected = [True, False, True, True, False, True, False, False, True]
+        self.assertEqual(probes, expected)
+
+    def test_kodi_major_reads_the_build_version(self):
+        self.addCleanup(utilities.kodi_major.cache_clear)
+        for build, major in (
+            ("21.3 (21.3.0) Git:20251004-1b9e48ec41", 21),
+            ("22.0-RC2 (21.90.902) Git:20261109-d686683a", 22),  # Piers RC2
+        ):
+            utilities.kodi_major.cache_clear()
+            with mock.patch.object(utilities, "infolabel", lambda label: build):
+                self.assertEqual(utilities.kodi_major(), major)
 
     def test_a_shows_tmdb_ask_marks_the_serve(self):
         patch(

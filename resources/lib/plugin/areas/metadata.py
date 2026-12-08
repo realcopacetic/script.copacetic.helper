@@ -40,6 +40,7 @@ from resources.lib.shared.utilities import (
     clipped,
     file_label,
     infolabel,
+    kodi_major,
     library_details,
     parse_bool,
     plugin_path,
@@ -318,8 +319,8 @@ class MetadataHandlers:
             tmdb_item = {"Trailer": tmdb_item.get("Trailer")}
         # Library plot, title and tagline keep their language; trailer files play first.
         fill_only = ("Plot", "Title", "TagLine", "Trailer")
-        # Kodi gives seasons their show's plot.
-        if self.dbtype == "season":
+        # Omega gives seasons their show's plot; Kodi 22 stores a season's own.
+        if self.dbtype == "season" and kodi_major() < 22:
             fill_only = fill_only[1:]
         online = data["Trailer"].startswith(("plugin://", "http://", "https://"))
         if online and parse_bool(self.params.get("prefer_tmdb_trailer")):

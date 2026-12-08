@@ -360,6 +360,16 @@ def infolabel(infolabel: str) -> str:
     return xbmc.getInfoLabel(infolabel)
 
 
+@cache
+def kodi_major() -> int:
+    """
+    Kodi's major version, read once from System.BuildVersion ("21.3 (21.3.0) Git:…").
+
+    :return: The major version: 21 on Omega, 22 on Piers.
+    """
+    return int(infolabel("System.BuildVersion").partition(".")[0])
+
+
 def expand_localize(text: str) -> str:
     """
     Replace each ``$LOCALIZE[id]`` token with its string, leaving the rest
