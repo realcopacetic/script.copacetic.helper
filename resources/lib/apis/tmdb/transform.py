@@ -146,7 +146,8 @@ def tmdb_lookup(
             # A served call: the network never holds up the pipeline.
             args = kind, tmdb_id, season_number, language, append_artwork
             # A copy, as the caller changes what it is handed (metadata's trailers).
-            ASIDES.ask(args, aside, deepcopy(full or payload or {}), masked)
+            stale = deepcopy(_compared(full or payload or {}, append_artwork))
+            ASIDES.ask(args, aside, stale, masked)
             return full or payload or {}, True
         # A fetch that ended since the read isn't joined: nothing to re-serve or unmask.
         joined = bool(follow) and any(
@@ -232,8 +233,18 @@ def creator_shows(person_id: str) -> list[dict[str, Any]]:
     return cached(f"tmdb:creator:{person_id}", fetch, (TTL_HIT, TTL_MISSING)) or []
 
 
+def _compared(item: dict[str, Any], art: bool) -> dict[str, Any]:
+    """
+    An item as an aside's answer is compared: an art-less ask's without its art, which
+    metadata, its reader, never merges, so a stale art entry's images are no news.
+    """
+    return item if art else {key: value for key, value in item.items() if key != "art"}
+
+
 # Fetches for served calls; a dead network's stale answer is no news.
-ASIDES = Asides(lambda args, live: tmdb_to_canonical(*args), ASIDE_WORKERS)
+ASIDES = Asides(
+    lambda args, live: _compared(tmdb_to_canonical(*args), args[4]), ASIDE_WORKERS
+)
 
 
 def _build_tmdb_canonical_item(

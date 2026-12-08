@@ -929,6 +929,24 @@ class TmdbTest(Base):
         died.assert_not_called()
         died.settle.assert_not_called()
 
+    def test_an_art_less_answer_is_news_only_outside_its_art(self):
+        # N291: a stale art entry stands in for the art-less one metadata reads, which
+        # merges no art, so TMDb's art-less answer of the same show is no news
+        self.aside_queue()
+        self.net.answers = [TMDB_TV]
+        transform.tmdb_to_canonical("tvshow", 1399)  # the art entry (multiart's)
+        bare = json.loads(TMDB_TV)
+        del bare["images"]
+        args = "tvshow", 1399, None, None, False, False
+        for tagline, news in (("Winter is coming.", False), ("Winter is here.", True)):
+            self.tick(8 * DAY)  # the art entry stale, and the art-less one
+            bare["tagline"] = tagline
+            self.net.answers = [json.dumps(bare).encode()]
+            asker = self.asker()
+            self.assertTrue(transform.tmdb_lookup(*args, asker, masked=True)[1])
+            transform.ASIDES._drain()
+            self.assertEqual((asker.called, asker.settle.called), (news, not news))
+
     def test_an_asker_masked_on_two_keys_hears_once_both_end(self):
         # N291: a season's own entry and its show's, both masked: neither a settle nor
         # a re-serve while the other is fetched, so the serve never binds one unmasked
