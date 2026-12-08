@@ -146,6 +146,14 @@ class Again(NamedTuple):
         else:
             self()
 
+    def unsettle(self) -> None:
+        """
+        A masked wait of its arrival begins (a re-ask once a 429's hold or a day ends):
+        the settled property clears if it names the arrival, so the wait shows again.
+        """
+        if self.settled and home().getProperty(self.settled) == self.value:
+            home().clearProperty(self.settled)
+
     def current(self) -> bool:
         """
         Whether its arrival still answers the list, so worth fetching for; never once

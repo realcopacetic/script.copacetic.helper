@@ -239,6 +239,12 @@ class Quiet(NamedTuple):
         """Whether the list's arrival is still current, so worth asking for."""
         return self.again.current()
 
+    def settle(self) -> None:
+        """Nothing: it never masks a wait."""
+
+    def unsettle(self) -> None:
+        """Nothing: it never masks a wait."""
+
 
 def _plain(found: Found) -> str:
     """

@@ -98,8 +98,8 @@ def tmdb_lookup(
 ) -> tuple[dict[str, Any], bool]:
     """
     tmdb_to_canonical's item (the same arguments) and whether it was asked aside,
-    missing or stale, known as it asks (masked: aside, masking its wait, is told on
-    any answer). Missing or stale, follow joins another serve's fetch: True if it did.
+    missing or stale, known as it asks (masked: aside, masking its wait, is settled by
+    no news). Missing or stale, follow joins another serve's fetch: True if it did.
     """
     if tmdb_id <= 0:
         log.debug(f"tmdb_to_canonical → invalid {tmdb_id=} for {kind=}")

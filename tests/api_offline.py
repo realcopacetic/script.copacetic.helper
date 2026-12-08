@@ -906,6 +906,8 @@ class TmdbTest(Base):
             transform.ASIDES._drain()
             masked.settle.assert_called_once()
             masked.assert_not_called()  # no news: settled, not served again
+            masked.unsettle.assert_called_once()  # its wait began with the ask
+            plain.unsettle.assert_not_called()
             plain.assert_not_called()  # no news, not masked: as before
             plain.settle.assert_not_called()
             gone.assert_not_called()  # its arrival moved on

@@ -1267,6 +1267,14 @@ class ServeTest(unittest.TestCase):
             served.assert_not_called()
             again._replace(settled="").settle()
             served.assert_called_once_with(9010, CURSOR, 10025)
+            # a masked re-ask for the same arrival (a 429's hold over) waits again
+            home.getProperty.return_value = "m9"  # another arrival's settle
+            again.unsettle()
+            home.clearProperty.assert_not_called()
+            home.getProperty.return_value = CURSOR
+            again._replace(settled="").unsettle()
+            again.unsettle()
+            home.clearProperty.assert_called_once_with("info_settled")
 
     def test_an_again_is_current_while_its_arrival_is_the_last(self) -> None:
         server = _server()

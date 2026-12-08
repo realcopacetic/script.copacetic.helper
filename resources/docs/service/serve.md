@@ -85,14 +85,19 @@ An artwork row whose family should turn names the list it turns on and that list
 probe: `slides=<list>:<probe>` (see [multiart](#the-services-own-news)).
 
 A served call that masks a late answer's wait ([metadata](../plugins/metadata.md)'s
-`tmdb_pending`) is served again once the answer lands, news or not, so the flag clears.
-Name a Home property in its probe, `settled=<name>`, and an answer with nothing new binds
-nothing: that property takes the arrival (the list's `Property(current)`) instead. Read
-the wait as over when the flag is empty or
+`tmdb_pending`, a painter's `art_portrait_pending`) is served again once the answer
+lands, news or not, so the flag clears. Name a Home property in its probe,
+`settled=<name>`, and an answer with nothing new binds nothing: that property takes the
+arrival (the list's `Property(current)`) instead. This covers every masked wait of that
+list, so pass it only where you read each one this way. Read the wait as over when the
+flag is empty or
 `String.IsEqual(Container(<list>).ListItem.Property(current),Window(home).Property(<name>))`:
 nothing on screen changed, so nothing masked need play again. News is served again as
 before. Where one serve masks two TMDb entries (a season's own and its show's), the
-re-serve or the property comes once both have answered.
+re-serve or the property comes once both have answered. The property clears when the
+same arrival's masked wait begins again (a re-serve that asks once more, after a 429's
+hold or the day's end); otherwise the next settle overwrites it. So give each arrival
+its own `is`, and each window its own name.
 
 ## The ring
 
