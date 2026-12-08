@@ -5,7 +5,9 @@ parse; the title words; each of the 25 Nov filename test's 16 files matched or
 left empty (title similarity, a label's words all in the title, the year, ties to
 the most sitelinks, the threshold); a match's fields; the per-file verdict (kept by
 path and mtime, a miss kept too, none kept when Wikidata isn't asked or refuses, a
-429 holding the queue); the marked folders; the serve's properties and Home
+429 holding the queue); the marked folders, and a marked folder's walk (its
+subfolders too, one picture at a time, waiting out busy queues, stopping once
+unmarked); the serve's properties and Home
 properties; chips fitted to a row; the About tab's band (story_bio). The artist page
 (art_artist, art_rail and the art_artist action): its fields, kept answers served
 and stale ones asked aside, the setting tested before each request, its Biography
@@ -62,6 +64,15 @@ vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patch
 )
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.modules["xbmcvfs"].mkdirs = lambda path: Path(path).mkdir(exist_ok=True) or 1
+
+
+def listdir(path):
+    """xbmcvfs.listdir on the local disk; ([], []) for a folder that isn't there."""
+    found = [*Path(path).iterdir()] if Path(path).is_dir() else []
+    return [f.name for f in found if f.is_dir()], [f.name for f in found if f.is_file()]
+
+
+sys.modules["xbmcvfs"].listdir = listdir
 sys.modules["xbmcvfs"].Stat = lambda path: SimpleNamespace(
     st_mtime=lambda: MTIMES.get(path, 0)
 )
@@ -757,6 +768,83 @@ class ArtDetailsTest(unittest.TestCase):
             actions.art_details_folder("zip://smb%3a%2f%2fash%3apw%40nas/", mark="true")
         self.assertEqual(HOME.getProperty("art_details_unmarked"), "smb://nas/Art/")
         self.assertEqual(art.marked(), [])
+
+    def library(self):
+        """A marked folder of three paintings, one in each of two subfolders, beside
+        a file Kodi doesn't show as a picture and an archive it lists as a folder."""
+        root = Path(tempfile.mkdtemp()) / "Art"
+        files = (
+            "Edvard Munch - The 'Scream' (1893).jpg",
+            "notes.txt",
+            "Franz Marc - Prints.cbz",
+            "Marc/Franz Marc - 'Tiger' (1912).jpg",
+            "Hokusai/Katsushika Hokusai - 'Behind the Great Wave at Kanagawa' (1823).jpg",
+        )
+        for name in files:
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_bytes(b"")
+        return f"{root}/"
+
+    def test_folder_look_up_walks_its_subfolders(self):
+        root = self.library()
+        actions.art_details_folder(root, mark="true")
+        walked = sorted(art.pictures(root))
+        self.assertEqual(len(walked), 3)  # the .txt and .cbz aren't pictures
+        found = {Path(p).name.split(" - ")[0]: art.verdict(p) for p in walked}
+        self.assertEqual(
+            {name: fields["qid"] for name, fields in found.items()},
+            {
+                "Edvard Munch": "Q471379",
+                "Franz Marc": "Q2358487",  # in Marc/
+                "Katsushika Hokusai": "Q252485",  # in Hokusai/
+            },
+        )
+        asked = len(self.asked)
+        actions.art_details_folder(root)  # unmarked: nothing walks
+        art.mark(root, True)
+        art.look_up_folder(root)  # each kept: none asked again
+        self.assertEqual(len(self.asked), asked)
+
+    def test_folder_look_up_stops(self):
+        root = self.library()
+        art.mark(root, True)
+        looked = []
+
+        def unmark(path, live):
+            looked.append(path)
+            art.mark(root, False)  # Stop looking up, after the first picture
+
+        with mock.patch.object(art, "look_up", unmark):
+            art.look_up_folder(root)
+        self.assertEqual(len(looked), 1)
+        art.mark(root, True)
+        with mock.patch.object(
+            utilities.ADDON, "getSettingBool", lambda key: False
+        ):  # the setting off: none
+            art.look_up_folder(root)
+        self.assertEqual(self.asked, [])
+
+    def test_folder_look_up_waits_for_the_queues(self):
+        # a queue booked past MAX_WAIT (a picture rested on): the walk waits a second
+        # at a time, and Kodi's exit during the wait ends it
+        root = self.library()
+        art.mark(root, True)
+        busy = iter([True, True, False] + [False] * 9)
+        waits = []
+        with mock.patch.object(
+            art, "busy", lambda queue: next(busy)
+        ), mock.patch.object(
+            Monitor, "waitForAbort", lambda self, seconds=0: waits.append(seconds)
+        ):
+            art.look_up_folder(root)
+        self.assertEqual(waits, [1, 1])
+        self.assertEqual(len([p for p in art.pictures(root) if art.verdict(p)]), 3)
+        ApiCacheHandler().clear("wikidata:%")
+        with mock.patch.object(art, "busy", lambda queue: True), mock.patch.object(
+            Monitor, "waitForAbort", lambda self, seconds=0: True
+        ):
+            art.look_up_folder(root)
+        self.assertEqual([p for p in art.pictures(root) if art.verdict(p)], [])
 
     def serve(self, path, params="", again=None):
         query = f"info=art_details{params}&folder={FOLDER}&path={path}"
