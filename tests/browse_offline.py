@@ -169,19 +169,22 @@ class Browser(unittest.TestCase):
 
 class MediaSources(Browser):
     MENU = {"mode": "menu", "heading": "Choose"}
+    MEDIA = 4  # Media sources in menu mode's top list, Pictures in a widget's
 
     def top_rows(self, cfg):
         """The top-level rows for a config."""
         return self.run_browser(cfg, [-1])[1][0][1]
 
-    def test_menu_lists_media_sources_after_the_libraries(self):
+    def test_menu_lists_media_sources_after_the_libraries_and_playlists(self):
         rows = self.top_rows(self.MENU)
-        self.assertEqual(rows[:3], ["14236  >", "14237  >", "20094  >"])
+        self.assertEqual(
+            rows[:5], ["14236  >", "20012  >", "14237  >", "20011  >", "20094  >"]
+        )
         self.assertNotIn("1  >", rows)
 
     def test_widget_keeps_pictures_as_its_opt_in(self):
         self.assertNotIn("20094  >", self.top_rows({"pictures": True}))
-        self.assertEqual(self.top_rows({"pictures": True})[2], "1  >")
+        self.assertEqual(self.top_rows({"pictures": True})[self.MEDIA], "1  >")
         self.assertNotIn("1  >", self.top_rows({}))
 
     def test_each_media_opens_its_folder_in_its_window(self):
@@ -192,7 +195,7 @@ class MediaSources(Browser):
         }
         for media, (kind, window, icon, path) in expected.items():
             # Media sources, the media, its source, its (empty) subfolder
-            result, _ = self.run_browser(self.MENU, [2, media, 1, 2])
+            result, _ = self.run_browser(self.MENU, [self.MEDIA, media, 1, 2])
             self.assertEqual(
                 (result["type"], result["window"], result["icon"], result["action"]),
                 (kind, window, icon, f'ActivateWindow({window},"{path}",return)'),
@@ -202,13 +205,13 @@ class MediaSources(Browser):
     def test_back_from_a_source_returns_to_the_media(self):
         # Media sources, Pictures, ".." in its sources, then cancel the media, then
         # cancel the browser
-        _, calls = self.run_browser(self.MENU, [2, 3, 0, -1, -1])
+        _, calls = self.run_browser(self.MENU, [self.MEDIA, 3, 0, -1, -1])
         headings_rows = [rows for _, rows in calls]
         self.assertEqual(headings_rows[1], ["..", "3  >", "2  >", "1  >"])
         self.assertEqual(headings_rows[3], headings_rows[1])  # back at the media
 
     def test_widget_pictures_picks_a_folder_for_the_pictures_window(self):
-        result, _ = self.run_browser({"pictures": True}, [2, 1, 1])
+        result, _ = self.run_browser({"pictures": True}, [self.MEDIA, 1, 1])
         self.assertEqual(
             (result["path"], result["target"]), ("/storage/Pictures/", "pictures")
         )
@@ -274,7 +277,7 @@ class Playlists(Browser):
     skin playlist is offered under its media's types, hide_playlists hides paths.
     """
 
-    VIDEO, MUSIC, MY, SKIN = 2, 3, 1, 2  # top-list rows, then the My / Skin rows
+    VIDEO, MUSIC, MY, SKIN = 1, 3, 1, 2  # top-list rows, then the My / Skin rows
     SKIN_OWN = "special://skin/playlists/"
     EXTRAS = "special://skin/extras/"
     FOLDER, TEMPLATES = EXTRAS + "playlists/", EXTRAS + "templates/"
