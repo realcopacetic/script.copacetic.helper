@@ -127,8 +127,8 @@ WHERE {
   UNION { ?artist wdt:P800 ?value . ?value wikibase:sitelinks ?links
     BIND("known_for" AS ?kind) }
   UNION { SELECT ?value ?links ("known_for" AS ?kind) WHERE {
-    ?value wdt:P170 wd:%(qid)s; wikibase:sitelinks ?links }
-    ORDER BY DESC(?links) LIMIT %(famous)s }
+    ?value wdt:P170 wd:%(qid)s; wikibase:sitelinks ?links FILTER(?links > 0) }
+    ORDER BY DESC(?links) ?value LIMIT %(famous)s }
   UNION { ?artist wdt:P136 ?value BIND("genre" AS ?kind) }
   UNION { ?artist wdt:P937 ?value BIND("worked_in" AS ?kind) }
   UNION { ?artist wdt:P18 ?value BIND("portrait" AS ?kind) }
@@ -147,8 +147,8 @@ RAILS = {
   VALUES ?artist { wd:%(qid)s }
   ?item wdt:P170 ?artist; wdt:P18 ?picture; wikibase:sitelinks ?links .
   OPTIONAL { SELECT ?item ?famous WHERE { ?item wdt:P170 wd:%(qid)s;
-    wikibase:sitelinks ?rank BIND(true AS ?famous) } ORDER BY DESC(?rank)
-    LIMIT %(famous)s }
+    wikibase:sitelinks ?rank FILTER(?rank > 0) BIND(true AS ?famous) }
+    ORDER BY DESC(?rank) ?item LIMIT %(famous)s }
   BIND(BOUND(?famous) || EXISTS { ?artist wdt:P800 ?item } AS ?notable)
   OPTIONAL { ?item rdfs:label ?name FILTER(LANG(?name) = "en") }
   OPTIONAL { ?item wdt:P571 ?date BIND(YEAR(?date) AS ?made) }
@@ -190,8 +190,8 @@ ITEMS = "items:2"
 YEARS = 35
 PAINTINGS = 5
 CANDIDATES = 60
-# An artist's most-sitelinked works that join its notable ones: P800 can name a minor
-# version (Munch's names a Scream with 2 sitelinks, not the famous one's 80).
+# An artist's most-sitelinked works (one at least; ties by Q-id) that join its notable
+# ones: P800 can name a minor version (Munch's: a Scream with 2 sitelinks, not 80).
 FAMOUS = 3
 
 
@@ -402,14 +402,9 @@ def artist(qid: str) -> dict[str, list] | None:
             elif kind == "paintings":
                 value = int(value)
             fields.setdefault(kind, []).append(value)
-        # By fame, as the gallery rail ranks works; one both notable and famous once,
-        # the sort stable on a tie.
+        # By fame, as the gallery rail ranks works; the sort is stable on a tie.
         if known := fields.get("known_for"):
-            fields["known_for"] = sorted(
-                {work[0]: work for work in known}.values(),
-                key=lambda work: links[work[0]],
-                reverse=True,
-            )
+            known.sort(key=lambda work: links[work[0]], reverse=True)
         return fields
 
     return cached(f"wikidata:painter:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
