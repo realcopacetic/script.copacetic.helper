@@ -92,11 +92,11 @@ class DarkenOpts:
         return {
             k: v
             for k, v in {
-                policy.ART_FIELD_DARKEN_RECTS: self.rects,
-                policy.ART_FIELD_DARKEN_FRAME: self.frame,
-                policy.ART_FIELD_DARKEN_LABEL: self.label,
-                policy.ART_FIELD_DARKEN_LABEL_FONT: self.label_font,
-                policy.ART_FIELD_DARKEN_LABEL_PITCH: self.label_pitch,
+                "darken_rects": self.rects,
+                "darken_frame": self.frame,
+                "darken_label": self.label,
+                "darken_label_font": self.label_font,
+                "darken_label_pitch": self.label_pitch,
             }.items()
             if v is not None
         }
@@ -185,10 +185,10 @@ class ArtOpts:
         radius and trim are 0 without a blur, so the measurement row tells them apart.
         """
         return {
-            policy.ART_FIELD_BLUR_RADIUS: self.blur_radius if self.blur else 0,
-            policy.ART_FIELD_EDGE_TRIM: self.edge_trim if self.blur else 0.0,
-            policy.ART_FIELD_RATIO: self.ratio,
-            policy.ART_FIELD_ELEMENT_COLORS: ",".join(self.element_colors) or None,
+            "blur_radius": self.blur_radius if self.blur else 0,
+            "edge_trim": self.edge_trim if self.blur else 0.0,
+            "ratio": self.ratio,
+            "element_colors": ",".join(self.element_colors) or None,
             **(self.darken.match_fields() if self.darken else {}),
         }
 

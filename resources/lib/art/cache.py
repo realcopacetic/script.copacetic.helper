@@ -194,8 +194,8 @@ class ArtworkCacheManager:
         """
         if not (entry := self.sqlite.get_entry(ctx.cache_key)):
             return None
-        processed = entry.get(policy.ART_FIELD_PROCESSED)
-        if policy.ART_FIELD_PROCESSED in require and not validate_path(processed):
+        processed = entry.get("processed_path")
+        if "processed_path" in require and not validate_path(processed):
             return None
         cleaned = {k: v for k, v in entry.items() if v is not None}
         if set(require) - cleaned.keys():
@@ -211,9 +211,9 @@ class ArtworkCacheManager:
 
         :param meta: Processed attributes including keys and hashes.
         """
-        cache_key = meta.get(policy.ART_FIELD_CACHE_KEY)
-        source_url = meta.get(policy.ART_FIELD_SOURCE_URL)
-        process = meta.get(policy.ART_FIELD_PROCESS)
+        cache_key = meta.get("cache_key")
+        source_url = meta.get("source_url")
+        process = meta.get("process")
 
         if not cache_key or not source_url or not process:
             log.error(
@@ -222,15 +222,15 @@ class ArtworkCacheManager:
             )
             return
 
-        new_path = meta.get(policy.ART_FIELD_PROCESSED)
+        new_path = meta.get("processed_path")
         # Every input field, unused ones as None: a row setting more is another variant.
         variant = {k: meta.get(k) for k in policy.ART_FIELDS_INPUT.get(process, ())}
         for row in self.sqlite.find_variants(source_url, process, variant):
-            stale_key = row.get(policy.ART_FIELD_CACHE_KEY)
+            stale_key = row.get("cache_key")
             if stale_key == cache_key:
                 # Replaced by add_entry below.
                 continue
-            stale_path = row.get(policy.ART_FIELD_PROCESSED)
+            stale_path = row.get("processed_path")
             if stale_path and stale_path != new_path:
                 try:
                     # xbmcvfs.delete is False if Kodi failed or the file was gone.

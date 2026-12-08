@@ -66,10 +66,10 @@ PROCESS_SPEC = {
         "suffix": ".png",
         "match": (
             *policy.ART_FIELDS_INPUT["darken"],
-            policy.ART_FIELD_RATIO,
-            policy.ART_FIELD_ELEMENT_COLORS,
+            "ratio",
+            "element_colors",
         ),
-        "require": (policy.ART_FIELD_PROCESSED, policy.ART_FIELD_ELEMENT_COLOR),
+        "require": ("processed_path", "element_color"),
         # Part of the band's cache token: raise it when its output changes.
         "version": 4,
     },
@@ -296,10 +296,10 @@ class ImageEditor:
                 f"{self.__class__.__name__} → Payload returned → {art_type=} → {processed}",
             )
             row = {
-                policy.ART_FIELD_CACHE_KEY: ctx.cache_key,
+                "cache_key": ctx.cache_key,
                 # Decoded, however the URL was passed in.
-                policy.ART_FIELD_SOURCE_URL: base_ctx.decoded_url,
-                policy.ART_FIELD_PROCESS: process,
+                "source_url": base_ctx.decoded_url,
+                "process": process,
                 "cached_file_hash": base_ctx.cached_file_hash,
                 **(expected or {}),
                 **processed,
@@ -323,9 +323,9 @@ class ImageEditor:
         :param contexts: Each art's source cache context, for the band copy.
         """
         measures = {
-            art_type: json.loads(attrs[policy.ART_FIELD_MEASURE])
+            art_type: json.loads(attrs["measure"])
             for art_type, attrs in records.items()
-            if policy.ART_FIELD_MEASURE in attrs
+            if "measure" in attrs
         }
         clearlogo = measures.get("clearlogo")
         logo = clearlogo and clearlogo["dominant"]
@@ -346,7 +346,7 @@ class ImageEditor:
             pct = compose.darken(zones, sources, surface)
             pct = pct if cap is None else min(pct, cap)
             if opts.darken.enabled:
-                attrs[policy.ART_FIELD_DARKEN] = pct
+                attrs["darken"] = pct
             if opts.palette:
                 out = compose.palette(
                     measure,
@@ -358,11 +358,11 @@ class ImageEditor:
                 )
                 # The accent's floor: the logo's hue, else the art's.
                 if opts.palette_ratio:
-                    out[policy.ART_FIELD_PALETTE_DARKEN] = max(
+                    out["palette_darken"] = max(
                         pct,
                         out.get(
-                            policy.ART_FIELD_PALETTE_LOGO_DARKEN,
-                            out[policy.ART_FIELD_PALETTE_DARKEN],
+                            "palette_logo_darken",
+                            out["palette_darken"],
                         ),
                     )
                 attrs |= out
@@ -378,10 +378,10 @@ class ImageEditor:
                         if step == 3
                         else {}
                     )
-                    color, attrs[policy.ART_FIELD_BAND] = self._band(
+                    color, attrs["band"] = self._band(
                         attrs, opts, contexts[art_type], tints, color
                     )
-                attrs[policy.ART_FIELD_ELEMENT_COLOR] = color
+                attrs["element_color"] = color
 
     def _band(
         self,
@@ -418,15 +418,15 @@ class ImageEditor:
         )
         if cached := self.cache_manager.read_lookup(ctx, require=spec["require"]):
             return (
-                cached[policy.ART_FIELD_ELEMENT_COLOR],
-                cached[policy.ART_FIELD_PROCESSED],
+                cached["element_color"],
+                cached["processed_path"],
             )
 
         # Imported here, as only a cache miss needs PIL.
         from resources.lib.art.io import write_image
 
         text, image = self.processor.darken_engine.band(
-            self._image_open(attrs[policy.ART_FIELD_PROCESSED]).convert("RGB"),
+            self._image_open(attrs["processed_path"]).convert("RGB"),
             opts,
             tints,
         )
@@ -437,13 +437,13 @@ class ImageEditor:
         self.cache_manager.write_lookup(
             policy.filter_db_payload(
                 {
-                    policy.ART_FIELD_CACHE_KEY: ctx.cache_key,
-                    policy.ART_FIELD_SOURCE_URL: base_ctx.decoded_url,
-                    policy.ART_FIELD_PROCESS: "band",
-                    policy.ART_FIELD_HASH: base_ctx.cached_file_hash,
+                    "cache_key": ctx.cache_key,
+                    "source_url": base_ctx.decoded_url,
+                    "process": "band",
+                    "cached_file_hash": base_ctx.cached_file_hash,
                     **expected,
-                    policy.ART_FIELD_PROCESSED: path,
-                    policy.ART_FIELD_ELEMENT_COLOR: color,
+                    "processed_path": path,
+                    "element_color": color,
                 }
             )
         )

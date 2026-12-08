@@ -8,102 +8,74 @@ ColorConfig, the tuning numbers for colour analysis and contrast. Shared by art/
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
 
-ART_FIELD_CACHE_KEY = "cache_key"
-ART_FIELD_SOURCE_URL = "source_url"
-ART_FIELD_PROCESS = "process"
-ART_FIELD_HASH = "cached_file_hash"
-ART_FIELD_PROCESSED = "processed_path"
-ART_FIELD_WIDTH = "width"
-ART_FIELD_HEIGHT = "height"
-ART_FIELD_OPAQUE = "opaque"
-ART_FIELD_BLUR_RADIUS = "blur_radius"
-ART_FIELD_EDGE_TRIM = "edge_trim"
-ART_FIELD_DARKEN = "darken"
-ART_FIELD_DARKEN_FRAME = "darken_frame"
-ART_FIELD_DARKEN_RECTS = "darken_rects"
-ART_FIELD_DARKEN_LABEL = "darken_label"
-ART_FIELD_DARKEN_LABEL_FONT = "darken_label_font"
-ART_FIELD_DARKEN_LABEL_PITCH = "darken_label_pitch"
-ART_FIELD_MEASURE = "measure"
-ART_FIELD_RATIO = "ratio"
-ART_FIELD_ELEMENT_COLORS = "element_colors"
-ART_FIELD_ELEMENT_COLOR = "element_color"
-ART_FIELD_BAND = "band"
-ART_FIELD_PALETTE_PRIMARY = "palette_primary"
-ART_FIELD_PALETTE_SECONDARY = "palette_secondary"
-ART_FIELD_PALETTE_LOGO = "palette_logo"
-ART_FIELD_PALETTE_LOGO_SECONDARY = "palette_logo_secondary"
-ART_FIELD_PALETTE_DARKEN = "palette_darken"
-ART_FIELD_PALETTE_LOGO_DARKEN = "palette_logo_darken"
-
 ART_FIELDS_PALETTE = (
-    ART_FIELD_PALETTE_PRIMARY,
-    ART_FIELD_PALETTE_SECONDARY,
-    ART_FIELD_PALETTE_LOGO,
-    ART_FIELD_PALETTE_LOGO_SECONDARY,
-    ART_FIELD_PALETTE_DARKEN,
-    ART_FIELD_PALETTE_LOGO_DARKEN,
+    "palette_primary",
+    "palette_secondary",
+    "palette_logo",
+    "palette_logo_secondary",
+    "palette_darken",
+    "palette_logo_darken",
 )
 
 ART_DB_SCHEMA = (
-    (ART_FIELD_CACHE_KEY, "TEXT NOT NULL"),
-    (ART_FIELD_SOURCE_URL, "TEXT NOT NULL"),
-    (ART_FIELD_PROCESS, "TEXT NOT NULL"),
-    (ART_FIELD_PROCESSED, "TEXT"),
-    (ART_FIELD_HASH, "TEXT"),
-    (ART_FIELD_WIDTH, "INTEGER"),
-    (ART_FIELD_HEIGHT, "INTEGER"),
-    (ART_FIELD_OPAQUE, "INTEGER"),
-    (ART_FIELD_BLUR_RADIUS, "INTEGER"),
-    (ART_FIELD_EDGE_TRIM, "REAL"),
-    (ART_FIELD_DARKEN_FRAME, "TEXT"),
-    (ART_FIELD_DARKEN_RECTS, "TEXT"),
-    (ART_FIELD_DARKEN_LABEL, "TEXT"),
-    (ART_FIELD_DARKEN_LABEL_FONT, "TEXT"),
-    (ART_FIELD_DARKEN_LABEL_PITCH, "INTEGER"),
-    (ART_FIELD_MEASURE, "TEXT"),
-    (ART_FIELD_RATIO, "REAL"),
-    (ART_FIELD_ELEMENT_COLORS, "TEXT"),
-    (ART_FIELD_ELEMENT_COLOR, "TEXT"),
+    ("cache_key", "TEXT NOT NULL"),
+    ("source_url", "TEXT NOT NULL"),
+    ("process", "TEXT NOT NULL"),
+    ("processed_path", "TEXT"),
+    ("cached_file_hash", "TEXT"),
+    ("width", "INTEGER"),
+    ("height", "INTEGER"),
+    ("opaque", "INTEGER"),
+    ("blur_radius", "INTEGER"),
+    ("edge_trim", "REAL"),
+    ("darken_frame", "TEXT"),
+    ("darken_rects", "TEXT"),
+    ("darken_label", "TEXT"),
+    ("darken_label_font", "TEXT"),
+    ("darken_label_pitch", "INTEGER"),
+    ("measure", "TEXT"),
+    ("ratio", "REAL"),
+    ("element_colors", "TEXT"),
+    ("element_color", "TEXT"),
 )
-ART_DB_UNIQUE = (ART_FIELD_CACHE_KEY,)
+ART_DB_UNIQUE = ("cache_key",)
 
-ART_DB_INDEXES = (("idx_source_url", (ART_FIELD_SOURCE_URL,)),)
+ART_DB_INDEXES = (("idx_source_url", ("source_url",)),)
 
 ART_DB_FIELDS = tuple(name for name, _ in ART_DB_SCHEMA)
 
 ART_FIELDS_INPUT = {
     "crop": (),
-    "blur": (ART_FIELD_BLUR_RADIUS,),
+    "blur": ("blur_radius",),
     "darken": (
-        ART_FIELD_DARKEN_RECTS,
-        ART_FIELD_DARKEN_LABEL,
-        ART_FIELD_DARKEN_LABEL_FONT,
-        ART_FIELD_DARKEN_LABEL_PITCH,
-        ART_FIELD_DARKEN_FRAME,
-        ART_FIELD_BLUR_RADIUS,
-        ART_FIELD_EDGE_TRIM,
+        "darken_rects",
+        "darken_label",
+        "darken_label_font",
+        "darken_label_pitch",
+        "darken_frame",
+        "blur_radius",
+        "edge_trim",
     ),
     # Keyed per art and label, so a rewrite evicts only its own.
-    "band": (ART_FIELD_DARKEN_LABEL,),
+    "band": ("darken_label",),
 }
 
 ART_FIELDS_RESULT = {
-    "crop": (ART_FIELD_PROCESSED, ART_FIELD_WIDTH, ART_FIELD_HEIGHT),
-    "blur": (ART_FIELD_PROCESSED, ART_FIELD_BLUR_RADIUS),
-    "darken": (ART_FIELD_MEASURE,),
-    "shape": (ART_FIELD_WIDTH, ART_FIELD_HEIGHT, ART_FIELD_OPAQUE),
+    "crop": ("processed_path", "width", "height"),
+    "blur": ("processed_path", "blur_radius"),
+    "darken": ("measure",),
+    "shape": ("width", "height", "opaque"),
 }
 
 ART_LISTITEM_KEYS = (
-    ART_FIELD_PROCESSED,
-    ART_FIELD_WIDTH,
-    ART_FIELD_HEIGHT,
-    ART_FIELD_OPAQUE,
-    ART_FIELD_BLUR_RADIUS,
-    ART_FIELD_DARKEN,
-    ART_FIELD_ELEMENT_COLOR,
-    ART_FIELD_BAND,
+    "processed_path",
+    "width",
+    "height",
+    "opaque",
+    "blur_radius",
+    "darken",
+    "element_color",
+    "band",
     *ART_FIELDS_PALETTE,
 )
 
@@ -148,7 +120,7 @@ def flatten_art_attributes(
     others -> "{prefix}_{key}"
     """
     return {
-        (prefix if key == ART_FIELD_PROCESSED else f"{prefix}_{key}"): value
+        (prefix if key == "processed_path" else f"{prefix}_{key}"): value
         for prefix, record in records
         for key, value in filter_listitem_payload(record).items()
     }
