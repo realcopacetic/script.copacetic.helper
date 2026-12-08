@@ -763,8 +763,8 @@ class MetadataHandlers:
 
     def art_artist(self) -> list[DirectoryItem]:
         """
-        An artist's page from Wikidata (qid=) as art_* properties, its portrait as
-        thumb, its Biography line and band (story_bio), heading_lines (heading_*):
+        An artist's page from Wikidata (qid=) as art_* properties, its portrait's file
+        as thumb, its Biography line and band (story_bio), heading_lines (heading_*):
         kept answers only, one missing or stale asked aside (wikidata_pending).
 
         :return: One item, its properties empty until the answers land.
@@ -779,9 +779,10 @@ class MetadataHandlers:
             art.PAGES.ask(("painter", qid), self.again, found)
         if found:
             fields = art.artist_fields(found)
+            portrait = fields.pop("portrait")
             item |= {
                 "label": fields["name"],
-                "art": {"thumb": fields.pop("portrait")},
+                "art": {"thumb": portrait and art.tiles([portrait], self.again)[0]},
                 "properties": {f"art_{key}": value for key, value in fields.items()}
                 | self._bio("painter", art.artist_bio(found), "member_of")
                 | self._heading_lines(fields["name"]),
@@ -827,11 +828,12 @@ class MetadataHandlers:
     def art_rail(self) -> list[DirectoryItem]:
         """
         An artist's rail from Wikidata (qid=, kind=gallery, similar or influenced),
-        each item's picture as thumb and full (full screen), its Q-id as qid, a work's
-        artist as creator, no Add to favourites; a path of the artist's, per rail.
+        its picture's local file as thumb once fetched (tiles counts those), full,
+        qid, a work's creator, no Add to favourites; a path of the artist's, per rail.
 
         :return: The rail's items, none until its answer lands.
         """
+        from resources.lib.apis import commons
         from resources.lib.apis.wikidata import RAILS
         from resources.lib.shared import art_details as art
 
@@ -841,21 +843,26 @@ class MetadataHandlers:
         found, fresh = art.page(kind, qid)
         if not fresh and self.again:
             art.PAGES.ask((kind, qid), self.again, found)
+        found = found or []
+        thumbs = art.tiles([image for _, _, image, _ in found], self.again)
         creator = {"creator": qid} if kind == "gallery" else {}
         untitled = art.UNTITLED if kind == "gallery" else ""
+        # Changes as pictures land, so a list whose path reads it lists them anew.
+        landed = str(sum(map(bool, thumbs)))
         return set_items(
             {
                 "file": plugin_path(f"art_rail/{qid}/{item}"),
                 "label": label or untitled,
                 "label2": year,
-                "art": {"thumb": art.commons(image, art.TILE)},
+                "art": {"thumb": thumb},
                 # Kodi's Add to favourites would keep a helper path that opens nothing.
                 "properties": {
                     "qid": item,
-                    "full": art.commons(image, art.FULL),
+                    "full": commons.url(image, art.FULL),
                     "hide_add_remove_favourite": "true",
+                    "tiles": landed,
                 }
                 | creator,
             }
-            for item, label, image, year in found or []
+            for (item, label, image, year), thumb in zip(found, thumbs)
         )

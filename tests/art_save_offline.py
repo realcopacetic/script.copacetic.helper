@@ -84,6 +84,7 @@ class ArtSaveTest(unittest.TestCase):
     """Wikidata answers as in art_details_offline; each Commons fetch in self.fetched."""
 
     answer, exists = base.ArtDetailsTest.answer, base.ArtDetailsTest.exists
+    picture = base.ArtDetailsTest.picture
 
     def setUp(self):
         base.ArtDetailsTest.setUp(self)

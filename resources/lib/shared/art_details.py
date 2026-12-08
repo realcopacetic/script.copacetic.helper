@@ -6,7 +6,6 @@ its painting on Wikidata, the verdict kept by path and mtime; its artist's page;
 gallery work saved to Pictures. Called by plugin/areas/metadata.py, script/actions.py.
 """
 
-import io
 import json
 import posixpath
 import re
@@ -19,10 +18,10 @@ from secrets import token_hex
 from typing import Any, Callable, NamedTuple
 
 import xbmcvfs
-from xbmc import getLocalizedString, getSupportedMedia
+from xbmc import Monitor, getLocalizedString, getSupportedMedia
 
-from resources.lib.apis import http, wikidata
-from resources.lib.apis.cache import DAY, Asides, while_live
+from resources.lib.apis import commons, http, wikidata
+from resources.lib.apis.cache import DAY, Asides, Asker, busy, while_live
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import (
@@ -60,6 +59,8 @@ ADJECTIVES = ("sh", "ch", "an", "ese", "ic", "i")
 _ORDINALS = {1: "st", 2: "nd", 3: "rd"}
 # Commons thumbnail widths in pixels: 600 squares at a 4K GUI's 1200, and full screen.
 TILE, FULL = 1280, 1920
+# A rail's tiles on screen at once: fetched first, each screenful served as it lands.
+SCREEN = 6
 _MINOR = frozenset(
     "a an the of off at in on by to and with from over under "
     "la le les l los las el il der die das de het".split()
@@ -551,11 +552,6 @@ ASIDES = Asides(lambda path, live: look_up(path, lambda: live() and wanted(path)
 """Artist page"""
 
 
-def commons(url: str, width: int) -> str:
-    """A Commons file's URL, as Wikidata gives it, scaled to a width over https."""
-    return f"{url.replace('http://', 'https://', 1)}?width={width}"
-
-
 def page(kind: str, qid: str) -> tuple[Any, bool]:
     """
     Part of an artist's page as kept, whatever its age: its fields, the biography
@@ -593,12 +589,64 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
     with while_live(wanted):
         if kind != "painter":
             wikidata.rail(kind, qid)
-        elif (found := wikidata.artist(qid)) and found.get("enwiki") and wanted():
-            wikidata.summary(found["enwiki"][0])
+        elif found := wikidata.artist(qid):
+            if found.get("enwiki") and wanted():
+                wikidata.summary(found["enwiki"][0])
+            # Fetched before the page lands, so its backdrop shows with it.
+            if found.get("portrait") and wanted():
+                commons.fetch(found["portrait"][0], TILE)
     return page(kind, qid)[0]
 
 
 PAGES = Asides(_ask)
+
+
+def tiles(images: list[str], asker: Asker | None) -> list[str]:
+    """
+    Pictures' local files, TILE wide, "" for one not fetched yet; a served call's
+    missing ones are fetched aside, and it is served again as they land.
+
+    :param images: Their Commons URLs, as Wikidata gives them, in screen order.
+    :param asker: A served call's re-serve; None for a plugin call, which asks nothing.
+    :return: Each one's file, in order.
+    """
+    files = [commons.kept(image, TILE) for image in images]
+    if asker and not all(files):
+        TILES.ask(tuple(images), asker, sum(map(bool, files)))
+    return files
+
+
+def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | None:
+    """
+    Fetch the first SCREEN pictures not in and not refused lately, in turn, each
+    while the setting is on and an asker current, waiting out a 429's hold.
+
+    :param images: Their Commons URLs, in screen order.
+    :param live: Whether an asker is still current.
+    :return: How many of them are in after; None on Kodi's exit.
+    """
+
+    def wanted() -> bool:
+        return live() and ADDON.getSettingBool("wikidata")
+
+    due = [
+        image
+        for image in images
+        if not commons.kept(image, TILE) and not commons.refused(image, TILE)
+    ]
+    with while_live(wanted):
+        for image in due[:SCREEN]:
+            while wanted() and busy(commons.NEXT_CALL):
+                if Monitor().waitForAbort(1):
+                    return None
+            if not wanted():
+                break
+            commons.fetch(image, TILE)
+    return sum(bool(commons.kept(image, TILE)) for image in images)
+
+
+# Commons fetches for served calls, one at a time, a screenful a turn.
+TILES = Asides(_fetch_tiles)
 
 
 def _julian(year: int, month: int, day: int) -> tuple[int, int, int]:
@@ -650,7 +698,7 @@ def artist_fields(found: dict[str, Any]) -> dict[str, str]:
     first country's demonym.
 
     :param found: page's answer for the painter.
-    :return: Fields by name; the portrait a TILE-wide URL, or "".
+    :return: Fields by name; the portrait its Commons URL (for tiles), or "".
     """
 
     def first(kind: str) -> Any:
@@ -680,7 +728,6 @@ def artist_fields(found: dict[str, Any]) -> dict[str, str]:
     countries = {}
     for country, _, name in sorted(found.get("nationality", []), key=itemgetter(1)):
         countries.setdefault(country, []).append(name)
-    portrait = first("portrait")
     return {
         "name": first("name"),
         "occupation": occupation[:1].upper() + occupation[1:],
@@ -695,7 +742,7 @@ def artist_fields(found: dict[str, Any]) -> dict[str, str]:
             key=lambda name: (not name.endswith(ADJECTIVES), len(name)),
         ),
         "paintings": str(first("paintings") or ""),
-        "portrait": portrait and commons(portrait, TILE),
+        "portrait": first("portrait"),
         "biography": found["biography"],
     }
 
@@ -808,7 +855,7 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     if not (found and (name := next(iter((page or {}).get("name", [])), ""))):
         return None
     _, title, image, year = found
-    return name, title or UNTITLED, year, commons(image, SAVE)
+    return name, title or UNTITLED, year, commons.url(image, SAVE)
 
 
 def save_path(directory: str, name: str, qid: str = "") -> str | None:
@@ -848,14 +895,7 @@ def save(url: str, path: str) -> bool:
     :param path: The file to save, from save_path.
     :return: False when a file took the path meanwhile (another press's save).
     """
-    body = http.get_bytes(url)
-    # No JPEG magic bytes: a PNG or TIFF original.
-    if not body.startswith(b"\xff\xd8\xff"):
-        from PIL import Image
-
-        converted = io.BytesIO()
-        Image.open(io.BytesIO(body)).convert("RGB").save(converted, "JPEG", quality=95)
-        body = converted.getvalue()
+    body = commons.jpeg(http.get_bytes(url))
     folder_end = max(path.rfind("/"), path.rfind("\\")) + 1
     part = f"{path[:folder_end]}{token_hex(4)}.part"
     try:
