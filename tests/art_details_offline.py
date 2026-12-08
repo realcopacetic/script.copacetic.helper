@@ -760,9 +760,10 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art.folder("C:\\Art"), "C:\\Art\\")
 
     def test_folder_action_publishes(self):
-        with mock.patch.object(
-            actions, "infolabel", lambda label: "smb://nas/"
-        ), mock.patch.object(actions, "json_call"):
+        with (
+            mock.patch.object(actions, "infolabel", lambda label: "smb://nas/"),
+            mock.patch.object(actions, "json_call"),
+        ):
             actions.art_details_folder("smb://ash:pw@nas/Art/", mark="true")
             self.assertEqual(HOME.getProperty("art_details_marked"), "smb://nas/Art/")
             self.assertEqual(HOME.getProperty("art_details_unmarked"), "")
@@ -967,17 +968,19 @@ class ArtDetailsTest(unittest.TestCase):
         art.mark(root, True)
         busy = iter([True, True, False] + [False] * 9)
         waits = []
-        with mock.patch.object(
-            art, "busy", lambda queue: next(busy)
-        ), mock.patch.object(
-            Monitor, "waitForAbort", lambda self, seconds=0: waits.append(seconds)
+        with (
+            mock.patch.object(art, "busy", lambda queue: next(busy)),
+            mock.patch.object(
+                Monitor, "waitForAbort", lambda self, seconds=0: waits.append(seconds)
+            ),
         ):
             self.assertEqual(art.look_up_folder(root), 0)  # none unanswered
         self.assertEqual(waits, [1, 1])
         self.assertEqual(len(self.kept(root)), 3)
         ApiCacheHandler().clear("wikidata:%")
-        with mock.patch.object(art, "busy", lambda queue: True), mock.patch.object(
-            Monitor, "waitForAbort", lambda self, seconds=0: True
+        with (
+            mock.patch.object(art, "busy", lambda queue: True),
+            mock.patch.object(Monitor, "waitForAbort", lambda self, seconds=0: True),
         ):
             art.walk(root)
         self.assertEqual((self.kept(root), art.walks()), ([], [root]))
