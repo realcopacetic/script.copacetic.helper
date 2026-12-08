@@ -1,5 +1,5 @@
 """
-Offline checks for a picture's bar on info=progressbar (shared/helpers.py
+Offline checks for a picture's bar on info=progressbar (shared/progress.py
 ProgressBarManager.calculate with resolution_span): the long edge against the span,
 capped at 100; no resolution, no bar; without the param, the usual rules; the served
 item carries the picture's resolution and size, and with picture_name_chars its edges
@@ -33,7 +33,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared import progress  # noqa: E402
 
 
 class PictureBarTest(unittest.TestCase):
@@ -51,10 +51,10 @@ class PictureBarTest(unittest.TestCase):
             return {key: self.labels.get(key, "") for key in keys}
 
         for target, name, value in (
-            (helpers, "Window", mock.Mock(return_value=window)),
-            (helpers, "get_infolabels", read),
-            (helpers, "condition", lambda expression: False),
-            (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
+            (progress, "Window", mock.Mock(return_value=window)),
+            (progress, "get_infolabels", read),
+            (progress, "condition", lambda expression: False),
+            (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
         ):
             patcher = mock.patch.object(target, name, value)
@@ -63,7 +63,7 @@ class PictureBarTest(unittest.TestCase):
 
     def fill(self, resolution, span=3840):
         self.labels["PictureResolution"] = resolution
-        pb = helpers.ProgressBarManager("Container(58).ListItem", 4010, 10002, 14)
+        pb = progress.ProgressBarManager("Container(58).ListItem", 4010, 10002, 14)
         return pb.calculate(span)
 
     def test_long_edge_against_the_span(self):
@@ -211,7 +211,7 @@ class PictureBarTest(unittest.TestCase):
     def test_picture_path_after_a_move(self):
         # focus moved between the reads: the labels may be two pictures', so none
         self.labels["FileNameAndPath"] = "/pictures/Munch/Madonna.jpg"
-        read = helpers.get_infolabels
+        read = progress.get_infolabels
 
         def moved(target, keys):  # the move lands just after the picture's labels
             values = read(target, keys)
@@ -219,7 +219,7 @@ class PictureBarTest(unittest.TestCase):
                 self.labels["FileNameAndPath"] = "/pictures/Munch/The Scream.jpg"
             return values
 
-        with mock.patch.object(helpers, "get_infolabels", moved):
+        with mock.patch.object(progress, "get_infolabels", moved):
             props = self.serve(resolution_span="3840", picture_aspect="true")
         self.assertEqual(props["properties"]["picture_path"], "")
 
@@ -242,11 +242,11 @@ class CentreTest(unittest.TestCase):
         window = mock.Mock(getControl=control)
         rect = lambda **kwargs: (20, 30, 300, 4)
         with (
-            mock.patch.object(helpers, "Window", lambda wid: window),
-            mock.patch.object(helpers, "get_infolabels", lambda t, keys: {}),
-            mock.patch.object(helpers, "compute_rect", rect),
+            mock.patch.object(progress, "Window", lambda wid: window),
+            mock.patch.object(progress, "get_infolabels", lambda t, keys: {}),
+            mock.patch.object(progress, "compute_rect", rect),
         ):
-            pb = helpers.ProgressBarManager("ListItem", 4010, 12003, 14)
+            pb = progress.ProgressBarManager("ListItem", 4010, 12003, 14)
             update = partial(
                 pb.update, 50, opts=None, progress_id=4011, btn_id=4012, img_id=4013
             )

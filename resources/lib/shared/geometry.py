@@ -2,8 +2,8 @@
 
 """
 Rect maths for placing a control: a rect from coords or an anchor control, inset,
-then aligned inside it or placed beside it. Called by shared/helpers.py and
-plugin/areas (labels, progress).
+then aligned inside it or placed beside it. Called by shared (progress, typewriter)
+and plugin/areas (labels, progress).
 """
 
 from __future__ import annotations

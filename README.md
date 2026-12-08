@@ -138,6 +138,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`notices.py`](resources/lib/shared/notices.py) — Words the script and the service share: what the script's actions send the service for art_artist's step, a folder walk and stop_rewatch's bar, and the scan versions' Home properties.
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
 - [`placement.py`](resources/lib/shared/placement.py) — Controls set in place from Python: a control's geometry on a window, and the player windows' identity logo fitted to the playing item's.
+- [`progress.py`](resources/lib/shared/progress.py) — The progress bar: an item's progress and its controls placed (ProgressBarManager), an album's part heard and where it resumes, a show's rewatch pass and this device's Stop rewatch marks, and durations as the bar's labels show them.
 - [`speed_dial.py`](resources/lib/shared/speed_dial.py) — Speed dial: the music a user pins and recently played (albums, artists, songs, playlists), kept in add-on data and published for the skin's widgets.
 - [`sqlite.py`](resources/lib/shared/sqlite.py) — The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped text and API answers, a handler per table, one connection per thread.
 - [`streams.py`](resources/lib/shared/streams.py) — The playing video's audio and subtitle streams, and the subtitle to pick for a preferred language and kind (forced, full, impaired).

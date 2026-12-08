@@ -778,7 +778,7 @@ def play_album_resume(
     :param resume: "true" picks up at the next track without asking.
     :param close: A dialog to close once it plays, as Kodi's own Play closes info.
     """
-    from resources.lib.shared.helpers import album_progress
+    from resources.lib.shared.progress import album_progress
 
     album_id = to_int(id)
     album = album_progress(album_id, to_int(album_days), "file")
@@ -1402,11 +1402,11 @@ def stop_rewatch(id: str = "", **kwargs: str) -> None:
 
     :param id: The item's DBID, as context.py passes it: only the serve's (rewatch).
     """
-    from resources.lib.shared import helpers, notices
+    from resources.lib.shared import notices, progress
 
     if id != home().getProperty("rewatch"):
         return
-    helpers.stop_rewatch(to_int(home().getProperty("rewatch_show")))
+    progress.stop_rewatch(to_int(home().getProperty("rewatch_show")))
     # Cleared so the menu item hides at once.
     window_property("rewatch")
     window_property("rewatch_show")
