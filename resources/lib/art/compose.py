@@ -155,23 +155,25 @@ def logo_color(
     logo: dict[str, Any], art: tuple[RGB, ...], cfg: policy.ColorConfig
 ) -> RGB:
     """
-    The logo's colour beside an art: its biggest colour family (of logo_family_floor or
-    more) whose hue is logo_hue_apart from each of the art's colours, else its biggest.
+    The logo's colour beside an art: of its colour families of logo_family_floor or
+    more, the biggest whose hue is logo_hue_apart from each of the art's colours, else
+    the biggest; with none, its dominant.
 
     :param logo: The clearlogo's measurement: dominant, and families biggest first.
     :param art: The art's colours; neutral ones don't count.
     :param cfg: Colour configuration (palette chroma, family floor, hue apart).
     :return: (r, g, b).
     """
-    # A measurement kept without families reads as its dominant alone.
-    families = logo.get("families") or [[logo["dominant"], 1.0]]
+    floor = cfg.logo_family_floor
+    # No family of the floor (a speck, or none kept): the logo's dominant alone.
+    families = [f for f in logo.get("families", []) if f[1] >= floor] or [
+        [logo["dominant"], 1.0]
+    ]
     hues = [rgb_to_hls(rgb)[0] for rgb in art if chroma(rgb) >= cfg.palette_chroma]
 
     def apart(family: list) -> bool:
         hue = rgb_to_hls(from_hex(family[0]))[0]
-        return family[1] >= cfg.logo_family_floor and all(
-            hue_gap(hue, other) >= cfg.logo_hue_apart for other in hues
-        )
+        return all(hue_gap(hue, other) >= cfg.logo_hue_apart for other in hues)
 
     return from_hex(next(filter(apart, families), families[0])[0])
 
