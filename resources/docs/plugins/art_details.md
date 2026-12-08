@@ -95,7 +95,9 @@ verdicts only and starts no look-up.
 
 Every request waits its turn, a second apart, in its host's queue: the Wikidata query
 service's, the wiki's API's (an id in brackets) or Wikipedia's (the summary). The query
-service limits clients hard when it is busy: a `429` holds that host's requests for its
+service allows each client 60 seconds of query time a minute, so its next request also
+waits as long as the last query took (one of 8 seconds, 8 seconds), keeping to half of
+that. It limits clients hard when it is busy: a `429` holds that host's requests for its
 `Retry-After`, while the info screens' [Wikidata details](metadata.md), asked of the
 wiki's API, go on. A request with a fresh answer cached waits for nothing; any other
 waits a busy queue out before asking, a second at a time while its list is still
@@ -220,8 +222,9 @@ marking, as the artist comes from a match.
 
 Served, each reads the answers kept for it, whatever their age; one missing or older
 than 30 days is asked on a thread of its own, one request at a time with the look-ups,
-and its list is served again when the answer differs. A plugin call reads kept answers
-only. The setting is tested again before each request.
+waiting out a busy queue or a `429`'s hold as they do while the page is open, and its
+list is served again when the answer differs. A plugin call reads kept answers only.
+The setting is tested again before each request.
 
 [`art_artist`](../script/actions.md#art_artist) moves the page to another artist (a
 Similar artists or Influenced tile) and keeps a short Back history.
@@ -268,6 +271,7 @@ until they are asked again.
 |---|---|---|
 | `qid` | an artist's Wikidata id | The artist |
 | `kind` | `gallery`, `similar`, `influenced` | Which rail |
+| `ask` | `true` (default), `false` | `false`: a served rail lists what is kept and asks nothing, of Wikidata or Commons. For a rail that can't be seen yet (below the fold): pass `false` until it can come into view, then `true`, which serves it again and asks. Each rail's query costs the query service's time limit, so an artist page asking only what can be seen leaves room for the next page |
 
 - `gallery`: the artist's works with a picture, its notable works (*notable work* on the
   artist) first, then by Wikipedia sitelinks;
