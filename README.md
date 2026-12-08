@@ -141,6 +141,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`streams.py`](resources/lib/shared/streams.py) — The playing video's audio and subtitle streams, and the subtitle to pick for a preferred language and kind (forced, full, impaired).
 - [`tags.py`](resources/lib/shared/tags.py) — A song file's embedded lyrics, from the tags Kodi's own loader reads them from (music/tags/TagLoaderTagLib.cpp): ID3v2 USLT, Vorbis LYRICS and APEv2 Lyrics.
 - [`text.py`](resources/lib/shared/text.py) — Text measured as Kodi draws it (skin fonts in Pillow, wrapping, fitting, clamping, the GUI's scale) and label clean-up: Kodi tags, Markdown, quotes, sentence case.
+- [`typewriter.py`](resources/lib/shared/typewriter.py) — Typewriter text: a label typed into a text control a character at a time, the box growing a line at a time, and the Home property lease that lets one run at a time type in a control.
 - [`utilities.py`](resources/lib/shared/utilities.py) — Base utilities every part of the helper imports: add-on paths, Kodi window and JSON-RPC wrappers, playlists, cache clearing, file names as Kodi cleans them, and value parsing.
 - [`wikidata_details.py`](resources/lib/shared/wikidata_details.py) — Wikidata details for library films, shows, artists and albums, found by their TMDb, IMDb or MusicBrainz ids and kept per item; and the story and Biography bands' fitting.
 - [`xml.py`](resources/lib/shared/xml.py) — XML for the skin builder: dicts written as Kodi include, variable and expression files, files merged and read back.
