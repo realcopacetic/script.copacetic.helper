@@ -26,8 +26,9 @@ from resources.lib.library.library import (
     fetch_and_add,
     fetch_raw,
     random_rows,
-    seeded_sort,
+    seeded_genres,
     title_filter,
+    video_genre_sizes,
 )
 from resources.lib.library.music import (
     artist_names,
@@ -352,12 +353,8 @@ class WidgetHandlers:
         least = to_int(self.params.get("min_items"), 10)
         slot = to_int(self.params.get("slot"), 0)
         method = f"VideoLibrary.Get{_VIDEO_METHODS[self.dbtype]}s" if video else ""
-        # One read sizes every genre, from the same tables Kodi's genre rule reads.
         if video:
-            rows = fetch_raw(
-                method, self.dbtype, [], None, "random_genre", properties=["genre"]
-            )
-            sizes = Counter(genre for row in rows for genre in row["genre"])
+            sizes = video_genre_sizes(method, self.dbtype, "random_genre")
         else:
             rows = library_rows(
                 self.dbtype, None, None, None, "random_genre", ["songgenres"]
@@ -375,11 +372,7 @@ class WidgetHandlers:
                 for genre in row["songgenres"]
                 if genre["genreid"] in labels
             )
-        genres = seeded_sort(
-            (genre for genre, size in sizes.items() if size >= least),
-            self.randomise,
-            self.dbtype,
-        )
+        genres = seeded_genres(sizes, least, self.randomise, self.dbtype)
         if not genres:
             return
         genre = genres[slot % len(genres)]

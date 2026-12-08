@@ -2,12 +2,13 @@
 
 """
 Video library reads for the plugin: JSON-RPC fetches with filters and seeded random
-order built into directory items, and role credits. Used by the handlers and
-library/music.py.
+order built into directory items, genre picks, and role credits. Used by the
+handlers, library/music.py and the roll_seed action.
 """
 
 import json
 import random
+from collections import Counter
 from functools import partial, wraps
 from hashlib import blake2b
 from operator import itemgetter
@@ -95,6 +96,35 @@ def seeded_sort(
     salt = json.dumps([seed or random.getrandbits(64), *pool], sort_keys=True)
     return sorted(
         items, key=lambda item: blake2b(f"{salt}:{key(item)}".encode()).digest()
+    )
+
+
+def video_genre_sizes(method: str, media_type: str, parent: str) -> Counter:
+    """
+    Items per genre of a video type, from one read of the tables Kodi's genre rule
+    reads.
+
+    :param method: JSON-RPC list method (e.g. "VideoLibrary.GetMovies").
+    :param media_type: movie or tvshow.
+    :param parent: Caller name for logging.
+    :return: Item count per genre name.
+    """
+    rows = fetch_raw(method, media_type, [], None, parent, properties=["genre"])
+    return Counter(genre for row in rows for genre in row["genre"])
+
+
+def seeded_genres(sizes: Counter, least: int, seed: str, media_type: str) -> list[str]:
+    """
+    The genres holding least items or more, in the seed's order for media_type.
+
+    :param sizes: Item count per genre name.
+    :param least: Fewest items a genre must hold.
+    :param seed: Order seed; empty for a fresh order.
+    :param media_type: The genres' type, so each type gets its own order.
+    :return: Genre names in the seeded order.
+    """
+    return seeded_sort(
+        (genre for genre, size in sizes.items() if size >= least), seed, media_type
     )
 
 

@@ -1489,21 +1489,54 @@ def remove_broken_art(**kwargs: str) -> None:
 
 
 @action
-def roll_seed(prop: str, window_id: int | str = HOME_WINDOW, **kwargs: str) -> None:
+def roll_seed(
+    prop: str,
+    window_id: int | str = HOME_WINDOW,
+    genres: str = "",
+    min_items: str = "10",
+    **kwargs: str,
+) -> None:
     """
-    Set a fresh random seed into the named window property.
+    Set a fresh random seed into the named window property. genres= first writes each
+    type's picks in the new seed's genre order as random_genre_{type}_{slot}, and its
+    _xsp twin quoted as a smart playlist rule's value for a videodb:// path.
 
     :param prop: Window property name to write the seed into.
     :param window_id: ID of the Kodi window, defaults to 10000 for home.
+    :param genres: Picks per video type, type:count joined by | (movie:2|tvshow:1).
+    :param min_items: Fewest items a genre must hold to be picked.
     """
     if not prop:
         log.debug("roll_seed → 'prop' kwarg is required")
         return
-    window_property(
-        prop,
-        value=str(random.randrange(2**31)),
-        window_id=to_int(window_id, HOME_WINDOW),
-    )
+    seed = str(random.randrange(2**31))
+    picks = _genre_picks(genres, to_int(min_items, 10), seed) if genres else {}
+    # The seed goes last: a rail's path holding it then holds its genre too.
+    for name, value in (picks | {prop: seed}).items():
+        window_property(name, value=value, window_id=to_int(window_id, HOME_WINDOW))
+
+
+def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
+    """
+    roll_seed's genre properties: each type's slots in the seed's genre order, which
+    starts again from its first genre when fewer genres hold least items than slots.
+    """
+    from resources.lib.library.library import seeded_genres, video_genre_sizes
+    from resources.lib.plugin.areas.base import _VIDEO_METHODS
+
+    picks = {}
+    for media_type, count in (pair.split(":") for pair in genres.split("|")):
+        if not (slots := to_int(count)):
+            continue
+        method = f"VideoLibrary.Get{_VIDEO_METHODS[media_type]}s"
+        sizes = video_genre_sizes(method, media_type, "roll_seed")
+        order = seeded_genres(sizes, least, seed, media_type)
+        for slot in range(slots):
+            genre = order[slot % len(order)] if order else ""
+            name = f"random_genre_{media_type}_{slot}"
+            picks[name] = genre
+            picks[f"{name}_xsp"] = genre and quote(json.dumps(genre), safe="")
+    return picks
 
 
 @action

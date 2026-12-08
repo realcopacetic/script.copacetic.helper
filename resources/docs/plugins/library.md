@@ -294,6 +294,11 @@ for music. The container's content is `movies`, `tvshows`, `albums` or `artists`
 Picking the genre costs one query that reads every item's genres (and one for the genre
 names, for music), then the two queries [`random_movies`](#random_movies) makes.
 
+For movies and TV shows, the [`roll_seed`](../script/actions.md#roll_seed) action's
+`genres` picks the same genres, slot for slot, into window properties once per roll, so
+a skin can list each with a `videodb://` smart playlist path and Kodi's own `random`
+sort instead of a plugin call per list.
+
 ## `cast`
 
 The cast of one library item, as Kodi's own info dialog lists it (an episode's guest

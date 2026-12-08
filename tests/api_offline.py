@@ -4150,5 +4150,63 @@ class RandomGenreArtists(unittest.TestCase):
         self.assertEqual(picked[0][2], "Rock")
 
 
+class RollSeedGenres(unittest.TestCase):
+    """roll_seed genres=: each slot's pick, written before the seed (N302)."""
+
+    def setUp(self):
+        from resources.lib.library import library as video_library
+
+        rows = [{"genre": ["Drama", "Action & Adventure"]}] * 10 + [{"genre": ["War"]}]
+        self.written = {}
+        patch(
+            self,
+            (video_library, "fetch_raw", lambda *a, **k: rows),
+            (actions.random, "randrange", lambda n: 42),
+            (
+                actions,
+                "window_property",
+                lambda name, value, window_id: self.written.update({name: value}),
+            ),
+        )
+
+    def test_slots_wrap_and_seed_goes_last(self):
+        actions.roll_seed(prop="random_seed", genres="movie:3|tvshow:")
+        written = self.written
+        self.assertEqual([*written][-1], "random_seed")
+        self.assertEqual(
+            {written["random_genre_movie_0"], written["random_genre_movie_1"]},
+            {"Drama", "Action & Adventure"},
+        )
+        self.assertEqual(
+            written["random_genre_movie_2"], written["random_genre_movie_0"]
+        )
+        quoted = {
+            "Drama": "%22Drama%22",
+            "Action & Adventure": "%22Action%20%26%20Adventure%22",
+        }
+        self.assertEqual(
+            written["random_genre_movie_1_xsp"], quoted[written["random_genre_movie_1"]]
+        )
+        self.assertFalse(any("tvshow" in name for name in written))
+
+    def test_plugin_picks_the_same_genre(self):
+        actions.roll_seed(prop="random_seed", genres="movie:2")
+        picked = []
+        patch(
+            self,
+            (handlers.PluginHandlers, "_random_video", lambda s, **k: picked.append(k)),
+        )
+        for slot in "01":
+            params = {"info": "random_genre", "type": "movie", "slot": slot}
+            handlers.PluginHandlers(params | {"randomise": "42"}).random_genre()
+        self.assertEqual(
+            [k["category"] for k in picked],
+            [
+                self.written["random_genre_movie_0"],
+                self.written["random_genre_movie_1"],
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

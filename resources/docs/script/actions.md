@@ -101,7 +101,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`refresh_cached`](#refresh_cached) | Makes one library item's web answers and cached images come again |
 | [`remove_broken_art`](#remove_broken_art) | Removes artwork links that are gone (web images and files) from the library |
 | [`reset_clashes`](#reset_clashes) | Switches back on the add-ons switched off for clashing, and asks about each again |
-| [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property |
+| [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property, and random genre picks |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
@@ -1585,11 +1585,27 @@ make random choices in XML that stay the same until you roll again.
 |---|---|---|---|
 | `prop` | property name | required | The window property to write |
 | `window_id` | window id | `10000` (Home) | The window that holds the property. Not a number falls back to `10000`. |
+| `genres` | `type:count` pairs joined by `\|`, types `movie`, `tvshow` | none | Also pick that many genres of each type, as [`random_genre`](../plugins/library.md#random_genre) does for slots `0` to `count - 1` with the new seed, so no plugin call is needed. A count left empty picks none. |
+| `min_items` | whole number | `10` | Fewest items a genre must hold to be picked |
+
+With `genres`, each pick goes to `random_genre_{type}_{slot}` (the genre's name, for
+labels) and `random_genre_{type}_{slot}_xsp` (the name as a quoted JSON string,
+URL-encoded, to drop into a smart playlist rule in a `videodb://` path). With fewer
+genres than slots, the slots start again from the first genre; with none, the
+properties are cleared. The genres are written before the seed, so a list whose path
+holds both never pairs the new seed with the last genre. A smart playlist path ignores
+an option it doesn't know, so `seed=` in it gives a new path, and a new random order,
+on every roll:
+
+```xml
+<onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:2|tvshow:1)</onload>
+<content sortby="random" limit="20">videodb://movies/titles/?seed=$INFO[Window(home).Property(random_seed)]&amp;xsp=%7B%22rules%22%3A%7B%22and%22%3A%5B%7B%22field%22%3A%22genre%22%2C%22operator%22%3A%22is%22%2C%22value%22%3A%5B$INFO[Window(home).Property(random_genre_movie_0_xsp)]%5D%7D%5D%7D%2C%22type%22%3A%22movies%22%7D</content>
+```
 
 Example from Copacetic, on window load:
 
 ```xml
-<onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed)</onload>
+<onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:$VAR[random_genre_slots_movie]|tvshow:$VAR[random_genre_slots_tvshow])</onload>
 ```
 
 ---
