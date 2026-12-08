@@ -381,9 +381,11 @@ image is neutral: `_palette_primary` is `fff0efef`, `_palette_secondary` is empt
 same level, empty when the logo is white, grey or black. The logo's hue is one of its
 colour families: its 8-colour palette's swatches with colour (greys, near-blacks and
 near-whites left out), joined while their hues lie within about 22°, so shaded letters
-count as one colour. It is the biggest family, of at least 5 % of the logo, whose hue is
-30° or more from each of the image's colours with colour (its accent and dominant),
-so it stands apart from the art; when none is, the biggest family.
+count as one colour. Of the families covering 5 % of the logo or more, it is the
+biggest whose hue is 30° or more from each of the image's colours with colour (its
+accent and dominant), so it stands apart from the art; when none is, the biggest. With
+no family that big (a white, grey or black logo with a coloured speck), it is the
+logo's dominant colour, so such a logo still gives no `_palette_logo`.
 (Spider-Man: Brand New Day: the red letters' family is 45 % against a navy edging's
 17 %, but on its red and gold keyart the navy is the one apart.)
 
