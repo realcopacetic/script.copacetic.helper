@@ -22,6 +22,8 @@ NEXT_CALL = "copacetic.commons_next"
 FOLDER = Path(ADDONDATA, "commons")
 # A file is fetched again after this, as the rails' answers are.
 KEEP = 30 * DAY
+# Bytes the folder keeps at most, the newest pictures first.
+CAP = 200 * 1024 * 1024
 # Seconds; Kodi's exit waits for a running request.
 TIMEOUT = 10
 # Asides threads share the host, so a request waits for another's to end.
@@ -111,10 +113,10 @@ def jpeg(body: bytes) -> bytes:
 
 def prune() -> None:
     """
-    Delete the pictures fetched over KEEP ago: the next serve asks again. A folder or
-    file it can't read or delete is logged and passed over: the service's loop runs it.
+    Delete the pictures fetched over KEEP ago, and the oldest past the newest CAP
+    bytes: the next serve asks again. A folder or file it can't read or delete is
+    logged and passed over: the service's loop runs it.
     """
-    old = time.time() - KEEP
     try:
         files = [*FOLDER.iterdir()]
     except FileNotFoundError:
@@ -122,12 +124,21 @@ def prune() -> None:
     except OSError:
         log.exception("commons → prune")
         return
+    found = []
     for file in files:
         try:
-            if file.stat().st_mtime < old:
-                file.unlink()
+            found.append((file.stat(), file))
         except FileNotFoundError:
             # A part file a fetch renamed in meanwhile.
             continue
         except OSError:
             log.exception(f"commons → prune {file.name}")
+    found.sort(key=lambda pair: pair[0].st_mtime, reverse=True)
+    old, size = time.time() - KEEP, 0
+    for stat, file in found:
+        size += stat.st_size
+        if stat.st_mtime < old or size > CAP:
+            try:
+                file.unlink(missing_ok=True)
+            except OSError:
+                log.exception(f"commons → prune {file.name}")
