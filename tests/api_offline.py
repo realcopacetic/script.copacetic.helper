@@ -785,6 +785,7 @@ class TmdbTest(Base):
         asides = transform.ASIDES
         self.addCleanup(asides.asked.clear)
         self.addCleanup(asides.masked.clear)
+        self.addCleanup(asides.held.clear)
         self.addCleanup(asides.queue.clear)
         self.addCleanup(setattr, asides, "running", 0)
         return started
@@ -887,8 +888,9 @@ class TmdbTest(Base):
         failed.assert_not_called()
 
     def test_a_masked_asker_is_told_on_any_answer(self):
-        # M494: a serve that masked its wait (tmdb_pending) is served again once TMDb
-        # answers, news or not: the entry is kept fresh, so the re-serve asks nothing
+        # M494: a serve that masked its wait (tmdb_pending) hears once TMDb answers,
+        # news or not: no news settles it (N291); the entry is kept fresh, so a
+        # re-serve asks nothing
         self.aside_queue()
         self.net.answers = [TMDB_TV]
         item = transform.tmdb_to_canonical("tvshow", 1399)
@@ -902,9 +904,12 @@ class TmdbTest(Base):
             transform.tmdb_lookup(*args, plain)
             transform.tmdb_lookup(*args, gone, masked=True)
             transform.ASIDES._drain()
-            masked.assert_called_once()
+            masked.settle.assert_called_once()
+            masked.assert_not_called()  # no news: settled, not served again
             plain.assert_not_called()  # no news, not masked: as before
+            plain.settle.assert_not_called()
             gone.assert_not_called()  # its arrival moved on
+            gone.settle.assert_not_called()
             self.assertEqual(transform.ASIDES.masked, {})
             # the re-serve reads it fresh: nothing asked, nothing masked
             self.assertEqual(
@@ -916,11 +921,42 @@ class TmdbTest(Base):
         aside.ask("item", told, "old", masked=True)
         aside._drain()
         told.assert_called_once()
+        told.settle.assert_not_called()
         aside = cache.Asides(lambda key, live: None)
         died = self.asker()
         aside.ask("item", died, masked=True)
         aside._drain()
         died.assert_not_called()
+        died.settle.assert_not_called()
+
+    def test_an_asker_masked_on_two_keys_hears_once_both_end(self):
+        # N291: a season's own entry and its show's, both masked: neither a settle nor
+        # a re-serve while the other is fetched, so the serve never binds one unmasked
+        self.aside_queue()
+        answers = {"season": "same", "show": "news"}
+        aside = cache.Asides(lambda key, live: answers[key])
+        for first, second in (("season", "show"), ("show", "season")):
+            both = self.asker()
+            aside.ask(first, both, "same", masked=True)
+            aside.ask(second, both, "same", masked=True)
+            aside._drain()
+            both.assert_called_once()  # the news, once both answered
+            both.settle.assert_not_called()
+            self.assertEqual((aside.held, aside.masked), (set(), {}))
+        answers["show"] = "same"
+        both = self.asker()
+        aside.ask("season", both, "same", masked=True)
+        aside.ask("show", both, "same", masked=True)
+        aside._drain()
+        both.settle.assert_called_once()  # settled once, by the last
+        both.assert_not_called()
+        plain = self.asker()  # masked on the show alone: its season's news waits
+        aside.ask("season", plain, "old")
+        aside.ask("show", plain, "same", masked=True)
+        answers["season"] = "new"
+        aside._drain()
+        plain.assert_called_once()  # served once the show answered, with no settle
+        plain.settle.assert_not_called()
 
     def test_aside_decides_a_skip_and_drops_it_in_one_hold(self):
         started = self.aside_queue()

@@ -211,11 +211,16 @@ def busy(queue: str) -> bool:
 
 
 class Asker(Protocol):
-    """A served call's re-serve once its late answer lands (serve.py's Again)."""
+    """
+    A served call's re-serve once its late answer lands, and its settle once a masked
+    wait ends with nothing new (serve.py's Again).
+    """
 
     def __call__(self) -> None: ...
 
     def current(self) -> bool: ...
+
+    def settle(self) -> None: ...
 
 
 class Asides:
@@ -241,6 +246,8 @@ class Asides:
         self.followers = {}
         # Key to the masked askers told on any answer.
         self.masked = {}
+        # Askers whose news waits for another key they masked: one serve shows both.
+        self.held = set()
         self.queue = deque()
         self.lock = Lock()
 
@@ -254,7 +261,7 @@ class Asides:
         :param key: What to fetch.
         :param asker: The served call's re-serve; an equal one asks once.
         :param stale: The answer the asker served meanwhile: one equal to it is no news.
-        :param masked: It masked its wait: told on any answer, which fetch keeps fresh.
+        :param masked: It masked its wait: settled by an answer that is no news.
         """
         with self.lock:
             if masked:
@@ -299,8 +306,8 @@ class Asides:
     def _turn(self, key: Hashable) -> None:
         """
         One key's fetch, skipped when no asker is still current. Askers are told on news
-        or when none wanted it any more (owing them their lists), a current masked one on
-        any answer, and followers whatever came.
+        or when none wanted it (owing them their lists), followers whatever came, and a
+        current masked one settles on any other answer; one masked elsewhere waits.
 
         :param key: What to fetch.
         """
@@ -327,12 +334,21 @@ class Asides:
         news = (answer is not None and answer != stale) or (
             answer is None and (skipped or not any(asker.current() for asker in askers))
         )
-        # An unchanged answer still unmasks masked askers, so no list stays pending.
+        with self.lock:
+            # Masked on another key still fetched: served now, it would bind unmasked.
+            waiting = askers & set().union(*self.masked.values())
+            if news:
+                self.held |= waiting
+            owed = (self.held & askers) - waiting
+            self.held -= owed
+        told = (((askers if news else set()) | owed) - waiting) | followers
+        # An unchanged answer still ends a masked wait, so no list stays pending.
+        settled = set()
         if not news and answer is not None:
-            followers |= {asker for asker in masked if asker.current()}
-        for asker in (askers if news else set()) | followers:
+            settled = {asker for asker in masked if asker.current()} - waiting - told
+        for call in (*told, *(asker.settle for asker in settled)):
             try:
-                asker()
+                call()
             except Exception:
                 # One asker's error must not stop the others being told.
                 log.exception(f"Asides → {key!r}: an asker")

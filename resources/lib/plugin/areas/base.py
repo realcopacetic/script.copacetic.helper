@@ -390,7 +390,7 @@ class BaseHandlers:
         :param aside: Read the cache, fetching on a thread that calls this on news.
         :param show: A season's or episode's show entry, in place of its own.
         :param follow: Missing or stale: told when another serve's fetch of it ends.
-        :param masked: aside masks its wait (tmdb_pending): called on any answer too.
+        :param masked: aside masks its wait (tmdb_pending): settled by no news.
         :return: The canonical item or None, and whether it was asked aside or followed.
         """
         from resources.lib.apis.tmdb.client import tmdb_token

@@ -129,10 +129,22 @@ class Again(NamedTuple):
     list_id: int
     value: str
     window_id: int
+    # The probe's settled: the Home property the skin reads a settled arrival from.
+    settled: str = ""
 
     def __call__(self) -> None:
         """Serve the list again, if its arrival still answers it."""
         self.server.again(self.list_id, self.value, self.window_id)
+
+    def settle(self) -> None:
+        """
+        Its masked wait ended with nothing new: the probe's settled property names the
+        arrival, which ends the wait with no bind; without one, serve the list again.
+        """
+        if self.settled:
+            home().setProperty(self.settled, self.value)
+        else:
+            self()
 
     def current(self) -> bool:
         """
@@ -695,7 +707,9 @@ class Server:
                     if late:
                         break
                 item = self._item(request)
-                again = Again(self, list_id, request.value, window_id)
+                again = Again(
+                    self, list_id, request.value, window_id, fields.get("settled", "")
+                )
                 # A line outlives its serve: only the service's stop ends it here.
                 superseded = (lambda: self.stopped) if line else stale
                 started = time.perf_counter()

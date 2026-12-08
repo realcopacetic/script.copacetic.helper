@@ -14,8 +14,9 @@ a list whose handler stopped twice on the same text, and a bind clears its quiet
 info dialog's swap back is served); a ring with no lists serves the
 window's last request under its own mark; again() serves one list of it (the whole
 arrival once its serve stopped short, only for the arrival that asked, as a handler's
-late answer asks, once per list and arrival; one asked while the worker is busy cuts
-nothing and is served once it is free, unless the serve has yet to reach it, and none
+late answer asks, once per list and arrival; its settle names the arrival in the
+Home property the probe's settled names, else serves again; one asked while the
+worker is busy cuts nothing and is served once it is free, unless the serve has yet to reach it, and none
 is lost as the worker frees; one refused while a newer ring has the list or the window
 is owed to its arrival's next ring, as is one its arrival rings again for first, one a
 newer ring names by the time the worker frees, and one for a list a repeat or the net
@@ -1246,6 +1247,26 @@ class ServeTest(unittest.TestCase):
         asked = {serve.Again(server, 9000, "m1", 10025) for _ in "ab"}
         asked.add(serve.Again(server, 9100, "m1", 10025))
         self.assertEqual(len(asked), 2)  # a repeat serve's asks once
+
+    def test_an_again_settles_through_its_probes_property(self) -> None:
+        # N291: a masked wait that ends with no news names its arrival in the Home
+        # property the probe's settled names, binding nothing; with none, served again
+        server = _server(f"{serve.PLUGIN}{PARAMS}&settled=info_settled")
+        self._run(server, SETTLE)
+        again = server._handle.call_args.args[2]
+        self.assertEqual(
+            again, serve.Again(server, 9010, CURSOR, 10025, "info_settled")
+        )
+        home = Mock()
+        with (
+            patch.object(serve, "home", return_value=home),
+            patch.object(server, "again") as served,
+        ):
+            again.settle()
+            home.setProperty.assert_called_once_with("info_settled", CURSOR)
+            served.assert_not_called()
+            again._replace(settled="").settle()
+            served.assert_called_once_with(9010, CURSOR, 10025)
 
     def test_an_again_is_current_while_its_arrival_is_the_last(self) -> None:
         server = _server()

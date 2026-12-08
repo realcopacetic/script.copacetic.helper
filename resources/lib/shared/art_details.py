@@ -763,7 +763,7 @@ def tiles(
 
     :param images: Their Commons URLs, as Wikidata gives them, in screen order.
     :param asker: A served call's re-serve; None for a plugin call, which asks nothing.
-    :param masked: It masked its wait: served again when the turn ends, landed or not.
+    :param masked: It masked its wait: told when the turn ends, landed or not (settle).
     :param first: Fetch only so many from the start; None for all.
     :return: Each one's file, in order.
     """
