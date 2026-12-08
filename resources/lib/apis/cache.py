@@ -212,8 +212,8 @@ def busy(queue: str) -> bool:
 
 class Asker(Protocol):
     """
-    A served call's re-serve once its late answer lands, and its settle once a masked
-    wait ends with nothing new (serve.py's Again).
+    A served call's re-serve once its late answer lands, its settle once a masked wait
+    ends with nothing new, and its unsettle as one begins (serve.py's Again).
     """
 
     def __call__(self) -> None: ...
@@ -221,6 +221,8 @@ class Asker(Protocol):
     def current(self) -> bool: ...
 
     def settle(self) -> None: ...
+
+    def unsettle(self) -> None: ...
 
 
 class Asides:
@@ -244,7 +246,7 @@ class Asides:
         self.asked = {}
         # Key to the askers told when its fetch ends, news or not.
         self.followers = {}
-        # Key to the masked askers told on any answer.
+        # Key to the masked askers, settled by an answer that is no news.
         self.masked = {}
         # Askers whose news waits for another key they masked: one serve shows both.
         self.held = set()
@@ -263,6 +265,9 @@ class Asides:
         :param stale: The answer the asker served meanwhile: one equal to it is no news.
         :param masked: It masked its wait: settled by an answer that is no news.
         """
+        if masked:
+            # Outside the lock: an Again clears a Home property, a graphics-lock wait.
+            asker.unsettle()
         with self.lock:
             if masked:
                 self.masked.setdefault(key, set()).add(asker)
