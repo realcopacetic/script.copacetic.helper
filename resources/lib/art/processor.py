@@ -13,7 +13,7 @@ from PIL import Image, ImageFilter
 from resources.lib.art.analyzer import ColorAnalyzer, has_alpha
 from resources.lib.art.darken import ColorDarken
 from resources.lib.art.opts import ArtOpts
-from resources.lib.art.policy import ColorConfig
+from resources.lib.art.policy import ColorConfig, cache_box
 from resources.lib.shared import logger as log
 
 
@@ -87,6 +87,8 @@ class ImageProcessor:
                 return None
 
             cropped = image.crop(box)
+            # Kodi draws it as it is: no larger than Kodi's own cached copy would be.
+            cropped.thumbnail(cache_box(*cropped.size))
             return {
                 "image": cropped,
                 "format": "PNG",

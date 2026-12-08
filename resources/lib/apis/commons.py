@@ -14,6 +14,7 @@ from threading import Lock
 
 from resources.lib.apis import http
 from resources.lib.apis.cache import DAY, cached, held, hold
+from resources.lib.art.policy import cache_box
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import IMAGES, replace_file
@@ -89,7 +90,7 @@ def fetch(image: str, width: int) -> None:
             body = http.get_bytes(url(image, width), TIMEOUT)
         try:
             FOLDER.mkdir(parents=True, exist_ok=True)
-            replace_file(file, jpeg(body))
+            replace_file(file, jpeg(body, fit=True))
         except OSError as exc:
             # Not a picture PIL reads (Commons sends a narrower original whole: a PDF),
             # or a full disk: refused as a failed request is.
@@ -101,14 +102,23 @@ def fetch(image: str, width: int) -> None:
     cached(f"commons:{file.stem}", download, (0, 0), NEXT_CALL)
 
 
-def jpeg(body: bytes) -> bytes:
-    """A picture as a JPEG: one in another format (a PNG, GIF or TIFF) converted."""
-    if body.startswith(b"\xff\xd8\xff"):
+def jpeg(body: bytes, fit: bool = False) -> bytes:
+    """
+    A picture as a JPEG: one in another format (a PNG, GIF or TIFF) converted. With
+    fit, no larger than Kodi's cached copy would be, as Kodi draws a kept file as is.
+    """
+    if (is_jpeg := body.startswith(b"\xff\xd8\xff")) and not fit:
         return body
     from PIL import Image
 
+    with Image.open(io.BytesIO(body)) as image:
+        box = cache_box(*image.size) if fit else image.size
+        if is_jpeg and image.width <= box[0] and image.height <= box[1]:
+            return body
+        image = image.convert("RGB")
+    image.thumbnail(box)
     converted = io.BytesIO()
-    Image.open(io.BytesIO(body)).convert("RGB").save(converted, "JPEG", quality=95)
+    image.save(converted, "JPEG", quality=95)
     return converted.getvalue()
 
 
