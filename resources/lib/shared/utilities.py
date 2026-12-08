@@ -463,6 +463,10 @@ def clear_cache(**kwargs: str) -> None:
             # for a folder (FileUtils.cpp DeleteItem).
             xbmcvfs.rmdir(os.path.join(folder, ""), force=True)
             create_dir(folder)
+    # Image folders that older helpers kept in add-on data, which Kodi copies from.
+    for name in ("blur", "crop", "text", "commons"):
+        if xbmcvfs.exists(old := os.path.join(ADDONDATA, name, "")):
+            xbmcvfs.rmdir(old, force=True)
 
     from resources.lib.shared.sqlite import (
         ApiCacheHandler,
