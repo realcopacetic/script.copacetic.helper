@@ -59,8 +59,8 @@ BIO_KINDS = ("member_of", *BIOS["painter"][0])
 # Demonym adjective endings, as Wikidata also lists a country's noun (Briton).
 ADJECTIVES = ("sh", "ch", "an", "ese", "ic", "i")
 _ORDINALS = {1: "st", 2: "nd", 3: "rd"}
-# Commons' standard widths (another rounds up): a 600 square, as Kodi caches a picture
-# at most 720 tall (Picture.cpp, imageres); full screen.
+# Commons' standard widths (others round up): a 600 square's, cached by Kodi as at 1280
+# up to 4:3 (at most 1280x720, Picture.cpp), wider ones a little softer; full screen.
 TILE, FULL = 960, 1920
 # A rail's tiles on screen at once: fetched first, then two screens a turn, each
 # turn served as it lands.
