@@ -14,6 +14,7 @@ from threading import Thread, Timer
 
 import xbmc
 
+from resources.lib.apis import commons
 from resources.lib.apis.tmdb.context import forget_tmdb_id
 from resources.lib.art.slideshow import Slideshow
 from resources.lib.art.splash import bake_profiles
@@ -523,6 +524,7 @@ class Monitor(xbmc.Monitor):
                 log.warning(f"{self.__class__.__name__} → API cache prune: {e}")
                 self.prune_due = now + 3600
             else:
+                commons.prune()
                 self.prune_due = now + 86400
         self.player_monitor.watch_trailer_session()
         self.player_monitor.expire_seek_offset()

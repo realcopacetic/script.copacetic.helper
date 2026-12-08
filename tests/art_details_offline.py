@@ -19,8 +19,11 @@ see their notes). Run from the helper root:
 python tests/art_details_offline.py
 """
 
+import io
 import json
+import os
 import re
+import shutil
 import sys
 from collections import deque
 import tempfile
@@ -65,7 +68,7 @@ sys.modules["xbmcvfs"].Stat = lambda path: SimpleNamespace(
 EXISTS = sys.modules["xbmcvfs"].exists  # the stub's, for paths not a test's pictures
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.apis import cache, wikidata  # noqa: E402
+from resources.lib.apis import cache, commons, wikidata  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 
@@ -224,13 +227,18 @@ class ArtDetailsTest(unittest.TestCase):
 
     def setUp(self):
         self.asked, self.refuse, self.gone = [], None, set()
-        ApiCacheHandler().clear("wikidata:%")
+        self.fetched, self.refuse_picture = [], {}
+        ApiCacheHandler().clear("wikidata:%", "commons:%")
         art.FOLDERS.unlink(missing_ok=True)
-        for queue in (wikidata.NEXT_CALL, f"{wikidata.NEXT_CALL}.held"):
+        shutil.rmtree(commons.FOLDER, ignore_errors=True)
+        for queue in (wikidata.NEXT_CALL, commons.NEXT_CALL):
             HOME.clearProperty(queue)
+            HOME.clearProperty(f"{queue}.held")
         MTIMES.clear()
         for target, name, value in (
             (wikidata.http, "get_json", self.answer),
+            (commons.http, "get_bytes", self.picture),
+            (commons, "NEXT_CALL", ""),
             *area_patches("set_items", lambda items, **kwargs: items),
             (utilities.ADDON, "getSettingBool", lambda key: key == "wikidata"),
             # no queues: a test asks faster than 1 a second
@@ -242,6 +250,13 @@ class ArtDetailsTest(unittest.TestCase):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def picture(self, url, timeout=30):
+        """http.get_bytes for Commons: a JPEG's bytes, or the failure the test set."""
+        self.fetched.append(url)
+        if url in self.refuse_picture:
+            raise self.refuse_picture[url]
+        return b"\xff\xd8\xff" + url.encode()
 
     def exists(self, path):
         """xbmcvfs.exists: the test's pictures are on disk, but those gone."""
@@ -789,7 +804,7 @@ class ArtDetailsTest(unittest.TestCase):
         patcher = mock.patch.object(cache, "Thread", thread)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for queue in (art.ASIDES, art.PAGES):
+        for queue in (art.ASIDES, art.PAGES, art.TILES):
             self.addCleanup(queue.asked.clear)
             self.addCleanup(queue.queue.clear)
             self.addCleanup(setattr, queue, "running", 0)
@@ -978,11 +993,15 @@ class ArtDetailsTest(unittest.TestCase):
             item = self.artist()
         self.assertEqual(self.asked, [f"artist {TURNER}", "summary J. M. W. Turner"])
         self.assertEqual(item["label"], "J. M. W. Turner")
-        self.assertEqual(
-            item["art"]["thumb"],
+        # the portrait fetched by the helper with the page, its local file the thumb
+        portrait = (
             "https://commons.wikimedia.org/wiki/Special:FilePath/"
-            "Turner%20selfportrait.jpg?width=1280",
+            "Turner%20selfportrait.jpg?width=1280"
         )
+        self.assertEqual(self.fetched, [portrait])
+        thumb = Path(item["art"]["thumb"])
+        self.assertEqual(thumb.parent, commons.FOLDER)
+        self.assertEqual(thumb.read_bytes(), b"\xff\xd8\xff" + portrait.encode())
         props = item["properties"]
         self.assertEqual(
             {
@@ -1315,12 +1334,19 @@ class ArtDetailsTest(unittest.TestCase):
                 "full": "https://commons.wikimedia.org/wiki/Special:FilePath/"
                 "Dido%20building%20Carthage.jpg?width=1920",
                 "hide_add_remove_favourite": "true",  # a helper path: no favourite
+                "tiles": "0",  # no picture fetched yet
                 "creator": TURNER,  # a work: the context menu's save items show
             },
         )
+        self.assertEqual(dido["art"]["thumb"], "")  # its empty look, for now
         # no English label: Untitled, as it saves; its save items still show
         self.assertEqual((untitled["label"], untitled["label2"]), ("Untitled", ""))
         self.assertEqual(untitled["properties"]["creator"], TURNER)
+        art.TILES._drain()  # the pictures, fetched aside, and the rail served again
+        self.assertEqual(asker.call_count, 2)
+        dido, untitled = self.rail("gallery")  # a plugin call reads the files
+        self.assertEqual(Path(dido["art"]["thumb"]).parent, commons.FOLDER)
+        self.assertEqual(dido["properties"]["tiles"], "2")
         art._ask(("similar", TURNER), ALIVE)
         art._ask(("influenced", TURNER), ALIVE)
         self.assertEqual([i["label"] for i in self.rail("similar")], ["John Constable"])
@@ -1331,6 +1357,104 @@ class ArtDetailsTest(unittest.TestCase):
             self.asked,
             [f"gallery {TURNER}", f"similar {TURNER}", f"influenced {TURNER}"],
         )
+
+    # Commons pictures
+
+    IMAGES = [
+        f"http://commons.wikimedia.org/wiki/Special:FilePath/Work{n}.jpg"
+        for n in range(art.SCREEN + 2)
+    ]
+
+    def scaled(self, images):
+        """The URLs the helper asks Commons for, TILE wide."""
+        return [commons.url(image, art.TILE) for image in images]
+
+    def test_tiles_a_screen_at_a_time(self):
+        # a served rail's missing pictures, fetched aside in screen order, a
+        # screenful a turn, the rail served again after each; a plugin call asks none
+        self.asides()
+        asker = mock.Mock(current=lambda: True)
+        self.assertEqual(art.tiles(self.IMAGES, None), [""] * len(self.IMAGES))
+        self.assertFalse(art.TILES.queue)  # a plugin call asks nothing
+        self.assertEqual(art.tiles(self.IMAGES, asker), [""] * len(self.IMAGES))
+        art.TILES._drain()
+        self.assertEqual(self.fetched, self.scaled(self.IMAGES[: art.SCREEN]))
+        asker.assert_called_once()  # news: served again
+        files = art.tiles(self.IMAGES, asker)  # that serve asks the rest
+        self.assertEqual(sum(map(bool, files)), art.SCREEN)
+        art.TILES._drain()
+        self.assertEqual(self.fetched, self.scaled(self.IMAGES))
+        self.assertEqual(asker.call_count, 2)
+        self.assertTrue(all(art.tiles(self.IMAGES, asker)))
+        self.assertFalse(art.TILES.queue)  # all in: nothing asked
+
+    def test_a_refused_picture_waits_and_the_next_go_on(self):
+        # a 404 keeps the slot empty for a week, not asked again; the others are
+        broken, *rest = self.IMAGES[: art.SCREEN + 1]
+        self.refuse_picture[commons.url(broken, art.TILE)] = HttpError(404)
+        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN - 1)
+        self.fetched = []
+        self.assertTrue(commons.refused(broken, art.TILE))
+        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN)
+        self.assertEqual(self.fetched, self.scaled(rest[-1:]))  # not the broken one
+        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN)
+        self.assertEqual(len(self.fetched), 1)  # nothing due: nothing asked
+
+    def test_a_429_holds_commons_and_the_fetch_waits_it_out(self):
+        # a 429 holds the host for its Retry-After: nothing is sent while it stands,
+        # Wikidata's queue stays free, and the open page's fetch goes on after it
+        queue, first, waits = "copacetic.commons_next", self.IMAGES[0], []
+        patch_queue = mock.patch.object(commons, "NEXT_CALL", queue)
+        patch_queue.start()
+        self.addCleanup(patch_queue.stop)
+        self.refuse_picture[commons.url(first, art.TILE)] = HttpError(429, 60)
+
+        def wait(monitor, seconds=0):
+            if seconds == 1:  # the fetch's wait for the hold, not a slot's
+                self.assertEqual(len(self.fetched), 1)  # nothing sent meanwhile
+                self.refuse_picture.clear()
+                HOME.setProperty(queue, "0")  # the hold passes
+                HOME.setProperty(f"{queue}.held", "0")
+            waits.append(seconds)
+            return False
+
+        with mock.patch.object(Monitor, "waitForAbort", wait):
+            self.assertEqual(art._fetch_tiles((first,), ALIVE), 0)  # held
+            self.assertTrue(cache.held(queue))
+            self.assertFalse(cache.held(wikidata.NEXT_CALL))
+            self.assertFalse(commons.refused(first, art.TILE))  # a hold keeps no row
+            self.assertEqual(art._fetch_tiles((first, *self.IMAGES[1:2]), ALIVE), 2)
+        self.assertEqual(waits.count(1), 1)
+        self.assertEqual(self.fetched, self.scaled([first, first, self.IMAGES[1]]))
+
+    def test_tiles_stop_when_the_page_is_left(self):
+        current = [True]
+
+        def fetched(url, timeout=30):
+            current[0] = False  # the page left once the first picture is in
+            return self.picture(url)
+
+        with mock.patch.object(commons.http, "get_bytes", fetched):
+            self.assertEqual(
+                art._fetch_tiles(tuple(self.IMAGES), lambda: current[0]), 1
+            )
+        self.assertEqual(len(self.fetched), 1)
+
+    def test_pictures_kept_as_jpeg_and_pruned(self):
+        from PIL import Image
+
+        png = io.BytesIO()
+        Image.new("RGBA", (4, 4)).save(png, "PNG")
+        with mock.patch.object(commons.http, "get_bytes", lambda url: png.getvalue()):
+            commons.fetch(self.IMAGES[0], art.TILE)
+        kept = Path(commons.kept(self.IMAGES[0], art.TILE))
+        self.assertTrue(kept.read_bytes().startswith(b"\xff\xd8\xff"))  # converted
+        commons.fetch(self.IMAGES[1], art.TILE)
+        old = time.time() - commons.KEEP - 1
+        os.utime(kept, (old, old))
+        commons.prune()
+        self.assertEqual(commons.kept(self.IMAGES[0], art.TILE), "")  # fetched again
+        self.assertTrue(commons.kept(self.IMAGES[1], art.TILE))
 
     def test_similar_painters_only(self):
         query = wikidata.RAILS["similar"]

@@ -54,6 +54,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 **`apis/`**
 
 - [`cache.py`](resources/lib/apis/cache.py) — The API cache's front door: cached() answers from api_cache or fetches, one queue per host with 429 holds.
+- [`commons.py`](resources/lib/apis/commons.py) — Wikimedia Commons pictures, each fetched once by the helper into its own folder, so Kodi reads a local file and never asks Commons itself.
 - [`deezer.py`](resources/lib/apis/deezer.py) — Deezer, keyless: matches a library artist to its Deezer artist and reads its top tracks, related artists and the daily artist chart, cached through apis/cache.
 - [`http.py`](resources/lib/apis/http.py) — The helper's HTTP client: JSON or bytes with a contact User-Agent and size limits, every failure raised as one HttpError.
 - [`listenbrainz.py`](resources/lib/apis/listenbrainz.py) — ListenBrainz, with the user's token: an artist's most listened recordings and similar artists from LB Radio, cached and queued through apis/cache.

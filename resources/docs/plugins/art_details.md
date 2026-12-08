@@ -229,8 +229,9 @@ Similar artists or Influenced tile) and keeps a short Back history.
 ### info=art_artist
 
 One item, labelled with the artist's English name, its portrait (Wikidata's image,
-1280 pixels wide from Wikimedia Commons) as `thumb`. Until its answer lands, a blank
-item with no properties.
+1280 pixels wide, as a [picture the helper fetched](#pictures-from-commons)) as
+`thumb`, fetched with the page so both land together; empty until the picture is in.
+Until its answer lands, a blank item with no properties.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -278,14 +279,16 @@ until they are asked again.
 Up to 30 items, each labelled with its English name (a work with none is `Untitled`,
 as [Save to Pictures](../script/actions.md#art_save) names it; an artist always has
 one), `label2` a
-work's earliest inception year, its picture 1280 pixels wide as `thumb`, a path of the
-artist's own (`art_rail/<artist>/<item>`, so a list doesn't follow its selected item
-into another artist's rail), and:
+work's earliest inception year, its picture 1280 pixels wide as `thumb` once
+[fetched](#pictures-from-commons) (until then none, so the slot shows your empty
+look), a path of the artist's own (`art_rail/<artist>/<item>`, so a list doesn't
+follow its selected item into another artist's rail), and:
 
 | Property | Value |
 |---|---|
 | `qid` | The work's or artist's Wikidata id |
-| `full` | The picture 1920 pixels wide, for `ShowPicture` |
+| `full` | The picture 1920 pixels wide, Commons' URL, for `ShowPicture` |
+| `tiles` | How many of the rail's pictures are in: a list whose path reads it (`&tiles=$INFO[Container(…).ListItemAbsolute(0).Property(tiles)]`) is listed again as they land |
 | `creator` | On a work (`gallery`): its artist's Wikidata id, which the context menu's **Save to Pictures** and **Save to…** test ([`art_save`](../script/actions.md#art_save)) |
 | `hide_add_remove_favourite` | `true`: Kodi leaves out its **Add to favourites**, which would keep a helper path that opens nothing |
 
@@ -296,3 +299,21 @@ opens as a dialog over what is open, so close your own dialogs first, at once
 
 [`art_details_refresh`](../script/actions.md#art_details_refresh) marks the artist's
 page stale too: its next serve asks again.
+
+### Pictures from Commons
+
+The portrait and the rails' pictures are fetched by the helper, never by Kodi: each
+once, with the helper's contact User-Agent, into `commons/` in the helper's profile
+folder, and served as that local file, which a blur of it reads too. Kodi asks a web
+picture's server again on every draw that fails, which Wikimedia answers with `429
+Too Many Requests`; a local file never asks. A served call lists the pictures already
+in and asks the rest aside, one at a time, a second apart, in the rail's order, six
+(a screenful) a turn, and is served again as each turn lands. A plugin call lists
+those in and asks nothing.
+
+A `429` holds every picture request for its `Retry-After`, waited out while the page
+is open; Wikidata's queues are its own. A picture refused otherwise is not asked
+again for a week after a `404`, else for 5 minutes, and its slot stays empty. A
+picture is fetched again 30 days after it was fetched (the daily prune deletes it);
+Kodi also keeps its own copy in its `Thumbnails` cache, as it does for every picture
+it draws.
