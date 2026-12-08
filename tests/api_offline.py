@@ -4151,7 +4151,7 @@ class RandomGenreArtists(unittest.TestCase):
 
 
 class RollSeedGenres(unittest.TestCase):
-    """roll_seed genres=: each slot's pick, written before the seed (N302)."""
+    """roll_seed genres=: the seed first, each slot's pick, then the stamp (N302)."""
 
     def setUp(self):
         from resources.lib.library import library as video_library
@@ -4169,10 +4169,12 @@ class RollSeedGenres(unittest.TestCase):
             ),
         )
 
-    def test_slots_wrap_and_seed_goes_last(self):
+    def test_slots_wrap_and_stamp_goes_last(self):
         actions.roll_seed(prop="random_seed", genres="movie:3|tvshow:")
         written = self.written
-        self.assertEqual([*written][-1], "random_seed")
+        self.assertEqual([*written][0], "random_seed")
+        self.assertEqual([*written][-1], "random_genre_seed")
+        self.assertEqual(written["random_genre_seed"], written["random_seed"])
         self.assertEqual(
             {written["random_genre_movie_0"], written["random_genre_movie_1"]},
             {"Drama", "Action & Adventure"},
@@ -4188,6 +4190,17 @@ class RollSeedGenres(unittest.TestCase):
             written["random_genre_movie_1_xsp"], quoted[written["random_genre_movie_1"]]
         )
         self.assertFalse(any("tvshow" in name for name in written))
+
+    def test_bad_pair_is_skipped_after_the_seed(self):
+        actions.roll_seed(prop="random_seed", genres="album:2|movie|tvshow:1|")
+        self.assertEqual(self.written["random_seed"], "42")
+        self.assertIn("random_genre_tvshow_0", self.written)
+        self.assertFalse(any("album" in name for name in self.written))
+
+    def test_no_genre_quotes_an_empty_name(self):
+        actions.roll_seed(prop="random_seed", genres="movie:1", min_items="99")
+        self.assertEqual(self.written["random_genre_movie_0"], "")
+        self.assertEqual(self.written["random_genre_movie_0_xsp"], "%22%22")
 
     def test_plugin_picks_the_same_genre(self):
         actions.roll_seed(prop="random_seed", genres="movie:2")
