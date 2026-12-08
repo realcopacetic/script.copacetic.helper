@@ -763,8 +763,8 @@ def _derive_type(path: str) -> str:
 
 def _item_type(path: str, depth: int = 0) -> str:
     """
-    Plural type of the items path lists (``albums``), else ``unknown``.
-    depth reads it that many folders down, each time in the first folder.
+    Plural type of the items path lists (``albums``), ``mixed`` for more than one,
+    else ``unknown``. depth reads it that many folders down, in the first folder.
 
     :param path: Content path.
     :param depth: Folder levels to descend before reading the type.
@@ -774,10 +774,10 @@ def _item_type(path: str, depth: int = 0) -> str:
     if depth:
         folder = next((i["file"] for i in items if i["filetype"] == "directory"), None)
         return _item_type(folder, depth - 1) if folder else "unknown"
-    return next(
-        (f"{t}s" for i in items if (t := i.get("type", "unknown")) != "unknown"),
-        "unknown",
-    )
+    types = {i.get("type", "unknown") for i in items} - {"unknown"}
+    if len(types) > 1:
+        return "mixed"
+    return f"{types.pop()}s" if types else "unknown"
 
 
 def _build_result(

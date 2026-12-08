@@ -7,7 +7,8 @@ that media's window, ".." back to the media), a widget's Pictures opt-in (now it
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
 typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
 read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs;
-and db_paths: a library node that only groups saved as the database list it reads.
+and db_paths: a library node that only groups saved as the database list it reads;
+and item_type: mixed when the rows hold more than one type.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -849,6 +850,25 @@ class LibraryNodes(Browser):
         onclick = {"type": "browse_content", "depth": 1, "db_paths": True}
         with patch.object(ButtonHandler, "source_index", 0):
             self.assertIs(handler._build_cfg(onclick)["db_paths"], True)
+
+
+class ItemType(unittest.TestCase):
+    """item_type: the rows' one type, mixed for more than one, untyped rows aside."""
+
+    def item_type(self, *types):
+        rows = [{"file": "x", "filetype": "file", "type": t} for t in types]
+        with patch.object(browse, "_fetch_raw", lambda path, limit: rows):
+            return browse._item_type("videodb://inprogress/")
+
+    def test_one_type_names_it(self):
+        self.assertEqual(self.item_type("unknown", "movie", "movie"), "movies")
+
+    def test_more_than_one_type_is_mixed(self):
+        self.assertEqual(self.item_type("movie", "unknown", "episode"), "mixed")
+
+    def test_no_typed_row_is_unknown(self):
+        self.assertEqual(self.item_type("unknown"), "unknown")
+        self.assertEqual(self.item_type(), "unknown")
 
 
 class KodiParams(unittest.TestCase):
