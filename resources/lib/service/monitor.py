@@ -25,14 +25,12 @@ from resources.lib.service import clashes
 from resources.lib.service.player import PlayerMonitor
 from resources.lib.service.serve import Server
 from resources.lib.shared import logger as log
-from resources.lib.shared.helpers import (
+from resources.lib.shared.helpers import GENRE_IDS, GENRE_LIBRARIES
+from resources.lib.shared.notices import (
     ART_WALK,
     ARTIST_STEP,
-    GENRE_IDS,
-    GENRE_LIBRARIES,
     REWATCH_STOPPED,
     SCAN_VERSIONS,
-    step_artist,
 )
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
 from resources.lib.shared.sqlite import ApiCacheHandler
@@ -361,6 +359,8 @@ class Monitor(xbmc.Monitor):
             return
         # In any skin, as it's a public action.
         if mine and method == f"Other.{ARTIST_STEP}":
+            from resources.lib.shared.art_details import step_artist
+
             step_artist(**json.loads(data))
             return
         if mine and method == f"Other.{ART_WALK}":

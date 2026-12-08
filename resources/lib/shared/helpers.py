@@ -36,7 +36,6 @@ from resources.lib.shared.utilities import (
     ADDONDATA,
     clamp,
     condition,
-    home,
     infolabel,
     json_call,
     library_details,
@@ -47,7 +46,6 @@ from resources.lib.shared.utilities import (
     split,
     split_random,
     to_int,
-    window_property,
 )
 
 # Music genres are whole names ("Drum & Bass"); in TMDb's video ones " & " joins two.
@@ -72,12 +70,6 @@ GENRE_LIBRARIES = {
     "album": "",
     "artist": "",
     "song": "",
-}
-# Moved by the service at a scan's end; cleared before each ReloadSkin and at
-# service start, so a reloaded skin's empty lists don't fetch each one twice.
-SCAN_VERSIONS = {
-    "VideoLibrary": "scan_version_video",
-    "AudioLibrary": "scan_version_music",
 }
 # library_genres' cache key; the service drops it at a scan's end.
 GENRE_IDS = "library:genres"
@@ -651,44 +643,8 @@ def album_progress(album_id: int, days: int, *fields: str) -> AlbumProgress:
     return AlbumProgress(0, total, state, {}, 0, songs)
 
 
-# How many artists the artist page's Back steps through.
-ARTIST_HISTORY = 10
-# The word art_artist sends the service to take this step.
-ARTIST_STEP = "artist_step"
-# A marked folder for the service to walk (art_details.walk).
-ART_WALK = "art_walk"
-
-
-def step_artist(prop: str, qid: str = "", ring: str = "") -> None:
-    """
-    The service's step of the skin's artist page, so quick presses queue: qid goes in
-    prop and the one shown joins the Back history in prop_back; no qid steps back.
-    Then the skin's ring, if it passes one.
-
-    :param prop: The Home property the page reads its artist's Q-id from.
-    :param qid: The artist to show; none for the one before.
-    :param ring: A served ring to send once it is set (serve.md), with no is.
-    """
-    shown, trail = home().getProperty(prop), home().getProperty(f"{prop}_back").split()
-    if qid == shown or not (qid or trail):
-        return
-    # A first artist, set this way, has none before it.
-    if qid and shown:
-        trail = [*trail, shown][-ARTIST_HISTORY:]
-    elif not qid:
-        qid = trail.pop()
-    window_property(f"{prop}_back", value=" ".join(trail))
-    window_property(prop, value=qid)
-    if ring:
-        from resources.lib.service.serve import ring as send
-
-        send(ring)
-
-
 # Stop rewatch marks are this device's own, kept in the add-on's storage.
 REWATCH_STOPS = Path(ADDONDATA, "rewatch_stopped.json")
-# The word the action sends the service to serve the bar.
-REWATCH_STOPPED = "rewatch_stopped"
 
 
 def rewatch_stops() -> dict[str, str]:

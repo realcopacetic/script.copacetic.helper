@@ -134,6 +134,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`logger.py`](resources/lib/shared/logger.py) — The helper's Kodi log: lines tagged with the add-on id, debug lines shown by setting or muted in a block, builtins run with a log line, and the duration decorator.
 - [`lrc.py`](resources/lib/shared/lrc.py) — LRC lyrics as timed lines and as plain text, and the Home properties the lyrics service publishes them in.
 - [`mix.py`](resources/lib/shared/mix.py) — Music mixes: songs drawn around seed songs, artists or genres and spread so no artist bunches; the daily mix cards from what you played lately.
+- [`notices.py`](resources/lib/shared/notices.py) — Words the script and the service share: what the script's actions send the service for art_artist's step, a folder walk and stop_rewatch's bar, and the scan versions' Home properties.
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
 - [`placement.py`](resources/lib/shared/placement.py) — Controls set in place from Python: a control's geometry on a window, and the player windows' identity logo fitted to the playing item's.
 - [`speed_dial.py`](resources/lib/shared/speed_dial.py) — Speed dial: the music a user pins and recently played (albums, artists, songs, playlists), kept in add-on data and published for the skin's widgets.

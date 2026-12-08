@@ -3,7 +3,8 @@
 """
 Art details: a picture named "Artist - 'Title' (Year)" in a marked folder matched to
 its painting on Wikidata, the verdict kept by path and mtime; its artist's page; a
-gallery work saved to Pictures. Called by plugin/areas/metadata.py, script/actions.py.
+gallery work saved to Pictures. Called by plugin/areas/metadata.py, script/actions.py
+and service/monitor.py.
 """
 
 import json
@@ -32,6 +33,7 @@ from resources.lib.shared.utilities import (
     ADDONDATA,
     file_label,
     fold,
+    home,
     replace_file,
     window_property,
 )
@@ -1147,3 +1149,33 @@ def save(body: bytes, path: str) -> bool:
         xbmcvfs.delete(part)
         raise
     return True
+
+
+# How many artists the artist page's Back steps through.
+ARTIST_HISTORY = 10
+
+
+def step_artist(prop: str, qid: str = "", ring: str = "") -> None:
+    """
+    The service's step of the skin's artist page, so quick presses queue: qid goes in
+    prop and the one shown joins the Back history in prop_back; no qid steps back.
+    Then the skin's ring, if it passes one.
+
+    :param prop: The Home property the page reads its artist's Q-id from.
+    :param qid: The artist to show; none for the one before.
+    :param ring: A served ring to send once it is set (serve.md), with no is.
+    """
+    shown, trail = home().getProperty(prop), home().getProperty(f"{prop}_back").split()
+    if qid == shown or not (qid or trail):
+        return
+    # A first artist, set this way, has none before it.
+    if qid and shown:
+        trail = [*trail, shown][-ARTIST_HISTORY:]
+    elif not qid:
+        qid = trail.pop()
+    window_property(f"{prop}_back", value=" ".join(trail))
+    window_property(prop, value=qid)
+    if ring:
+        from resources.lib.service.serve import ring as send
+
+        send(ring)
