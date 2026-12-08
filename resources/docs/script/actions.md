@@ -547,7 +547,8 @@ not touched. Also in the helper's settings, under *Library*.
 After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and resets
 its artwork lookup database. The images are kept in
 `special://thumbnails/script.copacetic.helper/`, which Kodi draws as they are, with no
-second copy in its texture cache. It also empties the saved answers from web services
+second copy in its texture cache; the image folders older versions kept in the
+helper's `addon_data` folder are deleted too. It also empties the saved answers from web services
 (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata) and the daily mix cards' kept mixes, so they are
 worked out again, and the saved text truncations,
 then compacts the database file. A notification shows how much space was saved.
