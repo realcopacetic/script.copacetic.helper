@@ -5,7 +5,9 @@ still start; helper_speed_dial follows the skin naming info=speed_dial; each ski
 keeps its own runtime state; a script rebuild sets and clears helper_reloading, and
 the editor close and delete_orphans reload only when the build wrote (or for a host
 open once the session has closed), else clear it. Under the screensaver only lyrics
-follow, while audio plays. played_version moves only for a counted play. Subtitles
+follow, while audio plays, as past idle_pause with no input (unless a film or the
+visualisation shows) and while the device sleeps. played_version moves only for a
+counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
@@ -53,7 +55,7 @@ class Editor:
 
 
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
-_module("resources.lib.art.slideshow", Slideshow=Mock)
+_module("resources.lib.art.slideshow", Slideshow=Mock, WATCHED="watched")
 _module("resources.lib.service.player", PlayerMonitor=Mock)
 _module("resources.lib.service.serve", Server=Mock)
 sys.path.insert(0, str(HELPER))
@@ -907,7 +909,9 @@ class PlayedVersion(unittest.TestCase):
 class LyricsUnderTheScreensaver(unittest.TestCase):
     def test_only_lyrics_follow_while_audio_plays(self):
         service = object.__new__(monitor.Monitor)
-        service.idle, service.skin = True, ("skin", "1")
+        service.screensaver, service.skin = True, ("skin", "1")
+        service.asleep = service.resting = False
+        service.idle_limit = 0
         service.player_monitor = Mock(
             **{
                 "isPlayingAudio.side_effect": [True, False],
@@ -924,6 +928,89 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
         ):
             service._run()
         self.assertEqual(waits, [0.2, 2])  # a song, then nothing playing
+        service.poller.assert_not_called()
+
+
+class IdlePause(unittest.TestCase):
+    """
+    The poll loop rests past idle_pause with no input, unless a film or the
+    visualisation shows; the device's sleep rests it until its wake; 0 is never.
+    """
+
+    def setUp(self):
+        self.idle, self.watched = 0, False
+        self.service = object.__new__(monitor.Monitor)
+        self.service.screensaver = self.service.asleep = False
+        self.service.resting, self.service.idle_limit = False, 1800
+        for target, name, value in (
+            (monitor.xbmc, "getGlobalIdleTime", lambda: self.idle),
+            (monitor, "condition", lambda text: self.watched and text == "watched"),
+        ):
+            patcher = patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = patch.object(monitor.log, "info")
+        self.info = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def rests_at(self, idle: int) -> bool:
+        self.idle = idle
+        return self.service._rests()
+
+    def test_below_the_limit_it_runs(self):
+        self.assertFalse(self.rests_at(1799))
+
+    def test_at_the_limit_it_rests_and_input_resumes_it(self):
+        self.assertEqual([self.rests_at(1800), self.rests_at(1)], [True, False])
+        logged = [c.args[0].split(":")[0] for c in self.info.call_args_list]
+        self.assertEqual(
+            logged,
+            ["Monitor → Background work paused", "Monitor → Background work resumed"],
+        )
+
+    def test_a_film_or_the_visualisation_keeps_it_running(self):
+        self.watched = True
+        self.assertFalse(self.rests_at(7200))
+
+    def test_limit_zero_never_rests_on_idle(self):
+        self.service.idle_limit = 0
+        self.assertFalse(self.rests_at(10**6))
+
+    def test_sleep_rests_it_until_wake_even_over_a_film(self):
+        self.watched = True
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
+        self.assertTrue(self.rests_at(0))
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertFalse(self.rests_at(0))
+
+    def test_the_screensaver_rests_it(self):
+        self.service.onScreensaverActivated()
+        self.assertTrue(self.rests_at(0))
+        self.service.onScreensaverDeactivated()
+        self.assertFalse(self.rests_at(0))
+
+    def test_a_settings_change_reads_the_limit_again(self):
+        with (
+            patch.object(monitor.ADDON, "getSettingInt", lambda key: 5),
+            patch.object(monitor, "pin_dev_reset"),
+        ):
+            self.service.onSettingsChanged()
+        self.assertEqual([self.rests_at(299), self.rests_at(300)], [False, True])
+
+    def test_resting_without_audio_polls_nothing(self):
+        service = self.service
+        service.skin, service.idle_limit, self.idle = ("skin", "1"), 60, 60
+        service.player_monitor = Mock(**{"isPlayingAudio.return_value": False})
+        waits = []
+        service.waitForAbort = waits.append
+        service.abortRequested = Mock(side_effect=[False, True])
+        service.poller, service._deactivate = Mock(), Mock()
+        with (
+            patch.object(monitor, "skin_path", lambda: "skin"),
+            patch.object(monitor, "skin_version", lambda skin: "1"),
+        ):
+            service._run()
+        self.assertEqual(waits, [2])
         service.poller.assert_not_called()
 
 

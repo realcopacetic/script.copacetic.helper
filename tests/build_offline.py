@@ -117,6 +117,9 @@ def install_stubs(
         def getSettingBool(self, key: str) -> bool:
             return settings[key] == "true"
 
+        def getSettingInt(self, key: str) -> int:
+            return int(settings[key])
+
         def getLocalizedString(self, string_id: int) -> str:
             return strings[string_id]
 
@@ -144,6 +147,7 @@ def install_stubs(
         PlayList=lambda kind: None,
         log=log,
         getCondVisibility=lambda condition: False,
+        getGlobalIdleTime=lambda: 0,
         getInfoLabel=lambda label: "",
         getLocalizedString=lambda string_id: f"#{string_id}",  # windows/browse.py
         getRegion=lambda key: {"dateshort": "%-d/%-m/%Y", "time": "%H:%M:%S"}.get(

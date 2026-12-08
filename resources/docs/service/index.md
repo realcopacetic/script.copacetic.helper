@@ -139,7 +139,7 @@ skin that opts in is active.
 
 ### The poll loop
 
-While the skin opts in and the screensaver is not active, the service runs a loop
+While the skin opts in and the loop isn't [paused](#when-the-loop-pauses), the service runs a loop
 once a second; while a song's synced [lyrics](player.md#lyrics) play, at each line's
 time, and every 0.2 seconds while the visualisation shows or LRCLIB is being asked.
 Each pass it:
@@ -168,10 +168,27 @@ Each pass it:
    to it, or looks the song's lyrics up if the skin's `lyrics` setting was just
    turned on, or clears them if it was turned off (see [Lyrics](player.md#lyrics)).
 
-When the screensaver starts, the loop pauses; when it stops, the loop resumes. While
-paused, only lyrics carry on, while a song plays (a dim screensaver leaves them in
-view). Otherwise, while paused or while the skin doesn't opt in, the service checks
-again every 2 seconds.
+#### When the loop pauses
+
+The loop pauses, and resumes when the cause ends, while:
+
+- the screensaver is active;
+- the device sleeps: Kodi's `System.OnSleep` until its `System.OnWake`. Kodi's sleep
+  starts no screensaver (it stops the screensaver's timer), so this is a separate
+  pause;
+- nothing has been pressed (keys, remote, mouse, a phone remote's JSON-RPC input) for
+  *Pause background work when idle for* in the helper's settings (*Power saving*;
+  `idle_pause`, in minutes: 30 by default, 0 for off), unless a video or game plays
+  full screen or the music visualisation shows (a film is watched with the remote
+  put down, and Kodi doesn't count a game pad's input in a game). Any press resumes
+  it within 2 seconds. With music playing on Home, the slideshow stops
+  on its slide until the next press.
+
+Each pause and resume is logged at info level (`Background work paused` /
+`resumed`, with the idle seconds). While paused, only lyrics carry on, while a song
+plays (a dim screensaver leaves them in view). Otherwise, while paused or while the
+skin doesn't opt in, the service checks again every 2 seconds. The player monitor and
+[served lists](serve.md) don't pause: they answer playback and the skin's rings.
 
 ### On music queue edits
 
@@ -242,7 +259,7 @@ second after the last of a burst. See [Served lists](serve.md#the-services-own-n
 ### On playback events
 
 The player monitor handles playback start, stop, end and error, seeks, chapter jumps
-and speed changes while a skin that opts in is active, including while the screensaver pauses the poll loop.
+and speed changes while a skin that opts in is active, including while the [poll loop pauses](#when-the-loop-pauses).
 
 ## Add-ons that clash
 
