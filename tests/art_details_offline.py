@@ -801,6 +801,12 @@ class ArtDetailsTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         art.WALKS.unlink(missing_ok=True)
+        art._tried.clear()
+
+    def start(self):
+        """The service's next start: a new process, its walks resumed."""
+        art._tried.clear()
+        art.walk()
 
     def test_folder_look_up_walks_its_subfolders(self):
         # the action marks the folder and hands it to the service, which walks it
@@ -847,7 +853,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual((self.kept(root), art.walks()), ([], [root]))
         self.refuse = None
         ApiCacheHandler().clear("wikidata:%")  # past TTL_DOWN
-        art.walk()  # the service's start
+        self.start()  # the service's start
         self.assertEqual(len(self.kept(root)), 3)
         self.assertEqual(art.walks(), [])
         # the setting off at start: a queued walk waits, nothing listed or asked
@@ -855,7 +861,7 @@ class ArtDetailsTest(unittest.TestCase):
         art.mark(root, True)
         art._queue(root, 0)
         with mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: False):
-            art.walk()
+            self.start()
         self.assertEqual(art.walks(), [root])
 
     def test_a_share_offline_stays_queued(self):
@@ -868,7 +874,7 @@ class ArtDetailsTest(unittest.TestCase):
         with offline, mock.patch.object(art.xbmcvfs, "exists", lambda path: False):
             art.walk(root)
         self.assertEqual((self.asked, art.walks()), ([], [root]))
-        art.walk()  # the next start, the share back
+        self.start()  # the next start, the share back
         self.assertEqual((len(self.kept(root)), art.walks()), (3, []))
         empty = Path(tempfile.mkdtemp())
         art.mark(f"{empty}/", True)
@@ -884,8 +890,29 @@ class ArtDetailsTest(unittest.TestCase):
         art.walk(root)
         for start in range(1, art.WALK_RUNS):
             self.assertEqual(art.walks(), [root], start)
-            art.walk()  # the next start
+            self.start()  # the next start
         self.assertEqual((self.kept(root), art.walks()), ([], []))
+
+    def test_marked_again_while_walking_another(self):
+        # a folder stopped earlier in a walk, marked again while the walker is on
+        # another folder: walked in the same session, not at the next start
+        self.walking()
+        first, second = self.library(), self.library()
+        art.mark(second, True)
+        for root in (first, second):
+            art._queue(root, 0)  # first unmarked: its walk stops at its first picture
+        look_up = art.look_up
+
+        def mark_first_again(path, live):
+            if path.startswith(second) and first not in art.marked():
+                art.mark(first, True)
+                art.walk(first)  # its walker finds the lock held
+            return look_up(path, live)
+
+        with mock.patch.object(art, "look_up", mark_first_again):
+            art.walk()
+        self.assertEqual((len(self.kept(first)), len(self.kept(second))), (3, 3))
+        self.assertEqual(art.walks(), [])
 
     def test_one_walk_at_a_time(self):
         # a mark while a walk runs queues; the running walker takes it on after
