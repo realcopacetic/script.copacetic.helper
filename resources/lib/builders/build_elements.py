@@ -26,7 +26,7 @@ from resources.lib.shared.utilities import (
     runtime_state_path,
     skin_path,
 )
-from resources.lib.shared.xml import XMLDictConverter, XMLMerger
+from resources.lib.shared.xml import XMLDictConverter, XMLMerger, write_xml
 
 
 def output_digests() -> dict[str, str]:
@@ -194,7 +194,8 @@ class BuildElements:
 
     def _write_file(self, processed_data, builder_name: str) -> bool:
         """
-        Write builder output to disk using the handler in BUILDER_CONFIG.
+        Write builder output to disk, its names in case-blind order, through its
+        BUILDER_CONFIG entry's to_xml.
 
         :param processed_data: Dictionary containing processed builder output.
         :param builder_name: A BUILDER_CONFIG key, as _process_builders gives it.
@@ -202,7 +203,7 @@ class BuildElements:
         """
         builder_info = BUILDER_CONFIG[builder_name]
         write_path = skin_path(builder_info["write_path"])
-        handler = builder_info["write_handler"](write_path)
-        if written := handler.write_xml(processed_data, **builder_info["write_kwargs"]):
+        ordered = dict(sorted(processed_data.items(), key=lambda kv: kv[0].casefold()))
+        if written := write_xml(write_path, builder_info["to_xml"](ordered)):
             log.info(f"{builder_name.capitalize()} saved to XML file: {write_path}")
         return written

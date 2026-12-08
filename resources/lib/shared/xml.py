@@ -7,206 +7,83 @@ shared/keyboard.py.
 """
 
 import xml.etree.ElementTree as ET
-from functools import wraps
 from pathlib import Path
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import replace_file
 
 
-def sort_outer_keys(func):
+def xml_files(folder: str | Path) -> dict[str, ET.ElementTree]:
     """
-    Decorator: sorts only the top-level keys of the input dict alphabetically
-    (case-insensitive) before passing it to the wrapped function.
+    A folder's .xml files, each parsed on its own, by name; one that fails to parse
+    is left out (logged).
+
+    :param folder: The folder; none when it's missing.
+    :return: {file stem: ElementTree}.
     """
-
-    @wraps(func)
-    def wrapper(data_dict: dict, **kwargs):
-        if not isinstance(data_dict, dict):
-            return func(data_dict, **kwargs)
-
-        sorted_keys = sorted(data_dict.keys(), key=str.casefold)
-        sorted_data = {k: data_dict[k] for k in sorted_keys}
-
-        return func(sorted_data, **kwargs)
-
-    return wrapper
-
-
-def xml_functions(func):
-    """
-    Decorator to handle common XML transformation arguments.
-    Retrieves root_tag, element_tag, and transform_func from kwargs
-    and injects them before the decorated method is called.
-    """
-
-    @wraps(func)
-    def wrapper(self, *args, **kwargs):
-        root_tag = kwargs.get("root_tag", self.root_tag)
-        element_tag = kwargs.get("element_tag")
-        sub_element_tag = kwargs.get("sub_element_tag")
-        transform_func = kwargs.get("transform_func")
-
-        kwargs.update(
-            {
-                "root_tag": root_tag,
-                "element_tag": element_tag,
-                "sub_element_tag": sub_element_tag,
-                "transform_func": transform_func,
-            }
-        )
-        return func(self, *args, **kwargs)
-
-    return wrapper
-
-
-class XMLHandler:
-    """
-    Handles reading, writing, and updating XML files using dynamic transformation logic.
-    Supports structured transformations of flat or nested dictionary data into Kodi-compatible XML.
-    """
-
-    def __init__(self, path: str | Path, root_tag: str = "includes") -> None:
-        """
-        Initializes the handler with a file path and default root element.
-
-        :param path: Path to the target XML file.
-        :param root_tag: Root tag name used when creating new XML.
-        """
-        self.path = Path(path)
-        self.root_tag = root_tag
-        self._data = None
-
-    @property
-    def data(self):
-        """
-        Lazily loads and returns data from the specified path.
-
-        :return: {file stem: ElementTree} for a folder, else one ElementTree.
-        """
-        if self._data is None:
-            self._data = self._read_xml()
-        return self._data
-
-    @xml_functions
-    def write_xml(self, data_dict, **kwargs) -> bool:
-        """
-        Writes an XML file using the specified transform function and dictionary data.
-
-        :param data_dict: Dictionary to convert into XML elements.
-        :param kwargs: Configuration arguments, including `transform_func`, `root_tag`, etc.
-        :return: True when the file was written, False when unchanged.
-        """
-        tree = ET.ElementTree(kwargs["transform_func"](data_dict, **kwargs))
-        return self._save_xml(tree)
-
-    def _read_xml(self):
-        """
-        Reads and returns the XML data: a folder's .xml files each parsed on their
-        own, by name; a file that fails to parse is left out.
-
-        :return: {file stem: ElementTree} if a folder, else a single ElementTree.
-        """
-        if not self.path.exists():
-            return {}
-
-        if self.path.is_dir():
-            data = {}
-            for xml_file in sorted(self.path.glob("*.xml")):
-                tree = self._parse_single_xml(xml_file)
-                if tree is not None:
-                    data[xml_file.stem] = tree
-            return data
-        else:
-            return self._parse_single_xml(self.path)
-
-    def _parse_single_xml(self, file_path: Path) -> ET.ElementTree | None:
-        """
-        Parse a single XML file and return its ElementTree.
-
-        :param file_path: Path to the XML file.
-        :return: ElementTree instance or None if the file doesn't exist or there is an error.
-        """
-        if not file_path.exists():
-            log.warning(
-                f"{self.__class__.__name__} → File '{file_path}' does not exist."
-            )
-            return None
-
+    trees = {}
+    for path in sorted(Path(folder).glob("*.xml")):
         try:
-            with open(file_path, "rb") as file:
-                return ET.parse(file)
-        except (ET.ParseError, IOError) as e:
-            log.error(
-                f"{self.__class__.__name__} → Error parsing XML file '{file_path}' --> {e}"
+            with open(path, "rb") as file:
+                trees[path.stem] = ET.parse(file)
+        except (ET.ParseError, OSError) as e:
+            log.error(f"xml_files → Error parsing XML file '{path}' --> {e}")
+    return trees
+
+
+def write_xml(path: str | Path, root: ET.Element) -> bool:
+    """
+    Write an element indented, as UTF-8, atomically (replace_file); no write when
+    the file already holds those bytes.
+
+    :param path: The file.
+    :param root: The document's root element.
+    :return: True when the file was written.
+    """
+    path = Path(path)
+    ET.indent(root, space="  ")
+    data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    if path.is_file() and path.read_bytes() == data:
+        log.debug(f"write_xml → XML file '{path}' unchanged")
+        return False
+    replace_file(path, data)
+    log.debug(f"write_xml → XML file '{path}' updated successfully.")
+    return True
+
+
+def simple_dict_to_xml(
+    data: dict, element_tag: str, sub_element_tag: str = "value"
+) -> ET.Element:
+    """
+    An includes element with one element_tag per key: a string its text, a list of
+    dicts one sub_element_tag each (its "value" the text, other keys attributes).
+
+    :param data: Name to a string or a list of dicts.
+    :param element_tag: The outer elements' tag (variable, expression).
+    :param sub_element_tag: A list item's tag.
+    :return: The root element.
+    """
+    root = ET.Element("includes")
+    for outer_key, outer_value in data.items():
+        if isinstance(outer_value, str):
+            ET.SubElement(root, element_tag, name=outer_key).text = outer_value
+        elif isinstance(outer_value, list) and all(
+            isinstance(item, dict) for item in outer_value
+        ):
+            outer_elem = ET.SubElement(root, element_tag, name=outer_key)
+            for item in outer_value:
+                sub_elem = ET.SubElement(outer_elem, sub_element_tag)
+                for attr, val in item.items():
+                    if attr == "value":
+                        sub_elem.text = val
+                    else:
+                        sub_elem.set(attr, val)
+        else:
+            log.debug(
+                f"simple_dict_to_xml: Unsupported data type for '{outer_key}': "
+                f"{type(outer_value)}"
             )
-            return None
-
-    def _save_xml(self, tree: ET.ElementTree) -> bool:
-        """
-        Saves an indented, UTF-8 ElementTree to disk atomically (replace_file),
-        skipping the write when the file already holds those bytes.
-
-        :param tree: XML ElementTree to write.
-        :return: True when the file was written.
-        """
-        ET.indent(tree, space="  ")
-        data = ET.tostring(tree.getroot(), encoding="utf-8", xml_declaration=True)
-        if self.path.is_file() and self.path.read_bytes() == data:
-            log.debug(f"{self.__class__.__name__} → XML file '{self.path}' unchanged")
-            return False
-        replace_file(self.path, data)
-        log.debug(
-            f"{self.__class__.__name__} → XML file '{self.path}' updated successfully."
-        )
-        return True
-
-    @staticmethod
-    def _simple_dict_to_xml(data_dict, **kwargs) -> ET.Element:
-        """
-        Converts flat or nested dictionaries into a Kodi-compatible XML Element.
-
-        :param data_dict: Dictionary containing flat or nested data structures.
-        :param kwargs: Includes optional `root_tag`, `element_tag`, and `sub_element_tag`.
-        :return: XML root Element built from dictionary data.
-        """
-        root_tag = kwargs.get("root_tag", "includes")
-        element_tag = kwargs.get("element_tag", "variable")
-        sub_element_tag = kwargs.get("sub_element_tag", "value")
-        root = ET.Element(root_tag)
-
-        for outer_key, outer_value in data_dict.items():
-            if isinstance(outer_value, str):
-                ET.SubElement(root, element_tag, name=outer_key).text = outer_value
-            elif isinstance(outer_value, list) and all(
-                isinstance(item, dict) for item in outer_value
-            ):
-                outer_elem = ET.SubElement(root, element_tag, name=outer_key)
-                for item in outer_value:
-                    sub_elem = ET.SubElement(outer_elem, sub_element_tag)
-                    for attr, val in item.items():
-                        if attr == "value":
-                            sub_elem.text = val
-                        else:
-                            sub_elem.set(attr, val)
-            else:
-                log.debug(
-                    f"XMLHandler: Unsupported data type for '{outer_key}': {type(outer_value)}"
-                )
-
-        return root
-
-    @staticmethod
-    def _complex_dict_to_xml(data_dict, **kwargs) -> ET.Element:
-        """
-        Converts structured dictionaries from XMLDictConverter back into XML elements.
-
-        :param data_dict: Structured dictionary to convert back to XML.
-        :param kwargs: Optional XML configuration arguments (e.g., `root_tag`).
-        :return: XML root Element representing structured dictionary data.
-        """
-        converter = XMLDictConverter(None, **kwargs)
-        return converter.dict_to_xml(data_dict)
+    return root
 
 
 class XMLMerger:
@@ -242,8 +119,7 @@ class XMLMerger:
         :param folder_path: Path to a subfolder containing XML files.
         :yields: Tuples of (mapping_name, the file's element_tag elements).
         """
-        xml_handler = XMLHandler(folder_path)
-        for file_path, tree in xml_handler.data.items():
+        for file_path, tree in xml_files(folder_path).items():
             root = tree.getroot()
             mapping_name = root.findtext("mapping", "none").strip()
             container = root.find(self.container_tag)

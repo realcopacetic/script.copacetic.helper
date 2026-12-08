@@ -13,7 +13,7 @@ import xbmcvfs
 
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
-from resources.lib.shared.json import JSONHandler
+from resources.lib.shared.json import read_json
 from resources.lib.shared.utilities import (
     BLURS,
     TEMPLATES,
@@ -50,8 +50,8 @@ def identity(client: str, path: str) -> dict[str, str]:
     :param path: The playing file.
     :return: player_emulator and player_system; the system empty when unmapped.
     """
-    mapping = JSONHandler(skin_path(EMULATORS)).data
-    cores = next(iter(mapping.values()))["emulators"]["metadata"] if mapping else {}
+    mapping = read_json(skin_path(EMULATORS))
+    cores = mapping["emulators"]["metadata"] if mapping else {}
     core = cores.get(client, {})
     extension = os.path.splitext(path)[1][1:].lower()
     return {

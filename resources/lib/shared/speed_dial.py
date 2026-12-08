@@ -10,7 +10,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from resources.lib.shared.json import JSONHandler
+from resources.lib.shared.json import read_json, write_json
 from resources.lib.shared.utilities import (
     ADDONDATA,
     SKINXML,
@@ -176,8 +176,8 @@ class SpeedDial:
     """
 
     def __init__(self) -> None:
-        self._file = JSONHandler(Path(ADDONDATA) / "speed_dial.json")
-        data = self._file.data.get(self._file.path, {})
+        self._path = Path(ADDONDATA) / "speed_dial.json"
+        data = read_json(self._path, {})
         self.pinned = data.get("pinned", [])
         self.recent = data.get("recent", [])
 
@@ -265,4 +265,4 @@ class SpeedDial:
 
     def _write(self) -> None:
         """Writes speed_dial.json."""
-        self._file.write_json({"pinned": self.pinned, "recent": self.recent})
+        write_json(self._path, {"pinned": self.pinned, "recent": self.recent})

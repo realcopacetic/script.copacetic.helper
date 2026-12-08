@@ -1,115 +1,72 @@
 # author: realcopacetic
 
 """
-JSON files and folders: JSONHandler loads a file, or a folder's files by name, and
-writes them back; JSONMerger merges a folder's. Called by builders/, service/
-(clashes, games) and shared/speed_dial.py.
+JSON files: read_json and write_json for one file, json_files for a folder's, and
+JSONMerger, which merges a folder's. Called by builders/, service/ (clashes, games)
+and shared/speed_dial.py.
 """
 
 import json
 from pathlib import Path
+from typing import Any, Iterator
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import replace_file
 
 
-class JSONHandler:
+def read_json(path: str | Path, default: Any = None) -> Any:
     """
-    Loads, validates, and writes JSON files or all JSONs within a folder.
-    Supports merging multiple JSON sources via filename-based keys.
+    What a JSON file holds; default when it's missing or can't be read (logged).
+
+    :param path: The file.
+    :param default: The answer for a missing or unreadable file.
+    :return: The file's content, or default.
     """
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            return json.load(file)
+    except FileNotFoundError:
+        return default
+    except json.JSONDecodeError as e:
+        log.error(f"read_json → Error parsing {path}: {e}")
+    except OSError as e:
+        log.warning(f"read_json → Error reading {path}: {e}")
+    return default
 
-    def __init__(self, path: str | Path) -> None:
-        """
-        Initializes the handler and loads content from a file or folder.
 
-        :param path: Path to a JSON file or directory of JSON files.
-        """
-        self.path = Path(path)
-        self._data = None
+def json_files(folder: Path) -> Iterator[tuple[Path, Any]]:
+    """
+    A folder's .json files in name order, each with its content; one that can't be
+    read is left out.
 
-    @property
-    def data(self):
-        """
-        Lazily loads and returns data from the specified path.
+    :param folder: The folder; none when it's missing.
+    :return: (path, content) pairs.
+    """
+    for path in sorted(folder.glob("*.json")):
+        if (content := read_json(path)) is not None:
+            yield path, content
 
-        :return: Dictionary of {Path: content}.
-        """
-        if self._data is None:
-            self._data = self._load_json()
-        return self._data
 
-    @property
-    def exists(self) -> bool:
-        """
-        Returns True if the target path (file or directory) exists.
-        """
-        return self.path.exists()
+def write_json(path: str | Path, content: Any) -> None:
+    """
+    Write content as indented JSON atomically (replace_file), so a crash mid-write
+    can't truncate the file; a failure is logged.
 
-    def _load_json(self):
-        """
-        Loads one or more JSON files and returns a combined dictionary.
-
-        :return: Dictionary of {Path: content}.
-        """
-        if not self.path.exists():
-            return {}
-
-        data = {}
-        if self.path.is_dir():
-            for json_file in sorted(self.path.glob("*.json")):
-                self._load_single_file(json_file, data)
-        else:
-            self._load_single_file(self.path, data)
-        return data
-
-    def _load_single_file(self, file_path: Path, data) -> None:
-        """
-        Parses a JSON file and updates the provided dictionary with the content.
-        The dictionary is mutable and modified in place, so no explicit return value
-        needs to be declared.
-
-        :param file_path: Path to the .json file.
-        :param data: Reference to dictionary to update with parsed content.
-        """
-        try:
-            with open(file_path, "r", encoding="utf-8") as file:
-                content = json.load(file)
-                data[file_path] = content
-        except json.JSONDecodeError as e:
-            log.error(f"{self.__class__.__name__} → Error parsing {file_path}: {e}")
-        except OSError as e:
-            log.warning(f"{self.__class__.__name__} → Error reading {file_path}: {e}")
-
-    def reload(self) -> None:
-        """
-        Forces a reload of the JSON data from disk.
-        """
-        self._data = self._load_json()
-
-    def write_json(self, content) -> None:
-        """
-        Writes a JSON-serializable dictionary to disk atomically (replace_file),
-        so a crash mid-write cannot truncate the target.
-
-        :param content: Data to be written to the current path.
-        """
-        try:
-            replace_file(self.path, json.dumps(content, indent=4).encode())
-        except (IOError, TypeError, ValueError) as e:
-            log.error(
-                f"{self.__class__.__name__} → Error updating JSON file '{self.path}' --> {e}",
-            )
-        else:
-            log.info(
-                f"{self.__class__.__name__} → JSON file '{self.path}' updated successfully."
-            )
+    :param path: The file.
+    :param content: JSON-serialisable data.
+    """
+    try:
+        replace_file(Path(path), json.dumps(content, indent=4).encode())
+    except (OSError, TypeError, ValueError) as e:
+        log.error(f"write_json → Error updating JSON file '{path}' --> {e}")
+    else:
+        log.info(f"write_json → JSON file '{path}' updated successfully.")
 
 
 class JSONMerger:
     """
-    Merges JSON files across multiple folders. Lazily yields mappings
-    from multiple files; callers wrap in dict() if they need eager access.
+    Merges the JSON files of several folders, lazily: (key, content) pairs that
+    callers wrap in dict() if they need them at once.
     """
 
     def __init__(
@@ -119,11 +76,9 @@ class JSONMerger:
         grouping_key: str | None = None,
     ) -> None:
         """
-        Initializes the merger with folder structure and optional grouping key.
-
         :param base_folder: Root folder path.
-        :param subfolders: List of subfolder names to search.
-        :param grouping_key: Optional key to group data by (e.g., "mapping").
+        :param subfolders: Subfolder names to read, in order.
+        :param grouping_key: A key each file names its group by (e.g. "mapping").
         """
         self.base_folder = base_folder
         self.subfolders = subfolders or []
@@ -136,8 +91,7 @@ class JSONMerger:
         :param folder_path: Path to a subfolder containing JSON files.
         :yields: (grouping_key, content) or (key, value) pairs.
         """
-        json_handler = JSONHandler(folder_path)
-        for file_path, content in json_handler.data.items():
+        for file_path, content in json_files(folder_path):
             if self.grouping_key:
                 key = content.get(self.grouping_key)
                 if not key:
@@ -153,7 +107,6 @@ class JSONMerger:
     def yield_merged_data(self):
         """
         Lazily yields all JSON mappings across the configured subfolders.
-        Useful when processing data incrementally or working with large files.
 
         :yields: (mapping_key, content) tuples.
         """
