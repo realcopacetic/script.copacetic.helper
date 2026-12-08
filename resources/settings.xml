@@ -293,5 +293,21 @@
 				</setting>
 			</group>
 		</category>
+		<category id="power" label="32051" help="">
+			<group id="1" label="">
+				<setting id="idle_pause" type="integer" label="32052" help="32152">
+					<level>0</level>
+					<default>30</default>
+					<constraints>
+						<minimum label="351">0</minimum>
+						<step>5</step>
+						<maximum>120</maximum>
+					</constraints>
+					<control type="spinner" format="string">
+						<formatlabel>14044</formatlabel>
+					</control>
+				</setting>
+			</group>
+		</category>
 	</section>
 </settings>
