@@ -1,0 +1,120 @@
+# author: realcopacetic
+
+"""
+Controls set in place from Python: a control's geometry on a window, and the player
+windows' identity logo fitted to the playing item's. Called by plugin/areas
+(artwork, labels), service/player.py and the size_identity action.
+"""
+
+from __future__ import annotations
+
+from xbmcgui import Window
+
+from resources.lib.shared import logger as log
+from resources.lib.shared.utilities import (
+    condition,
+    infolabel,
+    to_int,
+    topmost_window_id,
+    window_property,
+)
+
+# osd.xml's blk_osd_identity logo and its W x H box; DialogFullScreenInfo.xml's
+# logo (same id) fits its own box by height.
+IDENTITY_LOGO_ID = 4045
+IDENTITY_LOGO_BOX = (600, 90)
+INFO_LOGO_BOX = (840, 200)
+# Windows that mount it: id, and the logo side sized (player_clearlogo_<side>).
+IDENTITY_WINDOWS = {
+    "seekbar": (10115, "width"),
+    "videoosd": (12901, "width"),
+    "fullscreeninfo": (10142, "height"),
+}
+
+
+def reposition_control(
+    control_id: int,
+    *,
+    x: int | None = None,
+    y: int | None = None,
+    w: int | None = None,
+    h: int | None = None,
+    window_id: int | None = None,
+) -> bool:
+    """
+    Set any provided geometry on a control; unset axes are left untouched.
+    Setters only (no getWidth/getX), so it never reads a control that may be
+    mid-layout. Position needs both x and y; a lone axis is ignored.
+
+    :param control_id: Target control id on the current window.
+    :param x: New left in px, or None to leave unchanged.
+    :param y: New top in px, or None to leave unchanged.
+    :param w: New width in px, or None to leave unchanged.
+    :param h: New height in px, or None to leave unchanged.
+    :param window_id: A window other than the topmost, holding the control.
+    :return: True when the control was found and set.
+    """
+    if window_id is None:
+        window_id = topmost_window_id()
+        # Probe first: a getControl miss logs an engine error even when caught, and
+        # Control.IsEnabled is false for a missing control.
+        if not condition(f"Control.IsEnabled({control_id})"):
+            log.debug(
+                f"reposition_control: control {control_id} not found "
+                f"in window {window_id}"
+            )
+            return False
+    # Kept bound: the window holds the control's only native reference.
+    window = Window(window_id)
+    try:
+        ctrl = window.getControl(control_id)
+    except RuntimeError:
+        log.debug(f"reposition_control: no control {control_id} in {window_id}")
+        return False
+
+    log.debug(
+        f"reposition_control: window={window_id} control={control_id} "
+        f"type={type(ctrl).__name__} → x={x} y={y} w={w} h={h}"
+    )
+
+    if w is not None:
+        ctrl.setWidth(w)
+    if h is not None:
+        ctrl.setHeight(h)
+    if x is not None and y is not None:
+        ctrl.setPosition(x, y)
+    return True
+
+
+def size_identity(window: str) -> None:
+    """
+    Fit a window's identity logo control to the playing item's logo, so the label
+    beside it or the lines under it follow, then stamp the window sized for it.
+
+    :param window: seekbar, videoosd or fullscreeninfo, as in player_identity_<window>.
+    """
+    window_id, side = IDENTITY_WINDOWS[window]
+    size = to_int(infolabel(f"Window(home).Property(player_clearlogo_{side})"))
+    if size and not reposition_control(
+        IDENTITY_LOGO_ID, window_id=window_id, **{side[0]: size}
+    ):
+        # Unsized, the label stays hidden rather than sit beside the wrong width.
+        return
+    logo = infolabel("Window(home).Property(player_clearlogo)")
+    window_property(f"player_identity_{window}", value=logo)
+
+
+def fit_height(fit: str, src_w: int, src_h: int) -> int | None:
+    """
+    Height of a src_w x src_h image kept to its aspect in a "W,H" box: the width
+    fills first, and the height never passes H.
+
+    :param fit: The box, "W,H".
+    :param src_w: Image width in px.
+    :param src_h: Image height in px.
+    :return: The fitted height, or None without a box width or an image size.
+    """
+    fit_w, fit_h = (to_int(v, 0) for v in fit.split(","))
+    if not (fit_w and src_w and src_h):
+        return None
+    return min(fit_h, round(fit_w * src_h / src_w))

@@ -20,13 +20,12 @@ from resources.lib.library.setter import set_items
 from resources.lib.shared.geometry import PlacementOpts
 from resources.lib.shared.helpers import (
     claim_line,
-    fit_height,
     gui_scale,
     hours_minutes,
-    reposition_control,
     reset_line,
     type_line,
 )
+from resources.lib.shared.placement import fit_height, reposition_control
 from resources.lib.plugin.registry import ongoing
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv

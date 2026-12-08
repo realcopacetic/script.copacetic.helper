@@ -19,7 +19,11 @@ from xbmcgui import getCurrentWindowDialogId
 
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
-from resources.lib.shared.helpers import IDENTITY_LOGO_BOX, INFO_LOGO_BOX, size_identity
+from resources.lib.shared.placement import (
+    IDENTITY_LOGO_BOX,
+    INFO_LOGO_BOX,
+    size_identity,
+)
 from resources.lib.service import games, lyrics, playnext, segments
 from resources.lib.service.trailer import (
     TrailerZoomController,
