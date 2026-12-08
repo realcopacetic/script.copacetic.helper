@@ -242,8 +242,9 @@ and **Refresh** (which does nothing while a queue is that busy), go next. An art
 works are asked once and kept, so a folder of one painter costs about two requests a
 picture (the painting and its summary). It stops when the folder is unmarked (**Stop
 looking up art details**: it leaves the queue), when the `wikidata` setting goes off, or
-at Kodi's exit. A walk cut short by Kodi's exit, the setting, or a picture Wikidata
-didn't answer (a network failure) stays queued, and the service walks it again at its
+at Kodi's exit. A walk cut short by Kodi's exit, the setting, a folder Kodi can't list
+(a share offline or asleep: Kodi lists it as empty, so an empty listing counts only
+when the folder is there), or a picture Wikidata didn't answer stays queued, and the service walks it again at its
 next start, kept verdicts skipped. Nothing shows while it works; each picture's details
 show from its next serve.
 

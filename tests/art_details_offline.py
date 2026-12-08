@@ -843,6 +843,23 @@ class ArtDetailsTest(unittest.TestCase):
             art.walk()
         self.assertEqual(art.walks(), [root])
 
+    def test_a_share_offline_stays_queued(self):
+        # Kodi lists a share it can't reach as empty: the walk isn't done, and the
+        # next start walks it once the share is back; an empty folder that is there is
+        self.walking()
+        root = self.library()
+        art.mark(root, True)
+        offline = mock.patch.object(art.xbmcvfs, "listdir", lambda path: ([], []))
+        with offline, mock.patch.object(art.xbmcvfs, "exists", lambda path: False):
+            art.walk(root)
+        self.assertEqual((self.asked, art.walks()), ([], [root]))
+        art.walk()  # the next start, the share back
+        self.assertEqual((len(self.kept(root)), art.walks()), (3, []))
+        empty = Path(tempfile.mkdtemp())
+        art.mark(f"{empty}/", True)
+        art.walk(f"{empty}/")
+        self.assertEqual(art.walks(), [])
+
     def test_one_walk_at_a_time(self):
         # a mark while a walk runs queues; the running walker takes it on after
         self.walking()
