@@ -10,7 +10,10 @@ Wikidata, Wikidata over the tags), a photograph's fields; the serve with the set
 off (the file is local), a folder's own entry, the listing's hold; the Q-id rules
 (the entry's over the name's, looked up in any folder while the setting is on, the
 mark kept for the name's search, qid null asking nothing, an id the file states with
-no "Artist - Title" name), the verdict asked again when its given id changes.
+no "Artist - Title" name), the verdict asked again when its given id changes; only Q
+and digits an id, none in defaults; a wrong value dropping only its field; a missing
+file never stat'ed; Refresh reading an unchanged time; an entry served pending while
+its look-up runs, its end always served, an unanswered one not asked again.
 
 Wikidata answers come from art_details_offline's fixtures and stubs. Run from the
 helper root:
@@ -60,11 +63,18 @@ READS, STATS = [], []
 
 
 def stat(path):
-    """xbmcvfs.Stat: a file on disk's mtime, else the test's MTIMES; each counted."""
+    """
+    xbmcvfs.Stat: a file on disk's mtime, else the test's MTIMES; each counted. A
+    details.json that isn't there reads a leftover time, as Kodi's unfilled buffer.
+    """
     STATS.append(path)
-    on_disk = os.path.exists(path)
+    on_disk, leftover = os.path.exists(path), (
+        777 if path.endswith("details.json") else 0
+    )
     return SimpleNamespace(
-        st_mtime=lambda: os.stat(path).st_mtime if on_disk else base.MTIMES.get(path, 0)
+        st_mtime=lambda: (
+            os.stat(path).st_mtime if on_disk else base.MTIMES.get(path, leftover)
+        )
     )
 
 
@@ -217,11 +227,15 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual((len(STATS), len(READS)), (3, 2))
 
     def test_no_file_is_kept_too(self):
+        # no Stat of a file that isn't there: Kodi leaves its buffer unfilled (the
+        # stub's leftover time), and NFS logs each failed stat
         empty = f"{tempfile.mkdtemp()}/"
         details.visit()
-        for _ in range(3):
-            self.assertEqual(details.entry(f"{empty}a.jpg"), {})
-        self.assertEqual((len(STATS), len(READS)), (1, 0))
+        exists = mock.Mock(side_effect=os.path.exists)
+        with mock.patch.object(details.xbmcvfs, "exists", exists):
+            for _ in range(3):
+                self.assertEqual(details.entry(f"{empty}a.jpg"), {})
+        self.assertEqual((STATS, READS, exists.call_count), ([], [], 1))
 
     def test_a_listing_starts_a_visit(self):
         self.write({"files": {"a.jpg": {"title": "A"}}})
@@ -241,6 +255,120 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(self.serve(path)["art_title"], "A")  # the same visit
         base.actions.art_details_refresh(path=path)
         self.assertEqual(self.serve(path)["art_title"], "B")
+        # an edit in the same second (SMB's whole seconds): Refresh reads it all the same
+        self.write({"files": {"a.jpg": {"title": "C"}}}, mtime=2000)
+        self.assertEqual(self.serve(path)["art_title"], "B")
+        base.actions.art_details_refresh(path=path)
+        self.assertEqual(self.serve(path)["art_title"], "C")
+
+    def test_only_a_q_id_is_an_id(self):
+        # anything else in qid is ignored, never sent to Wikidata; case set
+        self.write(
+            {
+                "files": {
+                    "a.jpg": {"qid": "my private note about grandma"},
+                    "b.jpg": {"qid": "q2358487", "artist_qid": "Franz Marc"},
+                    "c.jpg": {"qid": 2358487, "kind": "Photograph"},
+                }
+            }
+        )
+        self.assertEqual(details.entry(f"{self.folder}a.jpg"), {})
+        self.assertEqual(details.entry(f"{self.folder}b.jpg"), {"qid": TIGER})
+        self.assertEqual(details.entry(f"{self.folder}c.jpg"), {"kind": "photograph"})
+        self.assertFalse(art.wanted(f"{self.folder}a.jpg"))  # unmarked, no id
+        self.assertEqual(art.look_up(f"{self.folder}b.jpg", base.ALIVE)["qid"], TIGER)
+        self.assertFalse([a for a in self.asked if "grandma" in a])
+
+    def test_a_wrong_value_drops_only_its_field(self):
+        self.write(
+            {
+                "defaults": {"depicts": {"a": 5}, "artist": "Franz Marc"},
+                "files": {
+                    "a.jpg": {
+                        "extra": "Seen: MoMA",  # text, not a list of chips
+                        "medium": ["Oil", "canvas"],
+                        "title": True,
+                        "depicts": ["tiger", None, {"x": 1}, 7],
+                        "year": 1912,
+                    },
+                    "b.jpg": "not an entry",
+                    "c.jpg": {"title": "C"},
+                },
+            }
+        )
+        with mock.patch.object(details.log, "debug") as debug:
+            found = details.entry(f"{self.folder}a.jpg")
+        self.assertEqual(
+            found,
+            {
+                "depicts": ["tiger", "7"],
+                "artist": "Franz Marc",
+                "year": "1912",
+            },
+        )
+        logged = " ".join(call.args[0] for call in debug.call_args_list)
+        for key in ("extra", "medium", "title", "b.jpg"):
+            self.assertIn(key, logged)
+        # the rest of the file reads: a sibling's entry and the defaults
+        self.assertEqual(details.entry(f"{self.folder}c.jpg")["title"], "C")
+        # a defaults depicts of the wrong kind dropped, so every serve still works
+        props = self.serve(f"{self.folder}c.jpg")
+        self.assertEqual((props["art_title"], props["art_depicts"]), ("C", ""))
+
+    def test_a_defaults_qid_is_ignored(self):
+        # a Q-id names one work: the folder's pictures aren't all given it
+        self.write({"defaults": {"qid": TIGER, "artist": "Franz Marc"}})
+        self.assertEqual(details.entry(f"{self.folder}x.jpg"), {"artist": "Franz Marc"})
+        self.assertEqual(art.given(f"{self.folder}x.jpg"), "")
+
+    def test_a_name_as_written_first(self):
+        # a case-sensitive share's Tiger.jpg and tiger.jpg keep their own entries
+        self.write(
+            {"files": {"Tiger.jpg": {"title": "Big"}, "tiger.jpg": {"title": "Small"}}}
+        )
+        self.assertEqual(details.entry(f"{self.folder}Tiger.jpg"), {"title": "Big"})
+        self.assertEqual(details.entry(f"{self.folder}tiger.jpg"), {"title": "Small"})
+        self.assertIn(
+            details.entry(f"{self.folder}TIGER.jpg")["title"], ("Big", "Small")
+        )
+
+    def test_an_entry_waits_on_its_look_up_marked_pending(self):
+        # the file's text is served meanwhile, marked pending, so the skin holds it
+        # and dips when the answer lands; the look-up's end is served, news or not
+        started = self.asides()
+        asker = mock.Mock(current=lambda: True)
+        self.write({"files": {TIGER_NAME: {"qid": TIGER, "year": "c. 1912"}}})
+        path = f"{self.folder}{TIGER_NAME}"
+        props = self.serve(path, again=asker)
+        self.assertEqual((props["art_pending"], props["art_year"]), ("true", "c. 1912"))
+        self.assertEqual(len(started), 1)
+        self.assertIn(asker, art.ASIDES.followers[path])
+        art.ASIDES._drain()
+        asker.assert_called_once()
+        props = self.serve(path, again=asker)
+        self.assertEqual((props["art_pending"], props["art_title"]), ("", "Tiger"))
+        # a picture with no entry: no text to wait on, so not pending (as before)
+        art.mark(self.folder, True)
+        bare = f"{self.folder}Franz Marc - 'Foxes' (1913).jpg"
+        self.assertEqual(self.serve(bare, again=asker), {})
+
+    def test_an_unanswered_entry_shows_and_isnt_asked_again(self):
+        # Wikidata down: the end is served, the entry shown without pending, and not
+        # asked again this visit, so no late answer changes it in view
+        self.asides()
+        asker = mock.Mock(current=lambda: True)
+        self.write({"files": {TIGER_NAME: {"qid": TIGER, "year": "c. 1912"}}})
+        path = f"{self.folder}{TIGER_NAME}"
+        self.serve(path, again=asker)
+        self.refuse = base.HttpError(None)
+        art.ASIDES._drain()
+        asker.assert_called_once()
+        self.assertTrue(art.unanswered(path))
+        props = self.serve(path, again=asker)
+        self.assertEqual((props["art_pending"], props["art_year"]), ("", "c. 1912"))
+        self.assertNotIn(path, art.ASIDES.asked)
+        details.visit()  # the next visit asks again
+        self.assertEqual(self.serve(path, again=asker)["art_pending"], "true")
 
     def test_overlay(self):
         found = {**art.BLANK, "title": "Tiger", "collection": None, "genre": "animal"}
@@ -317,6 +445,7 @@ class DetailsTest(unittest.TestCase):
                 "art_chip1": "Seen: Lenbachhaus",
                 "art_extra_1_label": "Seen",
                 "art_extra_1": "Lenbachhaus",
+                "art_path": f"{self.folder}{TIGER_NAME}",  # whose answer it is
             },
         )
         self.assertEqual(other["art_artist"], "Franz Marc")

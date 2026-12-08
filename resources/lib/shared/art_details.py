@@ -778,8 +778,33 @@ def _walk_queue() -> None:
             _walker.release()
 
 
-# Look-ups for served calls, one at a time; each request rechecks the file is wanted.
-ASIDES = Asides(lambda path, live: look_up(path, lambda: live() and wanted(path)))
+# Pictures whose served look-up ended unanswered while still wanted, by path, with the
+# visit it ended in.
+_unanswered: dict[str, str] = {}
+
+
+def _aside(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
+    """
+    A served call's look-up, rechecking before each request that the file is wanted;
+    one unanswered while still wanted is noted for the visit (unanswered).
+    """
+
+    def still() -> bool:
+        return live() and wanted(path)
+
+    found = look_up(path, still)
+    if found is None and still():
+        _unanswered[path] = details.token()
+    return found
+
+
+def unanswered(path: str) -> bool:
+    """Whether a picture's look-up ended unanswered this visit: not asked again in it."""
+    return _unanswered.get(path) == details.token()
+
+
+# Look-ups for served calls, one at a time.
+ASIDES = Asides(_aside)
 
 
 """Artist page"""

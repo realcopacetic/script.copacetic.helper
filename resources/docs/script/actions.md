@@ -274,9 +274,9 @@ is sent, so try again later. Should one turn busy part-way, the action gives up 
 than wait, and the ring's serve looks the picture up again. Nothing is sent
 while the `wikidata` setting is off, or for a picture neither in a marked folder nor
 given a Wikidata id, nor for a file Kodi doesn't show as a picture. First, whatever
-the setting, it starts a new visit for [details files](../plugins/art_details.md#the-details-file):
-the picture's folder's `details.json` is read again at its next serve if its time has
-changed, and the ring is sent (the queue test above aside).
+the setting, it starts a forced visit for [details files](../plugins/art_details.md#the-details-file):
+each folder's `details.json` is read again at its next serve, changed or not, and the
+ring is sent (the queue test above aside).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -355,9 +355,12 @@ into the folder's `details.json` as its file's `qid`, the file made if missing
 is kept as written: only that file's `qid` is set (in an entry already there for the
 same name, case and Unicode form aside), the rest written back unchanged but for its
 spacing, whole (a local file through a temporary file renamed in; on a share, a part
-file renamed in, the old file deleted first where the share won't rename over it). A
-`details.json` that doesn't parse is left alone. Where the id can't go in (that, or a
-folder that won't take the file), it ends the name instead, as
+file renamed in, the old file set aside until the new one is in where the share won't
+rename over it, and put back if that fails). It writes only a file it has read and
+parsed; it makes one only where the folder lists without it and is there (a share
+that has just woken can say a file isn't there), and keeps one that appears
+meanwhile. A `details.json` that can't be read or parsed is left alone. Where the id
+can't go in (that, or a folder that won't take the file), it ends the name instead, as
 `<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, and the toast says **Saved;
 details.json not written**. A name another work already has (two untitled works with
 no year) takes the id in its name too. A name with the id in brackets is still read,
