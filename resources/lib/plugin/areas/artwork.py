@@ -263,8 +263,9 @@ class ArtworkHandlers:
             jobs=jobs,
             art_opts=art_opts,
             source=self.target_item,
+            alive=alive,
         )
-        if not alive():
+        if art is None or not alive():
             return self._artwork_held(guard.lost_to)
 
         # An info dialog's rails share this window's ids: nothing is written under one.

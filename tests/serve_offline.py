@@ -2029,6 +2029,21 @@ class ImagesTest(unittest.TestCase):
             )
         image.close.assert_called_once()
 
+    def test_a_moved_item_stops_before_the_next_process(self):
+        ed = object.__new__(editor.ImageEditor)
+        ed.__dict__["cache_manager"] = Mock(**{"read_lookup.return_value": None})
+        opts = Mock(url="u", **{"enabled.return_value": True})
+        with (
+            patch.object(editor.ImageEditor, "_drafts", return_value={}),
+            patch.object(editor.ImageEditor, "_expected_from_spec", return_value={}),
+            patch.object(editor.ImageEditor, "_run_processor") as run,
+        ):
+            art = ed.image_processor(
+                {"background": ("blur",)}, {"background": opts}, alive=lambda: False
+            )
+        self.assertIsNone(art)
+        run.assert_not_called()
+
 
 FAMILY = ("a.jpg", "b.jpg")
 TURN = serve.Turn(SETTLE, 10025, 9300, (9400, 6932), "54/3/12/v", FAMILY)
