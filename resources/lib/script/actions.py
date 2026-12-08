@@ -161,6 +161,7 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     :param mark: "true" marks it; anything else unmarks it.
     """
     from resources.lib.shared import art_details as art
+    from resources.lib.shared import details
     from resources.lib.shared.notices import ART_WALK
 
     # An archive's inner URL keeps its user details, so its mark could never match
@@ -171,8 +172,9 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     folders = art.mark(path, mark == "true")
     art.publish(folders, path)
     listing = infolabel("Container.FolderPath")
-    covered = art.covers(folders, art.folder(listing))
-    window_property("art_details_folder", value=covered and listing)
+    shown = art.folder(listing)
+    answers = art.covers(folders, shown) or details.read(shown)
+    window_property("art_details_folder", value=answers and listing)
     if mark == "true":
         json_call(
             "JSONRPC.NotifyAll",
@@ -190,9 +192,10 @@ def art_details_refresh(
     path: str = "", prop: str = "", ring: str = "", **kwargs: str
 ) -> None:
     """
-    Look one picture up on Wikidata again, its kept verdict and the answers it came
-    from asked afresh; then the skin's ring, if it passes one, serves it again.
-    Nothing while any of Wikidata's queues is busy.
+    Read one picture's details.json again where it changed, and look the picture up
+    on Wikidata again, its kept verdict and the answers it came from asked afresh;
+    then the skin's ring, if it passes one, serves it again. No look-up while any of
+    Wikidata's queues is busy.
 
     :param path: The picture's path, as the art_details serve was passed it.
     :param prop: A Home property holding the path, read as written (no decode).
@@ -200,18 +203,20 @@ def art_details_refresh(
     """
     from resources.lib.apis import wikidata
     from resources.lib.shared import art_details as art
+    from resources.lib.shared import details
 
     path = path or home().getProperty(prop)
-    if not (art.wanted(path) and art.is_picture(path)):
-        return
-    # With a queue busy do nothing: each press runs its own script, which would give up.
-    if any(map(busy, wikidata.queues())):
-        return
-    art.forget(path)
-    art.look_up(
-        path,
-        lambda: art.wanted(path) and not any(map(busy, wikidata.queues())),
-    )
+    details.visit()
+    if art.wanted(path) and art.is_picture(path):
+        # With a queue busy do nothing: each press runs its own script, which would
+        # give up.
+        if any(map(busy, wikidata.queues())):
+            return
+        art.forget(path)
+        art.look_up(
+            path,
+            lambda: art.wanted(path) and not any(map(busy, wikidata.queues())),
+        )
     if ring:
         from resources.lib.service.serve import ring as send
 

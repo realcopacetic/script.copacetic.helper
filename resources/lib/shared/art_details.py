@@ -1,10 +1,10 @@
 # author: realcopacetic
 
 """
-Art details: a picture named "Artist - 'Title' (Year)" in a marked folder matched to
-its painting on Wikidata, the verdict kept by path and mtime; its artist's page; a
-gallery work saved to Pictures. Called by plugin/areas/metadata.py, script/actions.py
-and service/monitor.py.
+Art details: a picture named "Artist - 'Title' (Year)" in a marked folder, or given a
+Q-id, matched to its painting on Wikidata, the verdict kept by path and mtime, its
+details.json entry laid over it; its artist's page; a gallery work saved to Pictures.
+Called by plugin/areas/metadata.py, script/actions.py and service/monitor.py.
 """
 
 import json
@@ -26,6 +26,7 @@ from xbmc import Monitor, getLocalizedString, getSupportedMedia
 
 from resources.lib.apis import commons, http, wikidata
 from resources.lib.apis.cache import DAY, Asides, Asker, busy, hold, while_live
+from resources.lib.shared import details
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import (
@@ -299,6 +300,50 @@ def _artist_qid(qid: str) -> str:
     return "" if qid in NO_ARTIST else qid
 
 
+# Each field's value when neither the details file nor Wikidata has one.
+BLANK = dict.fromkeys(
+    "qid title artist artist_qid year medium genre collection dimensions summary "
+    "enwiki".split(),
+    "",
+) | {"depicts": [], "extra": []}
+# A photograph's own fields; print_type stands for its medium.
+PHOTO = ("published_in", "issue", "commissioned_by", "print_type")
+# The fields shown as chips, in order; a details entry's extra ones follow.
+CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
+
+
+def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+    """
+    A file's fields as served: its details entry's over its match's, one the entry
+    sets to null hidden (a private collection too); kind painting unless it says.
+
+    :param found: The match's fields; {} for none.
+    :param entry: Its details entry, as details.entry gives it.
+    :return: The fields; {} with neither.
+    """
+    if not (found or entry):
+        return {}
+    shown = {key: BLANK.get(key, "") if v is None else v for key, v in entry.items()}
+    fields = BLANK | found | shown
+    if (fields.get("kind") or "painting") != "photograph":
+        fields = {key: value for key, value in fields.items() if key not in PHOTO}
+    elif fields.get("print_type"):
+        fields["medium"] = fields["print_type"]
+    return fields | {"kind": fields.get("kind") or "painting"}
+
+
+def given(path: str) -> str | None:
+    """
+    The Q-id a picture is given: its details entry's, else its name's [Q-id].
+
+    :param path: The picture's path.
+    :return: The id; "" for none; None for an entry's null, which asks nothing.
+    """
+    if "qid" in (entry := details.entry(path)):
+        return entry["qid"]
+    return name.qid if (name := parse(path)) else ""
+
+
 def _kept(path: str, fields: dict[str, Any]) -> dict[str, Any]:
     """
     A kept verdict's fields, as fields gives them: a match kept before may hold its
@@ -330,15 +375,19 @@ def _key(path: str) -> str:
 
 def verdict(path: str) -> dict[str, Any] | None:
     """
-    A file's kept verdict, while the file is unchanged.
+    A file's kept verdict, while the file and the Q-id it is given are unchanged.
 
     :param path: The picture's path.
     :return: Its fields; {} for a miss; None when not looked up (or changed since).
     """
     row = ApiCacheHandler().get(_key(path))
-    if row and row[0] and row[0]["mtime"] == _mtime(path):
-        return _kept(path, row[0]["fields"])
-    return None
+    if not (row and row[0] and row[0]["mtime"] == _mtime(path)):
+        return None
+    # A verdict kept with no given id was looked up by the name's.
+    name = parse(path)
+    if row[0].get("given", name.qid if name else "") != given(path):
+        return None
+    return _kept(path, row[0]["fields"])
 
 
 def look_up(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
@@ -350,38 +399,48 @@ def look_up(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     :param live: Tested before each request; False stops the look-up.
     :return: Its fields; {} for a miss; None when unanswered or stopped.
     """
+    qid = given(path)
     with while_live(live):
-        found = _found(path, live)
+        found = _found(path, live, qid or "")
     # A look-up stopped meanwhile keeps no verdict, as its answer may be stale.
     if found is None or not live():
         return None
-    kept = {"mtime": _mtime(path), "fields": found}
+    kept = {"mtime": _mtime(path), "fields": found, "given": qid}
     ApiCacheHandler().put(_key(path), kept, TTL_FILE)
     return found
 
 
-def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
+def _found(path: str, live: Callable[[], bool], qid: str) -> dict[str, Any] | None:
     """
     look_up's answer, asked of Wikidata and Wikipedia in turn, each request waiting
     out a busy queue as the info screens' look-ups do (wikidata_details.answer).
 
     :param path: The picture's path.
     :param live: Tested before each request; False stops the look-up.
+    :param qid: The Q-id it is given (given); "" for none.
     :return: Its fields; {} for a miss; None when unanswered or stopped.
     """
-    # An artist that folds empty would search for "", which finds any painter.
-    if not (name := parse(path)) or not fold(name.artist):
+    name, entry = parse(path), details.entry(path)
+    stated = bool(qid) and entry.get("qid") == qid
+    artist = entry.get("artist") or (name.artist if name else "")
+    # A name's id needs its artist to check; with none, no search either.
+    if not (stated or fold(artist)):
         return {}
     ask = partial(answer, live)
     try:
         # A given Q-id by the named artist matches by id, so no namesake ranks first.
-        if name.qid and (given := _given(name, ask)):
-            (qid, artist), score = given, 1.0
+        if qid and (found := _given(qid, artist, ask, stated)):
+            (qid, artist), score = found, 1.0
+            name = name or Name(artist["label"], file_label(path), None)
         else:
+            # An artist that folds empty would search for "", which finds any painter;
+            # an id given outside a marked folder asks no search (callers test wanted).
+            if not (name and fold(name.artist)) or qid and not covers(marked(), path):
+                return {}
             if not (artist := ask(wikidata.works, name.artist, live)):
                 return {}
-            if name.qid in {work[0] for work in artist["works"]}:
-                best = name.qid, 1.0
+            if qid in {work[0] for work in artist["works"]}:
+                best = qid, 1.0
             elif not (best := match(name, artist["works"])):
                 return {}
             qid, score = best
@@ -394,34 +453,41 @@ def _found(path: str, live: Callable[[], bool]) -> dict[str, Any] | None:
     return fields(name, artist, qid, work, text)
 
 
-def _given(name: Name, ask: Callable) -> tuple[str, dict[str, str]] | None:
+def _given(
+    qid: str, artist: str, ask: Callable, stated: bool
+) -> tuple[str, dict[str, str]] | None:
     """
-    A name's given Q-id, read by id, when one of the work's creators (P170) is the
-    name's artist (folded, or as a save cuts it), so a typo'd id or another artist's
-    work isn't the match. A merged id gives the one it went into.
+    A given Q-id, read by id, when one of the work's creators (P170) is the file's
+    artist (folded, or as a save cuts it), so a typo'd id isn't the match; an id the
+    details file states needs only the item. A merged id gives the one it went into.
 
-    :param name: The file's name, with a Q-id.
+    :param qid: The Q-id given.
+    :param artist: The artist the details entry or the name gives; "" for none.
     :param ask: answer, bound to the look-up's live test.
+    :param stated: The details file states the id: any creator, or none, will do.
     :return: The work's Q-id and its creator's qid and label; None for none.
     """
-    item = ask(wikidata.items, [name.qid])[name.qid]
-    if not (creators := item["claims"].get("P170")):
-        return None
-    labels, artist = ask(wikidata.labels, creators), fold(name.artist)
+    item = ask(wikidata.items, [qid])[qid]
+    creators = item["claims"].get("P170", [])
+    labels, artist = ask(wikidata.labels, creators) if creators else {}, fold(artist)
 
     def named(label: str) -> bool:
         """The file names this creator: its label, or the label as a save cuts it."""
         return artist in (fold(label), fold(save_artist(label)))
 
-    if not (found := [qid for qid in creators if named(labels[qid])]):
+    found = [creator for creator in creators if named(labels[creator])]
+    # An item that isn't there has no label or claims.
+    if not (found or stated and (item["label"] or item["claims"])):
         return None
-    return item.get("merged", name.qid), {"qid": found[0], "label": labels[found[0]]}
+    creator = next(iter(found or creators), "")
+    return item.get("merged", qid), {"qid": creator, "label": labels.get(creator, "")}
 
 
 def search(query: str, limit: int) -> list[tuple[str, dict]]:
     """
-    Kept verdicts of pictures in marked folders whose details, or file name, hold
-    every word of a query, best first; with no query, every match. Asks nothing.
+    Kept verdicts of pictures in marked folders, or given an id, whose details (their
+    details.json entries laid over), or file name, hold every word of a query, best
+    first; with no query, every match. Asks nothing.
 
     :param query: The words to find.
     :param limit: The most hits: the best so many, those gone from disk left out.
@@ -454,9 +520,9 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
     prefix = _key("")
     for key, kept in ApiCacheHandler().starting(prefix):
         path = key.removeprefix(prefix)
-        fields = _kept(path, kept["fields"])
-        if not (is_picture(path) and covers(folders, path)):
+        if not (is_picture(path) and (covers(folders, path) or kept.get("given"))):
             continue
+        fields = overlay(_kept(path, kept["fields"]), details.entry(path))
         if (tier := rank(path, fields)) is None:
             continue
         if fields or terms:
@@ -466,7 +532,8 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
             hit[0],
             not hit[2],
             fold(hit[2].get("artist", "")),
-            int(hit[2].get("year") or 0),
+            # A details file's year is text as it reads: c. 1912, 1911–12.
+            int(next(iter(re.findall(r"\d+", hit[2].get("year") or "")), 0)),
             fold(hit[2].get("title") or file_label(hit[1])),
         )
     )
@@ -481,17 +548,19 @@ def forget(path: str) -> None:
 
     :param path: The picture's path.
     """
-    db, name = ApiCacheHandler(), parse(path)
+    db, name, qid = ApiCacheHandler(), parse(path), given(path) or ""
     row = db.get(_key(path))
     found = row and row[0] and row[0]["fields"] or {}
-    artist, given = (name.artist, name.qid) if name else ("", "")
-    matched = found.get("qid") or given
+    matched = found.get("qid") or qid
     wikidata.forget(
-        artist, matched, found.get("enwiki", ""), found.get("artist_qid", "")
+        name.artist if name else "",
+        matched,
+        found.get("enwiki", ""),
+        found.get("artist_qid", ""),
     )
     # A merged id's own item is the row _given read.
-    if given and given != matched:
-        db.expire(f"wikidata:{wikidata.ITEMS}:{given}")
+    if qid and qid != matched:
+        db.expire(f"wikidata:{wikidata.ITEMS}:{qid}")
     # Exactly this key: a path's % or _ would match other files.
     db.drop(_key(path))
 
@@ -528,12 +597,24 @@ def without_user(path: str) -> str:
 
 def wanted(path: str) -> bool:
     """
-    Whether a picture may be looked up now: the setting on and its folder marked.
-    A look-up tests it before each of its requests: none goes out once either is undone.
+    Whether a picture may be looked up now: the setting on, and its folder marked or
+    a Q-id given. A look-up tests it before each of its requests: none goes out once
+    either is undone.
 
     :param path: The picture's path.
     """
-    return ADDON.getSettingBool("wikidata") and covers(marked(), path)
+    return ADDON.getSettingBool("wikidata") and askable(marked(), path)
+
+
+def askable(folders: list[str], path: str) -> bool:
+    """
+    Whether a picture is looked up with the setting on: given a Q-id (given), or in a
+    marked folder, unless its details entry sets qid to null.
+
+    :param folders: The marked folders.
+    :param path: The picture's path.
+    """
+    return (qid := given(path)) is not None and bool(qid or covers(folders, path))
 
 
 def is_picture(path: str) -> bool:
@@ -604,6 +685,9 @@ def look_up_folder(path: str) -> int | None:
     """
     monitor, unanswered = Monitor(), 0
     for picture in pictures(path):
+        # Its details entry asks nothing for it (qid null).
+        if given(picture) is None:
+            continue
         while any(map(busy, wikidata.queues())):
             if monitor.waitForAbort(1):
                 return None
