@@ -255,7 +255,9 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         if choose == "true":
             # A cancelled browse returns Kodi's start folder: go on to the keyboard.
             heading = ADDON.getLocalizedString(32852)
-            if not (directory := dialog.browse(3, heading, "pictures", defaultt=root)):
+            # Starts in the picture's folder: Kodi lists local drives beside sources.
+            start = infolabel("Slideshow.Path") or root
+            if not (directory := dialog.browse(3, heading, "pictures", defaultt=start)):
                 return
             heading = ADDON.getLocalizedString(32244)
             if not (file_name := art.safe(dialog.input(heading, file_name))):

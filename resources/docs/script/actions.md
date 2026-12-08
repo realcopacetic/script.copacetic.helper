@@ -297,9 +297,13 @@ all is asked of Wikidata.
   ` (<Year>)` for a work with no year, and `Untitled` as `<Title>` for one with no
   English label, or none left once made safe (below): the id in brackets still tells
   two untitled works apart and matches each back.
-- **Save to…** opens the folder browser at that folder, then the keyboard with that
-  file name, and saves into the folder chosen as it is, no artist folder, `.jpg`
-  added. The setting stays as it is. A name cleared to nothing saves nothing; so does
+- **Save to…** opens Kodi's folder browser inside the current slide's folder (with
+  none, at the setting's folder), then the keyboard with that file name, and saves
+  into the folder chosen as it is, no artist folder, `.jpg` added. Kodi's browser,
+  asked for the `pictures` sources from Python, always adds the local drives beside
+  them at its top level (`Dialog::browseSingle`: "always append local drives"; on a
+  Mac: Home, Desktop, Volumes and each disk), so it starts in the picture's folder,
+  and `..` climbs through its source to that list. The setting stays as it is. A name cleared to nothing saves nothing; so does
   Cancel at the keyboard. Kodi's browser hands back the folder it opened at when
   cancelled, so Cancel there goes on to the keyboard.
 
