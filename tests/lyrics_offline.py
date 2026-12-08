@@ -1077,6 +1077,8 @@ class PluginAndActionTest(unittest.TestCase):
                         "time": 1470,
                         "gap": "",
                         "long": "",
+                        "m4": -4,
+                        "m3": -3,
                         "m2": -2,
                         "m1": -1,
                         "p1": 1,
@@ -1094,6 +1096,8 @@ class PluginAndActionTest(unittest.TestCase):
                         "time": 7050,
                         "gap": "",
                         "long": "true",
+                        "m4": -3,
+                        "m3": -2,
                         "m2": -1,
                         "m1": 0,
                         "p1": 2,
@@ -1111,6 +1115,8 @@ class PluginAndActionTest(unittest.TestCase):
                         "time": 10060,
                         "gap": "true",
                         "long": "",
+                        "m4": -2,
+                        "m3": -1,
                         "m2": 0,
                         "m1": 1,
                         "p1": 3,
@@ -1124,6 +1130,15 @@ class PluginAndActionTest(unittest.TestCase):
         )
         self.home.clearProperty(lrc.LINES)  # plain, none, or not playing
         self.assertIsNone(object.__new__(handlers.PluginHandlers).lyrics())
+
+    def test_a_row_answers_every_neighbour_of_a_selection_by_position(self):
+        self.home.setProperty(lrc.LINES, json.dumps(LINES))
+        for item in object.__new__(handlers.PluginHandlers).lyrics():
+            row = item["properties"]
+            values = {value for key, value in row.items() if key in lrc.ROW_NEIGHBOURS}
+            for step in lrc.NEIGHBOURS.values():
+                # The CurrentItem (index + 1) whose line has this row at that step.
+                self.assertIn(row["index"] - step + 1, values | {row["index"]})
 
     def plain(self, **params):
         handler = handlers.PluginHandlers(params)  # no type=: the playing song's

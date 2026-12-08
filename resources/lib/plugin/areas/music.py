@@ -51,7 +51,7 @@ from resources.lib.library.soundtracks import (
     screen_key,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.lrc import LINES, LONG, NEIGHBOURS, PLAIN
+from resources.lib.shared.lrc import LINES, LONG, PLAIN, ROW_NEIGHBOURS
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import skin_metric, wrap_text
 from resources.lib.shared.utilities import (
@@ -490,7 +490,7 @@ class MusicHandlers:
                         "gap": "" if text else "true",
                         "long": "true" if index in long else "",
                     }
-                    | {key: index + step for key, step in NEIGHBOURS.items()},
+                    | {key: index + step for key, step in ROW_NEIGHBOURS.items()},
                 }
                 for index, (ms, text) in enumerate(lines)
             )

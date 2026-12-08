@@ -307,12 +307,19 @@ the properties are `index` (from 0), `time` (milliseconds, with any `[offset:]`
 applied), `gap` (`true` on an empty line), `long` (`true` when the line needs more than
 two lines 660 px wide in the font named `title_identity` in the skin's `Font.xml` (its
 first fontset), as Kodi wraps it, so a skin can draw it smaller in its playing line's
-box; without that font no line is marked) and `m2`, `m1`, `p1` ... `p5` (the
-indexes two above to five below this line). The last are for a fade by distance from
-the selected line while the list is browsed: compare a row's
-`ListItem.Property(index)` with `Container(<id>).ListItem.Property(m1)` and so on.
-Kodi reads `Container(<id>).ListItem(<offset>)` from the selected item whatever the
-offset when it is compared inside a list's layout, so it can't do this. Plain lyrics
+box; without that font no line is marked) and `m4`, `m3`, `m2`, `m1`, `p1` ... `p5`
+(the indexes four above to five below this line). The last are for a fade by distance
+from the selected line while the list is browsed. For a match, compare a row's
+`ListItem.Property(index)` with `Container(<id>).ListItem.Property(m1)` and so on with
+`String.IsEqual`, whose second side reads the selected item (Kodi reads
+`Container(<id>).ListItem(<offset>)` from the selected item whatever the offset inside a
+list's layout, so it can't do this). For a fade that keeps every line moving one way
+as the selection steps, compare with `Integer.IsLessOrEqual` and the like, which read
+`Container(<id>).ListItem.*` from the row being drawn: compare a row's property with
+`Container(<id>).CurrentItem`, which is the selected index + 1. A row is at or above the
+selected line's `m1` when its `p2` is at most `CurrentItem`, its `m2` with `p3`; at or
+below its `p1` when its `index` is at least `CurrentItem`, `p2` … `p5` with `m1` … `m4`.
+Plain lyrics
 list nothing here. The path reads no parameter: `revision` only changes the
 path, so Kodi fetches it again. The lines come from
 `Window(home).Property(lyrics_lines)`, which the service sets; don't set or clear it
