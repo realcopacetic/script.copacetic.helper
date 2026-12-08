@@ -739,19 +739,25 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
 PAGES = Asides(_ask)
 
 
-def tiles(images: list[str], asker: Asker | None, masked: bool = False) -> list[str]:
+def tiles(
+    images: list[str],
+    asker: Asker | None,
+    masked: bool = False,
+    first: int | None = None,
+) -> list[str]:
     """
     Pictures' local files, TILE wide, "" for one not fetched yet; a served call's
-    missing ones are fetched aside, and it is served again as they land.
+    missing ones (of the first so many) are fetched aside, served again as they land.
 
     :param images: Their Commons URLs, as Wikidata gives them, in screen order.
     :param asker: A served call's re-serve; None for a plugin call, which asks nothing.
     :param masked: It masked its wait: served again when the turn ends, landed or not.
+    :param first: Fetch only so many from the start; None for all.
     :return: Each one's file, in order.
     """
     files = [commons.kept(image, TILE) for image in images]
-    if asker and not all(files):
-        TILES.ask(tuple(images), asker, sum(map(bool, files)), masked)
+    if asker and not all(files[:first]):
+        TILES.ask(tuple(images[:first]), asker, sum(map(bool, files[:first])), masked)
     return files
 
 

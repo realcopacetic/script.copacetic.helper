@@ -276,6 +276,7 @@ until they are asked again.
 | `qid` | an artist's Wikidata id | The artist |
 | `kind` | `gallery`, `similar`, `influenced` | Which rail |
 | `ask` | `true` (default), `false` | `false`: a served rail lists what is kept and asks nothing, of Wikidata or Commons. For a rail that can't be seen yet (below the fold): pass `false` until it can come into view, then `true`, which serves it again and asks. Each rail's query costs the query service's time limit, so an artist page asking only what can be seen leaves room for the next page |
+| `focused` | `true` (default), `false` | `false`: a served rail fetches the pictures of its first two screens (12) only. Pass `false` until the rail first takes focus, then `true`, which serves it again and fetches the rest: a rail nobody scrolls costs 12 pictures, not 30 |
 
 - `gallery`: the artist's works with a picture, its Known for works (as `art_artist`
   ranks them: notable or among its three most-sitelinked) first, then by Wikipedia
@@ -318,8 +319,8 @@ picture's server again on every draw that fails, which Wikimedia answers with `4
 Too Many Requests`; a local file never asks. A served call lists the pictures already
 in and asks the rest aside, one at a time, a second apart, in the rail's order: a
 turn ends once six (a screenful) have landed, twelve once the rail has some, and the
-list is served again after each turn that landed any. A plugin call lists those in
-and asks nothing.
+list is served again after each turn that landed any; with `focused=false`, past the
+first twelve none is asked. A plugin call lists those in and asks nothing.
 
 A `429` holds every picture request for its `Retry-After`, waited out while the page
 is open, and the picture it refused is asked once more after it; Wikidata's queues are
