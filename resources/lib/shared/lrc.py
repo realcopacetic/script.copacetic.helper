@@ -15,7 +15,7 @@ LONG = "lyrics_long"
 PLAIN = "lyrics_plain"
 # Neighbour offsets for the skin's distance fade, published as lyrics_<key>.
 NEIGHBOURS = {"m2": -2, "m1": -1} | {f"p{n}": n for n in range(1, 6)}
-# An info=lyrics row's from four above, so that for every NEIGHBOURS step one of them
+# An info=lyrics row's neighbours from four above, so that for every NEIGHBOURS step one
 # can be compared with a list's CurrentItem, which counts from 1.
 ROW_NEIGHBOURS = {"m4": -4, "m3": -3} | NEIGHBOURS
 
