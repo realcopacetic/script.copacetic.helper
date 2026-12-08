@@ -16,14 +16,14 @@ from resources.lib.apis import http
 from resources.lib.apis.cache import DAY, cached, held, hold
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
-from resources.lib.shared.utilities import ADDONDATA, replace_file
+from resources.lib.shared.utilities import IMAGES, replace_file
 
 NEXT_CALL = "copacetic.commons_next"
-FOLDER = Path(ADDONDATA, "commons")
+FOLDER = Path(IMAGES, "commons")
 # A file is fetched again after this, as the rails' answers are.
 KEEP = 30 * DAY
-# Bytes the daily prune trims the folder to, the latest fetched kept: marking use by
-# mtime would make Kodi cache a picture again, as its hash is mtime and size.
+# Bytes the daily prune trims the folder to, the latest fetched kept: a file's mtime
+# is its fetch time, which KEEP is counted from.
 CAP = 200 * 1024 * 1024
 # Seconds; Kodi's exit waits for a running request.
 TIMEOUT = 10
@@ -88,7 +88,7 @@ def fetch(image: str, width: int) -> None:
                 return ""
             body = http.get_bytes(url(image, width), TIMEOUT)
         try:
-            FOLDER.mkdir(exist_ok=True)
+            FOLDER.mkdir(parents=True, exist_ok=True)
             replace_file(file, jpeg(body))
         except OSError as exc:
             # Not a picture PIL reads (Commons sends a narrower original whole: a PDF),

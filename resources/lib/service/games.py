@@ -86,7 +86,6 @@ def autosave_blur(editor: ImageEditor, path: str) -> str:
     from PIL import Image
 
     from resources.lib.art.io import write_image
-    from resources.lib.script.library import remove_textures
 
     try:
         with Image.open(newest) as image:
@@ -97,10 +96,8 @@ def autosave_blur(editor: ImageEditor, path: str) -> str:
     # The decode failed, usually because Kodi is still writing the picture.
     if not blurred:
         return ""
-    stale = [str(old) for old in Path(BLURS).glob(f"{BLUR}*.jpg")]
-    for old in stale:
+    for old in Path(BLURS).glob(f"{BLUR}*.jpg"):
         os.remove(old)
-    remove_textures(stale)
     create_dir(BLURS)
     write_image(str(blur), blurred["image"], "JPEG", editor.cfg)
     return str(blur)
