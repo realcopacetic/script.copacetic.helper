@@ -235,7 +235,7 @@ Similar artists or Influenced tile) and keeps a short Back history.
 ### info=art_artist
 
 One item, labelled with the artist's English name, its portrait (Wikidata's image,
-1280 pixels wide, as a [picture the helper fetched](#pictures-from-commons)) as
+960 pixels wide, as a [picture the helper fetched](#pictures-from-commons)) as
 `thumb`, fetched with the page so both land together; empty until the picture is in.
 Until its answer lands, a blank item with no properties.
 
@@ -288,7 +288,7 @@ until they are asked again.
 Up to 30 items, each labelled with its English name (a work with none is `Untitled`,
 as [Save to Pictures](../script/actions.md#art_save) names it; an artist always has
 one), `label2` a
-work's earliest inception year, its picture 1280 pixels wide as `thumb` once
+work's earliest inception year, its picture 960 pixels wide as `thumb` once
 [fetched](#pictures-from-commons) (until then none, so the slot shows your empty
 look), a path of the artist's own (`art_rail/<artist>/<item>`, so a list doesn't
 follow its selected item into another artist's rail), and:
