@@ -22,6 +22,8 @@ NEXT_CALL = "copacetic.commons_next"
 FOLDER = Path(ADDONDATA, "commons")
 # A file is fetched again after this, as the rails' answers are.
 KEEP = 30 * DAY
+# Seconds; Kodi's exit waits for a running request.
+TIMEOUT = 10
 # Asides threads share the host, so a request waits for another's to end.
 _one = Lock()
 
@@ -61,7 +63,7 @@ def fetch(image: str, width: int) -> None:
 
     def download() -> str:
         with _one:
-            body = http.get_bytes(url(image, width))
+            body = http.get_bytes(url(image, width), TIMEOUT)
         FOLDER.mkdir(exist_ok=True)
         replace_file(file, jpeg(body))
         return file.name

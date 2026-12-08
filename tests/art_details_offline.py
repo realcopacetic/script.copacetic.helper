@@ -1542,7 +1542,8 @@ class ArtDetailsTest(unittest.TestCase):
 
         png = io.BytesIO()
         Image.new("RGBA", (4, 4)).save(png, "PNG")
-        with mock.patch.object(commons.http, "get_bytes", lambda url: png.getvalue()):
+        body = lambda url, timeout: png.getvalue()
+        with mock.patch.object(commons.http, "get_bytes", body):
             commons.fetch(self.IMAGES[0], art.TILE)
         kept = Path(commons.kept(self.IMAGES[0], art.TILE))
         self.assertTrue(kept.read_bytes().startswith(b"\xff\xd8\xff"))  # converted
