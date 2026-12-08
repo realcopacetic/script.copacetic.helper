@@ -153,13 +153,14 @@ def _reload_skin() -> None:
 def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     """
     Mark a folder for art details look-ups (subfolders follow), or unmark it, and
-    publish its new state, as the serve does, for the context menu's next open; a
-    marked folder's pictures, its subfolders' too, are then looked up in turn.
+    publish its new state, as the serve does, for the context menu's next open; the
+    service then walks a marked folder's pictures, its subfolders' too (art.walk).
 
     :param path: The folder's path; one inside an archive (zip://, rar://) is refused.
     :param mark: "true" marks it; anything else unmarks it.
     """
     from resources.lib.shared import art_details as art
+    from resources.lib.shared.helpers import ART_WALK
 
     # An archive's inner URL keeps its user details, so its mark could never match
     if path.startswith(art.ARCHIVES):
@@ -172,7 +173,15 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     covered = art.covers(folders, art.folder(listing))
     window_property("art_details_folder", value=covered and listing)
     if mark == "true":
-        art.look_up_folder(path)
+        json_call(
+            "JSONRPC.NotifyAll",
+            params={
+                "sender": log.ADDON_ID,
+                "message": ART_WALK,
+                "data": {"path": path},
+            },
+            parent="art_details_folder",
+        )
 
 
 @action

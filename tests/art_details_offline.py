@@ -5,9 +5,10 @@ parse; the title words; each of the 25 Nov filename test's 16 files matched or
 left empty (title similarity, a label's words all in the title, the year, ties to
 the most sitelinks, the threshold); a match's fields; the per-file verdict (kept by
 path and mtime, a miss kept too, none kept when Wikidata isn't asked or refuses, a
-429 holding the queue); the marked folders, and a marked folder's walk (its
-subfolders too, one picture at a time, waiting out busy queues, stopping once
-unmarked); the serve's properties and Home
+429 holding the queue); the marked folders, and a marked folder's walk by the
+service (its subfolders too, one picture and one walk at a time, waiting out busy
+queues, stopping once unmarked, resumed at start when cut short, real folders only);
+the serve's properties and Home
 properties; chips fitted to a row; the About tab's band (story_bio). The artist page
 (art_artist, art_rail and the art_artist action): its fields, kept answers served
 and stale ones asked aside, the setting tested before each request, its Biography
@@ -744,7 +745,9 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art.folder("C:\\Art"), "C:\\Art\\")
 
     def test_folder_action_publishes(self):
-        with mock.patch.object(actions, "infolabel", lambda label: "smb://nas/"):
+        with mock.patch.object(
+            actions, "infolabel", lambda label: "smb://nas/"
+        ), mock.patch.object(actions, "json_call"):
             actions.art_details_folder("smb://ash:pw@nas/Art/", mark="true")
             self.assertEqual(HOME.getProperty("art_details_marked"), "smb://nas/Art/")
             self.assertEqual(HOME.getProperty("art_details_unmarked"), "")
@@ -755,8 +758,8 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art.marked(), [])
 
     def library(self):
-        """A marked folder of three paintings, one in each of two subfolders, beside
-        a file Kodi doesn't show as a picture and an archive it lists as a folder."""
+        """A folder of three paintings, one in each of two subfolders, beside a file
+        Kodi doesn't show as a picture and an archive it lists as a folder."""
         root = Path(tempfile.mkdtemp()) / "Art"
         files = (
             "Edvard Munch - The 'Scream' (1893).jpg",
@@ -770,12 +773,41 @@ class ArtDetailsTest(unittest.TestCase):
             (root / name).write_bytes(b"")
         return f"{root}/"
 
+    def kept(self, root):
+        """The pictures under root with a verdict kept, by artist."""
+        return sorted(
+            Path(p).name.split(" - ")[0] for p in art.pictures(root) if art.verdict(p)
+        )
+
+    def walking(self):
+        """The service's walker thread run inline, as the walk starts it."""
+        thread = lambda target, daemon: SimpleNamespace(start=target)  # noqa: E731
+        patcher = mock.patch.object(art, "Thread", thread)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        art.WALKS.unlink(missing_ok=True)
+
     def test_folder_look_up_walks_its_subfolders(self):
-        root = self.library()
-        actions.art_details_folder(root, mark="true")
-        walked = sorted(art.pictures(root))
-        self.assertEqual(len(walked), 3)  # the .txt and .cbz aren't pictures
-        found = {Path(p).name.split(" - ")[0]: art.verdict(p) for p in walked}
+        # the action marks the folder and hands it to the service, which walks it
+        self.walking()
+        root, heard = self.library(), []
+
+        def notify(method, params, parent):
+            heard.append((params["sender"], f"Other.{params['message']}"))
+            heard[-1] += (json.dumps(params["data"]),)
+
+        with mock.patch.object(actions, "json_call", notify):
+            actions.art_details_folder(root, mark="true")
+            actions.art_details_folder(root)  # unmarking hands nothing over
+        self.assertEqual(len(heard), 1)
+        art.mark(root, True)
+        service = object.__new__(monitor.Monitor)
+        service.player_monitor = None  # any skin: the action is public
+        service.onNotification(*heard[0])
+        self.assertEqual(len([*art.pictures(root)]), 3)  # the .txt and .cbz aren't
+        found = {
+            Path(p).name.split(" - ")[0]: art.verdict(p) for p in art.pictures(root)
+        }
         self.assertEqual(
             {name: fields["qid"] for name, fields in found.items()},
             {
@@ -784,13 +816,66 @@ class ArtDetailsTest(unittest.TestCase):
                 "Katsushika Hokusai": "Q252485",  # in Hokusai/
             },
         )
+        self.assertEqual(art.walks(), [])  # walked whole: off the queue
         asked = len(self.asked)
-        actions.art_details_folder(root)  # unmarked: nothing walks
+        art.walk(root)  # each kept: none asked again
+        self.assertEqual((len(self.asked), art.walks()), (asked, []))
+
+    def test_a_walk_cut_short_resumes_at_start(self):
+        # Wikidata down: nothing kept, the folder stays queued; the service's next
+        # start walks it again, kept verdicts skipped
+        self.walking()
+        root = self.library()
         art.mark(root, True)
-        art.look_up_folder(root)  # each kept: none asked again
-        self.assertEqual(len(self.asked), asked)
+        self.refuse = HttpError(503)
+        art.walk(root)
+        self.assertEqual((self.kept(root), art.walks()), ([], [root]))
+        self.refuse = None
+        ApiCacheHandler().clear("wikidata:%")  # past TTL_DOWN
+        art.walk()  # the service's start
+        self.assertEqual(len(self.kept(root)), 3)
+        self.assertEqual(art.walks(), [])
+        # the setting off at start: a queued walk waits, nothing listed or asked
+        art.mark(root, False)
+        art.mark(root, True)
+        art._queue(root, True)
+        with mock.patch.object(utilities.ADDON, "getSettingBool", lambda key: False):
+            art.walk()
+        self.assertEqual(art.walks(), [root])
+
+    def test_one_walk_at_a_time(self):
+        # a mark while a walk runs queues; the running walker takes it on after
+        self.walking()
+        first, second = self.library(), self.library()
+        for root in (first, second):
+            art.mark(root, True)
+        art._walker.acquire()  # a walk is running
+        art.walk(first)
+        self.assertEqual((art.walks(), self.asked), ([first], []))
+        art._walker.release()
+        art.walk(second)  # the walker walks both, oldest first
+        self.assertEqual(art.walks(), [])
+        self.assertEqual((len(self.kept(first)), len(self.kept(second))), (3, 3))
+
+    def test_only_real_folders_walk(self):
+        # a multi-folder source, a UPnP server or an archive: never listed or queued
+        self.walking()
+        listed = []
+        with mock.patch.object(art.xbmcvfs, "listdir", lambda p: listed.append(p)):
+            for path in (
+                "multipath://%2fa%2f/%2fb%2f/",
+                "upnp://uuid/1$2/",
+                "zip://x.zip/",
+                "plugin://plugin.image.x/",
+            ):
+                art.walk(path)
+        self.assertEqual((listed, art.walks()), ([], []))
+        for path in ("/pictures/Art/", "C:\\Art\\", "smb://nas/Art/", "nfs://nas/a/"):
+            self.assertTrue(art.walkable(path), path)
 
     def test_folder_look_up_stops(self):
+        # unmarked after its first picture: the walk stops, and leaves the queue
+        self.walking()
         root = self.library()
         art.mark(root, True)
         looked = []
@@ -800,18 +885,13 @@ class ArtDetailsTest(unittest.TestCase):
             art.mark(root, False)  # Stop looking up, after the first picture
 
         with mock.patch.object(art, "look_up", unmark):
-            art.look_up_folder(root)
-        self.assertEqual(len(looked), 1)
-        art.mark(root, True)
-        with mock.patch.object(
-            utilities.ADDON, "getSettingBool", lambda key: False
-        ):  # the setting off: none
-            art.look_up_folder(root)
-        self.assertEqual(self.asked, [])
+            art.walk(root)
+        self.assertEqual((len(looked), art.walks()), (1, []))
 
     def test_folder_look_up_waits_for_the_queues(self):
         # a queue booked past MAX_WAIT (a picture rested on): the walk waits a second
-        # at a time, and Kodi's exit during the wait ends it
+        # at a time, and Kodi's exit during the wait ends it, still queued
+        self.walking()
         root = self.library()
         art.mark(root, True)
         busy = iter([True, True, False] + [False] * 9)
@@ -821,15 +901,15 @@ class ArtDetailsTest(unittest.TestCase):
         ), mock.patch.object(
             Monitor, "waitForAbort", lambda self, seconds=0: waits.append(seconds)
         ):
-            art.look_up_folder(root)
+            self.assertTrue(art.look_up_folder(root))
         self.assertEqual(waits, [1, 1])
-        self.assertEqual(len([p for p in art.pictures(root) if art.verdict(p)]), 3)
+        self.assertEqual(len(self.kept(root)), 3)
         ApiCacheHandler().clear("wikidata:%")
         with mock.patch.object(art, "busy", lambda queue: True), mock.patch.object(
             Monitor, "waitForAbort", lambda self, seconds=0: True
         ):
-            art.look_up_folder(root)
-        self.assertEqual([p for p in art.pictures(root) if art.verdict(p)], [])
+            art.walk(root)
+        self.assertEqual((self.kept(root), art.walks()), ([], [root]))
 
     def serve(self, path, params="", again=None):
         query = f"info=art_details{params}&folder={FOLDER}&path={path}"

@@ -775,6 +775,8 @@ def album_progress(album_id: int, days: int, *fields: str) -> AlbumProgress:
 ARTIST_HISTORY = 10
 # The word art_artist sends the service to take this step.
 ARTIST_STEP = "artist_step"
+# A marked folder for the service to walk (art_details.walk).
+ART_WALK = "art_walk"
 
 
 def step_artist(prop: str, qid: str = "", ring: str = "") -> None:

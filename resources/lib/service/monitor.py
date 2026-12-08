@@ -25,6 +25,7 @@ from resources.lib.service.player import PlayerMonitor
 from resources.lib.service.serve import Server
 from resources.lib.shared import logger as log
 from resources.lib.shared.helpers import (
+    ART_WALK,
     ARTIST_STEP,
     GENRE_IDS,
     GENRE_LIBRARIES,
@@ -114,6 +115,10 @@ class Monitor(xbmc.Monitor):
         for name in SCAN_VERSIONS.values():
             window_property(name)
         log.info(f"{self.__class__.__name__} → Started, Python {sys.version}")
+        # Walks of marked folders that Kodi's exit or an unanswered picture cut short.
+        from resources.lib.shared.art_details import walk
+
+        walk()
         self._run()
 
     def _run(self) -> None:
@@ -335,9 +340,9 @@ class Monitor(xbmc.Monitor):
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
-        Kodi event hook, on the service's thread: scripts' clashes writes and artist
-        steps, a video update's TMDb id, a refresh's or library end's cached ids; while
-        active, a queue edit or shuffle, Stop rewatch's bar, an update, a library end.
+        Kodi event hook, on the service's thread: scripts' clashes writes, artist steps,
+        folder walks, a video update's TMDb id, a refresh's or library end's cached ids;
+        while active, queue edits, shuffles, Stop rewatch's bar, updates, library ends.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -356,6 +361,11 @@ class Monitor(xbmc.Monitor):
         # In any skin, as it's a public action.
         if mine and method == f"Other.{ARTIST_STEP}":
             step_artist(**json.loads(data))
+            return
+        if mine and method == f"Other.{ART_WALK}":
+            from resources.lib.shared.art_details import walk
+
+            walk(json.loads(data)["path"])
             return
         if mine and method == f"Other.{REWATCH_STOPPED}":
             server = self.server

@@ -16,6 +16,7 @@ from functools import cache, partial
 from operator import itemgetter
 from pathlib import Path
 from secrets import token_hex
+from threading import Lock, Thread
 from typing import Any, Callable, Iterator, NamedTuple
 
 import xbmcvfs
@@ -36,6 +37,13 @@ from resources.lib.shared.utilities import (
 from resources.lib.shared.wikidata_details import BIOS, Unanswered, answer
 
 FOLDERS = Path(ADDONDATA, "art_details_folders.json")
+WALKS = Path(ADDONDATA, "art_details_walks.json")
+# Protocols whose folders hold their children by name: a listing's names make paths.
+WALKABLE = frozenset(
+    ("", "file", "special", "smb", "nfs", "dav", "davs", "ftp", "sftp")
+)
+# One walk at a time; the walk queue is read and written under its own lock.
+_walker, _queued = Lock(), Lock()
 # A year, so the row of a moved or deleted file is pruned in time.
 TTL_FILE = 365 * DAY
 THRESHOLD = 0.8
@@ -558,24 +566,83 @@ def pictures(path: str) -> Iterator[str]:
         yield from pictures(directory + subfolder)
 
 
-def look_up_folder(path: str) -> None:
+def look_up_folder(path: str) -> bool:
     """
     Look up each picture in a marked folder and the folders inside it with no verdict
     kept, one at a time, each once Wikidata's queues are clear, so a picture rested on
     goes first. Stops at Kodi's exit, or once the folder or the setting is undone.
 
     :param path: The marked folder's path.
+    :return: Whether each picture has a verdict: False when stopped or one unanswered.
     """
-    monitor = Monitor()
+    monitor, whole = Monitor(), True
     for picture in pictures(path):
         while any(map(busy, wikidata.queues())):
             if monitor.waitForAbort(1):
-                return
-        live = partial(lambda p: wanted(p) and not monitor.abortRequested(), picture)
+                return False
+
+        def live() -> bool:
+            """The picture is still wanted, and Kodi isn't exiting."""
+            return wanted(picture) and not monitor.abortRequested()
+
         if not live():
+            return False
+        if verdict(picture) is None and look_up(picture, live) is None:
+            whole = False
+    return whole
+
+
+def walkable(path: str) -> bool:
+    """
+    Whether a folder's subfolders are its path and their names, so a walk lists real
+    folders: not a multipath://, upnp:// or plugin:// folder, nor an archive's.
+    """
+    scheme, found, _ = path.partition("://")
+    return (scheme.lower() if found else "") in WALKABLE
+
+
+def walks() -> list[str]:
+    """The marked folders queued for a walk, or cut short in one, oldest first."""
+    return json.loads(WALKS.read_text("utf-8")) if WALKS.exists() else []
+
+
+def _queue(path: str, on: bool) -> None:
+    """Queue a folder's walk, last, or drop it from the queue."""
+    with _queued:
+        queued = [p for p in walks() if p != path] + [path] * on
+        replace_file(WALKS, json.dumps(queued, indent=1).encode())
+
+
+def walk(path: str = "") -> None:
+    """
+    The service's walks of marked folders, one at a time on a thread of their own:
+    queue a folder just marked (one walkable), then walk the queue. One cut short, by
+    Kodi's exit or a picture unanswered, stays queued for the service's next start.
+
+    :param path: A folder just marked; "" walks the queue (the service's start).
+    """
+    if path and walkable(path):
+        _queue(folder(path), True)
+    if walks() and ADDON.getSettingBool("wikidata"):
+        Thread(target=_walk_queue, daemon=True).start()
+
+
+def _walk_queue() -> None:
+    """
+    Walk the queued folders in turn, unless a walk runs; looked at again once done, so
+    a folder queued as it ends is walked too. One walked whole, or unmarked, leaves.
+    """
+    tried = set()
+    while left := [path for path in walks() if path not in tried]:
+        if not _walker.acquire(blocking=False):
             return
-        if verdict(picture) is None:
-            look_up(picture, live)
+        try:
+            for path in left:
+                tried.add(path)
+                if look_up_folder(path) or not covers(marked(), path):
+                    _queue(path, False)
+        finally:
+            _walker.release()
 
 
 # Look-ups for served calls, one at a time; each request rechecks the file is wanted.
