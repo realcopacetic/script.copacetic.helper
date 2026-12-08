@@ -90,7 +90,7 @@ from resources.lib.library.music import (  # noqa: E402
     title_key,
 )
 from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
-from resources.lib.shared import helpers, utilities  # noqa: E402
+from resources.lib.shared import helpers, progress, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -3109,10 +3109,11 @@ class ProgressbarTest(unittest.TestCase):
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (helpers, "infolabel", self.label),
+            (progress, "infolabel", self.label),
             *area_patches("infolabel", self.label),
-            (helpers.time, "strptime", kodi_strptime),
-            (helpers, "condition", lambda expr: self.watched),
-            (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
+            (progress.time, "strptime", kodi_strptime),
+            (progress, "condition", lambda expr: self.watched),
+            (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches("getCurrentWindowId", lambda: 10025),
             *area_patches("getLocalizedString", "#{}".format),
@@ -3465,7 +3466,7 @@ class ProgressbarTest(unittest.TestCase):
             [True, True, False],  # after it
         ):
             self.alive = iter(checks).__next__
-            with mock.patch.object(helpers.ProgressBarManager, "update", moved):
+            with mock.patch.object(progress.ProgressBarManager, "update", moved):
                 properties = self.prop_all(**show)
             shown = {key: value for key, value in properties.items() if value}
             self.assertEqual(shown, {"unwatchedepisodes": "4"})  # a show: time_left ""
@@ -3660,10 +3661,10 @@ class ProgressbarTest(unittest.TestCase):
         # A date its format can't read (a month's name): read as today
         props = bar([9, 8, 7, 6, 5] + first[5:], LastPlayed="3 déc. 2026")[1]
         self.assertEqual(props["rewatch"], "true")
-        self.assertEqual(helpers.region_date("03/12/2026"), "2026-12-03")
+        self.assertEqual(progress.region_date("03/12/2026"), "2026-12-03")
         windows = {"dateshort": "%#d/%#m/%Y"}  # getRegion's %- on Windows
-        with mock.patch.object(helpers, "getRegion", windows.get):
-            self.assertEqual(helpers.region_date("3/12/2026"), "2026-12-03")
+        with mock.patch.object(progress, "getRegion", windows.get):
+            self.assertEqual(progress.region_date("3/12/2026"), "2026-12-03")
         # 16A: news rows stay served; the skin lets a browsing bar's rewatch win
         self.handler._get_tmdb_item = lambda **kwargs: (
             {"properties": {"tmdb_next_air_date": str(date.today())}},
@@ -3698,7 +3699,7 @@ class ProgressbarTest(unittest.TestCase):
         home = sys.modules["xbmcgui"].Window(10000)
         stops = Path(tempfile.mkdtemp(), "rewatch_stopped.json")
         notify = mock.Mock()
-        patch(self, (helpers, "REWATCH_STOPS", stops), (actions, "json_call", notify))
+        patch(self, (progress, "REWATCH_STOPS", stops), (actions, "json_call", notify))
         show = {"DBType": "tvshow", "DBID": "7", "Property(WatchedEpisodes)": "4"}
         show["Property(UnwatchedEpisodes)"] = "0"
         self.watched = True

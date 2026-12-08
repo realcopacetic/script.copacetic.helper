@@ -18,7 +18,7 @@ from xbmcgui import Window
 from resources.lib.library.library import DirectoryItem
 from resources.lib.library.setter import set_items
 from resources.lib.shared.geometry import PlacementOpts
-from resources.lib.shared.helpers import hours_minutes
+from resources.lib.shared.progress import hours_minutes
 from resources.lib.shared.placement import fit_height, reposition_control
 from resources.lib.plugin.registry import ongoing
 from resources.lib.shared import logger as log

@@ -195,7 +195,7 @@ python tests/song_version_offline.py
 # a compilation's names its artist)
 python tests/infoscreen_chips_offline.py
 
-# A picture's bar on info=progressbar (shared/helpers.py ProgressBarManager.calculate,
+# A picture's bar on info=progressbar (shared/progress.py ProgressBarManager.calculate,
 # resolution_span): its long edge against the span, capped at 100, a portrait's height;
 # no resolution no bar; without the param, the usual rules and no read; the served
 # item's picture_resolution and picture_size, the size alone without a resolution

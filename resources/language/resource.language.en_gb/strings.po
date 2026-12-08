@@ -866,7 +866,7 @@ msgstr ""
 #. Hours, right after the number in a time left or a runtime: "1h 23m", "1h".
 #. One letter and no space in every language, so a time left fits the progress row ("1h 23m left").
 #. Use the same as the skin's string 31919.
-#: /resources/lib/shared/helpers.py
+#: /resources/lib/shared/progress.py
 msgctxt "#32615"
 msgid "h"
 msgstr ""
@@ -874,7 +874,7 @@ msgstr ""
 #. Minutes, right after the number in a time left or a runtime: "1h 23m", "48m".
 #. One letter and no space in every language, so a time left fits the progress row ("1h 23m left").
 #. Use the same as the skin's string 31920.
-#: /resources/lib/shared/helpers.py
+#: /resources/lib/shared/progress.py
 msgctxt "#32616"
 msgid "m"
 msgstr ""

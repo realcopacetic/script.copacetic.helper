@@ -1,5 +1,5 @@
 """
-Offline checks for an album's resume point on info=progressbar (shared/helpers.py
+Offline checks for an album's resume point on info=progressbar (shared/progress.py
 album_resume, ProgressBarManager.album), part-heard albums only: the track after the
 one heard last, in disc and track order; after the last track, the first not heard;
 disc 0 no disc of its own, a track 0 no point. And play_album_resume
@@ -36,7 +36,7 @@ from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared import progress  # noqa: E402
 
 
 def ago(days):
@@ -74,8 +74,8 @@ class LibraryTest(unittest.TestCase):
 
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (helpers, "Window", mock.Mock(return_value=window)),
-            (helpers, "get_infolabels", lambda target, keys: {"DBID": "7"}),
+            (progress, "Window", mock.Mock(return_value=window)),
+            (progress, "get_infolabels", lambda target, keys: {"DBID": "7"}),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
@@ -87,7 +87,7 @@ class AlbumResumeTest(LibraryTest):
 
     def album(self, *songs):
         self.songs = list(songs)
-        return helpers.ProgressBarManager("ListItem", 4010, 10025, 14).album
+        return progress.ProgressBarManager("ListItem", 4010, 10025, 14).album
 
     def test_after_the_song_heard_last(self):
         # GetSongs's order isn't album order; 3 was heard after 5
@@ -174,8 +174,8 @@ class AlbumResumeTest(LibraryTest):
         labels = {"DBType": "album", "DBID": dbid}
         published = {}
         for target, name, value in (
-            (helpers, "get_infolabels", lambda target, keys: labels),
-            (helpers.ProgressBarManager, "update", lambda self, percent, **kw: None),
+            (progress, "get_infolabels", lambda target, keys: labels),
+            (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches(
                 "window_property", lambda name, value: published.update({name: value})

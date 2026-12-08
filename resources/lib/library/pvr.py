@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 
 from xbmc import getRegion
 
-from resources.lib.shared.helpers import hours_minutes
+from resources.lib.shared.progress import hours_minutes
 from resources.lib.shared.utilities import plugin_path
 
 # JSON-RPC looks timer and recording fields up per tag (FileItemHandler.cpp GetField).
