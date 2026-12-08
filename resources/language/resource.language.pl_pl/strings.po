@@ -472,8 +472,8 @@ msgstr "Zapomnij wszystkie zapisane odpowiedzi Wikidata (obrazy rozpoznane lub n
 #. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
 #: /resources/settings.xml
 msgctxt "#32150"
-msgid "The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
-msgstr "Folder, do którego Zapisz w Zdjęciach zapisuje dzieło z jego menu kontekstowego na stronie artysty: dzieła każdego artysty we własnym folderze, nazwane tak, jak czytają je szczegóły dzieła, Artysta - 'Tytuł' (Rok) [id Wikidata]. Pusty: pytanie przy pierwszym zapisie. Oznacz go, lub folder nad nim, przez Wyszukaj szczegóły dzieła, aby zapisane dzieła pokazywały swoje szczegóły."
+msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is only for when there is no such picture. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
+msgstr "Zapisz w Zdjęciach zapisuje obok zdjęcia, z którego otwarto stronę artysty, lub w folderze artysty obok niego; ten folder służy tylko, gdy takiego zdjęcia nie ma. Folder, do którego Zapisz w Zdjęciach zapisuje dzieło z jego menu kontekstowego na stronie artysty: dzieła każdego artysty we własnym folderze, nazwane tak, jak czytają je szczegóły dzieła, Artysta - 'Tytuł' (Rok) [id Wikidata]. Pusty: pytanie przy pierwszym zapisie. Oznacz go, lub folder nad nim, przez Wyszukaj szczegóły dzieła, aby zapisane dzieła pokazywały swoje szczegóły."
 
 
 
@@ -1189,7 +1189,7 @@ msgctxt "#32850"
 msgid "Stop rewatch"
 msgstr "Zakończ ponowne oglądanie"
 
-#. A context menu item: keep it short. For an artwork on an artist page: saves it into the folder set in "Save artworks to" (#32050). "Pictures" is Kodi's Pictures.
+#. A context menu item: keep it short. For an artwork on an artist page: saves it beside the picture the page was opened from, without asking. "Pictures" is Kodi's Pictures.
 #: /addon.xml
 msgctxt "#32851"
 msgid "Save to Pictures"

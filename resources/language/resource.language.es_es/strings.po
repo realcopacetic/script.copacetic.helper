@@ -472,8 +472,8 @@ msgstr "Olvida todas las respuestas guardadas de Wikidata (pinturas encontradas 
 #. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
 #: /resources/settings.xml
 msgctxt "#32150"
-msgid "The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
-msgstr "La carpeta en la que Guardar en Imágenes guarda una obra desde su menú contextual en la página de un artista: las obras de cada artista en una carpeta propia, con el nombre que leen los detalles de arte, Artista - 'Título' (Año) [id de Wikidata]. Vacía: se pregunta la primera vez que guardas. Márcala, o una carpeta superior, con Buscar detalles de arte para que las obras guardadas muestren sus detalles."
+msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is only for when there is no such picture. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
+msgstr "Guardar en Imágenes guarda junto a la imagen desde la que se abrió la página del artista, o en la carpeta del artista junto a ella; esta carpeta solo se usa sin esa imagen. La carpeta en la que Guardar en Imágenes guarda una obra desde su menú contextual en la página de un artista: las obras de cada artista en una carpeta propia, con el nombre que leen los detalles de arte, Artista - 'Título' (Año) [id de Wikidata]. Vacía: se pregunta la primera vez que guardas. Márcala, o una carpeta superior, con Buscar detalles de arte para que las obras guardadas muestren sus detalles."
 
 
 
@@ -1189,7 +1189,7 @@ msgctxt "#32850"
 msgid "Stop rewatch"
 msgstr "Dejar de volver a ver"
 
-#. A context menu item: keep it short. For an artwork on an artist page: saves it into the folder set in "Save artworks to" (#32050). "Pictures" is Kodi's Pictures.
+#. A context menu item: keep it short. For an artwork on an artist page: saves it beside the picture the page was opened from, without asking. "Pictures" is Kodi's Pictures.
 #: /addon.xml
 msgctxt "#32851"
 msgid "Save to Pictures"
