@@ -45,7 +45,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 
 - [`favourites.py`](resources/lib/library/favourites.py) — Kodi favourites read as Kodi reads them (exec strings ported from Omega) and the library item each one opens.
 - [`json_map.py`](resources/lib/library/json_map.py) — Kodi JSON-RPC video library rows as the helper's canonical item dicts, and the properties each media type asks for.
-- [`library.py`](resources/lib/library/library.py) — Video library reads for the plugin: JSON-RPC fetches with filters and seeded random order built into directory items, and role credits.
+- [`library.py`](resources/lib/library/library.py) — Video library reads for the plugin: JSON-RPC fetches with filters and seeded random order built into directory items, genre picks, and role credits.
 - [`music.py`](resources/lib/library/music.py) — Music library reads and rankings: library items, daily mix cards, Top songs and albums fused from Deezer and ListenBrainz, play places and similar artists.
 - [`pvr.py`](resources/lib/library/pvr.py) — PVR guide rows for a channel from JSON-RPC broadcasts: local times, time left and the guide's state icon.
 - [`setter.py`](resources/lib/library/setter.py) — Kodi ListItems from canonical item dicts: video and music info tags, art and properties.
