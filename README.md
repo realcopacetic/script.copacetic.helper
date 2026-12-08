@@ -124,7 +124,8 @@ What each Python file is for, from its docstring. Everything but the entry point
 
 **`shared/`**
 
-- [`art_details.py`](resources/lib/shared/art_details.py) — Art details: a picture named "Artist - 'Title' (Year)" in a marked folder matched to its painting on Wikidata, the verdict kept by path and mtime; its artist's page; a gallery work saved to Pictures.
+- [`art_details.py`](resources/lib/shared/art_details.py) — Art details: a picture named "Artist - 'Title' (Year)" in a marked folder, or given a Q-id, matched to its painting on Wikidata, the verdict kept by path and mtime, its details.json entry laid over it; its artist's page; a gallery work saved to Pictures.
+- [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
 - [`chips.py`](resources/lib/shared/chips.py) — The info screen's chips: the names two chips hold, a row's fit and each chip's start, and each genre's listing in the item's library (genre ids cached to a scan's end).
 - [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
 - [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.

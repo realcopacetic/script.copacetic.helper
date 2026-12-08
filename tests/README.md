@@ -229,6 +229,17 @@ python tests/picture_bar_offline.py
 # (Wikidata's and Wikipedia's answers stubbed from tests/fixtures)
 python tests/art_details_offline.py
 
+# The local details file (shared/details.py, its use in art details and the
+# art_details serve): details.json parsed (version, folder, defaults, files; notes,
+# unknown keys and newer versions ignored; null or "" hiding a field; extra's chips),
+# a file's entry over the defaults, its name matched with case and Unicode form
+# aside; a file that doesn't parse read as none until it changes; read once a visit,
+# again only when its time changes, "no file" kept too; the entry over Wikidata, a
+# photograph's fields; served with the setting off, a folder's own entry, the
+# listing's hold; Q-ids: the entry's over the name's, looked up in any folder, the mark
+# kept for the name's search, qid null asking nothing, a changed id asked again
+python tests/details_offline.py
+
 # Saving an artwork (the art_save action, shared/art_details.py's saving,
 # http.get_bytes): the file name made safe and read back by parse, its Q-id included,
 # a work with no title Untitled (two told apart by their Q-ids), a long artist cut so

@@ -341,11 +341,15 @@ class ArtSaveTest(unittest.TestCase):
     def test_a_name_typed_over_is_searched(self):
         # Save to… under another artist's name: the id isn't that artist's work
         self.browse, self.typed = f"{self.root}/", "Claude Monet - 'Dido' [Q910201]"
+        path = f"{self.root}/Claude Monet - 'Dido' [Q910201].jpg"
         actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertNotIn("search Claude Monet", self.asked)  # an unmarked folder
+        self.assertEqual(art.verdict(path), {})
+        art.mark(f"{self.root}/", True)  # marked: the name's search, a miss
+        art.forget(path)
+        art.look_up(path, lambda: True)
         self.assertIn("search Claude Monet", self.asked)
-        self.assertEqual(
-            art.verdict(f"{self.root}/Claude Monet - 'Dido' [Q910201].jpg"), {}
-        )
+        self.assertEqual(art.verdict(path), {})
 
     def test_kept_answers_whatever_their_age(self):
         cache = base.ApiCacheHandler()
@@ -369,14 +373,14 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
         self.assertEqual(self.asked, [])  # saved, but nothing asked of Wikidata
 
-    def test_read_under_a_marked_folder(self):
+    def test_read_by_its_id_in_any_folder(self):
         actions.art_save(path=RAIL_PATH)
         path = f"{self.root}/J. M. W. Turner/{NAME}.jpg"
         plugin = base.handlers.PluginHandlers(
             {"info": "art_details"}, query=f"info=art_details&path={path}"
         )
         serve = lambda: plugin.art_details()[0]["properties"]
-        self.assertEqual(serve(), {})  # kept, but its folder isn't marked: not read
+        self.assertEqual(serve()["art_qid"], DIDO)  # given its id: read unmarked
         art.mark(f"{self.root}/", True)  # the root: the artist's folder follows
         self.assertEqual(serve()["art_qid"], DIDO)
         self.assertEqual(self.asked[-1], f"painting {DIDO}")  # the serve asked nothing

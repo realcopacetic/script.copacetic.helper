@@ -432,6 +432,7 @@ class ArtDetailsTest(unittest.TestCase):
         name = art.Name("Mark Rothko", "Untitled (Black on Grey)", (1949, 1949))
         self.assertEqual(art.match(name, works), ("Q2", 1.15))  # its year too
         # by look-up: the painter found, his Untitled not taken; by its id, it is
+        art.mark(FOLDER, True)  # the name's search: a marked folder's
         rothko = {"qid": "Q900520", "label": "Mark Rothko", "works": works}
         with (
             mock.patch.dict(FIXTURE["artists"], {"Mark Rothko": rothko}),
@@ -473,7 +474,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["year"], "1888")  # an unknown inception: the file's
         self.assertEqual(found["medium"], "Oil on canvas")  # canvas, no qualifier
         self.assertEqual(art.verdict(path), found)  # kept, not asked for ever
-        props = handlers.PluginHandlers({})._art_properties(found)
+        props = handlers.PluginHandlers({})._art_properties(art.overlay(found, {}))
         self.assertEqual(props["art_collection"], "Private collection")
 
     def test_an_unlabelled_collection_is_not_private(self):
@@ -513,6 +514,7 @@ class ArtDetailsTest(unittest.TestCase):
 
     def test_a_given_qid_of_another_artist_is_ignored(self):
         # a typo'd id naming another painter's work: the name's search and title
+        art.mark(FOLDER, True)  # the name's search: a marked folder's
         for given in ("Q45585", "Q999999999"):  # Van Gogh's Starry Night; no item
             with self.subTest(given=given):
                 path = f"{FOLDER}Franz Marc - 'Tiger' (1912) [{given}].jpg"
@@ -529,6 +531,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["artist"], "Titian")
 
     def test_an_anonymous_creator_wins_only_by_name(self):
+        art.mark(FOLDER, True)  # the name's search: a marked folder's
         named = f"{FOLDER}Edvard Munch - 'Portrait of a Lady' [Q900507].jpg"
         self.assertIsNone(art.look_up(named, ALIVE).get("artist_qid"))  # searched
         self.assertIn("search Edvard Munch", self.asked)
@@ -552,6 +555,7 @@ class ArtDetailsTest(unittest.TestCase):
 
     def test_a_creator_labelled_in_another_language(self):
         # a Japanese label never stands for a file's Latin name: the search, a miss
+        art.mark(FOLDER, True)  # the name's search: a marked folder's
         path = f"{FOLDER}Utagawa Hiroshige - 'Sudden Shower' [Q900508].jpg"
         self.assertEqual(art.look_up(path, ALIVE), {})
         self.assertIn("search Utagawa Hiroshige", self.asked)
@@ -1403,6 +1407,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertIn("search Edvard Munch", self.asked)
 
     def test_an_id_naming_no_work_is_ignored(self):
+        art.mark(FOLDER, True)  # the name's search: a marked folder's
         for given in ("Q5", "Q4"):  # an item with no creator; no item at all
             with self.subTest(given=given):
                 path = f"{FOLDER}Edvard Munch - 'Madonna' (1894-1895) [{given}].jpg"

@@ -39,6 +39,7 @@ from resources.lib.shared.utilities import (
     ADDON,
     clipped,
     file_label,
+    home,
     infolabel,
     kodi_major,
     library_details,
@@ -687,58 +688,71 @@ class MetadataHandlers:
 
     def art_details(self) -> list[DirectoryItem]:
         """
-        A picture's painting from Wikidata as art_* properties, in folders marked for
-        it while the wikidata setting is on; a folder's mark state as Home properties.
-        A plugin call reads kept verdicts only: the look-ups are the service's.
+        A picture's details as art_* properties: its folder's details.json entry over
+        its painting from Wikidata, looked up while the wikidata setting is on; a
+        folder's own entry; the listing's state as Home properties. A plugin call
+        reads kept verdicts only: the look-ups are the service's.
 
-        :return: One item, its properties empty for no match (yet).
+        :return: One item, its properties empty for no entry and no match (yet).
         """
         from resources.lib.shared import art_details as art
+        from resources.lib.shared import details
 
         item = {"file": plugin_path("art_details"), "properties": {}}
-        if not ADDON.getSettingBool("wikidata"):
-            return set_items([item])
         # Raw, as in clean_name: decoding again would split a name at its encoded "?".
         raw = parse_plugin_argv(["", "", self.query], raw={"folder", "path"})
         listing, path = raw.get("folder"), raw.get("path", "")
-        folders = art.marked()
+        on = ADDON.getSettingBool("wikidata")
+        folders = art.marked() if on else []
         if listing is not None:
-            covered = art.covers(folders, art.folder(listing))
+            # A listing's first serve starts a visit: each details file checked once.
+            if listing != home().getProperty("art_details_checked"):
+                details.visit()
+            # An answer may come: a marked folder, or one with a details file.
+            shown = art.folder(listing)
+            answers = art.covers(folders, shown) or details.read(shown)
             window_property("art_details_checked", value=listing)
-            window_property("art_details_folder", value=covered and listing)
+            window_property("art_details_folder", value=answers and listing)
         if path.endswith(("/", "\\")):
-            art.publish(folders, path)
-        elif art.is_picture(path) and art.covers(folders, path):
-            if (found := art.verdict(path)) is None and self.again:
-                art.ASIDES.ask(path, self.again)
-            properties = self._art_properties(found or {})
-            if found:
-                held = properties["art_collection"]
-                band = {
-                    "depicts": found["depicts"],
-                    "collection": [held] if held else [],
-                }
-                properties |= self._bio("painting", band)
-            item["properties"] = properties
+            if on:
+                art.publish(folders, path)
+            fields = art.overlay({}, details.folder_entry(path))
+        elif art.is_picture(path):
+            found = None
+            if on and art.askable(folders, path):
+                if (found := art.verdict(path)) is None and self.again:
+                    art.ASIDES.ask(path, self.again)
+            fields = art.overlay(found or {}, details.entry(path))
+        else:
+            fields = {}
+        if properties := self._art_properties(fields):
+            held = properties["art_collection"]
+            band = {"depicts": fields["depicts"], "collection": [held] if held else []}
+            item["properties"] = properties | self._bio("painting", band)
         return set_items([item])
 
     def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
         """
-        A match's fields as art_* properties, and its chips as art_chip1… (medium,
-        genre, collection, dimensions); chip_row and summary_lines fit them.
+        A picture's fields (art.overlay) as art_* properties, art_found set; its chips
+        as art_chip1… (medium, genre, collection, dimensions, a photograph's fields,
+        then extra's, as art_extra_N too); chip_row and summary_lines fit them.
 
         :param found: The file's fields; {} for none.
         :return: The item's properties.
         """
+        from resources.lib.shared.art_details import CHIPS
+
         if not found:
             return {}
-        fields = found | {
+        extra = found["extra"]
+        fields = {key: value for key, value in found.items() if key != "extra"} | {
             "collection": (
                 ADDON.getLocalizedString(32849)
                 if found["collection"] is None
                 else found["collection"]
             ),
             "depicts": ", ".join(found["depicts"]),
+            "found": "true",
         }
         if (lines := to_int(self.params.get("summary_lines"))) and (
             metric := skin_metric(self.params.get("summary_font", ""))
@@ -747,7 +761,8 @@ class MetadataHandlers:
             fields["summary"] = " ".join(
                 fit_lines(metric, fields["summary"], width, lines)
             )
-        chips = [fields[k] for k in ("medium", "genre", "collection", "dimensions")]
+        chips = [fields.get(key) for key in CHIPS]
+        chips += [": ".join(filter(None, chip.values())) for chip in extra]
         chips = [*filter(None, chips)]
         if (row := to_int(self.params.get("chip_row"))) and (
             width := self._chip_width("chip_")
@@ -758,9 +773,16 @@ class MetadataHandlers:
                 row,
                 to_float(self.params.get("chip_gap")),
             )
-        return {f"art_{key}": value for key, value in fields.items()} | {
-            f"art_chip{n}": chip for n, chip in enumerate(chips, 1)
+        extras = {
+            f"art_extra_{n}{suffix}": chip[key]
+            for n, chip in enumerate(extra, 1)
+            for suffix, key in (("_label", "label"), ("", "value"))
         }
+        return (
+            {f"art_{key}": value for key, value in fields.items()}
+            | extras
+            | {f"art_chip{n}": chip for n, chip in enumerate(chips, 1)}
+        )
 
     def art_artist(self) -> list[DirectoryItem]:
         """
@@ -802,8 +824,9 @@ class MetadataHandlers:
 
     def art_search(self) -> list[DirectoryItem]:
         """
-        Pictures in marked folders for a search (query=, limit=): kept art details
-        and file names only, never a request. Select shows an item: its path's a picture.
+        Pictures in marked folders, or given an id, for a search (query=, limit=): kept
+        art details with their details.json entries and file names only, never a
+        request. Select shows an item: its path's a picture.
 
         :return: The pictures, best first; none with the wikidata setting off.
         """
