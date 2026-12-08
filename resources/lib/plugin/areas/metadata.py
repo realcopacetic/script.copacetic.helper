@@ -733,8 +733,8 @@ class MetadataHandlers:
 
     def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
         """
-        A picture's fields (art.overlay) as art_* properties, art_found set; its chips
-        as art_chip1… (medium, genre, collection, dimensions, a photograph's fields,
+        A picture's fields (art.overlay) as art_* properties, art_found set, and
+        art_{key}_hidden for those its details file hides; chips as art_chip1… (CHIPS,
         then extra's, as art_extra_N too); chip_row and summary_lines fit them.
 
         :param found: The file's fields; {} for none.
@@ -744,8 +744,9 @@ class MetadataHandlers:
 
         if not found:
             return {}
-        extra = found["extra"]
-        fields = {key: value for key, value in found.items() if key != "extra"} | {
+        extra, hidden = found["extra"], found["hidden"]
+        lists = ("extra", "hidden")
+        fields = {key: value for key, value in found.items() if key not in lists} | {
             "collection": (
                 ADDON.getLocalizedString(32849)
                 if found["collection"] is None
@@ -780,6 +781,7 @@ class MetadataHandlers:
         }
         return (
             {f"art_{key}": value for key, value in fields.items()}
+            | {f"art_{key}_hidden": "true" for key in hidden}
             | extras
             | {f"art_chip{n}": chip for n, chip in enumerate(chips, 1)}
         )
