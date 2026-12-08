@@ -738,6 +738,12 @@ msgctxt "#32245"
 msgid "Saving…"
 msgstr "Zapisywanie…"
 
+#. A toast's heading (one line, cut if long): keep it short. The picture is saved, but its folder's details.json couldn't take its Wikidata id, so the id ends the file's name instead. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32246"
+msgid "Saved; details.json not written"
+msgstr "Zapisano; details.json nie zapisano"
+
 
 
 

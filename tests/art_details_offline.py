@@ -580,12 +580,13 @@ class ArtDetailsTest(unittest.TestCase):
         with mock.patch.dict(
             ENTITIES, {work: ("Untitled", (creator,)), creator: (label.strip(), ())}
         ):
-            name = art.save_name(label, "Untitled", "1490", work)
+            name = art.tagged(art.save_name(label, "Untitled", "1490", work), work)
             found = art.look_up(f"{FOLDER}{name}.jpg", ALIVE)
             self.assertEqual((found["qid"], found["artist"]), (work, label.strip()))
             self.assertFalse([a for a in self.asked if a.startswith("search")])
             # another artist's name, cut or not, is no match by id
             other = art.save_name("Master of the Legend " * 10, "Untitled", "", work)
+            other = art.tagged(other, work)
             self.assertEqual(art.look_up(f"{FOLDER}{other}.jpg", ALIVE), {})
 
     def test_no_title_is_untitled(self):
