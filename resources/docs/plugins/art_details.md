@@ -96,8 +96,8 @@ verdicts only and starts no look-up.
 Every request waits its turn, a second apart, in its host's queue: the Wikidata query
 service's, the wiki's API's (an id in brackets) or Wikipedia's (the summary). The query
 service allows each client 60 seconds of query time a minute, so its next request also
-waits as long as the last query took (one of 8 seconds, 8 seconds), keeping to half of
-that. It limits clients hard when it is busy: a `429` holds that host's requests for its
+waits as long as the last query took (8 seconds after an 8-second query), keeping to
+half of that. It limits clients hard when it is busy: a `429` holds that host's requests for its
 `Retry-After`, while the info screens' [Wikidata details](metadata.md), asked of the
 wiki's API, go on. A request with a fresh answer cached waits for nothing; any other
 waits a busy queue out before asking, a second at a time while its list is still
