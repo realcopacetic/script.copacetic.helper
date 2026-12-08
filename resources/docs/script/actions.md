@@ -223,20 +223,29 @@ unmarks it. Subfolders follow a marked folder; unmarking one leaves its subfolde
 marks. The context menu's **Look up art details** and **Stop looking up art details**
 run this action.
 
-Once a folder is marked, the action goes on to look up its pictures, and those of every
-folder inside it, a folder at a time: each picture with no verdict kept (a match or a
-miss, for the file as it is now) is matched as if you had rested on it. The walk never
-bursts: one picture at a time, each request through the helper's own queues (one
-request a second per host, Wikidata's query service, its API and Wikipedia, shared
-with every other look-up, and a 429's hold waited out), and before each picture it
-waits, a second at a time, while any queue is booked more than 3 seconds ahead, so the
-picture you rest on meanwhile goes first. An artist's works are asked once and kept, so
-a folder of one painter costs about two requests a picture (the painting and its
-summary). It stops at Kodi's exit, when the folder is unmarked (**Stop looking up art
-details**) or when the `wikidata` setting goes off; a picture it hadn't reached is still
-looked up when you rest on it, and marking the folder again picks the walk up where the
-kept verdicts end. It runs in the context menu's own script, so nothing shows while it
-works; each picture's details show from its next serve.
+Once a folder is marked, the action hands it to the helper's service, which walks it:
+it looks up the folder's pictures, and those of every folder inside it, a folder at a
+time; each picture with no verdict kept (a match or a miss, for the file as it is now)
+is matched as if you had rested on it. Only folders whose subfolders are their path
+and their names are walked (local, `special://`, `smb://`, `nfs://`, `dav(s)://`,
+`ftp://`, `sftp://`): a multi-folder source (`multipath://`), a UPnP server or a
+plugin's folder is marked but not walked, so no path is ever made up.
+
+The service runs one walk at a time, on a thread of its own; a folder marked meanwhile
+waits its turn (oldest first), kept in `art_details_walks.json` in the helper's
+profile folder. A walk never bursts: one picture at a time, each request through the
+helper's own queues (one request a second per host, Wikidata's query service, its API
+and Wikipedia, shared with every other look-up, and a 429's hold waited out), and before
+each picture it waits, a second at a time, while any queue is booked more than 3
+seconds ahead. One walk books a slot at a time, so the picture you rest on meanwhile,
+and **Refresh** (which does nothing while a queue is that busy), go next. An artist's
+works are asked once and kept, so a folder of one painter costs about two requests a
+picture (the painting and its summary). It stops when the folder is unmarked (**Stop
+looking up art details**: it leaves the queue), when the `wikidata` setting goes off, or
+at Kodi's exit. A walk cut short by Kodi's exit, the setting, or a picture Wikidata
+didn't answer (a network failure) stays queued, and the service walks it again at its
+next start, kept verdicts skipped. Nothing shows while it works; each picture's details
+show from its next serve.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
