@@ -50,7 +50,9 @@ kept 30 days), with no artist search, so a namesake the search would find first,
 an artist Wikidata doesn't list as a painter, can't come between. The artist shown
 is that creator's label: the file's name, in Wikidata's case and accents, never
 another language's name for it. Of a work by two hands, the creator the file names
-is the artist; an *anonymous* creator matches only a file that says so. An old id
+is the artist; an *anonymous* creator matches only a file that says so, and is
+credited with no `art_artist_qid`, as it names no artist to open (Wikidata's
+*anonymous* and *unknown*). An old id
 of a merged item still works: Wikidata answers it with the item it went into, whose
 details are shown. The name must still read as `Artist - Title`.
 
@@ -144,7 +146,7 @@ yet, an unmarked folder, the setting off) it carries none.
 | `art_depicts` | Up to three things it depicts, comma-separated |
 | `art_summary` | The English Wikipedia summary (cut to `summary_lines`) |
 | `art_chip1` … `art_chip4` | Medium, genre, collection and dimensions, empty ones left out (with `chip_row`, those that fit) |
-| `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids |
+| `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids; no artist id for an *anonymous* or *unknown* creator |
 | `art_enwiki` | The English Wikipedia article's title |
 | `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |
 

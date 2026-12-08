@@ -559,7 +559,7 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(
             art.save_folder(str(picture), "J. M. W. Turner"), f"{picture.parent}/"
         )
-        kept = {"title": "The Scream", "artist": "Edvard Munch"}
+        kept = {"title": "The Scream", "artist": "Edvard Munch", "artist_qid": "Q41406"}
         mtime = int(os.stat(picture).st_mtime)
         base.ApiCacheHandler().put(
             f"wikidata:file:{picture}", {"mtime": mtime, "fields": kept}, 100
