@@ -45,6 +45,7 @@ the focus guard below protects a served run too.
 | `text` | Draws text into a PNG image. | [Text Image](text.md) |
 | `reposition` | Sets the position or size of controls. | [Reposition](reposition.md) |
 | `clean_name` | Returns a file's readable name: a film's title and year, or an episode's show, code and title. | [Clean name](clean_name.md) |
+| `folder_trail` | Returns the path above a file listing's folder: its source's name and the folders between. | [Folder trail](folder_trail.md) |
 | `art_details` | Matches a picture named `Artist - Title (Year)` to its painting on Wikidata, in folders the user marks: artist, year, medium, collection, size, summary. | [Art details](art_details.md) |
 | `art_search` | Finds looked-up pictures in marked folders for a search rail, by title, artist, details or file name; never asks Wikidata. | [Art details](art_details.md#search) |
 | `art_artist`, `art_rail` | A matched painting's artist from Wikidata: details and biography, and rails of its works, similar painters and those it influenced. | [Art details](art_details.md#the-artist-page) |

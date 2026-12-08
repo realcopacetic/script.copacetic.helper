@@ -1,17 +1,19 @@
 # author: realcopacetic
 
 """
-On-screen label serves: clean names, the TV guide's time left, repositioned
-controls, measured text and the typewriter. Mixed into PluginHandlers.
+On-screen label serves: clean names, a folder's trail, the TV guide's time left,
+repositioned controls, measured text and the typewriter. Mixed into PluginHandlers.
 """
 
 from __future__ import annotations
 
 import math
+import re
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from threading import Thread
 from typing import Callable
+from urllib.parse import unquote_plus
 
 from xbmcgui import Window
 
@@ -28,6 +30,7 @@ from resources.lib.shared.typewriter import claim_line, reset_line, type_line
 from resources.lib.shared.utilities import (
     file_clean_name,
     file_label,
+    json_call,
     parse_bool,
     plugin_path,
     to_float,
@@ -35,10 +38,13 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
+_SEPARATORS = re.compile(r"[/\\]")
+_MULTIPATH = "multipath://"
+
 
 class LabelHandlers:
     """
-    info=clean_name, epg_time_left, reposition, text and typewriter.
+    info=clean_name, folder_trail, epg_time_left, reposition, text and typewriter.
     """
 
     @log.duration
@@ -60,6 +66,34 @@ class LabelHandlers:
                     "file": plugin_path("clean_name"),
                     "label": self.params.get("label", ""),
                     "properties": {f"clean_{k}": v for k, v in names.items()},
+                }
+            ]
+        )
+
+    @log.duration
+    def folder_trail(self) -> list[DirectoryItem] | None:
+        """
+        The folders above a folder, for a bar under its listing: the source holding it,
+        then each folder between, joined by separator. Keyed on the path alone.
+
+        :return: One item labelled with the trail and echoing the path.
+        """
+        if not self._require("media", "path"):
+            return
+        # Raw, so the echo matches Container.FolderPath (a multipath's is URL-encoded).
+        path = parse_plugin_argv(["", "", self.query], raw={"path"})["path"]
+        sources = json_call(
+            "Files.GetSources",
+            params={"media": self.params["media"]},
+            parent="folder_trail",
+        )
+        trail = trail_of(path, sources.get("result", {}).get("sources") or [])
+        return set_items(
+            [
+                {
+                    "file": plugin_path("folder_trail"),
+                    "label": self.params.get("separator", " › ").join(trail),
+                    "properties": {"path": path},
                 }
             ]
         )
@@ -249,3 +283,40 @@ class LabelHandlers:
         except Exception:
             # In its own thread nothing above would log the error.
             log.exception(f"{self.__class__.__name__} → typewriter '{label}'")
+
+
+def trail_of(path: str, sources: list[dict]) -> list[str]:
+    """
+    The folders above a folder: the innermost source holding it, then each folder
+    between; outside every source, its parent's name. None at a source's top.
+
+    :param path: The folder's path, as Container.FolderPath shows it.
+    :param sources: Files.GetSources' sources, each with its label and file.
+    :return: The names, outermost first.
+    """
+    # Here, not at the top: every plugin call loads this module, few need these.
+    from resources.lib.shared.art_details import folder, walkable, without_user
+
+    shown = folder(without_user(_members(path)[0]))
+    held = [
+        (root, source["label"])
+        for source in sources
+        for root in map(folder, map(without_user, _members(source["file"])))
+        if shown.startswith(root)
+    ]
+    if held:
+        root, label = max(held, key=lambda pair: len(pair[0]))
+        return [label, *_SEPARATORS.split(shown[len(root) :])[:-1]][:-1]
+    if not walkable(shown):
+        return []
+    return [name for name in _SEPARATORS.split(shown.rstrip("/\\"))[-2:-1] if name]
+
+
+def _members(path: str) -> list[str]:
+    """
+    A multipath's folders, decoded as Kodi's CURL::Decode does (+ is a space); any
+    other path alone. A merged subfolder's first folder stands for it.
+    """
+    if path.startswith(_MULTIPATH):
+        return list(map(unquote_plus, path[len(_MULTIPATH) :].rstrip("/").split("/")))
+    return [path]
