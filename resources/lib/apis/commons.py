@@ -22,7 +22,8 @@ NEXT_CALL = "copacetic.commons_next"
 FOLDER = Path(ADDONDATA, "commons")
 # A file is fetched again after this, as the rails' answers are.
 KEEP = 30 * DAY
-# Bytes the folder keeps at most, the newest pictures first.
+# Bytes the daily prune trims the folder to, the latest fetched kept: marking use by
+# mtime would make Kodi cache a picture again, as its hash is mtime and size.
 CAP = 200 * 1024 * 1024
 # Seconds; Kodi's exit waits for a running request.
 TIMEOUT = 10

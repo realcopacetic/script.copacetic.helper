@@ -333,6 +333,6 @@ is open, and the picture it refused is asked once more after it; Wikidata's queu
 its own. A picture refused otherwise (a `404` for a week; a failure, or a file that
 isn't a picture, for 5 minutes) is passed over and its slot stays empty. A
 picture is fetched again 30 days after it was fetched (the daily prune deletes it),
-and the folder keeps 200 MB at most (the prune deletes the oldest past that); Kodi
-also keeps its own copy in its `Thumbnails` cache, as it does for every picture it
-draws.
+and the same prune trims the folder to 200 MB, deleting the pictures fetched longest
+ago first (between prunes it can grow past that). Kodi also keeps its own copy in its
+`Thumbnails` cache, as it does for every picture it draws.
