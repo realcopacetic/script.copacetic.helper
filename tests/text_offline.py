@@ -21,25 +21,10 @@ STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
 
 
-class File:
-    """xbmcvfs.File over a local path, writable as Kodi's is."""
-
-    def __init__(self, path, mode="r"):
-        self.fh = open(path, mode)
-
-    def __enter__(self):
-        return self.fh
-
-    def __exit__(self, *exc):
-        self.fh.close()
-        return False
-
-
 xbmcvfs = sys.modules["xbmcvfs"]
 translate = xbmcvfs.translatePath
 xbmcvfs.translatePath = lambda path: path if path.startswith("/") else translate(path)
 xbmcvfs.mkdirs = lambda path: os.makedirs(path, exist_ok=True) or True
-xbmcvfs.File = File
 sys.modules["xbmc"].Monitor = None  # imported by shared/helpers.py
 sys.path.insert(0, str(HELPER))
 
