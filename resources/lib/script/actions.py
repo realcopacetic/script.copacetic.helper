@@ -192,8 +192,8 @@ def art_details_refresh(
     path: str = "", prop: str = "", ring: str = "", **kwargs: str
 ) -> None:
     """
-    Read one picture's details.json again where it changed, and look the picture up
-    on Wikidata again, its kept verdict and the answers it came from asked afresh;
+    Read details.json files again at their next serve, and look one picture up on
+    Wikidata again, its kept verdict and the answers it came from asked afresh;
     then the skin's ring, if it passes one, serves it again. No look-up while any of
     Wikidata's queues is busy.
 
@@ -206,7 +206,7 @@ def art_details_refresh(
     from resources.lib.shared import details
 
     path = path or home().getProperty(prop)
-    details.visit()
+    details.visit(forced=True)
     if art.wanted(path) and art.is_picture(path):
         # With a queue busy do nothing: each press runs its own script, which would
         # give up.

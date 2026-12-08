@@ -151,7 +151,9 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 
 | Property | Value |
 |---|---|
-| `art_found` | `true` on any answer, a match or an entry; test it, not `art_qid`, as an entry need not have an id |
+| `art_found` | `true` on any answer, a match or an entry; test it, not `art_qid`, as an entry need not have an id, and `art_qid` can come from an entry alone (no match yet, or the setting off) |
+| `art_pending` | `true` while the picture's look-up runs and its entry's fields are served meanwhile ([below](#mark-state)) |
+| `art_path` | The `path` param: the picture or folder the answer is for |
 | `art_kind` | The entry's `kind`: `painting` (the default), `photograph`, `print`, `drawing` …, so your skin can caption the artist (*Photographer*) |
 | `art_title` | The painting's English title, else the file's; `Untitled` for none, and for a file titled by its own Wikidata id (`'Q910202' [Q910202]`, as [Save to Pictures](../script/actions.md#art_save) once named a work with no English label) |
 | `art_artist` | The artist's English name |
@@ -190,6 +192,15 @@ own labels never show first and change: while `art_details_checked` isn't the
 listing (a listing not served yet) or `art_details_folder` is. A picture given an id
 in an unmarked folder with no `details.json` isn't held: its answer comes a moment
 later, so show it behind a fade.
+
+A picture with a `details.json` entry whose look-up is still running is served with
+the entry's fields and `art_pending` `true`; the look-up's end is always served again,
+answered or not, without `art_pending`. So hold its text while `art_pending` is set,
+up to your short hold, then show the entry's fields, and swap to the answer behind a
+dip (two copies of the text taking turns by alpha). A look-up that ends unanswered
+isn't asked again for that picture until the next visit, so no late answer changes
+it in view. `art_path` holds the `path` the answer is for: compare it with the
+focused item's, so the text hides on the frame focus moves on.
 
 Served for a folder (its path ends in a separator), the item carries that folder's
 own entry, the `folder` block of the `details.json` inside it (not its `defaults`),
@@ -242,10 +253,16 @@ changes within a `version`):
   in a file's entry it hides a default too.
 - Values are text, written as they should read (`"c. 1912"`, `"1911–12"`,
   `"73.7 × 92.1 cm"`); a number is read as its text. `depicts` is a list; a single
-  text is a list of one.
-- An unknown key, and a newer `version`, are ignored (logged at debug), never an
-  error, so a file written for a newer helper still reads. A file that doesn't parse
-  is logged with its traceback and read as none until it changes.
+  text is a list of one. `kind` is read in any case.
+- `qid` and `artist_qid` are Wikidata ids, `Q` and digits (in any case); anything
+  else is ignored and never sent. `qid` names one work, so it is read only in a
+  file's own entry: one in `defaults` is ignored.
+- An unknown key (at the top or in an entry), and a newer `version`, are ignored
+  (logged at debug), never an error, so a file written for a newer helper still
+  reads. A value of the wrong kind (a list where text goes, an object, `true`) drops
+  only that field, and an entry that isn't an object only that entry, logged at
+  debug. A file that doesn't parse is logged with its traceback and read as none
+  until it changes.
 
 | Key | What it does |
 |---|---|
@@ -259,12 +276,17 @@ changes within a `version`):
 (your skin's), then the file's name. **When it is read:** each folder's file is kept
 in the service by its path and modification time, a folder with none too, and its time
 is checked once a visit: a listing's first serve (`folder` changed) starts a visit, and
-[`art_details_refresh`](../script/actions.md#art_details_refresh) and
-[Save to Pictures](../script/actions.md#art_save) start one, so an edited file shows at
-the next listing, or a refresh, and scrolling asks nothing more. A plain plugin call
-reads the file each time. Shares are read through Kodi's file system.
+[Save to Pictures](../script/actions.md#art_save) starts one, so an edited file shows
+at the next listing and scrolling asks nothing more;
+[`art_details_refresh`](../script/actions.md#art_details_refresh) has every file read
+again, changed or not (an edit within the same second as the last read). A file that
+isn't there is tested with `xbmcvfs.exists`, never stat'ed. A plain plugin call reads
+the file each time. Shares are read through Kodi's file system.
 [Save to Pictures](../script/actions.md#art_save) writes a saved work's `qid` into the
-folder's file, keeping everything else as you wrote it.
+folder's file, keeping everything else as you wrote it. It writes only a file it has
+read and parsed, or makes one where the folder lists without it; if one appears
+meanwhile it is kept. Two saves into one folder at the same moment (two devices) can
+lose one id: that work then saves again under its `[Q…]` name.
 
 ## Tagging pictures for any skin
 

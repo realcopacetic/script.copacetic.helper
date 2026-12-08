@@ -486,36 +486,105 @@ class ArtSaveTest(unittest.TestCase):
         self.assertFalse((folder / "details.json").exists())
         self.assertEqual(self.toasts[-1], self.toast(32246))
 
-    def test_a_details_file_on_a_share(self):
-        # through a part file renamed in; a share that won't rename over the file has
-        # it deleted first
+    def share(self, rename=None, exists=None):
+        """
+        xbmcvfs on a share smb://nas/, kept in a local folder; Kodi's rename won't
+        replace a file. :return: The folder and a patcher.
+        """
         share = self.root / "share"
-        share.mkdir()
+        share.mkdir(exist_ok=True)
         local = lambda path: path.replace("smb://nas/", f"{share}/")
-        renames = []
 
-        def rename(old, new):
-            renames.append(new)
+        def refusing(old, new):
             if os.path.exists(local(new)):
                 return False
             os.rename(local(old), local(new))
             return True
 
-        target = "smb://nas/details.json"
+        return share, mock.patch.multiple(
+            art.details.xbmcvfs,
+            File=lambda path, mode="rb": File(local(path), mode),
+            rename=rename or refusing,
+            delete=lambda path: os.remove(local(path)) or True,
+            exists=exists or (lambda path: os.path.exists(local(path))),
+            listdir=lambda path: listdir(local(path)),
+            create=True,
+        )
+
+    def test_a_details_file_on_a_share(self):
+        # made through a part file renamed in; where the share won't rename over the
+        # file, the old one is set aside until the new one is in
+        share, patcher = self.share()
         for target_there in (False, True):
-            with self.subTest(target_there=target_there), mock.patch.multiple(
-                art.details.xbmcvfs,
-                File=lambda path, mode="rb": File(local(path), mode),
-                rename=rename,
-                delete=lambda path: os.remove(local(path)) or True,
-                exists=lambda path: os.path.exists(local(path)),
-                create=True,
-            ):
+            with self.subTest(target_there=target_there), patcher:
                 self.assertTrue(art.details.write_qid("smb://nas/a.jpg", DIDO))
-                written = json.loads(Path(local(target)).read_text("utf-8"))
+                written = json.loads((share / "details.json").read_text("utf-8"))
                 self.assertEqual(written["files"]["a.jpg"], {"qid": DIDO})
-                self.assertEqual([*share.glob("*.part")], [])
-        self.assertEqual(len(renames), 3)  # once, then refused and done again
+                self.assertEqual([*share.glob("*.part")] + [*share.glob("*.old")], [])
+
+    def test_a_failed_rename_keeps_the_file(self):
+        # the share drops between the renames: the hand-written file is put back
+        share, patcher = self.share()
+        mine = b'{"files": {"b.jpg": {"title": "Mine"}}}'
+        (share / "details.json").write_bytes(mine)
+        calls = []
+
+        def rename(old, new):
+            calls.append(new)
+            local = lambda p: p.replace("smb://nas/", f"{share}/")
+            # refused over the file, then the part file's rename in fails
+            if os.path.exists(local(new)) or old.endswith(".part"):
+                return False
+            os.rename(local(old), local(new))
+            return True
+
+        _, patcher = self.share(rename=rename)
+        with patcher, mock.patch.object(art.details.log, "exception"):
+            self.assertFalse(art.details.write_qid("smb://nas/a.jpg", DIDO))
+        self.assertEqual((share / "details.json").read_bytes(), mine)
+        self.assertEqual([*share.glob("*.part")] + [*share.glob("*.old")], [])
+
+    def test_never_written_over_a_file_not_read(self):
+        # a share that says the file isn't there on a stat error (just woken, a
+        # dropped session): nothing written, the id in the name instead
+        share, _ = self.share()
+        mine = b'{"files": {"b.jpg": {"title": "Mine"}}}'
+        (share / "details.json").write_bytes(mine)
+        for case, exists in (
+            ("exists fails", lambda path: False),
+            ("only the file's fails", lambda path: path.endswith("/")),
+        ):
+            with self.subTest(case=case):
+                _, patcher = self.share(exists=exists)
+                with patcher, mock.patch.object(art.details.log, "exception"):
+                    self.assertFalse(art.details.write_qid("smb://nas/a.jpg", DIDO))
+                self.assertEqual((share / "details.json").read_bytes(), mine)
+        # a read that fails: left alone too
+        _, patcher = self.share()
+        broken = lambda path, mode="rb": (_ for _ in ()).throw(OSError(path))
+        with patcher, mock.patch.object(
+            art.details.xbmcvfs, "File", broken
+        ), mock.patch.object(art.details.log, "exception"):
+            self.assertFalse(art.details.write_qid("smb://nas/a.jpg", DIDO))
+        self.assertEqual((share / "details.json").read_bytes(), mine)
+
+    def test_a_file_that_appears_meanwhile_is_kept(self):
+        # made only where none is there: one written meanwhile (another device) stays
+        share, patcher = self.share()
+        theirs = b'{"files": {"c.jpg": {"qid": "Q7"}}}'
+        real = File
+
+        def appearing(path, mode="rb"):
+            if "w" in mode:
+                (share / "details.json").write_bytes(theirs)
+            return real(path.replace("smb://nas/", f"{share}/"), mode)
+
+        with patcher, mock.patch.object(
+            art.details.xbmcvfs, "File", appearing
+        ), mock.patch.object(art.details.log, "exception"):
+            self.assertFalse(art.details.write_qid("smb://nas/a.jpg", DIDO))
+        self.assertEqual((share / "details.json").read_bytes(), theirs)
+        self.assertEqual([*share.glob("*.part")], [])
 
     def test_already_there(self):
         actions.art_save(path=RAIL_PATH)

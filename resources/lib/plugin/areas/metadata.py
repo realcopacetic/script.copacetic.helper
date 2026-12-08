@@ -713,22 +713,30 @@ class MetadataHandlers:
             answers = art.covers(folders, shown) or details.read(shown)
             window_property("art_details_checked", value=listing)
             window_property("art_details_folder", value=answers and listing)
+        fields, pending = {}, False
         if path.endswith(("/", "\\")):
             if on:
                 art.publish(folders, path)
             fields = art.overlay({}, details.folder_entry(path))
         elif art.is_picture(path):
-            found = None
-            if on and art.askable(folders, path):
-                if (found := art.verdict(path)) is None and self.again:
+            entry, askable = details.entry(path), on and art.askable(folders, path)
+            found = art.verdict(path) if askable else None
+            # An entry shown while it waits isn't asked again once unanswered.
+            if found is None and askable and self.again:
+                if not (entry and art.unanswered(path)):
                     art.ASIDES.ask(path, self.again)
-            fields = art.overlay(found or {}, details.entry(path))
-        else:
-            fields = {}
+                    # Its text is served meanwhile (art_pending), so the end is too.
+                    if pending := bool(entry):
+                        art.ASIDES.join(path, self.again)
+            fields = art.overlay(found or {}, entry)
         if properties := self._art_properties(fields):
             held = properties["art_collection"]
             band = {"depicts": fields["depicts"], "collection": [held] if held else []}
-            item["properties"] = properties | self._bio("painting", band)
+            item["properties"] = (
+                properties
+                | self._bio("painting", band)
+                | {"art_path": path, "art_pending": "true" if pending else ""}
+            )
         return set_items([item])
 
     def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
