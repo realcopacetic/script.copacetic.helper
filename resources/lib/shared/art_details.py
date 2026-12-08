@@ -68,6 +68,8 @@ SURFACES = frozenset(
     "silk".split(", ")
 )
 YEAR_SAME, YEAR_NEAR, YEAR_FAR = 0.15, 0.05, -0.1
+# Wikidata's "anonymous" and "unknown": creators that name no artist, so no page.
+NO_ARTIST = frozenset(("Q4233718", "Q24238356"))
 DEPICTS = 3
 NAMES = 2
 BIO_KINDS = ("member_of", *BIOS["painter"][0])
@@ -272,7 +274,7 @@ def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) 
         "qid": qid,
         "title": first("title") or _untitled(name.title, name.qid),
         "artist": artist["label"] or name.artist,
-        "artist_qid": artist["qid"],
+        "artist_qid": _artist_qid(artist["qid"]),
         "year": str(year or ""),
         "medium": _medium(work.get("material", [])),
         "genre": first("genre"),
@@ -292,10 +294,15 @@ def _untitled(title: str, qid: str) -> str:
     return UNTITLED if title.upper() in ("", qid) else title
 
 
+def _artist_qid(qid: str) -> str:
+    """A creator's Q-id as served: "" for one that names no artist (NO_ARTIST)."""
+    return "" if qid in NO_ARTIST else qid
+
+
 def _kept(path: str, fields: dict[str, Any]) -> dict[str, Any]:
     """
-    A kept verdict's fields, titled as fields titles them: a match kept before works
-    saved as Untitled may hold its file's Q-id, merged since or not, as its title.
+    A kept verdict's fields, as fields gives them: a match kept before may hold its
+    file's Q-id, merged since or not, as its title, or a NO_ARTIST creator's Q-id.
 
     :param path: The picture's path.
     :param fields: Its kept fields; {} for a miss.
@@ -305,7 +312,10 @@ def _kept(path: str, fields: dict[str, Any]) -> dict[str, Any]:
         return fields
     # The file's own Q-id, not qid: a merged match's qid is the id it went into.
     given = name.qid if (name := parse(path)) else ""
-    return fields | {"title": _untitled(fields["title"], given)}
+    return fields | {
+        "title": _untitled(fields["title"], given),
+        "artist_qid": _artist_qid(fields["artist_qid"]),
+    }
 
 
 def _mtime(path: str) -> int:

@@ -534,7 +534,21 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertIn("search Edvard Munch", self.asked)
         unnamed = f"{FOLDER}Anonymous - 'Portrait of a Lady' [Q900507].jpg"
         found = art.look_up(unnamed, ALIVE)
-        self.assertEqual((found["qid"], found["artist_qid"]), ("Q900507", "Q4233718"))
+        # credited as Wikidata labels it, with no artist to open
+        self.assertEqual(
+            (found["qid"], found["artist"], found["artist_qid"]),
+            ("Q900507", "anonymous", ""),
+        )
+        # a verdict kept with the placeholder's id serves none, with nothing asked
+        art.mark(FOLDER, True)
+        kept = ApiCacheHandler().get(f"wikidata:file:{unnamed}")[0]
+        kept["fields"]["artist_qid"] = "Q4233718"
+        ApiCacheHandler().put(f"wikidata:file:{unnamed}", kept, 600)
+        self.asked = []
+        self.assertEqual(art.verdict(unnamed)["artist_qid"], "")
+        self.assertEqual(self.serve(unnamed)["art_artist_qid"], "")
+        self.assertEqual(dict(art.search("portrait", 30))[unnamed]["artist_qid"], "")
+        self.assertEqual(self.asked, [])
 
     def test_a_creator_labelled_in_another_language(self):
         # a Japanese label never stands for a file's Latin name: the search, a miss
