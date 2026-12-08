@@ -4,11 +4,12 @@ a build that raises is logged, and the player monitor, slideshow and helper_acti
 still start; helper_speed_dial follows the skin naming info=speed_dial; each skin
 keeps its own runtime state; a script rebuild sets and clears helper_reloading, and
 the editor close and delete_orphans reload only when the build wrote (or for a host
-open once the session has closed), else clear it. Under the screensaver only lyrics
-follow, while audio plays, as past idle_pause with no input (unless a film or the
-visualisation shows) and while the device sleeps. played_version moves only for a
-counted play. Subtitles
-match the preferred languages as codes on Omega and Kodi 22, never prefer a
+open once the session has closed), else clear it. Under the screensaver only the
+trailer watchdog and lyrics follow, lyrics while audio plays, as with the display
+off, while the device sleeps, and past idle_pause with no input (unless video, a
+trailer's flight, a full-screen game or the visualisation is up). played_version
+moves only for a counted play. Subtitles match the preferred languages as codes on
+Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
 as a skin string's does; trailer_info and item_info are read whole, and read empty
@@ -910,7 +911,7 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
     def test_only_lyrics_follow_while_audio_plays(self):
         service = object.__new__(monitor.Monitor)
         service.screensaver, service.skin = True, ("skin", "1")
-        service.asleep = service.resting = False
+        service.display_off = service.asleep = service.over = False
         service.idle_limit = 0
         service.player_monitor = Mock(
             **{
@@ -929,22 +930,25 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
             service._run()
         self.assertEqual(waits, [0.2, 2])  # a song, then nothing playing
         service.poller.assert_not_called()
+        self.assertEqual(service.player_monitor.watch_trailer_session.call_count, 2)
 
 
 class IdlePause(unittest.TestCase):
     """
-    The poll loop rests past idle_pause with no input, unless a film or the
-    visualisation shows; the device's sleep rests it until its wake; 0 is never.
+    The poll loop rests past idle_pause with no input, unless video, a trailer's
+    flight, a full-screen game or the visualisation is up; the display off and the
+    device's sleep rest it too; 0 is never. The trailer watchdog never rests.
     """
 
     def setUp(self):
-        self.idle, self.watched = 0, False
+        self.idle, self.in_use = 0, False
         self.service = object.__new__(monitor.Monitor)
-        self.service.screensaver = self.service.asleep = False
-        self.service.resting, self.service.idle_limit = False, 1800
+        self.service.screensaver = self.service.display_off = False
+        self.service.asleep = self.service.over = False
+        self.service.idle_limit = 1800
         for target, name, value in (
             (monitor.xbmc, "getGlobalIdleTime", lambda: self.idle),
-            (monitor, "condition", lambda text: self.watched and text == "watched"),
+            (monitor, "condition", lambda text: self.in_use and text == monitor.IN_USE),
         ):
             patcher = patch.object(target, name, value)
             patcher.start()
@@ -962,22 +966,41 @@ class IdlePause(unittest.TestCase):
 
     def test_at_the_limit_it_rests_and_input_resumes_it(self):
         self.assertEqual([self.rests_at(1800), self.rests_at(1)], [True, False])
-        logged = [c.args[0].split(":")[0] for c in self.info.call_args_list]
         self.assertEqual(
-            logged,
-            ["Monitor → Background work paused", "Monitor → Background work resumed"],
+            [c.args[0] for c in self.info.call_args_list],
+            [
+                "Monitor → Idle 1800 s: background work rests outside playback",
+                "Monitor → Idle 1 s: background work resumes",
+            ],
         )
 
-    def test_a_film_or_the_visualisation_keeps_it_running(self):
-        self.watched = True
+    def test_video_a_flight_a_game_or_the_visualisation_keep_it_running(self):
+        self.assertEqual(
+            monitor.IN_USE,
+            "watched | Player.HasVideo"
+            " | !String.IsEmpty(Window(home).Property(trailer_flight))",
+        )
+        self.in_use = True
         self.assertFalse(self.rests_at(7200))
+
+    def test_a_trailer_chain_past_the_limit_logs_only_the_crossing(self):
+        for in_use in (True, False, True, False):
+            self.in_use = in_use
+            self.rests_at(3600)
+        self.assertEqual(self.info.call_count, 1)
+
+    def test_the_display_off_rests_it(self):
+        self.service.onDPMSActivated()
+        self.assertTrue(self.rests_at(0))
+        self.service.onDPMSDeactivated()
+        self.assertFalse(self.rests_at(0))
 
     def test_limit_zero_never_rests_on_idle(self):
         self.service.idle_limit = 0
         self.assertFalse(self.rests_at(10**6))
 
     def test_sleep_rests_it_until_wake_even_over_a_film(self):
-        self.watched = True
+        self.in_use = True
         self.service.onNotification("xbmc", "System.OnSleep", "null")
         self.assertTrue(self.rests_at(0))
         self.service.onNotification("xbmc", "System.OnWake", "null")
@@ -1012,6 +1035,7 @@ class IdlePause(unittest.TestCase):
             service._run()
         self.assertEqual(waits, [2])
         service.poller.assert_not_called()
+        service.player_monitor.watch_trailer_session.assert_called_once_with()
 
 
 @contextmanager

@@ -37,8 +37,8 @@ PROPS = (
     "slideshow_title_b",
     "slideshow_empty",
 )
-# Full-screen playback, used with no input Kodi counts (a game pad's isn't): the
-# slideshow rests under it, the service's idle pause doesn't.
+# Full-screen playback, which hides the slideshow; Kodi counts no input during it (a
+# game pad's included), so the service's idle pause leaves it be too.
 WATCHED = (
     "Window.IsVisible(fullscreenvideo) | Window.IsVisible(fullscreengame)"
     " | Window.IsVisible(visualisation)"

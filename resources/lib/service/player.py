@@ -865,9 +865,9 @@ class PlayerMonitor(Player):
 
     def watch_trailer_session(self) -> None:
         """
-        Poller hook: watch the flight; demote a playing session whose item lost
-        focus or whose end is near; rewind a demoted session at once, so no close
-        counts it as watched, and reap it once the user settles.
+        Service loop hook, resting or not: watch the flight; demote a playing session
+        whose item lost focus or whose end is near; rewind a demoted session at once,
+        so no close counts it as watched, and reap it once the user settles.
         """
         state = infolabel("Window(home).Property(trailer_state)")
         self._watch_flight(state)

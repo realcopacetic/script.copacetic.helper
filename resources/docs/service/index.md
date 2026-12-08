@@ -144,7 +144,8 @@ once a second; while a song's synced [lyrics](player.md#lyrics) play, at each li
 time, and every 0.2 seconds while the visualisation shows or LRCLIB is being asked.
 Each pass it:
 
-1. checks the trailer session (see [Trailers](trailers.md));
+1. checks the trailer session (see [Trailers](trailers.md)); this step alone runs
+   while the loop is paused too, so a trailer is never left to play to its end;
 2. clears `player_seek_offset` and `player_seek_chapter` once Kodi's seek display is over (see
    [Seek offset](player.md#seek-offset));
 3. removes the episode [Play next](playnext.md) queued, if `playnext_enabled` was
@@ -172,23 +173,27 @@ Each pass it:
 
 The loop pauses, and resumes when the cause ends, while:
 
-- the screensaver is active;
+- the screensaver is active, or Kodi has turned the display off (*Put display to
+  sleep when idle*, which starts no screensaver);
 - the device sleeps: Kodi's `System.OnSleep` until its `System.OnWake`. Kodi's sleep
   starts no screensaver (it stops the screensaver's timer), so this is a separate
   pause;
-- nothing has been pressed (keys, remote, mouse, a phone remote's JSON-RPC input) for
-  *Pause background work when idle for* in the helper's settings (*Power saving*;
-  `idle_pause`, in minutes: 30 by default, 0 for off), unless a video or game plays
-  full screen or the music visualisation shows (a film is watched with the remote
-  put down, and Kodi doesn't count a game pad's input in a game). Any press resumes
-  it within 2 seconds. With music playing on Home, the slideshow stops
-  on its slide until the next press.
+- nothing has been pressed for *Pause background work when idle for* in the helper's
+  settings (*Power saving*; `idle_pause`, in minutes: 30 by default, 0 for off),
+  unless video is playing (full screen or in a window), a trailer is on its way
+  (`trailer_flight`), a game plays full screen or the music visualisation shows.
+  Kodi's idle time counts key, remote and mouse presses and a phone remote's buttons,
+  but not the phone remote's press that wakes the screensaver, nor a game pad's
+  presses, in a game or in the menus. Any press resumes it within 2 seconds. With
+  music playing on Home, the slideshow stops on its slide until the next press.
 
-Each pause and resume is logged at info level (`Background work paused` /
-`resumed`, with the idle seconds). While paused, only lyrics carry on, while a song
-plays (a dim screensaver leaves them in view). Otherwise, while paused or while the
-skin doesn't opt in, the service checks again every 2 seconds. The player monitor and
-[served lists](serve.md) don't pause: they answer playback and the skin's rings.
+The idle limit's crossings and the device's sleep and wake are logged at info level
+(`Idle 1800 s: background work rests outside playback`, `… resumes`;
+`System.OnSleep: background work rests`). While paused, only the trailer check and
+lyrics carry on, lyrics while a song plays (a dim screensaver leaves them in view).
+Otherwise, while paused or while the skin doesn't opt in, the service checks again
+every 2 seconds. The player monitor and [served lists](serve.md) don't pause: they
+answer playback and the skin's rings.
 
 ### On music queue edits
 
