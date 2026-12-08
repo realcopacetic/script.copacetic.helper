@@ -15,6 +15,7 @@ from threading import Lock
 
 from resources.lib.apis import http
 from resources.lib.apis.cache import DAY, cached
+from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDONDATA, replace_file
 
@@ -64,8 +65,14 @@ def fetch(image: str, width: int) -> None:
     def download() -> str:
         with _one:
             body = http.get_bytes(url(image, width), TIMEOUT)
-        FOLDER.mkdir(exist_ok=True)
-        replace_file(file, jpeg(body))
+        try:
+            FOLDER.mkdir(exist_ok=True)
+            replace_file(file, jpeg(body))
+        except OSError as exc:
+            # Not a picture PIL reads (Commons sends a narrower original whole: a PDF),
+            # or a full disk: refused as a failed request is.
+            log.warning(f"commons → not kept {url(image, width)}: {exc!r}")
+            raise http.HttpError(None) from exc
         return file.name
 
     # Never fresh once fetched: the file is the answer, and a pruned one is asked again.

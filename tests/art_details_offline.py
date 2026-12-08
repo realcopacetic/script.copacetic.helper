@@ -1554,6 +1554,24 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(commons.kept(self.IMAGES[0], art.TILE), "")  # fetched again
         self.assertTrue(commons.kept(self.IMAGES[1], art.TILE))
 
+    def test_a_picture_not_read_is_refused(self):
+        # a body PIL can't read (a PDF original) or a full disk: refused for 5
+        # minutes as a failed request is, the turn going on to the next picture,
+        # and the page's own ask on to its summary
+        bad = commons.url(self.IMAGES[0], art.TILE)
+        body = lambda url, timeout: b"%PDF" if url == bad else self.picture(url)
+        with mock.patch.object(commons.http, "get_bytes", body):
+            self.assertEqual(art._fetch_tiles(tuple(self.IMAGES[:3]), ALIVE), 2)
+        self.assertTrue(commons.refused(self.IMAGES[0], art.TILE))
+        self.assertEqual(self.fetched, self.scaled(self.IMAGES[1:3]))
+        portrait = "http://commons.wikimedia.org/wiki/Special:FilePath/"
+        portrait += "Turner%20selfportrait.jpg"
+        full = mock.patch.object(commons, "replace_file", side_effect=OSError(28))
+        with full:
+            art._ask(("painter", TURNER), ALIVE)
+        self.assertEqual(self.asked, [f"artist {TURNER}", "summary J. M. W. Turner"])
+        self.assertTrue(commons.refused(portrait, art.TILE))
+
     def test_similar_painters_only(self):
         query = wikidata.RAILS["similar"]
         self.assertIn("wdt:P106 wd:%(painter)s", query)  # the occupation, and
