@@ -85,11 +85,11 @@ def _get_top_level() -> list[tuple[str, str | None]]:
     s = _get_strings()
     return [
         (s["video_library"], "library://video/"),
+        (s["video_playlists"], None),
         (s["music_library"], "library://music/"),
+        (s["music_playlists"], None),
         (s["pictures"], None),
         (s["media_sources"], None),
-        (s["video_playlists"], None),
-        (s["music_playlists"], None),
         (s["addons"], None),
         (s["custom_path"], None),
     ]
