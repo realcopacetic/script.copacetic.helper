@@ -135,6 +135,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`lrc.py`](resources/lib/shared/lrc.py) — LRC lyrics as timed lines and as plain text, and the Home properties the lyrics service publishes them in.
 - [`mix.py`](resources/lib/shared/mix.py) — Music mixes: songs drawn around seed songs, artists or genres and spread so no artist bunches; the daily mix cards from what you played lately.
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
+- [`placement.py`](resources/lib/shared/placement.py) — Controls set in place from Python: a control's geometry on a window, and the player windows' identity logo fitted to the playing item's.
 - [`speed_dial.py`](resources/lib/shared/speed_dial.py) — Speed dial: the music a user pins and recently played (albums, artists, songs, playlists), kept in add-on data and published for the skin's widgets.
 - [`sqlite.py`](resources/lib/shared/sqlite.py) — The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped text and API answers, a handler per table, one connection per thread.
 - [`streams.py`](resources/lib/shared/streams.py) — The playing video's audio and subtitle streams, and the subtitle to pick for a preferred language and kind (forced, full, impaired).

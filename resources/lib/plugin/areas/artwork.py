@@ -13,7 +13,7 @@ from resources.lib.library.json_map import JSON_PROPERTIES, json_to_canonical
 from resources.lib.library.library import DirectoryItem, enrich_with_tvshow
 from resources.lib.library.music import details_item
 from resources.lib.library.setter import apply_videoinfotag, set_items
-from resources.lib.shared.helpers import fit_height, reposition_control
+from resources.lib.shared.placement import fit_height, reposition_control
 from resources.lib.shared import logger as log
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import markdown_label

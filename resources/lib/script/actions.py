@@ -2095,7 +2095,7 @@ def size_identity(window: str = "videoosd", **kwargs: str) -> None:
 
     :param window: videoosd, seekbar or fullscreeninfo.
     """
-    from resources.lib.shared.helpers import size_identity as fit
+    from resources.lib.shared.placement import size_identity as fit
 
     fit(window)
 
