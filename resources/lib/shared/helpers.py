@@ -16,15 +16,14 @@ import time
 from collections import Counter
 from datetime import datetime, timedelta
 from functools import cached_property
-from itertools import accumulate
 from operator import itemgetter
 from pathlib import Path
-from typing import Any, Callable, Collection, Iterable, Mapping, NamedTuple
+from typing import Any, Collection, Iterable, Mapping, NamedTuple
 
 from xbmc import getRegion
 from xbmcgui import Control, Window
 
-from resources.lib.apis.cache import cached
+from resources.lib.shared.chips import chip_names
 from resources.lib.shared.geometry import (
     PlacementOpts,
     align_y,
@@ -59,22 +58,6 @@ M4A_LOSSLESS_KBPS = 320
 VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377"
 # A compilation's track artists named before the rest are counted (+N).
 COMPILATION_NAMES = 2
-# The VideoLibrary.GetGenres type of each type's genres; "" for the music library.
-GENRE_LIBRARIES = {
-    "movie": "movie",
-    "set": "movie",
-    "tvshow": "tvshow",
-    "season": "tvshow",
-    "episode": "tvshow",
-    "musicvideo": "musicvideo",
-    "album": "",
-    "artist": "",
-    "song": "",
-}
-# library_genres' cache key; the service drops it at a scan's end.
-GENRE_IDS = "library:genres"
-# Seconds: a scan on another device sharing the library sends no notice here.
-GENRE_IDS_TTL = 3600
 
 
 def has_value(value: Any) -> bool:
@@ -419,113 +402,6 @@ class DataHandler:
             parent=self.__class__.__name__,
         )
         return details.get("result", {}).get("setdetails", {}).get("movies", [])
-
-
-def chip_names(names: list[str], budget: int, key: str) -> dict[str, str]:
-    """
-    Two chips while both names and the second's " +N" fit budget characters, else
-    one; {key}_more counts the rest, for a chip's "+N" (empty for none).
-
-    :param names: The names (genres, moods), in order.
-    :param budget: Characters the two chips' labels may hold together.
-    :param key: The properties' prefix, e.g. "genre".
-    :return: {key}_first, {key}_second (two chips only) and {key}_more; {} for none.
-    """
-    if not names:
-        return {}
-    first, *rest = names
-    if rest:
-        more = len(rest) - 1
-        if len(first) + len(rest[0]) + (more and len(f" +{more}")) <= budget:
-            return {
-                f"{key}_first": first,
-                f"{key}_second": rest[0],
-                f"{key}_more": str(more or ""),
-            }
-    return {f"{key}_first": first, f"{key}_more": str(len(rest) or "")}
-
-
-def chip_shifts(
-    key: str, labels: list[str], chip: Callable[[str], float], gap: float
-) -> dict[str, str]:
-    """
-    Each chip's start in a row, from the first's, as {key}_{n}_shift_b{bit} for its
-    set bits, so a skin can slide the row by powers of two to any chip's start.
-
-    :param key: The row's property prefix, e.g. "genre".
-    :param labels: The chips' labels, in order.
-    :param chip: A chip's width.
-    :param gap: The gap between two chips.
-    :return: The properties.
-    """
-    starts = accumulate((chip(label) + gap for label in labels), initial=0)
-    return {
-        f"{key}_{n}_shift_b{bit}": "1"
-        for n, start in zip(range(1, len(labels) + 1), map(round, starts))
-        for bit in range(start.bit_length())
-        if start >> bit & 1
-    }
-
-
-def fit_chips(
-    labels: list[str], width: Callable[[str], float], row: float, gap: float
-) -> list[str]:
-    """
-    The chips a row holds, from the first: one too wide for the room left is left
-    out whole, and the next one tried, so no chip is cut at the row's end.
-
-    :param labels: The chips' labels, empty ones left out.
-    :param width: A chip's drawn width for its label.
-    :param row: The row's width.
-    :param gap: The grouplist's itemgap.
-    :return: The labels that fit.
-    """
-    used, kept = -gap, []
-    for label in labels:
-        if (wider := used + gap + width(label)) <= row:
-            used = wider
-            kept.append(label)
-    return kept
-
-
-def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
-    """
-    Each genre's listing in the item's library, as genre_{n}_path, for those it holds:
-    videodb://movies/genres/{id}/ (tvshows, musicvideos), musicdb://genres/{id}/.
-
-    :param dbtype: The item's type; one GENRE_LIBRARIES lacks has none.
-    :param names: The genres, in order (genre_1 …).
-    :return: The properties.
-    """
-    if (kind := GENRE_LIBRARIES.get(dbtype)) is None:
-        return {}
-    ids = library_genres(kind)
-    root = f"videodb://{kind}s/genres" if kind else "musicdb://genres"
-    return {
-        f"genre_{n}_path": f"{root}/{ids[key]}/"
-        for n, name in enumerate(names, 1)
-        if (key := name.casefold()) in ids
-    }
-
-
-def library_genres(kind: str) -> dict[str, int]:
-    """
-    A library's genre ids by name in lower case, cached an hour or to a scan's or
-    clean's end, or a video refresh of its library: VideoLibrary.GetGenres of a type,
-    or AudioLibrary.GetGenres for "".
-
-    :param kind: movie, tvshow or musicvideo; "" for music.
-    :return: The ids; {} for none, or a first read that failed.
-    """
-
-    def fetch() -> dict[str, int]:
-        method = "VideoLibrary.GetGenres" if kind else "AudioLibrary.GetGenres"
-        params = {"type": kind} if kind else None
-        rows = json_call(method, params=params, parent="genre_paths")["result"]
-        return {row["label"].casefold(): row["genreid"] for row in rows["genres"]}
-
-    ttl = (GENRE_IDS_TTL, GENRE_IDS_TTL)
-    return cached(f"{GENRE_IDS}:{kind or 'music'}", fetch, ttl) or {}
 
 
 def audio_format(path: str, samplerate: int, bitrate: int) -> tuple | None:

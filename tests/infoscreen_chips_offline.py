@@ -40,7 +40,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.plugin import handlers  # noqa: E402,F401
 
 from areas import area_patches  # noqa: E402
-from resources.lib.shared import helpers  # noqa: E402
+from resources.lib.shared import chips, helpers  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
 
@@ -48,7 +48,7 @@ class GenreChipsTest(unittest.TestCase):
     """chip_names: the chips' names and the count of the rest."""
 
     def chips(self, *genres):
-        return helpers.chip_names(list(genres), 22, "genre")
+        return chips.chip_names(list(genres), 22, "genre")
 
     def test_none_or_one(self):
         self.assertEqual(self.chips(), {})
@@ -88,7 +88,7 @@ class ChipShiftsTest(unittest.TestCase):
 
     def test_starts_as_bits(self):
         chip = lambda label: 13.2 * len(label) + 24  # meta's advance, 12 each side
-        shifts = helpers.chip_shifts("genre", ["POP", "HIP HOP", "INDIE"], chip, 12)
+        shifts = chips.chip_shifts("genre", ["POP", "HIP HOP", "INDIE"], chip, 12)
         # starts 0, 63.6 + 12 = 76 (64 + 8 + 4), then 76 + 116.4 + 12 = 204
         # (128 + 64 + 8 + 4): rounded from the unrounded sum
         self.assertEqual(
@@ -103,7 +103,7 @@ class ChipShiftsTest(unittest.TestCase):
                 "genre_3_shift_b7": "1",
             },
         )
-        self.assertEqual(helpers.chip_shifts("genre", [], chip, 12), {})
+        self.assertEqual(chips.chip_shifts("genre", [], chip, 12), {})
 
 
 class FitChipsTest(unittest.TestCase):
@@ -111,7 +111,7 @@ class FitChipsTest(unittest.TestCase):
 
     def test_chips_fit_the_row(self):
         widths = {"a": 100, "b": 200, "c": 50}
-        fit = lambda row: helpers.fit_chips(["a", "b", "c"], widths.get, row, 12)
+        fit = lambda row: chips.fit_chips(["a", "b", "c"], widths.get, row, 12)
         self.assertEqual(fit(374), ["a", "b", "c"])
         self.assertEqual(fit(373), ["a", "b"])  # c fits after a, but not after b
         self.assertEqual(fit(200), ["a", "c"])  # b left out, c after a
@@ -149,7 +149,7 @@ class GenrePathsTest(unittest.TestCase):
     def test_by_library(self):
         names = ["Science Fiction", "drama", "Western"]  # "is" ignores case: so do ids
         self.assertEqual(
-            helpers.genre_paths("movie", names),
+            chips.genre_paths("movie", names),
             {
                 "genre_1_path": "videodb://movies/genres/3/",
                 "genre_2_path": "videodb://movies/genres/5/",
@@ -164,12 +164,12 @@ class GenrePathsTest(unittest.TestCase):
             ("set", "movies"),
             ("musicvideo", "musicvideos"),
         ):
-            paths = helpers.genre_paths(dbtype, ["Drama"])
+            paths = chips.genre_paths(dbtype, ["Drama"])
             self.assertEqual(paths, {"genre_1_path": f"videodb://{root}/genres/5/"})
         self.assertEqual(self.calls[-1]["params"], {"type": "musicvideo"})
         # music's, any of its types
         for dbtype in ("album", "artist", "song"):
-            paths = helpers.genre_paths(dbtype, ["Pop", "Hip Hop"])
+            paths = chips.genre_paths(dbtype, ["Pop", "Hip Hop"])
             self.assertEqual(paths, {"genre_2_path": "musicdb://genres/9/"})
         self.assertEqual(
             (self.calls[-1]["method"], self.calls[-1]["params"]),
@@ -177,20 +177,20 @@ class GenrePathsTest(unittest.TestCase):
         )
 
     def test_cached_and_none(self):
-        helpers.genre_paths("movie", ["Drama"])
-        helpers.genre_paths("movie", ["Science Fiction"])
+        chips.genre_paths("movie", ["Drama"])
+        chips.genre_paths("movie", ["Science Fiction"])
         self.assertEqual(len(self.calls), 1)  # an hour's ids: one read
-        self.assertEqual(helpers.genre_paths("channel", ["News"]), {})  # no library
+        self.assertEqual(chips.genre_paths("channel", ["News"]), {})  # no library
         self.assertEqual(len(self.calls), 1)
-        ApiCacheHandler().clear(f"{helpers.GENRE_IDS}:%")  # a scan's end (monitor.py)
-        helpers.genre_paths("movie", ["Drama"])
+        ApiCacheHandler().clear(f"{chips.GENRE_IDS}:%")  # a scan's end (monitor.py)
+        chips.genre_paths("movie", ["Drama"])
         self.assertEqual(len(self.calls), 2)  # read afresh
-        later = time.time() + helpers.GENRE_IDS_TTL + 1  # another device's scan
+        later = time.time() + chips.GENRE_IDS_TTL + 1  # another device's scan
         with mock.patch("time.time", return_value=later):
-            helpers.genre_paths("movie", ["Drama"])
+            chips.genre_paths("movie", ["Drama"])
         self.assertEqual(len(self.calls), 3)  # an hour on: read afresh
         self.failing = True  # a first read that failed: no paths, asked again later
-        self.assertEqual(helpers.genre_paths("tvshow", ["Drama"]), {})
+        self.assertEqual(chips.genre_paths("tvshow", ["Drama"]), {})
 
     def test_served_with_genre_row(self):
         labels = {"ListItem.Genre": "Drama / Science Fiction"}
