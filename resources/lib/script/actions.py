@@ -8,7 +8,7 @@ Every RunScript action the skin and context menu call, registered in REGISTRY by
 import json
 import random
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from functools import reduce
 from urllib.parse import quote, urlsplit
 
@@ -234,12 +234,29 @@ def art_artist(prop: str, qid: str = "", ring: str = "", **kwargs: str) -> None:
     )
 
 
+def _save_folders(name: str, dialog: xbmcgui.Dialog) -> Iterator[str]:
+    """
+    Where Save to Pictures tries to save an artist's work, in turn: beside the picture
+    its page was opened from, then the artist's folder in art_save_folder (asked once).
+    """
+    from resources.lib.shared import art_details as art
+
+    # Picture info sets Kodi's current slide too, so it is the picture opened from.
+    if picture := infolabel("Slideshow.Filename"):
+        yield art.save_folder(infolabel("Slideshow.Path") + picture, name)
+    if not (root := ADDON.getSettingString("art_save_folder")):
+        if not (root := dialog.browse(3, ADDON.getLocalizedString(32050), "pictures")):
+            return
+        ADDON.setSettingString("art_save_folder", root)
+    yield art.folder(root) + art.save_artist(name)
+
+
 @action
 def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     """
-    Save a work on an artist's gallery rail to Pictures, from Commons: beside the picture
-    its page was opened from (art_details.save_folder), with none to its artist's folder
-    in art_save_folder (asked once); with choose to a folder and name the user picks.
+    Save a work on an artist's gallery rail to Pictures, from Commons: where
+    _save_folders says, the next one when a folder can't be written; with choose to a
+    folder and name the user picks. Then its art details are kept for the file.
 
     :param path: The rail item's path, as art_rail gives it: …/<artist>/<work>.
     :param choose: "true" asks for the folder and the name.
@@ -248,41 +265,43 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     from resources.lib.shared import art_details as art
 
     artist, qid = path.split("/")[-2:]
-    dialog, title = xbmcgui.Dialog(), ""
+    dialog, title, failed = xbmcgui.Dialog(), "", False
     try:
         if not (work := art.gallery_work(artist, qid)):
             raise LookupError(f"no answer for {qid} on {artist}'s gallery")
         name, title, year, url = work
         file_name = art.save_name(name, title, year, qid)
-        root = ADDON.getSettingString("art_save_folder")
+        folders = _save_folders(name, dialog)
         if choose == "true":
             # A cancelled browse returns Kodi's start folder: go on to the keyboard.
             heading = ADDON.getLocalizedString(32852)
             # Starts in the picture's folder: Kodi lists local drives beside sources.
-            start = infolabel("Slideshow.Path") or root
+            start = infolabel("Slideshow.Path") or ADDON.getSettingString(
+                "art_save_folder"
+            )
             if not (directory := dialog.browse(3, heading, "pictures", defaultt=start)):
                 return
             heading = ADDON.getLocalizedString(32244)
             if not (file_name := art.safe(dialog.input(heading, file_name))):
                 return
-        # Picture info sets Kodi's current slide too, so it is the picture opened from.
-        elif picture := infolabel("Slideshow.Filename"):
-            directory = art.save_folder(infolabel("Slideshow.Path") + picture, name)
-        else:
-            if not root:
-                root = dialog.browse(3, ADDON.getLocalizedString(32050), "pictures")
-                if not root:
-                    return
-                ADDON.setSettingString("art_save_folder", root)
-            directory = art.folder(root) + art.save_artist(name)
-        # Notify first, as making the folder can wait on a sleeping share.
+            folders = [directory]
+        # Notify first, as reading or making the folder can wait on a sleeping share.
         dialog.notification(ADDON.getLocalizedString(32245), title, time=1000)
         # In the artist's folder any title of the work counts; Save to… tests its name.
         given = "" if choose == "true" else qid
-        if not (saved := art.save_path(directory, file_name, given)):
-            dialog.notification(ADDON.getLocalizedString(32242), title)
+        for directory in folders:
+            try:
+                saved = art.save_work(url, directory, file_name, given)
+                break
+            except OSError:
+                # Read-only, or a share's sign-in missing: the next folder, if any.
+                log.exception(f"art_save: {qid} not saved in {directory}")
+                failed = True
+        else:
+            if failed:
+                dialog.notification(ADDON.getLocalizedString(32243), title)
             return
-        if not art.save(url, saved):
+        if not saved:
             dialog.notification(ADDON.getLocalizedString(32242), title)
             return
     except Exception:

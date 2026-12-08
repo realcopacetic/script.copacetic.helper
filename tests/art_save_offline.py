@@ -452,7 +452,8 @@ class ArtSaveTest(unittest.TestCase):
     def test_folder_asked_once(self):
         self.settings["art_save_folder"] = ""
         actions.art_save(path=RAIL_PATH)  # cancelled: Kodi gives back its start, ""
-        self.assertEqual((self.saved(), self.fetched, self.toasts), ([], [], []))
+        self.assertEqual((self.saved(), self.fetched), ([], []))
+        self.assertEqual(self.toasts, [self.toast(32245)])  # Saving…, then nothing
         self.assertEqual(self.settings["art_save_folder"], "")
         self.browse = f"{self.root}/"
         actions.art_save(path=RAIL_PATH)
@@ -487,6 +488,47 @@ class ArtSaveTest(unittest.TestCase):
         self.toasts = []
         actions.art_save(path=RAIL_PATH)  # its [Q-id] in that folder: already there
         self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
+
+    def test_the_setting_when_beside_cant_be_written(self):
+        # the picture's share is read-only (or its sign-in is missing): the artist's
+        # folder under the setting, asked once when empty; Saving… before the share
+        paintings = self.root / "Paintings"
+        self.opened_from(paintings / "Edvard Munch - 'The Scream'.jpg")
+        read_only = type(
+            "ReadOnly",
+            (File,),
+            {"write": lambda self, data: "Paintings" not in self.file.name},
+        )
+        save_folder, seen = art.save_folder, []
+
+        def toasted_first(*args):
+            seen.append(len(self.toasts))
+            return save_folder(*args)
+
+        with mock.patch.object(art.xbmcvfs, "File", read_only), mock.patch.object(
+            art, "save_folder", toasted_first
+        ), mock.patch.object(actions.log, "exception") as logged:
+            actions.art_save(path=RAIL_PATH)
+            self.assertEqual(seen, [1])
+            self.assertIn(str(paintings), logged.call_args[0][0])
+            self.assertEqual(
+                self.saved(),
+                [
+                    f"J. M. W. Turner/{NAME}.jpg",
+                    "Paintings/Edvard Munch - 'The Scream'.jpg",
+                ],
+            )
+            self.assertEqual(self.toasts, [self.toast(32245), self.toast(32241)])
+            self.assertEqual(self.parts(), [])
+            # neither can be written, the setting's browse cancelled: Couldn't save
+            (self.root / "J. M. W. Turner" / f"{NAME}.jpg").unlink()
+            self.settings["art_save_folder"], self.toasts = "", []
+            with mock.patch.object(
+                art.xbmcvfs, "File", type("None", (File,), {"write": lambda s, d: 0})
+            ):
+                actions.art_save(path=RAIL_PATH)
+            self.assertEqual(self.toasts, [self.toast(32245), self.toast(32243)])
+            self.assertEqual(self.browsed, [(3, self.string(32050), "pictures", "")])
 
     def test_into_the_artist_folder_beside(self):
         # a folder per painter: the work's painter's folder beside it, made if missing,
@@ -535,6 +577,8 @@ class ArtSaveTest(unittest.TestCase):
             ("Hokusai", "Katsushika Hokusai", True),
             ("Renée Sintenis", "Renee Sintenis", True),  # accents fold
             ("Paintings", "Edvard Munch", False),
+            ("Bruegel", "Pieter Bruegel the Elder", True),
+            ("Holbein", "Hans Holbein the Younger", True),
             ("Edvard", "Edvard Munch", False),  # a first name alone
             ("Art", "Edvard Munch", False),
             ("Munch", "", False),
