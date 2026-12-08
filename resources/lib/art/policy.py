@@ -91,6 +91,19 @@ ART_PROCESS_MAP = {
 }
 
 
+def cache_box(width: int, height: int) -> tuple[int, int]:
+    """
+    The box Kodi's texture cache fits an image in at default advanced settings
+    (Picture.cpp CacheTexture): 720 high, 1080 for 16:9 within 1 %, 16:9 wide.
+
+    :param width: The image's width.
+    :param height: The image's height.
+    :return: The box's width and height.
+    """
+    tall = 1080 if abs(width / height / (16 / 9) - 1) <= 0.01 else 720
+    return tall * 16 // 9, tall
+
+
 def filter_db_payload(row: Mapping[str, Any]) -> dict[str, Any]:
     """
     Filter a record down to DB-safe fields only.

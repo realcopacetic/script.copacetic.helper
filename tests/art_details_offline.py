@@ -127,6 +127,15 @@ NAMES = {  # the filename test's 16 files: the work each matches, or None
 }
 
 
+def jpeg_of(url, size=(4, 4)):
+    """A small JPEG naming its URL in a comment, so each picture's bytes differ."""
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", size).save(out, "JPEG", comment=url.encode())
+    return out.getvalue()
+
+
 def literal(value, lang=None):
     """A query service binding: an entity or an unknown value's node is a uri."""
     kind = "uri" if value.startswith("http://") else "literal"
@@ -268,7 +277,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.fetched.append(url)
         if url in self.refuse_picture:
             raise self.refuse_picture[url]
-        return b"\xff\xd8\xff" + url.encode()
+        return jpeg_of(url)
 
     def exists(self, path):
         """xbmcvfs.exists: the test's pictures are on disk, but those gone."""
@@ -1228,7 +1237,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(self.fetched, [portrait])
         thumb = Path(item["art"]["thumb"])
         self.assertEqual(thumb.parent, commons.FOLDER)
-        self.assertEqual(thumb.read_bytes(), b"\xff\xd8\xff" + portrait.encode())
+        self.assertEqual(thumb.read_bytes(), jpeg_of(portrait))  # kept as it came
         props = item["properties"]
         self.assertEqual(
             {
@@ -1899,6 +1908,23 @@ class ArtDetailsTest(unittest.TestCase):
         commons.prune()
         self.assertEqual(commons.kept(self.IMAGES[0], art.TILE), "")  # fetched again
         self.assertTrue(commons.kept(self.IMAGES[1], art.TILE))
+
+    def test_pictures_kept_no_larger_than_kodis_copy(self):
+        from PIL import Image
+
+        # a portrait past 720 high shrinks into Kodi's 1280x720 box; a 16:9 picture
+        # fits its 1920x1080 box and is kept as it came
+        sizes = dict(zip(self.IMAGES, ((960, 1280), (1920, 1080))))
+        bodies = {commons.url(i, art.TILE): jpeg_of(i, s) for i, s in sizes.items()}
+        with mock.patch.object(commons.http, "get_bytes", lambda u, t: bodies[u]):
+            for image in sizes:
+                commons.fetch(image, art.TILE)
+        tall, wide = (Path(commons.kept(image, art.TILE)) for image in sizes)
+        with Image.open(tall) as picture:
+            self.assertEqual(picture.size, (540, 720))
+        self.assertEqual(
+            wide.read_bytes(), bodies[commons.url(self.IMAGES[1], art.TILE)]
+        )
 
     def test_prune_keeps_the_newest_pictures_under_the_cap(self):
         # each fetched file is 3 bytes plus its URL; the cap holds the two newest

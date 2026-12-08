@@ -256,10 +256,12 @@ python tests/wikidata_details_offline.py
 # height in skin pixels, cached apart (needs Pillow and the skin's fonts)
 python tests/text_offline.py [../skin.copacetic2]
 
-# Clear add-on cache (shared/utilities.py clear_cache) under Kodi's folder rules (exists
-# and rmdir see a folder only with a trailing separator): the image and temp folders
-# emptied and kept, Commons pictures kept, the old addon_data image folders deleted
-python tests/clear_cache_offline.py
+# The helper's image files. Clear add-on cache (shared/utilities.py clear_cache) under
+# Kodi's folder rules (exists and rmdir see a folder only with a trailing separator):
+# the image and temp folders emptied and kept, Commons pictures kept, the old addon_data
+# image folders deleted. Kodi's cache box (art/policy.py cache_box): 1280x720, 1920x1080
+# for 16:9; a logo crop kept within it
+python tests/image_files_offline.py
 
 # The on-screen keys' delete (script/actions.py search_backspace) and the edit's
 # set_search_query with Kodi's SetProperty run on a fake Home, split as Omega's
