@@ -24,7 +24,7 @@ from resources.lib.library.music import (
 )
 from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.chips import chip_shifts, fit_chips, genre_paths
-from resources.lib.shared.helpers import DataHandler, merge_metadata
+from resources.lib.shared.metadata import DataHandler, merge_metadata
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.speed_dial import MUSIC_TYPES

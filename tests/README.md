@@ -186,7 +186,7 @@ python tests/clean_name_offline.py
 # naming one splits off; a leading bracket or one naming none stays
 python tests/song_version_offline.py
 
-# The info screen's chips on info=metadata (shared/helpers.py DataHandler): genre_chips
+# The info screen's chips on info=metadata (shared/metadata.py DataHandler): genre_chips
 # two genres while they fit, else one, with the rest's count (an episode's its show's;
 # mood_chips an artist's moods alike); chip_shifts and fit_chips, a chip row's starts
 # and the chips it holds;

@@ -18,7 +18,7 @@ from xbmc import getLocalizedString
 from resources.lib.library.library import DirectoryItem, fetch_raw
 from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.geometry import PlacementOpts
-from resources.lib.shared.helpers import get_infolabels
+from resources.lib.shared.metadata import get_infolabels
 from resources.lib.shared.progress import (
     ProgressBarManager,
     Rewatch,

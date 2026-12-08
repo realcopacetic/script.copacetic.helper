@@ -129,11 +129,11 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
 - [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.
 - [`hash.py`](resources/lib/shared/hash.py) — File and text hashes: a file's SHA-256, kept by path, mtime and size, and short hashes for cache keys.
-- [`helpers.py`](resources/lib/shared/helpers.py) — Shared helpers for the plugin, service and script: an item's metadata (DataHandler), album and rewatch progress, chips, control geometry, the progress bar and typewriter text.
 - [`json.py`](resources/lib/shared/json.py) — JSON files: read_json and write_json for one file, json_files for a folder's, and JSONMerger, which merges a folder's.
 - [`keyboard.py`](resources/lib/shared/keyboard.py) — Kodi's keyboard layouts (special://xbmc/system/keyboardlayouts) and a layout's letters then digits, for the skin's own keyboard.
 - [`logger.py`](resources/lib/shared/logger.py) — The helper's Kodi log: lines tagged with the add-on id, debug lines shown by setting or muted in a block, builtins run with a log line, and the duration decorator.
 - [`lrc.py`](resources/lib/shared/lrc.py) — LRC lyrics as timed lines and as plain text, and the Home properties the lyrics service publishes them in.
+- [`metadata.py`](resources/lib/shared/metadata.py) — An item's metadata for info=metadata (DataHandler): its labels, chips, a set's years, an album's format, most played song and compilation artists; TMDb's merged into the library's (merge_metadata); and get_infolabels, which the progress bar and multiart read labels with.
 - [`mix.py`](resources/lib/shared/mix.py) — Music mixes: songs drawn around seed songs, artists or genres and spread so no artist bunches; the daily mix cards from what you played lately.
 - [`notices.py`](resources/lib/shared/notices.py) — Words the script and the service share: what the script's actions send the service for art_artist's step, a folder walk and stop_rewatch's bar, and the scan versions' Home properties.
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.

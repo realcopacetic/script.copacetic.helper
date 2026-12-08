@@ -90,7 +90,7 @@ from resources.lib.library.music import (  # noqa: E402
     title_key,
 )
 from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
-from resources.lib.shared import helpers, progress, utilities  # noqa: E402
+from resources.lib.shared import metadata, progress, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -1155,7 +1155,7 @@ class TmdbTest(Base):
         probes = []
         handler._apply_truncated_label = lambda *a, **kw: probes.append(kw["probe"])
         label = lambda path: library.get(path.rpartition(".")[2], "")
-        with mock.patch.object(helpers, "infolabel", label):
+        with mock.patch.object(metadata, "infolabel", label):
             (item,) = handler.metadata()
             self.assertEqual(item["Plot"], "Library plot")
             self.assertEqual(item["TagLine"], "Winter is coming.")  # library has none
@@ -1172,14 +1172,14 @@ class TmdbTest(Base):
         # Omega's season plot is its show's, so TMDb's replaces it; Kodi 22's is its own
         for major, plot in ((21, "Seven noble families"), (22, "The library's plot")):
             with (
-                mock.patch.object(helpers, "infolabel", label),
+                mock.patch.object(metadata, "infolabel", label),
                 patch_areas(kodi_major=lambda: major),
             ):
                 (item,) = handler.metadata()
             self.assertTrue(item["Plot"].startswith(plot))
         self.assertEqual(item["TagLine"], "Library tagline")
         handler.params["truncate_probe"] = "season"
-        with mock.patch.object(helpers, "infolabel", label):
+        with mock.patch.object(metadata, "infolabel", label):
             handler.metadata()
             handler.dbtype = "episode"  # an episode's plot is its own: keeps the probe
             handler.metadata()
@@ -1208,7 +1208,7 @@ class TmdbTest(Base):
             self,
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("set_items", lambda items, **kwargs: items),
-            (helpers, "infolabel", lambda path: ""),
+            (metadata, "infolabel", lambda path: ""),
         )
         handler = object.__new__(handlers.PluginHandlers)
         handler.params = {"enrich_with_tmdb": "true"}
@@ -1261,7 +1261,7 @@ class TmdbTest(Base):
         handler._guard = lambda: mock.Mock(alive=lambda: True)
         handler._apply_truncated_label = lambda *a, **kw: None
         label = lambda path: library.get(path.rpartition(".")[2], "")
-        with mock.patch.object(helpers, "infolabel", label), mock.patch.object(
+        with mock.patch.object(metadata, "infolabel", label), mock.patch.object(
             context, "infolabel", label
         ):
             (item,) = handler.metadata()  # no request: net.answers is empty
@@ -1279,7 +1279,7 @@ class TmdbTest(Base):
         asks = []
         handler._get_tmdb_item = lambda **kw: asks.append(kw) or (None, False)
         handler.params["enrich_with_tmdb"] = "true"
-        with mock.patch.object(helpers, "infolabel", label):
+        with mock.patch.object(metadata, "infolabel", label):
             (browsed,) = handler.metadata()
         self.assertEqual([ask.get("show", False) for ask in asks], [False, True])
         self.assertEqual(asks[1]["aside"], handler.again)
@@ -2709,7 +2709,7 @@ class DirectorPickTest(unittest.TestCase):
     DIRECTORS = "Chris Renaud / Patrick Delage"
 
     def fetch(self, **kwargs):
-        data = object.__new__(helpers.DataHandler)
+        data = object.__new__(metadata.DataHandler)
         data.target, data.dbtype, data.dbid = "item", "movie", "7"
         data.infolabels = dict.fromkeys(("Plot", "PlotOutline", "Tagline"), "") | {
             "Label": "Migration",
@@ -2721,7 +2721,7 @@ class DirectorPickTest(unittest.TestCase):
             "Trailer": "",
             "TVShowTitle": "",
         }
-        with mock.patch.object(helpers, "session_salt", lambda: "salt"):
+        with mock.patch.object(metadata, "session_salt", lambda: "salt"):
             return data.fetch_data(**kwargs)
 
     def test_genre_alone_keeps_every_director(self):
@@ -3108,7 +3108,7 @@ class ProgressbarTest(unittest.TestCase):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (helpers, "infolabel", self.label),
+            (metadata, "infolabel", self.label),
             (progress, "infolabel", self.label),
             *area_patches("infolabel", self.label),
             (progress.time, "strptime", kodi_strptime),

@@ -1,5 +1,5 @@
 """
-Offline checks for the info screen's chips on info=metadata (shared/helpers.py
+Offline checks for the info screen's chips on info=metadata (shared/metadata.py
 DataHandler): genre_chips=N gives two genre chips while both names and the second's
 " +N" fit N characters, else one; genre_row=N names the first N (genre_1 …) and
 chip_shifts gives each chip's start as bits, fit_chips the chips a row holds (one too
@@ -40,7 +40,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.plugin import handlers  # noqa: E402,F401
 
 from areas import area_patches  # noqa: E402
-from resources.lib.shared import chips, helpers  # noqa: E402
+from resources.lib.shared import chips, metadata  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
 
@@ -198,9 +198,9 @@ class GenrePathsTest(unittest.TestCase):
             *area_patches("infolabel", lambda label: labels.get(label, "")),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches("skin_metric", lambda name: None),  # no chip_font: no shifts
-            (helpers, "infolabel", lambda label: labels.get(label, "")),
+            (metadata, "infolabel", lambda label: labels.get(label, "")),
             (
-                helpers,
+                metadata,
                 "get_infolabels",
                 lambda target, keys: {k: labels.get(f"{target}.{k}", "") for k in keys},
             ),
@@ -232,33 +232,33 @@ class AudioFormatTest(unittest.TestCase):
 
     def test_lossless_by_sample_rate(self):
         self.assertEqual(
-            helpers.audio_format("/music/a/01.FLAC", 44100, 900),
+            metadata.audio_format("/music/a/01.FLAC", 44100, 900),
             (("format_codec", "flac"), ("format_samplerate", "44.1")),
         )
         self.assertEqual(
-            helpers.audio_format("/music/a/01.wav", 96000, 4608)[1],
+            metadata.audio_format("/music/a/01.wav", 96000, 4608)[1],
             ("format_samplerate", "96"),  # as ListItem.SampleRate, {:.5}
         )
 
     def test_lossy_by_bitrate(self):
         self.assertEqual(
-            helpers.audio_format("smb://nas/a/01.mp3", 44100, 320),
+            metadata.audio_format("smb://nas/a/01.mp3", 44100, 320),
             (("format_codec", "mp3"), ("format_bitrate", "320")),
         )
 
     def test_m4a_by_bitrate(self):
         self.assertEqual(
-            helpers.audio_format("/a/01.m4a", 44100, 256)[1], ("format_bitrate", "256")
+            metadata.audio_format("/a/01.m4a", 44100, 256)[1], ("format_bitrate", "256")
         )
         self.assertEqual(
-            helpers.audio_format("/a/01.m4a", 44100, 870)[1],
+            metadata.audio_format("/a/01.m4a", 44100, 870)[1],
             ("format_samplerate", "44.1"),
         )
 
     def test_nothing_to_name(self):
-        self.assertIsNone(helpers.audio_format("/a/01", 44100, 320))
-        self.assertIsNone(helpers.audio_format("/a/01.flac", 0, 900))
-        self.assertIsNone(helpers.audio_format("/a/01.mp3", 44100, 0))
+        self.assertIsNone(metadata.audio_format("/a/01", 44100, 320))
+        self.assertIsNone(metadata.audio_format("/a/01.flac", 0, 900))
+        self.assertIsNone(metadata.audio_format("/a/01.mp3", 44100, 0))
 
 
 class DataHandlerChipsTest(unittest.TestCase):
@@ -274,8 +274,8 @@ class DataHandlerChipsTest(unittest.TestCase):
 
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (helpers, "get_infolabels", lambda target, keys: dict.fromkeys(keys, "")),
-            (helpers, "infolabel", lambda label: self.labels.get(label, "")),
+            (metadata, "get_infolabels", lambda target, keys: dict.fromkeys(keys, "")),
+            (metadata, "infolabel", lambda label: self.labels.get(label, "")),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
@@ -285,7 +285,7 @@ class DataHandlerChipsTest(unittest.TestCase):
         return [c for c in self.calls if c["method"] == "AudioLibrary.GetSongs"]
 
     def fetch(self, dbtype, genre="", **opts):
-        handler = helpers.DataHandler("ListItem", dbtype, "7")
+        handler = metadata.DataHandler("ListItem", dbtype, "7")
         handler.infolabels["Genre"] = genre
         return handler.fetch_data(**opts)["properties"]
 
