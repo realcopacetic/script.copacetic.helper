@@ -26,7 +26,6 @@ from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.helpers import (
     DataHandler,
     chip_shifts,
-    clamp_text,
     fit_chips,
     genre_paths,
     merge_metadata,
@@ -34,7 +33,13 @@ from resources.lib.shared.helpers import (
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.speed_dial import MUSIC_TYPES
-from resources.lib.shared.text import fit_lines, plain_text, single_quotes, skin_metric
+from resources.lib.shared.text import (
+    clamp_text,
+    fit_lines,
+    plain_text,
+    single_quotes,
+    skin_metric,
+)
 from resources.lib.shared.utilities import (
     ADDON,
     clipped,

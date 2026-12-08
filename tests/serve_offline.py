@@ -1920,7 +1920,7 @@ class FontsTest(unittest.TestCase):
         keys = []
         hit = Mock(return_value="kept")
         with (
-            patch.object(helpers, "infolabel", return_value="1920"),
+            patch.object(text, "infolabel", return_value="1920"),
             patch("resources.lib.shared.sqlite.TruncateCacheHandler") as cache,
             patch(
                 "resources.lib.shared.hash.short_hash",
@@ -1929,8 +1929,8 @@ class FontsTest(unittest.TestCase):
         ):
             cache.return_value.get_entry = hit
             for spec in (("a.ttf", 30), ("b.ttf", 30)):
-                with patch.object(helpers, "skin_font", return_value=spec):
-                    helpers.clamp_text(text="T", font="body", max_width=9, max_lines=1)
+                with patch.object(text, "skin_font", return_value=spec):
+                    text.clamp_text(text="T", font="body", max_width=9, max_lines=1)
         self.assertNotEqual(*keys)
         self.assertNotIn("body", keys[0])
         self.assertIn("a.ttf|30", keys[0])

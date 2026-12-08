@@ -251,7 +251,7 @@ python tests/art_save_offline.py
 # (wbgetentities items from tests/fixtures/wikidata_details.json)
 python tests/wikidata_details_offline.py
 
-# Text images (art/text.py, shared/helpers.py gui_scale): the scale from the GUI
+# Text images (art/text.py, shared/text.py gui_scale): the scale from the GUI
 # height; a 1x image drawn 2x and shrunk, a 2x one drawn 1:1, both giving the same
 # height in skin pixels, cached apart (needs Pillow and the skin's fonts)
 python tests/text_offline.py [../skin.copacetic2]
