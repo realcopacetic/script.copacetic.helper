@@ -70,6 +70,7 @@ import sys
 import tempfile
 import time
 import unittest
+from functools import partial
 from pathlib import Path
 from threading import Event, RLock, Thread
 from typing import Callable
@@ -2080,9 +2081,7 @@ class TypewriterTest(unittest.TestCase):
     setUp, tearDown, _run = ServeTest.setUp, ServeTest.tearDown, ServeTest._run
 
     def _standing(self, retired: bool = False):
-        return patch.object(
-            helpers.TypewriterAnimation, "retired", return_value=retired
-        )
+        return patch.object(helpers, "line_retired", return_value=retired)
 
     def test_only_the_services_stop_ends_a_line_here(self) -> None:
         server = _server(PARAMS, TYPED)
@@ -2184,8 +2183,7 @@ class TypewriterTest(unittest.TestCase):
             patch.object(helpers, "Window", return_value=home),
             patch.object(helpers, "home", return_value=home),
         ):
-            line = helpers.TypewriterAnimation(control_id=4020, window_id=10025)
-            token = line.claim()
+            token = helpers.claim_line(4020)
             self.assertFalse(serve.Server._retired(f"{serve.PLUGIN}{TYPED}"))
             for lease in ("scroll", "t2"):  # the skin's retire, another run's
                 home["typewriter_current_4020"] = lease
@@ -2205,11 +2203,11 @@ class TypewriterTest(unittest.TestCase):
             patch.object(helpers, "Monitor", return_value=monitor),
             patch.object(helpers, "topmost_window_id", return_value=10025),
         ):
-            line = helpers.TypewriterAnimation(control_id=4020, window_id=10025)
-            line.update(label="A", opts=Mock(), alive=lambda: False)  # lost focus
+            line = partial(helpers.type_line, 10025, 4020, "A", Mock(), max_lines=None)
+            line(start_delay=0, alive=lambda: False)  # lost focus
             self.assertEqual(home["typewriter_current_4020"], "scroll")
             windows[10025].getControl.return_value.setText.assert_called_with("")
-            line.update(label="A", opts=Mock(), alive=took)  # another run took it
+            line(start_delay=0, alive=took)  # another run took it
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
     def test_an_again_asks_the_line_too(self) -> None:
@@ -2278,20 +2276,27 @@ class TypewriterTest(unittest.TestCase):
 
     def test_a_claim_and_a_hand_back_share_one_lock(self) -> None:
         home = _Home()
-        lock = Mock(wraps=helpers.TypewriterAnimation.lease_lock)
+        lock = Mock(wraps=helpers.LEASE_LOCK)
         lock.__enter__ = Mock(side_effect=lambda *a: lock._mock_wraps.acquire())
         lock.__exit__ = Mock(side_effect=lambda *a: lock._mock_wraps.release())
         windows = {10000: home, 10025: Mock()}
         monitor = Mock(**{"abortRequested.return_value": False})
         monitor.waitForAbort.return_value = False
         with (
-            patch.object(helpers.TypewriterAnimation, "lease_lock", lock),
+            patch.object(helpers, "LEASE_LOCK", lock),
             patch.object(helpers, "Window", side_effect=lambda i: windows[i]),
             patch.object(helpers, "home", return_value=home),
             patch.object(helpers, "Monitor", return_value=monitor),
         ):
-            line = helpers.TypewriterAnimation(control_id=4020, window_id=10025)
-            line.update(label="A", opts=Mock(), alive=lambda: False)
+            helpers.type_line(
+                10025,
+                4020,
+                "A",
+                Mock(),
+                max_lines=None,
+                start_delay=0,
+                alive=lambda: False,
+            )
         self.assertEqual(lock.__enter__.call_count, 2)  # the claim, the hand-back
 
     def test_live_reads_the_kept_home(self) -> None:
@@ -2313,7 +2318,9 @@ class TypewriterHandlerTest(unittest.TestCase):
             patch_areas(getCurrentWindowId=MagicMock(return_value=10025)),
             patch_areas(window_property=MagicMock()),
             patch.object(ph, "_guard", return_value=guard),
-            patch_areas(TypewriterAnimation=animation),
+            patch_areas(type_line=animation),
+            patch_areas(claim_line=MagicMock(return_value="t1")),
+            patch_areas(reset_line=MagicMock()),
             patch_areas(Thread=thread),
         ):
             return ph.typewriter(), animation, thread
@@ -2321,17 +2328,19 @@ class TypewriterHandlerTest(unittest.TestCase):
     def test_served_it_types_on_its_own_thread(self) -> None:
         items, animation, thread = self._typewriter(Mock(return_value=False), label="A")
         self.assertEqual(items, [])  # 9020 is bound: the arrival is answered
-        animation.return_value.update.assert_not_called()
+        animation.assert_not_called()
         run, label = thread.call_args.kwargs["args"]
         self.assertEqual(label, "A")
         thread.return_value.start.assert_called_once()
         run()
-        animation.return_value.update.assert_called_once()
+        animation.assert_called_once()
+        self.assertEqual(animation.call_args.kwargs["token"], "t1")  # claimed first
 
     def test_a_plugin_call_types_inline(self) -> None:
         items, animation, thread = self._typewriter(None, label="A")
         self.assertEqual(items, [])
-        animation.return_value.update.assert_called_once()
+        animation.assert_called_once()
+        self.assertNotIn("token", animation.call_args.kwargs)  # claims its own
         thread.assert_not_called()
 
     def test_a_reset_or_no_label_answers_a_stop_doesnt(self) -> None:
