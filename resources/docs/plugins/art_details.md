@@ -229,6 +229,14 @@ waiting out a busy queue or a `429`'s hold as they do while the page is open, an
 list is served again when the answer differs. A plugin call reads kept answers only.
 The setting is tested again before each request.
 
+> **Serve these calls.** A plain `plugin://` call (a list's `<content>`, a path) asks
+> nothing, of Wikidata or of Commons: it lists only the answers and the pictures the
+> service has already fetched for a [served](../service/serve.md) call. A skin that
+> only ever makes plugin calls gets an empty page and rails, or tiles with no picture.
+> Serve `art_artist` and each `art_rail` into a hidden list of your own; a visible
+> rail may then be a plugin call built from that list (its `qid` and `tiles`), which
+> lists what the serve fetched.
+
 [`art_artist`](../script/actions.md#art_artist) moves the page to another artist (a
 Similar artists or Influenced tile) and keeps a short Back history.
 
