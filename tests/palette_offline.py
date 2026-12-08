@@ -181,6 +181,25 @@ class LogoColor(unittest.TestCase):
         }
         self.assertEqual(compose.logo_color(measure, KEYART, CFG), SHADED_RED)
 
+    def test_a_speck_alone_colours_nothing(self) -> None:
+        # a white, grey or black logo whose only colour is under the floor: no logo
+        # colour, as with the dominant alone before families
+        for dominant, speck in (
+            ("fff5f5f5", (200, 30, 30)),  # white, a red dot of 3%
+            ("ff808080", (30, 80, 200)),  # grey, a blue edge of 4%
+        ):
+            with self.subTest(dominant=dominant):
+                measure = {"dominant": dominant, "families": [[to_hex(speck), 0.04]]}
+                self.assertEqual(
+                    compose.logo_color(measure, KEYART, CFG), from_hex(dominant)
+                )
+                art = {"zones": ZONES, "accent": RED, "dominant": RED}
+                got = compose.palette(art, measure, "blur", 3, 0, CFG)
+                self.assertNotIn(policy.ART_FIELD_PALETTE_LOGO, got)
+        # an emblem of the floor or more still colours it
+        emblem = {"dominant": "fff5f5f5", "families": [[to_hex(NAVY), 0.05]]}
+        self.assertEqual(compose.logo_color(emblem, KEYART, CFG), NAVY)
+
     def test_kept_without_families(self) -> None:
         # a measurement kept with no families reads as its dominant
         self.assertEqual(
