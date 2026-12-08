@@ -267,7 +267,7 @@ class ArtDetailsTest(unittest.TestCase):
             if '"born" AS ?kind' in query:
                 self.asked.append(f"artist {qid[1]}")
                 names = "kind", "value", "valueLabel", "precision", "calendar"
-                names += "country", "since"
+                names += "country", "since", "links"
                 bindings = rows(names, ARTIST["pages"].get(qid[1], []))
                 return {"results": {"bindings": bindings}}
             if "wikibase:sitelinks ?links" in query and "?labels" not in query:
@@ -1030,8 +1030,9 @@ class ArtDetailsTest(unittest.TestCase):
                     served(bio.format(1480)),
                     {
                         "wikidata_member_of": "Royal Academy of Arts",
-                        "wikidata_known_for_1": "The Fighting Temeraire",
-                        "wikidata_known_for_2": "Rain, Steam and Speed",
+                        # by sitelinks, not as Wikidata lists them
+                        "wikidata_known_for_1": "Rain, Steam and Speed",
+                        "wikidata_known_for_2": "The Fighting Temeraire",
                         "wikidata_genre_1": "landscape art",
                         "wikidata_genre_2": "marine art",
                         "wikidata_worked_in_1": "London",  # once
