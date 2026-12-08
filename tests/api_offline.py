@@ -42,6 +42,7 @@ from pathlib import Path
 from unittest import mock
 from http.client import IncompleteRead
 from urllib.error import HTTPError, URLError
+from urllib.parse import unquote
 
 from build_offline import HELPER, install_stubs
 
@@ -4151,7 +4152,7 @@ class RandomGenreArtists(unittest.TestCase):
 
 
 class RollSeedGenres(unittest.TestCase):
-    """roll_seed genres=: the seed first, each slot's pick, then the stamp (N302)."""
+    """roll_seed genres=: the seed first, then each slot's name and options (N302)."""
 
     def setUp(self):
         from resources.lib.library import library as video_library
@@ -4169,12 +4170,19 @@ class RollSeedGenres(unittest.TestCase):
             ),
         )
 
-    def test_slots_wrap_and_stamp_goes_last(self):
+    @staticmethod
+    def options(value):
+        """The xsp and seed of an _options property, decoded as Kodi's CUrlOptions."""
+        pairs = dict(option.split("=", 1) for option in value.split("&"))
+        return json.loads(unquote(pairs["xsp"])), pairs["seed"]
+
+    def test_slots_wrap_and_each_slot_writes_name_then_options(self):
         actions.roll_seed(prop="random_seed", genres="movie:3|tvshow:")
         written = self.written
-        self.assertEqual([*written][0], "random_seed")
-        self.assertEqual([*written][-1], "random_genre_seed")
-        self.assertEqual(written["random_genre_seed"], written["random_seed"])
+        self.assertEqual(
+            [*written][:3],
+            ["random_seed", "random_genre_movie_0", "random_genre_movie_0_options"],
+        )
         self.assertEqual(
             {written["random_genre_movie_0"], written["random_genre_movie_1"]},
             {"Drama", "Action & Adventure"},
@@ -4182,12 +4190,16 @@ class RollSeedGenres(unittest.TestCase):
         self.assertEqual(
             written["random_genre_movie_2"], written["random_genre_movie_0"]
         )
-        quoted = {
-            "Drama": "%22Drama%22",
-            "Action & Adventure": "%22Action%20%26%20Adventure%22",
-        }
+        xsp, seed = self.options(written["random_genre_movie_1_options"])
+        self.assertEqual(seed, "42")
+        self.assertEqual(xsp["type"], "movies")
         self.assertEqual(
-            written["random_genre_movie_1_xsp"], quoted[written["random_genre_movie_1"]]
+            xsp["rules"]["and"][0],
+            {
+                "field": "genre",
+                "operator": "is",
+                "value": [written["random_genre_movie_1"]],
+            },
         )
         self.assertFalse(any("tvshow" in name for name in written))
 
@@ -4200,7 +4212,8 @@ class RollSeedGenres(unittest.TestCase):
     def test_no_genre_quotes_an_empty_name(self):
         actions.roll_seed(prop="random_seed", genres="movie:1", min_items="99")
         self.assertEqual(self.written["random_genre_movie_0"], "")
-        self.assertEqual(self.written["random_genre_movie_0_xsp"], "%22%22")
+        xsp, _ = self.options(self.written["random_genre_movie_0_options"])
+        self.assertEqual(xsp["rules"]["and"][0]["value"], [""])
 
     def test_plugin_picks_the_same_genre(self):
         actions.roll_seed(prop="random_seed", genres="movie:2")

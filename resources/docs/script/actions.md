@@ -1590,22 +1590,18 @@ make random choices in XML that stay the same until you roll again.
 
 The seed is written first, so lists keyed on it don't wait for the genre reads. With
 `genres`, each pick then goes to `random_genre_{type}_{slot}` (the genre's name, for
-labels) and `random_genre_{type}_{slot}_xsp` (the name as a quoted JSON string,
-URL-encoded, to drop into a smart playlist rule in a `videodb://` path). With fewer
-genres than slots, the slots start again from the first genre; with none, the name is
-cleared and `_xsp` is `""`, which matches nothing. Last, the seed is written again as
-`random_genre_seed`: a genre list whose path holds that stamp holds its new genre too,
-and one kept empty until the stamp differs from a copy of the last one fetches once per
-roll. A smart playlist path ignores an option it doesn't know, so `seed=` in it gives a
-new path, and a new random order, on every roll:
+labels), and right after it to `random_genre_{type}_{slot}_options`: the whole option
+tail of a `videodb://` path, `xsp=` (a smart playlist on that genre, URL-encoded) and
+`seed=` the new seed. One write changes a list's path, so it fetches once a roll, and its
+items' `ListItem.FolderPath` carries the seed that names their genre. With fewer genres
+than slots, the slots start again from the first genre; with none, the name is cleared
+and the playlist's genre is `""`, which matches nothing. A smart playlist path ignores
+an option it doesn't know, so `seed=` gives a new path, and a new random order, on
+every roll:
 
 ```xml
-<onload>SetProperty(random_seed_prev,$INFO[Window(home).Property(random_seed)],home)</onload>
 <onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:2|tvshow:1)</onload>
-<variable name="content_genre_movies_0">
-  <value condition="!String.IsEqual(Window(home).Property(random_genre_seed),Window(home).Property(random_seed_prev)) + !String.IsEmpty(Window(home).Property(random_genre_movie_0_xsp))">videodb://movies/titles/?xsp=%7B%22rules%22%3A%7B%22and%22%3A%5B%7B%22field%22%3A%22genre%22%2C%22operator%22%3A%22is%22%2C%22value%22%3A%5B$INFO[Window(home).Property(random_genre_movie_0_xsp)]%5D%7D%5D%7D%2C%22type%22%3A%22movies%22%7D&amp;seed=$INFO[Window(home).Property(random_genre_seed)]</value>
-</variable>
-<content sortby="random" limit="20">$VAR[content_genre_movies_0]</content>
+<content sortby="random" limit="20">$INFO[Window(home).Property(random_genre_movie_0_options),videodb://movies/titles/?]</content>
 ```
 
 Example from Copacetic, on window load:
