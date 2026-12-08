@@ -835,9 +835,9 @@ class MetadataHandlers:
 
     def art_rail(self) -> list[DirectoryItem]:
         """
-        An artist's rail from Wikidata (qid=, kind=, ask=): each picture's local file as
-        thumb once fetched (tiles counts those), full, qid, a work's creator, no Add to
-        favourites; a path of the artist's, per rail.
+        An artist's rail from Wikidata (qid=, kind=, ask=, focused=): each picture's
+        local file as thumb once fetched (tiles counts those), full, qid, a work's
+        creator, no Add to favourites; a path of the artist's, per rail.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -854,7 +854,9 @@ class MetadataHandlers:
         if not fresh and again:
             art.PAGES.ask((kind, qid), again, found)
         found = found or []
-        thumbs = art.tiles([image for _, _, image, _ in found], again)
+        # focused=false, a rail that hasn't had focus, fetches its first two screens.
+        first = None if parse_bool(self.params.get("focused"), True) else 2 * art.SCREEN
+        thumbs = art.tiles([image for _, _, image, _ in found], again, first=first)
         creator = {"creator": qid} if kind == "gallery" else {}
         untitled = art.UNTITLED if kind == "gallery" else ""
         # Changes as pictures land, so a list whose path reads it lists them anew.

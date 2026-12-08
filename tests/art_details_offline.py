@@ -1538,6 +1538,27 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 3 * art.SCREEN)
         self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 5 * art.SCREEN)
 
+    def test_a_rail_not_yet_focused_fetches_two_screens(self):
+        # focused=false: the turns stop at two screens and ask nothing more; the
+        # rest once the rail is served focused
+        self.asides()
+        asker, two = mock.Mock(current=lambda: True), 2 * art.SCREEN
+        images = [f"{self.IMAGES[0]}?{n}" for n in range(3 * art.SCREEN)]
+        for _ in range(3):
+            art.tiles(images, asker, first=two)
+            art.TILES._drain()
+        self.assertEqual(self.fetched, self.scaled(images[:two]))
+        self.assertFalse(art.TILES.queue)
+        art.tiles(images, asker)
+        art.TILES._drain()
+        self.assertEqual(self.fetched, self.scaled(images))
+        params = {"info": "art_rail", "kind": "gallery", "qid": TURNER}
+        for focused, first in (("false", two), ("true", None), (None, None)):
+            with mock.patch.object(art, "tiles", return_value=[]) as tiles:
+                given = params | ({"focused": focused} if focused else {})
+                list(handlers.PluginHandlers(given, again=asker).art_rail())
+            self.assertEqual(tiles.call_args.kwargs["first"], first)
+
     def test_the_first_screen_comes_first_whatever_else_is_in(self):
         # later pictures in (the prune took the oldest, the first screen's) don't
         # make the first turn two screens: the first screen lands after six
