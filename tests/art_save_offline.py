@@ -560,6 +560,17 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.fetched, [])
         self.assertEqual(len(self.saved(elsewhere)), 2)
 
+    def test_save_to_opens_beside_the_picture(self):
+        # the browser starts in the picture's folder, not at the sources and drives
+        paintings = self.root / "Paintings"
+        self.opened_from(paintings / "Munch" / "Edvard Munch - 'The Scream'.jpg")
+        self.browse = f"{paintings}/"
+        actions.art_save(path=RAIL_PATH, choose="true")
+        self.assertEqual(
+            self.browsed, [(3, self.string(32852), "pictures", f"{paintings}/Munch/")]
+        )
+        self.assertIn(f"{NAME}.jpg", self.saved(paintings))  # where it was browsed to
+
     @unittest.skipUnless(importlib.util.find_spec("PIL"), "needs Pillow")
     def test_png_converted(self):
         from PIL import Image
