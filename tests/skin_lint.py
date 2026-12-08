@@ -96,6 +96,7 @@ NAME_TOKEN = re.compile(r"\$\w+\[(?:[^\[\]]|\[[^\[\]]*\])*\]|\{[^{}]*\}")  # any
 PYTHON_ACCESS = {"setProperty", "clearProperty", "getProperty"}
 WINDOWS = {"Window", "home", "window", "self"}  # receivers that are windows, not items
 PROPERTIES = {  # names written or read where the lint cannot see: where
+    "info_settled": "Again.settle writes the settled= name infoscreen.xml's 9000 gives",
     "isradio": "Kodi's PVR windows (CGUIWindowPVRBase::OnInitWindow) and its channel"
     " and group managers (GUIDialogPVRChannelManager.cpp, GUIDialogPVRGroupManager.cpp;"
     " pvrmanagers.xml:9, :13)",
