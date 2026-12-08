@@ -14,10 +14,9 @@ from resources.lib.plugin.areas.metadata import MetadataHandlers
 from resources.lib.plugin.areas.music import MusicHandlers
 from resources.lib.plugin.areas.progress import ProgressHandlers
 from resources.lib.plugin.areas.widgets import WidgetHandlers
-from resources.lib.plugin.registry import PluginInfoRegistry
 
-_AREAS = (
-    BaseHandlers,
+
+class PluginHandlers(
     ArtworkHandlers,
     MetadataHandlers,
     ProgressHandlers,
@@ -25,21 +24,6 @@ _AREAS = (
     WidgetHandlers,
     CreditHandlers,
     MusicHandlers,
-)
-
-# One flat class: the registry collects only the class's own namespace, not its bases.
-PluginHandlers = PluginInfoRegistry(
-    "PluginHandlers",
-    (),
-    {
-        "__module__": __name__,
-        "__doc__": "High-level plugin actions (artwork, metadata, typewriter) with "
-        "focus guarding.",
-        **{
-            name: member
-            for area in _AREAS
-            for name, member in vars(area).items()
-            if not name.startswith("__") or name == "__init__"
-        },
-    },
-)
+    BaseHandlers,
+):
+    """High-level plugin actions (artwork, metadata, typewriter) with focus guarding."""

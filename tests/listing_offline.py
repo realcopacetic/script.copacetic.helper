@@ -10,6 +10,7 @@ Run from the helper root: python tests/listing_offline.py
 import sys
 import tempfile
 import unittest
+from inspect import getmembers, isfunction
 from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qsl, urlsplit
@@ -33,7 +34,6 @@ from resources.lib.plugin import listing  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.handlers import PluginHandlers  # noqa: E402
-from resources.lib.plugin.registry import collect_info_handlers  # noqa: E402
 
 BASE = "plugin://script.copacetic.helper/"
 KODI = {2: "Music", 3: "Videos"}
@@ -197,12 +197,16 @@ class Directory(unittest.TestCase):
         )
 
     def test_every_folder_a_handler_that_needs_no_input(self):
-        handlers = collect_info_handlers(PluginHandlers({}))
+        handlers = {
+            name
+            for name, _ in getmembers(PluginHandlers, isfunction)
+            if not name.startswith("_")
+        }
         infos = {params["info"] for params in (VIDEO | MUSIC).values()}
-        self.assertLessEqual(infos, handlers.keys())
+        self.assertLessEqual(infos, handlers)
         self.assertFalse(infos & EXCLUDED)
         # every handler is either offered or excluded on purpose
-        self.assertEqual(handlers.keys() - infos - EXCLUDED, set())
+        self.assertEqual(handlers - infos - EXCLUDED, set())
 
 
 class Seed(unittest.TestCase):
