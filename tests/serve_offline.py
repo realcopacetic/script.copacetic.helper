@@ -747,6 +747,21 @@ class ServeTest(unittest.TestCase):
             SETTLE._replace(lists=_lists(9000, 9010), again=True)
         )
 
+    def test_an_again_its_handler_stops_is_rung_once(self) -> None:
+        server = _server()
+        server._ring = Mock()
+        arrival = SETTLE._replace(lists=_lists(9000, 9010))
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = server.request = arrival
+        server.again(9010)
+        again = SETTLE._replace(again=True)
+        server._ring.assert_called_once_with(again)
+        server._handle.return_value = None  # its guard stops it, read again too
+        self._run(server, again)
+        server._bind.assert_not_called()
+        server._ring.assert_called_once()  # unbound, but asked no more
+        self.assertEqual((server.asked, server.owed), ({}, {}))
+
     def test_an_again_mid_serve_serves_its_list_after_it(self) -> None:
         server = _server()
         arrival = SETTLE._replace(lists=_lists(9000, 9010))

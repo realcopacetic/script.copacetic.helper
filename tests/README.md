@@ -112,7 +112,8 @@ python tests/service_offline.py
 # the net's bare serve (the window on top's last request, let be while one waits or runs,
 # and for a list its handler stopped on with that text); a move with no lists the window's last request;
 # again() one list of it, the whole arrival mid-serve, only for the arrival that
-# asked (TMDb's late answer); a move's item read before its handler; clean_name's
+# asked (TMDb's late answer), rung once even if its handler stops; a move's item
+# read before its handler; clean_name's
 # query, not argv; a favourite with no library item a blank; the guard's superseded
 # test first; a bind's paths and new Window; Font.xml read once per version, clamps
 # keyed by the font's file and size; SQLite's connection per thread, schema once;
