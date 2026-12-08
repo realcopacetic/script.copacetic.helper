@@ -1596,6 +1596,36 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(commons.kept(self.IMAGES[0], art.TILE), "")  # fetched again
         self.assertTrue(commons.kept(self.IMAGES[1], art.TILE))
 
+    def test_a_held_portrait_is_marked_pending(self):
+        # during a Commons hold the page's ask sends nothing for the portrait; the
+        # page is served with art_portrait_pending, so the skin holds its backdrop,
+        # and is served again once the portrait, fetched aside, is in
+        self.asides()
+        queue, asker = "copacetic.commons_next", mock.Mock(current=lambda: True)
+        self.addCleanup(HOME.clearProperty, queue)
+        self.addCleanup(HOME.clearProperty, f"{queue}.held")
+        for prop in (queue, f"{queue}.held"):
+            HOME.setProperty(prop, f"{time.time() + 60}")
+        wait, waits = self.wait_out(
+            queue, [f"artist {TURNER}", "summary J. M. W. Turner"]
+        )
+        with (
+            mock.patch.object(commons, "NEXT_CALL", queue),
+            mock.patch.object(art, "getLocalizedString", MONTHS.get),
+            mock.patch.object(Monitor, "waitForAbort", wait),
+        ):
+            art._ask(("painter", TURNER), ALIVE)
+            self.assertEqual(self.fetched, [])  # nothing sent into the hold
+            item = self.artist(again=asker)
+            self.assertEqual(item["art"]["thumb"], "")
+            self.assertEqual(item["properties"]["art_portrait_pending"], "true")
+            self.assertNotIn("art_portrait_pending", self.artist()["properties"])
+            art.TILES._drain()
+            asker.assert_called_once()
+            item = self.artist(again=asker)
+        self.assertTrue(item["art"]["thumb"])
+        self.assertNotIn("art_portrait_pending", item["properties"])
+
     def test_a_picture_not_read_is_refused(self):
         # a body PIL can't read (a PDF original) or a full disk: refused for 5
         # minutes as a failed request is, the turn going on to the next picture,
