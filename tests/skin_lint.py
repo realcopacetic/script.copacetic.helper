@@ -38,6 +38,8 @@ CONDITION_REF = re.compile(r"\$(?:EXP|PARAM|(?:ESC)?VAR)\[[^\[\]]*\]")
 TIMER_CONDITIONS = {"start", "reset", "stop"}
 TIMER_ACTIONS = {"onstart", "onstop"}
 TIMER_IGNORED = {"include", "constant"}  # CGUIIncludes elements
+# CGUIIncludes::ResolveExpressions: the text of these, and condition attributes
+EXPANDED = {"visible", "enable", "usealttexture", "selected", "expression"}
 KINDS = {"VAR": "variable", "EXP": "expression"}
 DEFINITIONS = ("include", "expression", "variable")
 LAYOUTS = {"itemlayout", "focusedlayout"}
@@ -226,6 +228,7 @@ ERRORS = {
     "parse",
     "empty-definition",
     "escaped-expression",
+    "unexpanded-expression",
     "include-recursion",
     "undefined-expression",
     "undefined-include",
@@ -881,6 +884,7 @@ class Skin:
         reached = {}
         while queue:
             top, live = queue.pop()
+            self.check_unexpanded(top)
             for node, value in values(top):
                 live_here = live and not dead(value)
                 if live_here:
@@ -921,6 +925,24 @@ class Skin:
                 value = node.get(key, "")
                 if value and not NUMBER.match(self.constants.get(value, value)):
                     self.report("undefined-constant", node.src, f'{key}="{value}"')
+
+    def check_unexpanded(self, top: Node) -> None:
+        """
+        Report ``$EXP[…]`` where Kodi leaves it literal: an attribute but ``condition``,
+        or text outside ``EXPANDED`` (an ``<expression>``'s body is flattened).
+        """
+        for node in top.iter():
+            if not isinstance(node.tag, str):
+                continue
+            places = [
+                f'{key}="{value}"'
+                for key, value in node.attrib.items()
+                if key != "condition" and "$EXP[" in value
+            ]
+            if node.tag not in EXPANDED and "$EXP[" in (node.text or ""):
+                places.append(f"<{node.tag}>{node.text.strip()}")
+            for place in places:
+                self.report("unexpanded-expression", node.src, f"{place} stays literal")
 
     def check_escexp(self, src: str, value: str) -> None:
         """Report ``$ESCEXP[…]`` in ``value``, which Kodi leaves literal."""
