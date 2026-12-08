@@ -996,7 +996,7 @@ class ArtDetailsTest(unittest.TestCase):
         # the portrait fetched by the helper with the page, its local file the thumb
         portrait = (
             "https://commons.wikimedia.org/wiki/Special:FilePath/"
-            "Turner%20selfportrait.jpg?width=1280"
+            "Turner%20selfportrait.jpg?width=960"
         )
         self.assertEqual(self.fetched, [portrait])
         thumb = Path(item["art"]["thumb"])
