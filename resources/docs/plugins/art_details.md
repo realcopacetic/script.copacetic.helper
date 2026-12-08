@@ -2,29 +2,34 @@
 
 Looks up a picture file on [Wikidata](https://www.wikidata.org) as a painting and
 returns its standard fields: artist, year, medium, genre, collection, dimensions, what
-it depicts and the English Wikipedia summary. It is for folders of paintings named
-`Artist - Title (Year)`, the user's own choice of folders, and runs only on demand: for
-the item you serve it for, and for each picture of a folder the user has just marked,
-its subfolders' too (below).
+it depicts and the English Wikipedia summary; a [`details.json`](#the-details-file)
+beside the pictures corrects or adds to them, field by field, and works on its own,
+with no look-up. The look-ups are for folders of paintings named
+`Artist - Title (Year)`, the user's own choice of folders, or for pictures given a
+Wikidata id, and run only on demand: for the item you serve it for, and for each
+picture of a folder the user has just marked, its subfolders' too (below).
 
 Three things must be true before anything is sent:
 
 1. **Look up details on Wikidata** is on in the helper's settings (setting
    `wikidata`, on by default; your skin can test
    `Addon.SettingBool(script.copacetic.helper,wikidata)`).
-2. The picture is in a folder the user marked, or under one: the context menu's
+2. The picture is given a Wikidata id (its `details.json` entry's `qid`, else
+   `[Q…]` ending its name), in any folder; or it is in a folder the user marked, or
+   under one, which lets its name be searched: the context menu's
    **Look up art details** on a folder in Pictures (see
    [Items the helper adds to the context menu](../script/actions.md#items-the-helper-adds-to-the-context-menu)).
    The marks are kept in `art_details_folders.json` in the helper's profile folder.
    A folder inside an archive (`zip://`, `rar://`, `archive://`) can't be marked.
+   An entry whose `qid` is `null` is never looked up.
 3. Your skin asks, by serving `info=art_details` for the focused item, or the user
    has just marked the folder: [**Look up art details**](../script/actions.md#art_details_folder)
    then has the service look up each of its pictures with no verdict kept, and those of
    the folders inside it, one at a time, one folder after another. Only pictures are looked up: a file whose extension Kodi lists as a picture
    (`xbmc.getSupportedMedia("picture")`), not `.cbz`, `.cbr`, `.zip`, `.rar` or `.rss`.
 
-The setting and the mark are tested again before every request, so nothing is sent
-once either is undone, even for a picture already waiting its turn.
+The setting, the mark and the id are tested again before every request, so nothing is
+sent once one is undone, even for a picture already waiting its turn.
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=art_details&amp;folder=$INFO[Container.FolderPath]&amp;path=$INFO[ListItem.FileNameAndPath]</content>
@@ -39,7 +44,11 @@ same params without the `plugin://…?` prefix. Pass `folder` and `path` last, w
 The file name is read as `Artist - Title (Year)`: quotes around the title are optional,
 the year may be a range (`(1894-1895)`, `(1894-95)`), and words after a quoted title's
 `from` are dropped (`'Behind the Great Wave at Kanagawa' from Cycle '36 Views…'`).
-A Wikidata id in square brackets at the end of the name is the match, whatever the
+A `qid` in the picture's [`details.json`](#the-details-file) entry is the match, by id,
+in any folder and with any name, or none: the file states it, so any of the work's
+creators will do (the one the entry's or the name's artist names, else the first),
+and an id that names no item is a miss. Failing that, a Wikidata id in square
+brackets at the end of the name is the match, whatever the
 title, when one of its work's creators (*creator*, P170) is the file's artist: their
 names compared with case, accents and punctuation aside (a label over 150 bytes also
 as [Save to Pictures](../script/actions.md#art_save) cuts it). It is for a work the
@@ -58,9 +67,10 @@ details are shown. The name must still read as `Artist - Title`.
 
 Any other id (a typo naming another artist's work, no such item, an item that isn't
 a work) is the match only when the name's search finds the painter and the id is one
-of their works; otherwise it is ignored.
+of their works; otherwise it is ignored. The name is searched only in a marked folder:
+elsewhere such an id is a miss.
 
-Without an id that holds, the artist is the first painter (occupation *painter*)
+Without an id that holds, in a marked folder, the artist is the first painter (occupation *painter*)
 Wikidata's search finds for the name, else, in a second request, for each word searched
 fuzzily, so a typo such as `Kandinksy` still finds Wassily Kandinsky. Its works come in
 a request of their own, kept by the painter's id, so two spellings of one name share
@@ -87,7 +97,9 @@ only by the id in brackets, as Save to Pictures names it.
 ## When it asks
 
 Each file's verdict, a match or a miss, is kept by its path and modification time for
-a year: a file is looked up once, and again only when it changes, is refreshed
+a year, with the id it was given: a file is looked up once, and again only when it
+changes, its given id changes (a `qid` added to or changed in its `details.json`), it
+is refreshed
 ([`art_details_refresh`](../script/actions.md#art_details_refresh)) or a year has
 passed (so a moved or deleted file's verdict goes in time). The answers it came from
 (an artist's works, a painting, a summary) are kept 30 days.
@@ -131,11 +143,16 @@ User-Agent; no key is needed.
 
 ## The item
 
-One item. On a match it carries these properties; with none (no match, not looked up
-yet, an unmarked folder, the setting off) it carries none.
+One item. On a match, or a [`details.json`](#the-details-file) entry, it carries these
+properties, each field the entry gives over the match's (one it sets to `null` or
+`""` empty); with neither (no match, not looked up yet, the setting off, and no
+entry) it carries none. A field neither gives is empty: your skin falls back to
+Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 
 | Property | Value |
 |---|---|
+| `art_found` | `true` on any answer, a match or an entry; test it, not `art_qid`, as an entry need not have an id |
+| `art_kind` | The entry's `kind`: `painting` (the default), `photograph`, `print`, `drawing` …, so your skin can caption the artist (*Photographer*) |
 | `art_title` | The painting's English title, else the file's; `Untitled` for none, and for a file titled by its own Wikidata id (`'Q910202' [Q910202]`, as [Save to Pictures](../script/actions.md#art_save) once named a work with no English label) |
 | `art_artist` | The artist's English name |
 | `art_year` | The earliest inception year, else the file's |
@@ -145,20 +162,22 @@ yet, an unmarked folder, the setting off) it carries none.
 | `art_dimensions` | Height by width, as `73.7 × 92.1 cm` |
 | `art_depicts` | Up to three things it depicts, comma-separated |
 | `art_summary` | The English Wikipedia summary (cut to `summary_lines`) |
-| `art_chip1` … `art_chip4` | Medium, genre, collection and dimensions, empty ones left out (with `chip_row`, those that fit) |
+| `art_published_in`, `art_issue`, `art_commissioned_by`, `art_print_type` | A photograph's (`kind` `photograph`) fields, from its entry; its `print_type` is its `art_medium` too |
+| `art_extra_1_label`, `art_extra_1` … `_4` | The entry's own chips (`extra`), in order: each one's label (`""` for none) and value |
+| `art_chip1` … | Medium, genre, collection and dimensions, then a photograph's published in, issue and commissioned by, then the entry's own chips as `Label: value` (the value alone with no label), empty ones left out (with `chip_row`, those that fit) |
 | `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids; no artist id for an *anonymous* or *unknown* creator |
 | `art_enwiki` | The English Wikipedia article's title |
 | `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |
 
 ### Mark state
 
-While the setting is on, the serve also sets Home window properties, which the
-context menu's two items and your skin compare with paths:
+The serve also sets Home window properties, which the context menu's two items and
+your skin compare with paths (the last two while the setting is on):
 
 | Property | Value |
 |---|---|
 | `art_details_checked` | The `folder` param: the last listing served |
-| `art_details_folder` | The `folder` param while it is marked or under a marked folder; else cleared |
+| `art_details_folder` | The `folder` param while an answer may come: it is marked or under a marked folder (the setting on), or it holds a `details.json`; else cleared |
 | `art_details_marked` | The served folder's path while it is marked itself |
 | `art_details_unmarked` | The served folder's path while neither it nor a folder above it is marked |
 
@@ -167,14 +186,116 @@ neither item shows on a folder inside a marked one: it follows its parent.
 
 A skin can hold a picture's text until the serve answers where it may match, so its
 own labels never show first and change: while `art_details_checked` isn't the
-listing (a listing not served yet) or `art_details_folder` is.
+listing (a listing not served yet) or `art_details_folder` is. A picture given an id
+in an unmarked folder with no `details.json` isn't held: its answer comes a moment
+later, so show it behind a fade.
+
+Served for a folder (its path ends in a separator), the item carries that folder's
+own entry, the `folder` block of the `details.json` inside it (not its `defaults`),
+as the item's properties above: a painter's folder can show the painter.
+
+## The details file
+
+A `details.json` in a folder of pictures holds what the helper shows for them, beyond
+what Kodi reads from the files: a title, an artist, a year, a medium, a note longer
+than a tag's 255 bytes, a Wikidata id, or chips of your own. It is read locally, so it
+works whatever the `wikidata` setting, in any folder, marked or not. It never repeats
+Kodi's own fields: those stay in the pictures' tags ([Tagging pictures for any
+skin](#tagging-pictures-for-any-skin)).
+
+```json
+{
+  "version": 1,
+  "folder": {"artist": "Franz Marc", "artist_qid": "Q44054"},
+  "defaults": {"artist": "Franz Marc", "artist_qid": "Q44054", "kind": "painting"},
+  "files": {
+    "Franz Marc - 'Tiger' (1912).jpg": {
+      "qid": "Q2358487",
+      "collection": null,
+      "extra": [{"label": "Seen", "value": "Lenbachhaus, 2019"}]
+    },
+    "Franz Marc - 'Blue Horse I' (1911).jpg": {
+      "title": "Blue Horse I",
+      "year": "1911",
+      "medium": "Oil on canvas",
+      "summary": "A longer note than an IPTC caption can hold."
+    }
+  }
+}
+```
+
+**The format** (a public contract: keys are only ever added, and a key's meaning never
+changes within a `version`):
+
+- Plain JSON in UTF-8 (a byte-order mark is fine). There are no comments: a key
+  starting with `_` is a note and is ignored.
+- At the top: `version` (`1`), and any of `folder` (the folder itself, shown on its
+  tile in the folder above), `defaults` (laid under every file's entry: a painter's
+  name and id once for the folder) and `files` (each file's entry, by its name with
+  its extension). `defaults` never flow into `folder`.
+- A file's name matches as written, else with case and Unicode form aside (macOS
+  writes accented names decomposed). An entry for a file that isn't there is ignored.
+- An entry's keys are the served properties' names without `art_`. A field the entry
+  leaves out has no say: Wikidata's value stands (else your skin's fallback to Kodi's
+  tags). `null` or `""` hides it, chip included, whatever Wikidata or the tags hold;
+  in a file's entry it hides a default too.
+- Values are text, written as they should read (`"c. 1912"`, `"1911–12"`,
+  `"73.7 × 92.1 cm"`); a number is read as its text. `depicts` is a list; a single
+  text is a list of one.
+- An unknown key, and a newer `version`, are ignored (logged at debug), never an
+  error, so a file written for a newer helper still reads. A file that doesn't parse
+  is logged with its traceback and read as none until it changes.
+
+| Key | What it does |
+|---|---|
+| `qid` | The work's Wikidata id: the match, looked up in any folder while the setting is on (it beats `[Q…]` in the name, which stays a fallback); `null` asks nothing of Wikidata for the file |
+| `kind` | `painting` (the default), `drawing`, `print`, `photograph` …: served as `art_kind`; `photograph` turns its own fields on |
+| `title`, `artist`, `artist_qid`, `year`, `medium`, `genre`, `collection`, `dimensions`, `depicts`, `summary`, `enwiki` | As [the item](#the-item)'s; `artist_qid` `null` gives no artist page |
+| `published_in`, `issue`, `commissioned_by`, `print_type` | A photograph's; `print_type` takes the medium's place |
+| `extra` | Chips of your own after the standard ones, up to four: `[{"label": "…", "value": "…"}]`; one with no value is left out; `null` hides the defaults' |
+
+**Who wins**, field by field: the details file, then Wikidata, then Kodi's own tags
+(your skin's), then the file's name. **When it is read:** each folder's file is kept
+in the service by its path and modification time, a folder with none too, and its time
+is checked once a visit: a listing's first serve (`folder` changed) starts a visit, and
+[`art_details_refresh`](../script/actions.md#art_details_refresh) and
+[Save to Pictures](../script/actions.md#art_save) start one, so an edited file shows at
+the next listing, or a refresh, and scrolling asks nothing more. A plain plugin call
+reads the file each time. Shares are read through Kodi's file system.
+[Save to Pictures](../script/actions.md#art_save) writes a saved work's `qid` into the
+folder's file, keeping everything else as you wrote it.
+
+## Tagging pictures for any skin
+
+Kodi shows a picture's own details only from **JPEG** files (`.jpg`, `.jpeg`), and
+only with *Settings › Media › Pictures › Show EXIF picture information* on (the
+default). It reads two kinds of tag and ignores the rest:
+
+- **IPTC (IIM)**: Headline (the title), By-line (the artist or photographer),
+  Caption/Abstract (a description, 255 bytes at most), Keywords, Date Created, City,
+  Sub-location, Province/State, Country, Copyright Notice, Credit, Source.
+- **EXIF**: Date/Time Original (date taken), Image Description (a longer
+  description, up to 2000 bytes), camera, exposure and GPS.
+
+**XMP is ignored**, and so are EXIF Artist and Copyright: a tool that writes only XMP
+(as many do by default) leaves Kodi with nothing. Write IPTC in UTF-8, as Kodi passes
+the bytes through unconverted. With ExifTool:
+
+```
+exiftool -codedcharacterset=utf8 -IPTC:Headline="Tiger" -IPTC:By-line="Franz Marc" -IPTC:Caption-Abstract="Oil on canvas, 1912." Tiger.jpg
+```
+
+PNG, WebP, HEIC and TIFF files show their name, date and size only. For anything
+longer, or for fields Kodi has no tag for, use a [`details.json`](#the-details-file)
+beside the pictures.
 
 ## Search
 
 `info=art_search&query=…` finds pictures for a search rail, from what is already kept
-and nothing else: each looked-up picture's verdict, in folders marked now. It never
-sends a request and lists no folder, so a picture shows only once a serve has looked
-it up.
+and nothing else: each looked-up picture's verdict, in folders marked now or given an
+id, with its `details.json` entry laid over it. It never sends a request and lists no
+folder, so a picture shows only once a serve has looked it up (one with an entry and
+no look-up isn't found).
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=art_search&amp;limit=30&amp;query=$INFO[Window(home).Property(search_query)]</content>

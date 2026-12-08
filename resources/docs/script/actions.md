@@ -183,7 +183,8 @@ state (`art_details_marked`, `art_details_unmarked`); until it has, neither show
 `creator` property holds the artist's Wikidata id, and whose path starts
 `plugin://script.copacetic.helper/art_rail/`; the artists on the other rails have no
 `creator`. They pass the item's path, which names the artist and the work. A work
-with no English label saves as `Untitled`, its Wikidata id still in brackets.
+with no English label saves as `Untitled`, its Wikidata id in the folder's
+`details.json`.
 
 ---
 
@@ -271,8 +272,11 @@ served again. A press while any of Wikidata's queues is busy (a `429`'s hold ove
 seconds, or other look-ups that far ahead) does nothing: the verdict stays and no ring
 is sent, so try again later. Should one turn busy part-way, the action gives up rather
 than wait, and the ring's serve looks the picture up again. Nothing is sent
-while the `wikidata` setting is off or the picture's folder isn't marked, nor for a
-file Kodi doesn't show as a picture.
+while the `wikidata` setting is off, or for a picture neither in a marked folder nor
+given a Wikidata id, nor for a file Kodi doesn't show as a picture. First, whatever
+the setting, it starts a new visit for [details files](../plugins/art_details.md#the-details-file):
+the picture's folder's `details.json` is read again at its next serve if its time has
+changed, and the ring is sent (the queue test above aside).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -329,9 +333,10 @@ all is asked of Wikidata.
   saves nothing (after a failed folder, **Couldn't save the picture**). The picture is
   fetched once, for the first folder without the work; one Commons sends broken is no
   folder's fault, so it ends the save with **Couldn't save the picture**. The file is
-  `<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
-  ` (<Year>)` for a work with no year, and `Untitled` as `<Title>` for one with no
-  English label, or none left once made safe (below): the id in brackets still tells
+  `<Artist> - '<Title>' (<Year>).jpg`, no ` (<Year>)` for a work with no year, and
+  `Untitled` as `<Title>` for one with no English label, or none left once made safe
+  (below); the work's Wikidata id goes into the folder's
+  [`details.json`](../plugins/art_details.md#the-details-file) (below), which tells
   two untitled works apart and matches each back.
 - **Save to…** opens Kodi's folder browser inside the current slide's folder (with
   none, at the setting's folder), then the keyboard with that file name, and saves
@@ -344,15 +349,28 @@ all is asked of Wikidata.
   hands back the folder it opened at when cancelled, and the same folder when OK is
   pressed there, so Cancel there goes on to the keyboard.
 
-The name is the one [art details](../plugins/art_details.md#the-match) reads: the id in
-brackets makes the work the match. Characters a file name can't hold on Windows or a
+**The id in `details.json`.** Before the picture is fetched, the work's id is merged
+into the folder's `details.json` as its file's `qid`, the file made if missing
+(`{"version": 1, "files": {"<name>.jpg": {"qid": "<id>"}}}`). A file you wrote by hand
+is kept as written: only that file's `qid` is set (in an entry already there for the
+same name, case and Unicode form aside), the rest written back unchanged but for its
+spacing, whole (a local file through a temporary file renamed in; on a share, a part
+file renamed in, the old file deleted first where the share won't rename over it). A
+`details.json` that doesn't parse is left alone. Where the id can't go in (that, or a
+folder that won't take the file), it ends the name instead, as
+`<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, and the toast says **Saved;
+details.json not written**. A name another work already has (two untitled works with
+no year) takes the id in its name too. A name with the id in brackets is still read,
+as a fallback, so pictures saved before keep their match.
+
+The name is the one [art details](../plugins/art_details.md#the-match) reads. Characters a file name can't hold on Windows or a
 network share are left out (`< > : " ? *`, control characters) or become a hyphen
 (`/`, `\`, `|`); a quote mark that would be read as quoting the title, and a dash
 between spaces in the artist's name, are left out too, so the name reads back as
 written. A name ending in a dot or space loses it. An artist's name over 150 bytes
 is cut, in the file's name and its folder's alike, so the title keeps about 75 bytes
-and `Untitled` always fits whole; the id still matches it back, the creator's label
-cut the same way. A work of such an artist saved before the cut sits in a folder
+and `Untitled` always fits whole; an id in brackets still matches it back, the
+creator's label cut the same way. Room is kept for the id, so a name that takes it fits. A work of such an artist saved before the cut sits in a folder
 under the whole name, where **Already in your pictures** doesn't look. A title too
 long for a 255-byte file name (the longest most file systems and shares take) is cut.
 Both cuts fall at a word where that keeps more than half of what fits.
@@ -363,9 +381,10 @@ browser follows it); the toasts after it queue. The folder is made next: if it s
 share offline, or a folder that can't be made), nothing is fetched. An existing
 folder that is read-only fails at the write instead. A file already at that path is
 left as it is and nothing is fetched: the toast says **Already in your pictures**. So
-does **Save to Pictures** when the folder it saves into holds a JPEG ending in the work's
-`[<Wikidata id>]` under another title (saved under an older label, or as its id before
-`Untitled`); **Save to…**, which names its own file, tests that name alone.
+does **Save to Pictures** when the folder it saves into holds a JPEG given the work's
+id under another title, by `details.json` or ending its name in `[<Wikidata id>]`
+(saved under an older label, or as its id before `Untitled`); **Save to…**, which
+names its own file, tests that name alone.
 Otherwise the download runs, then **Saved to Pictures**, or, should anything fail,
 **Couldn't save the picture** and the error with its traceback in Kodi's log. Each
 toast's line is the work's title (`Untitled` for one with none). The picture is
@@ -377,16 +396,13 @@ leaves no torn file: the one that finds the file there drops its part and says
 
 Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
 serve would, and its verdict kept by its path (with no user name or password, as the
-slideshow names it) and modification time, so opening it asks nothing. The id in
-brackets is the match, read by id with no artist search
+slideshow names it) and modification time, so opening it asks nothing. The id is the
+match, read by id with no artist search
 ([the match](../plugins/art_details.md#the-match)): the file's artist is the
 creator's own label, so a namesake, or an artist Wikidata doesn't list as a painter,
-can't come between, here or on another device. A name typed over in **Save to…**
-with another artist matches as any file's: by search and title. A busy Wikidata
-queue skips the look-up: the first serve does it instead. As for any picture, the
-verdict is read only while the folder, or one above it, is marked (**Look up art
-details**): mark the **Save artworks to** folder once, and each artist's folder in
-it follows.
+can't come between, here or on another device. A busy Wikidata queue skips the
+look-up: the first serve does it instead. Given its id, the picture is read in any
+folder, marked or not.
 
 ---
 
