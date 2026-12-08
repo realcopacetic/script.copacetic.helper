@@ -864,6 +864,40 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year} [{qid}]"
 
 
+def _named(name: str, artist: str) -> bool:
+    """
+    Whether a folder's name is an artist's: the whole name or as a save cuts it, its
+    last words (Munch, Van Gogh), or its words in another order (Munch, Edvard).
+    """
+    mine = words(name)
+    return bool(mine) and any(
+        theirs[-len(mine) :] == mine or sorted(theirs) == sorted(mine)
+        for theirs in (words(artist), words(save_artist(artist)))
+    )
+
+
+def save_folder(picture: str, artist: str) -> str:
+    """
+    Where Save to Pictures saves a work: the folder of the picture its page was opened
+    from; when that folder is named for that picture's own artist (a folder per
+    artist), the work's artist's folder beside it, a new one if none is named so.
+
+    :param picture: The picture the artist page was opened from.
+    :param artist: The work's artist's name.
+    :return: The folder's path, ending in its separator.
+    """
+    directory = picture[: max(picture.rfind("/"), picture.rfind("\\")) + 1]
+    head = directory[:-1]
+    cut = max(head.rfind("/"), head.rfind("\\")) + 1
+    parent, own = head[:cut], head[cut:]
+    name, found = parse(picture), verdict(picture) or {}
+    painters = (name.artist if name else "", found.get("artist", ""))
+    if not any(_named(own, painter) for painter in painters):
+        return directory
+    named = (sub for sub in xbmcvfs.listdir(parent)[0] if _named(sub, artist))
+    return folder(parent + next(named, save_artist(artist)))
+
+
 def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     """
     A work on an artist's gallery rail as it saves: the kept answers, whatever their
