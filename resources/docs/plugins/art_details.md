@@ -339,4 +339,6 @@ isn't a picture, for 5 minutes) is passed over and its slot stays empty. A
 picture is fetched again 30 days after it was fetched (the daily prune deletes it),
 and the same prune trims the folder to 200 MB, deleting the pictures fetched longest
 ago first (between prunes it can grow past that). Kodi draws a picture under
-`Thumbnails` as it is, so it keeps no second copy of its own.
+`Thumbnails` as it is, so it keeps no second copy of its own; the helper keeps each no
+larger than that copy would be (1280×720, or 1920×1080 for a 16:9 picture), so it
+takes no more memory on screen.

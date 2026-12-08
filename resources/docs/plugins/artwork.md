@@ -232,7 +232,7 @@ All values are on the helper container's list item, as `ListItem.Art(...)`.
 | Art key | When | Value |
 |---|---|---|
 | `clearlogo` | `clearlogo_crop=true` | Path to the cropped PNG. |
-| `clearlogo_width`, `clearlogo_height` | `clearlogo_crop=true` | Size of the cropped logo in pixels. The logo is first scaled down to fit 1600×620. |
+| `clearlogo_width`, `clearlogo_height` | `clearlogo_crop=true` | Size of the cropped logo in pixels. The logo is first scaled down to fit 1600×620, and the crop then to fit 1280×720, the most Kodi's own cached copy would keep. |
 | `icon_width`, `icon_height`, `icon_opaque` | `icon_shape=true` | The icon's size in pixels, read from Kodi's texture-cache copy when it has one (the newer, when an image replaced at the same path left Kodi holding both a `.png` and a `.jpg` copy; Kodi scales that to `imageres`, 720 by default, so a larger image can read smaller), and `1` when all four corner pixels are fully opaque, else `0`. |
 | `background`, `icon` | `<prefix>_blur=true` | Path to the blurred JPEG. |
 | `background_blur_radius`, `icon_blur_radius` | `<prefix>_blur=true` | The radius used. |
