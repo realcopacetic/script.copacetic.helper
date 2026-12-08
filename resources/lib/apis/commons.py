@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import Lock
 
 from resources.lib.apis import http
-from resources.lib.apis.cache import DAY, cached, held
+from resources.lib.apis.cache import DAY, cached, held, hold
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDONDATA, replace_file
@@ -57,6 +57,12 @@ def refused(image: str, width: int) -> bool:
     # A fetched picture's row is never fresh, so a fresh one is a failure's.
     row = ApiCacheHandler().get(f"commons:{_file(image, width).stem}")
     return bool(row and row[1])
+
+
+def refuse(image: str, width: int) -> None:
+    """Refuse a picture for the rest of the host's hold: one a 429 refused twice."""
+    seconds = float(hold(NEXT_CALL) or 0) - time.time()
+    ApiCacheHandler().put(f"commons:{_file(image, width).stem}", None, int(seconds) + 1)
 
 
 def fetch(image: str, width: int) -> None:
