@@ -822,15 +822,21 @@ def save_name(artist: str, title: str, year: str, qid: str) -> str:
     return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year} [{qid}]"
 
 
+# Words that end a name after the surname, as words() reads them.
+_SUFFIXES = frozenset(("elder", "younger", "jr", "sr"))
+
+
 def _named(name: str, artist: str) -> bool:
     """
     Whether a folder's name is an artist's: the whole name or as a save cuts it, its
-    last words (Munch, Van Gogh), or its words in another order (Munch, Edvard).
+    last words (Munch, Van Gogh; the Elder dropped), or its words in another order.
     """
-    mine = words(name)
+    mine, names = words(name), (words(artist), words(save_artist(artist)))
+    # "Bruegel" is Pieter Bruegel the Elder's folder too.
+    names += tuple(n[:-1] for n in names if n[-1:] and n[-1] in _SUFFIXES)
     return bool(mine) and any(
         theirs[-len(mine) :] == mine or sorted(theirs) == sorted(mine)
-        for theirs in (words(artist), words(save_artist(artist)))
+        for theirs in names
     )
 
 
@@ -901,6 +907,21 @@ def save_path(directory: str, name: str, qid: str = "") -> str | None:
     ):
         return None
     return None if xbmcvfs.exists(path := f"{directory}{name}.jpg") else path
+
+
+def save_work(url: str, directory: str, name: str, qid: str = "") -> str | None:
+    """
+    Save a work's picture into a folder: save_path, then save.
+
+    :param url: The picture's URL.
+    :param directory: The folder's path.
+    :param name: The file's name, without extension.
+    :param qid: As save_path takes it.
+    :return: The file's path; None when it, or the work, is already there.
+    :raises OSError: When the folder can't be made or the file can't be written.
+    """
+    path = save_path(directory, name, qid)
+    return path if path and save(url, path) else None
 
 
 def save(url: str, path: str) -> bool:

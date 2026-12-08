@@ -298,16 +298,23 @@ all is asked of Wikidata.
 
 - **Save to Pictures** saves without asking, beside the picture the artist page was
   opened from: Kodi's current slide (`Slideshow.Path`, `Slideshow.Filename`), which
-  picture info sets as well as the slideshow. When that picture's folder is named for
-  its own artist (by the file's name or its match: the whole name, its last words such
-  as `Munch` or `Van Gogh`, or its words in another order such as `Munch, Edvard`),
-  the library keeps a folder per artist, so the work goes into its artist's folder
-  beside it: the first one named for that artist the same way, else a new one under
-  the artist's name. With no current slide (a skin showing the rail elsewhere), it
-  saves into the artist's folder under the **Save artworks to** setting
-  (`art_save_folder`), made if missing; while the setting is empty, Kodi's folder
-  browser asks for it (writable sources: your picture sources and local drives) and
-  the choice is kept; a cancel saves nothing. The file is
+  picture info sets as well as the slideshow. Kodi keeps it after picture info closes
+  and clears it only when the slideshow closes, so a skin that shows the rail anywhere
+  but over picture info or a slideshow saves beside the last picture shown. When that
+  picture's folder is named for its own artist (by the file's name or its match: the
+  whole name, its last words such as `Munch`, `Van Gogh` or `Bruegel` for Pieter
+  Bruegel the Elder, or its words in another order such as `Munch, Edvard`), the
+  library keeps a folder per artist, so the work goes into its artist's folder beside
+  it: the first one named for that artist the same way (two painters sharing a
+  surname share its folder), else a new one under the artist's name. The path has no
+  user name or password, as Kodi gives none in `Slideshow.Path`; Kodi's password
+  manager signs in, as it does for reading the picture. When there is no current
+  slide, or that folder can't be made or written (a read-only share, a source Kodi
+  can't write, a share whose sign-in isn't in the password manager), it saves into the
+  artist's folder under the **Save artworks to** setting (`art_save_folder`), made if
+  missing; while the setting is empty, Kodi's folder browser asks for it (writable
+  sources: your picture sources and local drives) and the choice is kept; a cancel
+  saves nothing (after a failed folder, **Couldn't save the picture**). The file is
   `<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
   ` (<Year>)` for a work with no year, and `Untitled` as `<Title>` for one with no
   English label, or none left once made safe (below): the id in brackets still tells
@@ -318,9 +325,10 @@ all is asked of Wikidata.
   asked for the `pictures` sources from Python, always adds the local drives beside
   them at its top level (`Dialog::browseSingle`: "always append local drives"; on a
   Mac: Home, Desktop, Volumes and each disk), so it starts in the picture's folder,
-  and `..` climbs through its source to that list. The setting stays as it is. A name cleared to nothing saves nothing; so does
-  Cancel at the keyboard. Kodi's browser hands back the folder it opened at when
-  cancelled, so Cancel there goes on to the keyboard.
+  and `..` climbs through its source to that list. The setting stays as it is. A name
+  cleared to nothing saves nothing; so does Cancel at the keyboard. Kodi's browser
+  hands back the folder it opened at when cancelled, and the same folder when OK is
+  pressed there, so Cancel there goes on to the keyboard.
 
 The name is the one [art details](../plugins/art_details.md#the-match) reads: the id in
 brackets makes the work the match. Characters a file name can't hold on Windows or a
@@ -335,8 +343,9 @@ under the whole name, where **Already in your pictures** doesn't look. A title t
 long for a 255-byte file name (the longest most file systems and shares take) is cut.
 Both cuts fall at a word where that keeps more than half of what fits.
 
-**Saving…** shows for a second first, as making the folder can wait on a sleeping
-share; the toasts after it queue. The folder is made next: if it still isn't there (a
+**Saving…** shows for a second first, before the folder is read or made, as either can
+wait on a sleeping share (with no current slide and an empty setting, the folder
+browser follows it); the toasts after it queue. The folder is made next: if it still isn't there (a
 share offline, or a folder that can't be made), nothing is fetched. An existing
 folder that is read-only fails at the write instead. A file already at that path is
 left as it is and nothing is fetched: the toast says **Already in your pictures**. So
