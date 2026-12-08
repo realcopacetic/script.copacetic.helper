@@ -38,12 +38,15 @@ from xbmcplugin import addSortMethod, setContent, setPluginCategory
 from resources.lib.shared import logger as log
 from resources.lib.shared.logger import ADDON, ADDON_ID
 
-THUMB_DB = xbmcvfs.translatePath("special://profile/Thumbnails")
+THUMB_DB = xbmcvfs.translatePath("special://thumbnails")
+# Kodi draws an image under its Thumbnails folder as it is, with no cached copy of its
+# own (TextureCache.cpp IsCachedImage), so the helper's images are kept there.
+IMAGES = str(Path(THUMB_DB, ADDON_ID))
+BLURS = str(Path(IMAGES, "blur"))
+CROPS = str(Path(IMAGES, "crop"))
+TEXTS = str(Path(IMAGES, "text"))
 
 ADDONDATA = xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}/")
-BLURS = str(Path(ADDONDATA) / "blur")
-CROPS = str(Path(ADDONDATA) / "crop")
-TEXTS = str(Path(ADDONDATA) / "text")
 TEMPS = str(Path(ADDONDATA) / "temp")
 LOOKUPS = str(Path(ADDONDATA) / "_lookup.db")
 # The id of the skin a pending "Reset on next start" is for (pin_dev_reset).
@@ -451,7 +454,8 @@ def clear_cache(**kwargs: str) -> None:
     Clears all temporary artwork processing data and every table in the lookup
     database, then compacts it. Posts a notification with the amount of space freed.
     """
-    size_before = get_total_size(ADDONDATA)
+    homes = ADDONDATA, IMAGES
+    size_before = sum(map(get_total_size, homes))
 
     for folder in [BLURS, CROPS, TEXTS, TEMPS]:
         if xbmcvfs.exists(folder):
@@ -470,7 +474,7 @@ def clear_cache(**kwargs: str) -> None:
     # Every table lives in the one LOOKUPS file, so one vacuum covers them.
     handlers[-1].vacuum()
 
-    readable_size = readable_bytes(size_before - get_total_size(ADDONDATA))
+    readable_size = readable_bytes(size_before - sum(map(get_total_size, homes)))
     log.info(f"Artwork cache cleared by user. {readable_size} freed.")
     Dialog().notification(
         ADDON.getLocalizedString(32019), ADDON.getLocalizedString(32201) % readable_size

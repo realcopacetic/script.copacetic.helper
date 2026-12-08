@@ -54,7 +54,6 @@ vars(vfs).update(
 sys.modules["xbmcgui"].DialogProgress = None
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.script import library  # noqa: E402
 from resources.lib.service import games, player  # noqa: E402
 from resources.lib.windows import browse  # noqa: E402
 
@@ -451,11 +450,9 @@ class AutosaveBlur(unittest.TestCase):
         (STAGE / "home").mkdir(exist_ok=True)
         self.saves = Path(tempfile.mkdtemp(dir=STAGE / "home"))
         self.blurs = Path(tempfile.mkdtemp(dir=STAGE))
-        self.removed = []
         for target, name, value in (
             (games, "SAVES", f"{HOME}{self.saves.name}/"),
             (games, "BLURS", str(self.blurs)),
-            (library, "remove_textures", self.removed.append),
         ):
             patcher = patch.object(target, name, value)
             patcher.start()
@@ -503,14 +500,13 @@ class AutosaveBlur(unittest.TestCase):
 
     def test_next_autosave_drops_the_last_blur(self):
         self.save("red", 1_000_000_000)
-        first = self.blur()
+        self.blur()
         self.save("blue", 3_000_000_000)  # the autosave slot, rewritten
         second = self.blur()
         self.assertEqual(
             [p.name for p in self.blurs.iterdir()], ["game_3000000000.jpg"]
         )
         self.assertEqual(second, str(self.blurs / "game_3000000000.jpg"))
-        self.assertEqual(self.removed, [[], [first]])
 
     def test_game_named_by_its_file_as_kodi(self):
         self.save("blue", 4_000_000_000)
