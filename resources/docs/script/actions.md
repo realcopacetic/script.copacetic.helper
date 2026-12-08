@@ -281,14 +281,22 @@ all is asked of Wikidata.
 | `path` | an `art_rail` item's path | required | The work: the path ends in its artist's and its own Wikidata ids |
 | `choose` | `true`, anything else | — | `true` asks for the folder and the file's name (**Save to…**) |
 
-- **Save to Pictures** saves into the artist's folder under the **Save artworks to**
-  setting (`art_save_folder`), made if missing:
-  `<folder>/<Artist>/<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
+- **Save to Pictures** saves without asking, beside the picture the artist page was
+  opened from: Kodi's current slide (`Slideshow.Path`, `Slideshow.Filename`), which
+  picture info sets as well as the slideshow. When that picture's folder is named for
+  its own artist (by the file's name or its match: the whole name, its last words such
+  as `Munch` or `Van Gogh`, or its words in another order such as `Munch, Edvard`),
+  the library keeps a folder per artist, so the work goes into its artist's folder
+  beside it: the first one named for that artist the same way, else a new one under
+  the artist's name. With no current slide (a skin showing the rail elsewhere), it
+  saves into the artist's folder under the **Save artworks to** setting
+  (`art_save_folder`), made if missing; while the setting is empty, Kodi's folder
+  browser asks for it (writable sources: your picture sources and local drives) and
+  the choice is kept; a cancel saves nothing. The file is
+  `<Artist> - '<Title>' (<Year>) [<Wikidata id>].jpg`, no
   ` (<Year>)` for a work with no year, and `Untitled` as `<Title>` for one with no
   English label, or none left once made safe (below): the id in brackets still tells
-  two untitled works apart and matches each back. While the setting is empty,
-  Kodi's folder browser asks for it (writable sources: your picture sources and
-  local drives) and the choice is kept; a cancel saves nothing.
+  two untitled works apart and matches each back.
 - **Save to…** opens the folder browser at that folder, then the keyboard with that
   file name, and saves into the folder chosen as it is, no artist folder, `.jpg`
   added. The setting stays as it is. A name cleared to nothing saves nothing; so does
@@ -313,7 +321,7 @@ share; the toasts after it queue. The folder is made next: if it still isn't the
 share offline, or a folder that can't be made), nothing is fetched. An existing
 folder that is read-only fails at the write instead. A file already at that path is
 left as it is and nothing is fetched: the toast says **Already in your pictures**. So
-does **Save to Pictures** when the artist's folder holds a JPEG ending in the work's
+does **Save to Pictures** when the folder it saves into holds a JPEG ending in the work's
 `[<Wikidata id>]` under another title (saved under an older label, or as its id before
 `Untitled`); **Save to…**, which names its own file, tests that name alone.
 Otherwise the download runs, then **Saved to Pictures**, or, should anything fail,

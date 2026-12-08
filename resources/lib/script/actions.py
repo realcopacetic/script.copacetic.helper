@@ -233,9 +233,9 @@ def art_artist(prop: str, qid: str = "", ring: str = "", **kwargs: str) -> None:
 @action
 def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     """
-    Save a work on an artist's gallery rail to Pictures, from Commons: to its artist's
-    folder in the art_save_folder setting (asked once), or with choose to a folder and
-    name the user picks. Then its art details are kept for the file.
+    Save a work on an artist's gallery rail to Pictures, from Commons: beside the picture
+    its page was opened from (art_details.save_folder), with none to its artist's folder
+    in art_save_folder (asked once); with choose to a folder and name the user picks.
 
     :param path: The rail item's path, as art_rail gives it: …/<artist>/<work>.
     :param choose: "true" asks for the folder and the name.
@@ -259,6 +259,9 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
             heading = ADDON.getLocalizedString(32244)
             if not (file_name := art.safe(dialog.input(heading, file_name))):
                 return
+        # Picture info sets Kodi's current slide too, so it is the picture opened from.
+        elif picture := infolabel("Slideshow.Filename"):
+            directory = art.save_folder(infolabel("Slideshow.Path") + picture, name)
         else:
             if not root:
                 root = dialog.browse(3, ADDON.getLocalizedString(32050), "pictures")

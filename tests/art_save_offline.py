@@ -2,8 +2,10 @@
 Offline checks for saving an artwork (the art_save action, shared/art_details.py's
 saving, http.get_bytes): the file name, made safe, read back by parse with its Q-id,
 Untitled for a work with no title;
-Save to Pictures into the artist's folder under the art_save_folder setting, asked
-once when empty, and Save to… into a folder and name the user picks; a file already
+Save to Pictures beside the picture its page was opened from, or in the artist's
+folder beside that picture's when it is named for its painter, else into the artist's
+folder under the art_save_folder setting, asked once when empty, and Save to… into a
+folder and name the user picks; a file already
 there not fetched again; a picture Commons serves whole as a PNG converted to JPEG; a
 failure toasted and logged with its traceback, leaving no file; the saved file's art
 details kept at once, by its path and mtime, read by the serve under a marked folder
@@ -458,6 +460,87 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
         actions.art_save(path=RAIL_PATH)
         self.assertEqual(len(self.browsed), 2)  # kept: not asked again
+
+    def opened_from(self, picture):
+        """The artist page opened from a picture: the file made, and Kodi's current
+        slide (picture info sets it) answering the Slideshow labels."""
+        picture.parent.mkdir(parents=True, exist_ok=True)
+        picture.write_bytes(JPEG)
+        labels = {
+            "Slideshow.Path": f"{picture.parent}/",
+            "Slideshow.Filename": picture.name,
+        }
+        patcher = mock.patch.object(actions, "infolabel", labels.get)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_beside_the_picture_opened_from(self):
+        # one folder of every painter's pictures: the work saves beside the picture
+        paintings, scream = self.root / "Paintings", "Edvard Munch - 'The Scream'.jpg"
+        self.opened_from(paintings / scream)
+        (self.root / "J. M. W. Turner").mkdir()  # the setting's folder isn't read
+        actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.saved(paintings), sorted([scream, f"{NAME}.jpg"]))
+        self.assertEqual(self.browsed, [])
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32241)])
+        self.toasts = []
+        actions.art_save(path=RAIL_PATH)  # its [Q-id] in that folder: already there
+        self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
+
+    def test_into_the_artist_folder_beside(self):
+        # a folder per painter: the work's painter's folder beside it, made if missing,
+        # or one already named for him another way (his surname, surname first)
+        scream = "Edvard Munch - 'The Scream' (1893).jpg"
+        for library, own in (
+            ("made", ""),
+            ("surname", "Turner"),
+            ("first", "Turner, J. M. W."),
+        ):
+            with self.subTest(library=library):
+                paintings = self.root / library
+                if own:
+                    (paintings / own).mkdir(parents=True)
+                self.opened_from(paintings / "Munch" / scream)
+                actions.art_save(path=RAIL_PATH)
+                turner = own or "J. M. W. Turner"
+                self.assertEqual(
+                    self.saved(paintings),
+                    sorted([f"Munch/{scream}", f"{turner}/{NAME}.jpg"]),
+                )
+
+    def test_artist_folder_by_the_kept_match(self):
+        # the file names him by surname; its kept match names the folder's painter
+        picture = self.root / "Paintings" / "Edvard Munch" / "Munch - 'Scream'.jpg"
+        self.opened_from(picture)
+        self.assertEqual(
+            art.save_folder(str(picture), "J. M. W. Turner"), f"{picture.parent}/"
+        )
+        kept = {"title": "The Scream", "artist": "Edvard Munch"}
+        mtime = int(os.stat(picture).st_mtime)
+        base.ApiCacheHandler().put(
+            f"wikidata:file:{picture}", {"mtime": mtime, "fields": kept}, 100
+        )
+        self.assertEqual(
+            art.save_folder(str(picture), "J. M. W. Turner"),
+            f"{self.root}/Paintings/J. M. W. Turner/",
+        )
+
+    def test_folder_names(self):
+        for name, artist, expected in (
+            ("Edvard Munch", "Edvard Munch", True),
+            ("Munch", "Edvard Munch", True),
+            ("Van Gogh", "Vincent van Gogh", True),
+            ("Munch, Edvard", "Edvard Munch", True),
+            ("Hokusai", "Katsushika Hokusai", True),
+            ("Renée Sintenis", "Renee Sintenis", True),  # accents fold
+            ("Paintings", "Edvard Munch", False),
+            ("Edvard", "Edvard Munch", False),  # a first name alone
+            ("Art", "Edvard Munch", False),
+            ("Munch", "", False),
+            ("", "Edvard Munch", False),
+        ):
+            with self.subTest(name=name, artist=artist):
+                self.assertEqual(art._named(name, artist), expected)
 
     def test_save_to(self):
         elsewhere = Path(tempfile.mkdtemp())
