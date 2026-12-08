@@ -1082,20 +1082,25 @@ def save_artist(name: str) -> str:
 def save_name(artist: str, title: str, year: str, qid: str) -> str:
     """
     A work's file name, without extension, as parse reads it back: "Artist - 'Title'
-    (Year) [Q-id]", made safe, with no quote mark parse would drop; a title too long
-    for NAME_BYTES with ".jpg" cut at a word.
+    (Year)", made safe, with no quote mark parse would drop; a title too long for
+    NAME_BYTES with " [Q-id].jpg" (tagged's) cut at a word.
 
     :param artist: The artist's name.
     :param title: The work's title; one made safe to nothing is UNTITLED.
     :param year: Its first inception year; "" for none, and no "(Year)".
-    :param qid: Its Wikidata id.
+    :param qid: Its Wikidata id, room kept for it.
     :return: The name.
     """
     artist, year = save_artist(artist), f" ({year})" if year else ""
     room = NAME_BYTES - len(f"{artist} - ''{year} [{qid}].jpg".encode())
     title = _cut(_unquote(safe(title)) or UNTITLED, room)
     # Cleaned again, as a cut or a dropped quote mark can leave an edge safe drops.
-    return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year} [{qid}]"
+    return f"{artist} - '{_unquote(safe(title)) or UNTITLED}'{year}"
+
+
+def tagged(name: str, qid: str) -> str:
+    """A saved name with its Q-id at the end, where details.json can't take the id."""
+    return f"{name} [{qid}]"
 
 
 # Words that end a name after the surname, as words() reads them.
@@ -1142,7 +1147,7 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
     """
     A work on an artist's gallery rail as it saves: the kept answers, whatever their
     age (the page showed them), asked only when none is kept. A work with no English
-    label is UNTITLED; its Q-id still ends its saved name.
+    label is UNTITLED; its Q-id still tells it apart (save_work).
 
     :param artist: The artist's Q-id.
     :param qid: The work's Q-id.
@@ -1161,8 +1166,9 @@ def gallery_work(artist: str, qid: str) -> tuple[str, str, str, str] | None:
 def save_path(directory: str, name: str, qid: str = "") -> str | None:
     """
     Where a work saves, its folder made first, so a share offline or a folder that
-    can't be made fails before anything is fetched; with qid, a JPEG there ending in
-    its [Q-id], under any title (an older label, or the id itself), is the work too.
+    can't be made fails before anything is fetched; with qid, a JPEG there given its
+    Q-id (details.json's, or [Q-id] ending its name), under any title, is the work
+    too, and a name another work has (two Untitled) is taken with the id (tagged).
 
     :param directory: The folder's path.
     :param name: The file's name, without extension.
@@ -1177,12 +1183,19 @@ def save_path(directory: str, name: str, qid: str = "") -> str | None:
         raise Unwritable(f"no folder: {directory}")
     if qid and any(
         file.lower().endswith(".jpg")
-        and (given := _QID.search(file[:-4]))
-        and given[1].upper() == qid
+        and (
+            details.entry(directory + file).get("qid") == qid
+            or (named := _QID.search(file[:-4]))
+            and named[1].upper() == qid
+        )
         for file in xbmcvfs.listdir(directory)[1]
     ):
         return None
-    return None if xbmcvfs.exists(path := f"{directory}{name}.jpg") else path
+    names = (name, tagged(name, qid)) if qid else (name,)
+    return next(
+        (path for n in names if not xbmcvfs.exists(path := f"{directory}{n}.jpg")),
+        None,
+    )
 
 
 class Unwritable(OSError):
@@ -1190,20 +1203,27 @@ class Unwritable(OSError):
 
 
 def save_work(
-    fetch: Callable[[], bytes], directory: str, name: str, qid: str = ""
-) -> str | None:
+    fetch: Callable[[], bytes], directory: str, name: str, qid: str, any_title: bool
+) -> tuple[str, bool] | None:
     """
-    Save a work's picture into a folder: save_path, then save, fetched only then.
+    Save a work's picture into a folder: save_path, its Q-id written into the folder's
+    details.json (details.write_qid), then save, fetched only then. Where details.json
+    can't take the id, the id ends the file's name instead (tagged).
 
     :param fetch: The picture's JPEG bytes, as picture fetches them.
     :param directory: The folder's path.
     :param name: The file's name, without extension.
-    :param qid: As save_path takes it.
-    :return: The file's path; None when it, or the work, is already there.
+    :param qid: The work's Q-id.
+    :param any_title: The work under any title is there too (save_path's qid).
+    :return: (path, details.json took the id); None when it, or the work, is there.
     :raises Unwritable: When the folder can't be made or the file can't be written.
     """
-    path = save_path(directory, name, qid)
-    return path if path and save(fetch(), path) else None
+    path = save_path(directory, name, qid if any_title else "")
+    written = bool(path) and details.write_qid(path, qid)
+    # A name save_path tagged already holds the id.
+    if path and not written and f"[{qid}]" not in path:
+        path = save_path(directory, tagged(name, qid))
+    return (path, written) if path and save(fetch(), path) else None
 
 
 def picture(url: str) -> bytes:

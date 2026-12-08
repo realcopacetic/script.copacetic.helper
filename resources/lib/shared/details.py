@@ -188,6 +188,7 @@ def write_qid(path: str, qid: str) -> bool:
     except Exception:
         log.exception(f"details → {qid} not written in {target}")
         return False
+    _kept.pop(folder, None)
     visit()
     return True
 
@@ -199,8 +200,10 @@ def _write(path: str, data: bytes) -> None:
 
     :raises OSError: When the part file can't be written or renamed.
     """
-    if "://" not in path or path.startswith("special://"):
-        replace_file(Path(xbmcvfs.translatePath(path)), data)
+    if path.startswith("special://"):
+        path = xbmcvfs.translatePath(path)
+    if "://" not in path:
+        replace_file(Path(path), data)
         return
     part = f"{path}.{token_hex(4)}.part"
     with xbmcvfs.File(part, "wb") as file:

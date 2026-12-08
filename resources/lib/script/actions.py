@@ -270,7 +270,8 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     """
     Save a work on an artist's gallery rail to Pictures, from Commons: where
     _save_folders says, the next one when a folder can't be written; with choose to a
-    folder and name the user picks. Then its art details are kept for the file.
+    folder and name the user picks. Its Q-id goes in the folder's details.json (else
+    its name); then its art details are kept for the file.
 
     :param path: The rail item's path, as art_rail gives it: …/<artist>/<work>.
     :param choose: "true" asks for the folder and the name.
@@ -302,13 +303,13 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         # Notify first, as reading or making the folder can wait on a sleeping share.
         dialog.notification(ADDON.getLocalizedString(32245), title, time=1000)
         # In the artist's folder any title of the work counts; Save to… tests its name.
-        given = "" if choose == "true" else qid
+        any_title = choose != "true"
         # Fetched once, at the first folder without the work: a bad picture isn't a
         # folder's fault, so it never moves the save on.
         fetch = cache(lambda: art.picture(url))
         for directory in folders:
             try:
-                saved = art.save_work(fetch, directory, file_name, given)
+                saved = art.save_work(fetch, directory, file_name, qid, any_title)
                 break
             except art.Unwritable:
                 # Read-only, or a share's sign-in missing: the next folder, if any.
@@ -325,7 +326,8 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         log.exception(f"art_save: {qid} on {artist}'s gallery not saved")
         dialog.notification(ADDON.getLocalizedString(32243), title)
         return
-    dialog.notification(ADDON.getLocalizedString(32241), title)
+    saved, written = saved
+    dialog.notification(ADDON.getLocalizedString(32241 if written else 32246), title)
     # Keyed by the slideshow's path (no user details), as its serve reads it.
     if ADDON.getSettingBool("wikidata"):
         art.look_up(

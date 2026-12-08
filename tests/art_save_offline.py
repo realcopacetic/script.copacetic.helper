@@ -1,15 +1,17 @@
 """
 Offline checks for saving an artwork (the art_save action, shared/art_details.py's
-saving, http.get_bytes): the file name, made safe, read back by parse with its Q-id,
-Untitled for a work with no title;
+saving, http.get_bytes): the file name, made safe, read back by parse, room kept for
+its Q-id, Untitled for a work with no title;
 Save to Pictures beside the picture its page was opened from, or in the artist's
 folder beside that picture's when it is named for its painter, else into the artist's
 folder under the art_save_folder setting, asked once when empty, and Save to… into a
-folder and name the user picks; a file already
-there not fetched again; a picture Commons serves whole as a PNG converted to JPEG; a
-failure toasted and logged with its traceback, leaving no file; the saved file's art
-details kept at once, by its path and mtime, read by the serve under a marked folder
-(the artist's folder follows its parent's mark); the context items on works only.
+folder and name the user picks; the Q-id merged into the folder's details.json (a
+hand-edited one kept as written, one that doesn't parse left alone and the id put in
+the name, as where details.json can't be written; a name another work has taken with
+its id); a file already there not fetched again; a picture Commons serves whole as a
+PNG converted to JPEG; a failure toasted and logged with its traceback, leaving no
+file; the saved file's art details kept at once, by its path and mtime, read by the
+serve in any folder, as given its id; the context items on works only.
 
 Wikidata answers come from art_details_offline's fixtures and stubs, with J. M. W.
 Turner's works added; Commons and Kodi's dialogs are stubbed. Run from the helper
@@ -19,6 +21,7 @@ python tests/art_save_offline.py
 
 import importlib.util
 import io
+import json
 import os
 import tempfile
 import unittest
@@ -38,7 +41,7 @@ from resources.lib.shared.utilities import fold  # noqa: E402
 
 TURNER, DIDO = base.TURNER, "Q910201"
 RAIL_PATH = f"plugin://script.copacetic.helper/art_rail/{TURNER}/{DIDO}"
-NAME = f"J. M. W. Turner - 'Dido Building Carthage' (1815) [{DIDO}]"
+NAME = "J. M. W. Turner - 'Dido Building Carthage' (1815)"
 JPEG = b"\xff\xd8\xff\xe0 a JPEG's bytes"
 UNSAFE = '<>:"/\\|?*'
 # Turner as the works search finds him, and Dido's own fields
@@ -53,7 +56,7 @@ DIDO_ROWS = [["title", "Dido Building Carthage"], ["inception", "1815-01-01T00:0
 class File:
     """xbmcvfs.File on the local disk: write answers True, as Kodi's."""
 
-    def __init__(self, path, mode):
+    def __init__(self, path, mode="rb"):
         self.file = open(path, mode)
 
     def __enter__(self):
@@ -61,6 +64,9 @@ class File:
 
     def __exit__(self, *exc):
         self.file.close()
+
+    def readBytes(self):
+        return self.file.read()
 
     def write(self, data):
         self.file.write(data)
@@ -178,7 +184,10 @@ class ArtSaveTest(unittest.TestCase):
                 self.assertEqual(parsed.artist, art.save_artist(artist))
                 self.assertEqual(parsed.title, expected or title)
                 self.assertEqual(parsed.years, (int(year),) * 2 if year else None)
-                self.assertEqual(parsed.qid, qid)
+                self.assertEqual(parsed.qid, "")  # clean: the id is details.json's
+                tagged = art.parse(f"{art.tagged(name, qid)}.jpg")
+                self.assertEqual(tagged._replace(qid=""), parsed._replace(qid=""))
+                self.assertEqual(tagged.qid, qid)  # where details.json can't take it
         self.assertEqual(
             art.save_name("J. M. W. Turner", "Dido Building Carthage", "1815", DIDO),
             NAME,
@@ -190,7 +199,7 @@ class ArtSaveTest(unittest.TestCase):
             with self.subTest(title=title):
                 self.assertEqual(
                     art.save_name("J. M. W. Turner", title, "", "Q5"),
-                    "J. M. W. Turner - 'Untitled' [Q5]",
+                    "J. M. W. Turner - 'Untitled'",
                 )
         # a saved file's artist folds as its label: the look-up's [Q-id] test holds
         for label in (
@@ -214,7 +223,9 @@ class ArtSaveTest(unittest.TestCase):
             "Edo " + "富嶽三十六景" * 40,  # one space early: not cut back to "Edo"
         ):
             with self.subTest(title=title[:12]):
-                name = art.save_name("J. M. W. Turner", title, "1815", DIDO)
+                name = art.tagged(
+                    art.save_name("J. M. W. Turner", title, "1815", DIDO), DIDO
+                )
                 self.assertLessEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
                 parsed = art.parse(f"{name}.jpg")
                 self.assertTrue(title.startswith(parsed.title))
@@ -236,7 +247,7 @@ class ArtSaveTest(unittest.TestCase):
             self.assertEqual(cut, art.safe(cut))  # no edge Windows drops
             for title in ("?", "Dido Building Carthage", "富嶽三十六景" * 40):
                 with self.subTest(artist=artist[:8], title=title[:8]):
-                    name = art.save_name(artist, title, "1815", qid)
+                    name = art.tagged(art.save_name(artist, title, "1815", qid), qid)
                     self.assertLessEqual(len(f"{name}.jpg".encode()), art.NAME_BYTES)
                     parsed = art.parse(f"{name}.jpg")
                     self.assertEqual((parsed.artist, parsed.qid), (cut, qid))
@@ -249,7 +260,7 @@ class ArtSaveTest(unittest.TestCase):
                         )
         self.assertEqual(
             art.save_name("Master of " * 20, "?", "", "Q1"),
-            ("Master of " * 15).rstrip() + " - 'Untitled' [Q1]",  # at a word
+            ("Master of " * 15).rstrip() + " - 'Untitled'",  # at a word
         )
         # a name that fits is as before: no cut
         self.assertEqual(art.save_artist("J. M. W. Turner"), "J. M. W. Turner")
@@ -263,7 +274,7 @@ class ArtSaveTest(unittest.TestCase):
     def test_a_255_byte_name_saves(self):
         # the longest name a folder takes, its part file beside it named by a token
         long = "富嶽三十六景" * 40
-        name = art.save_name("J. M. W. Turner", long, "1815", DIDO)
+        name = art.tagged(art.save_name("J. M. W. Turner", long, "1815", DIDO), DIDO)
         self.assertGreater(len(f"{name}.jpg".encode()), 250)
         path = art.save_path(str(self.root), name)
         self.assertTrue(art.save(JPEG, path))
@@ -285,6 +296,11 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.toasts, [self.toast(32245), self.toast(32241)])
         self.assertEqual(self.parts(), [])
         self.assertEqual(self.browsed, [])  # the setting's folder: no dialog
+        # its id in the folder's details.json, the name kept clean
+        written = json.loads((path.parent / "details.json").read_text("utf-8"))
+        self.assertEqual(
+            written, {"version": 1, "files": {f"{NAME}.jpg": {"qid": DIDO}}}
+        )
         # the page's answers were kept: only the file's look-up asks, by its Q-id
         self.assertEqual(
             self.asked, [f"entities {DIDO}", f"entities {TURNER}", f"painting {DIDO}"]
@@ -298,11 +314,18 @@ class ArtSaveTest(unittest.TestCase):
         self.assertIsNone(art.verdict(str(path)))
 
     def test_no_english_title_saves_as_untitled(self):
-        # the rail's sketch has no English label, nor a year: Untitled, its Q-id
-        # still ending the name; a second untitled work of his, with a year, beside it
+        # the rail's sketch has no English label, nor a year: Untitled, its Q-id in
+        # details.json; a second untitled work of his, with a year, beside it
+        self.untitled_pair("1820")
+
+    def test_two_untitled_works_with_no_year(self):
+        # the same name for two works: the second takes its Q-id in the name
+        self.untitled_pair("")
+
+    def untitled_pair(self, year):
         sketch, study = "Q910202", "Q910203"
         rail = base.ARTIST["rails"][f"gallery:{TURNER}"]
-        row = [f"http://www.wikidata.org/entity/{study}", "", rail[1][2], "1820"]
+        row = [f"http://www.wikidata.org/entity/{study}", "", rail[1][2], year]
         with mock.patch.dict(
             base.ARTIST["rails"], {f"gallery:{TURNER}": [*rail, row]}
         ), mock.patch.dict(
@@ -313,8 +336,12 @@ class ArtSaveTest(unittest.TestCase):
             for qid in (sketch, study):
                 actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}{qid}")
         names = {
-            sketch: f"J. M. W. Turner - 'Untitled' [{sketch}]",
-            study: f"J. M. W. Turner - 'Untitled' (1820) [{study}]",
+            sketch: "J. M. W. Turner - 'Untitled'",
+            study: (
+                f"J. M. W. Turner - 'Untitled' ({year})"
+                if year
+                else f"J. M. W. Turner - 'Untitled' [{study}]"
+            ),
         }
         self.assertEqual(
             self.saved(), sorted(f"J. M. W. Turner/{n}.jpg" for n in names.values())
@@ -338,14 +365,18 @@ class ArtSaveTest(unittest.TestCase):
         # and nothing is kept for the name: the search answers as ever
         self.assertIsNone(base.ApiCacheHandler().get("wikidata:artist:jmwturner"))
 
-    def test_a_name_typed_over_is_searched(self):
+    def test_a_name_typed_over(self):
         # Save to… under another artist's name: the id isn't that artist's work
+        # but details.json states the id the save wrote: the work, by Wikidata's artist
         self.browse, self.typed = f"{self.root}/", "Claude Monet - 'Dido' [Q910201]"
         path = f"{self.root}/Claude Monet - 'Dido' [Q910201].jpg"
         actions.art_save(path=RAIL_PATH, choose="true")
-        self.assertNotIn("search Claude Monet", self.asked)  # an unmarked folder
-        self.assertEqual(art.verdict(path), {})
-        art.mark(f"{self.root}/", True)  # marked: the name's search, a miss
+        self.assertNotIn("search Claude Monet", self.asked)
+        self.assertEqual(art.verdict(path)["artist"], "J. M. W. Turner")
+        # where details.json didn't take it, the name's id: the name's search, a miss
+        (self.root / "details.json").unlink()
+        art.details.visit()
+        art.mark(f"{self.root}/", True)
         art.forget(path)
         art.look_up(path, lambda: True)
         self.assertIn("search Claude Monet", self.asked)
@@ -389,9 +420,102 @@ class ArtSaveTest(unittest.TestCase):
         saved = "smb://ash:pw@nas/Art/J. M. W. Turner/x.jpg"
         with mock.patch.object(art, "save_path", return_value=saved), mock.patch.object(
             art, "save", return_value=True
-        ), mock.patch.object(art, "look_up") as look_up:
+        ), mock.patch.object(
+            art.details, "write_qid", return_value=True
+        ), mock.patch.object(
+            art, "look_up"
+        ) as look_up:
             actions.art_save(path=RAIL_PATH)
         self.assertEqual(look_up.call_args[0][0], "smb://nas/Art/J. M. W. Turner/x.jpg")
+
+    def test_merged_into_a_hand_edited_details_file(self):
+        # Ash's own file: everything kept as written, the id merged into his entry
+        # for the same file (named in another case)
+        folder = self.root / "J. M. W. Turner"
+        folder.mkdir()
+        mine = {
+            "version": 1,
+            "_note": "hand-written",
+            "folder": {"artist_qid": TURNER},
+            "defaults": {"artist": "J. M. W. Turner"},
+            "files": {
+                "other.jpg": {"title": "Other", "future_key": [1, 2]},
+                NAME.upper() + ".jpg": {"year": "c. 1815"},
+            },
+        }
+        (folder / "details.json").write_text(json.dumps(mine), "utf-8")
+        actions.art_save(path=RAIL_PATH)
+        written = json.loads((folder / "details.json").read_text("utf-8"))
+        key = NAME.upper() + ".jpg"
+        mine["files"][key]["qid"] = DIDO
+        self.assertEqual(written, mine)
+        self.assertEqual(self.saved(folder), [f"{NAME}.jpg"])
+        self.assertEqual(self.toasts[-1], self.toast(32241))
+        self.assertEqual([*folder.glob("*.tmp")], [])
+
+    def test_a_details_file_that_doesnt_parse_is_left_alone(self):
+        folder = self.root / "J. M. W. Turner"
+        folder.mkdir()
+        broken = b'{"files": {"a.jpg": {"title": "A",}}}'
+        (folder / "details.json").write_bytes(broken)
+        with mock.patch.object(art.details.log, "exception") as logged:
+            actions.art_save(path=RAIL_PATH)
+        logged.assert_called()
+        self.assertEqual((folder / "details.json").read_bytes(), broken)
+        # the id in the name, as before details.json, and the toast says so
+        self.assertEqual(self.saved(folder), [f"{art.tagged(NAME, DIDO)}.jpg"])
+        self.assertEqual(self.toasts[-1], self.toast(32246))
+        found = art.verdict(str(folder / f"{art.tagged(NAME, DIDO)}.jpg"))
+        self.assertEqual(found["qid"], DIDO)
+        # saved again: there by the name's id
+        self.toasts = []
+        with mock.patch.object(art.details.log, "exception"):
+            actions.art_save(path=RAIL_PATH)
+        self.assertEqual(self.toasts[-1], self.toast(32242))
+
+    def test_a_details_file_that_cant_be_written(self):
+        def refused(path, data):
+            raise PermissionError(path)
+
+        with mock.patch.object(art.details, "replace_file", refused), mock.patch.object(
+            art.details.log, "exception"
+        ):
+            actions.art_save(path=RAIL_PATH)
+        folder = self.root / "J. M. W. Turner"
+        self.assertEqual(self.saved(folder), [f"{art.tagged(NAME, DIDO)}.jpg"])
+        self.assertFalse((folder / "details.json").exists())
+        self.assertEqual(self.toasts[-1], self.toast(32246))
+
+    def test_a_details_file_on_a_share(self):
+        # through a part file renamed in; a share that won't rename over the file has
+        # it deleted first
+        share = self.root / "share"
+        share.mkdir()
+        local = lambda path: path.replace("smb://nas/", f"{share}/")
+        renames = []
+
+        def rename(old, new):
+            renames.append(new)
+            if os.path.exists(local(new)):
+                return False
+            os.rename(local(old), local(new))
+            return True
+
+        target = "smb://nas/details.json"
+        for target_there in (False, True):
+            with self.subTest(target_there=target_there), mock.patch.multiple(
+                art.details.xbmcvfs,
+                File=lambda path, mode="rb": File(local(path), mode),
+                rename=rename,
+                delete=lambda path: os.remove(local(path)) or True,
+                exists=lambda path: os.path.exists(local(path)),
+                create=True,
+            ):
+                self.assertTrue(art.details.write_qid("smb://nas/a.jpg", DIDO))
+                written = json.loads(Path(local(target)).read_text("utf-8"))
+                self.assertEqual(written["files"]["a.jpg"], {"qid": DIDO})
+                self.assertEqual([*share.glob("*.part")], [])
+        self.assertEqual(len(renames), 3)  # once, then refused and done again
 
     def test_already_there(self):
         actions.art_save(path=RAIL_PATH)
