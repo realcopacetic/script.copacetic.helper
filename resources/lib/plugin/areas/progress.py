@@ -135,9 +135,9 @@ class ProgressHandlers:
         pb.update(
             percent=resume,
             opts=PlacementOpts.from_params(self.params),
-            progress_id=to_int(self.params.get("progress_id"), None),
-            btn_id=to_int(self.params.get("btn_id"), None),
-            img_id=to_int(self.params.get("img_id"), None),
+            progress_id=to_int(self.params.get("progress_id"), pb.progress_id),
+            btn_id=to_int(self.params.get("btn_id"), pb.btn_id),
+            img_id=to_int(self.params.get("img_id"), pb.img_id),
             img_h=to_int(self.params.get("img_h"), None),
             centre_id=to_int(self.params.get("centre_id"), None),
         )

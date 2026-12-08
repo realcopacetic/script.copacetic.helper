@@ -11,6 +11,7 @@ python tests/picture_bar_offline.py
 import sys
 import tempfile
 import unittest
+from functools import partial
 from pathlib import Path
 from unittest import mock
 
@@ -246,10 +247,13 @@ class CentreTest(unittest.TestCase):
             mock.patch.object(helpers, "compute_rect", rect),
         ):
             pb = helpers.ProgressBarManager("ListItem", 4010, 12003, 14)
-            pb.update(50, opts=None, centre_id=4016)
+            update = partial(
+                pb.update, 50, opts=None, progress_id=4011, btn_id=4012, img_id=4013
+            )
+            update(img_h=None, centre_id=4016)
             controls[4016].setPosition.assert_called_once_with(-50, 7)  # 400 on 300
-            pb.update(50, opts=None, centre_id=4099)  # none such: nothing else moves
-            pb.update(50, opts=None)
+            update(img_h=None, centre_id=4099)  # none such: nothing else moves
+            update(img_h=None, centre_id=None)
         controls[4016].setPosition.assert_called_once()
 
 
