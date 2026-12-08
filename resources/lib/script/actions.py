@@ -9,7 +9,7 @@ import json
 import random
 import time
 from collections.abc import Iterable, Iterator
-from functools import reduce
+from functools import cache, reduce
 from urllib.parse import quote, urlsplit
 
 import xbmc
@@ -298,11 +298,14 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         dialog.notification(ADDON.getLocalizedString(32245), title, time=1000)
         # In the artist's folder any title of the work counts; Save to… tests its name.
         given = "" if choose == "true" else qid
+        # Fetched once, at the first folder without the work: a bad picture isn't a
+        # folder's fault, so it never moves the save on.
+        fetch = cache(lambda: art.picture(url))
         for directory in folders:
             try:
-                saved = art.save_work(url, directory, file_name, given)
+                saved = art.save_work(fetch, directory, file_name, given)
                 break
-            except OSError:
+            except art.Unwritable:
                 # Read-only, or a share's sign-in missing: the next folder, if any.
                 log.exception(f"art_save: {qid} not saved in {directory}")
                 failed = True
