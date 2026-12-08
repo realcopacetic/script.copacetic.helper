@@ -5,10 +5,14 @@ softer secondary of its own hue, a white one none; the darken is the art's alone
 either way; without palette_ratio the palette darkens at the ratio, as before; with it
 palette_darken is the accent's floor, the larger of the darken and the accent's need at
 its own ratio (the logo's when it has colour, else the art's primary; neutral art with
-a white logo leaves it the darken), uncapped by darken_max as before.
+a white logo leaves it the darken), uncapped by darken_max as before. The logo's
+colour is its biggest colour family apart in hue from the art's colours (a synthetic
+8-swatch palette of Spider-Man: Brand New Day's logo: navy on its red and gold keyart,
+red on blue or neutral art), else its biggest; a speck never wins.
 Run from the helper root: python tests/palette_offline.py
 """
 
+import importlib.util
 import json
 import sys
 import tempfile
@@ -22,7 +26,7 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.art import compose, policy  # noqa: E402
-from resources.lib.art.color import from_hex, luminance  # noqa: E402
+from resources.lib.art.color import from_hex, luminance, to_hex  # noqa: E402
 from resources.lib.art.editor import ImageEditor  # noqa: E402
 from resources.lib.art.opts import ArtOpts  # noqa: E402
 
@@ -121,6 +125,98 @@ class Palette(unittest.TestCase):
         self.assertIsNone(ArtOpts.from_params(PARAMS, "background").palette_ratio)
         args = PARAMS | {"background_palette_ratio": "3"}
         self.assertEqual(ArtOpts.from_params(args, "background").palette_ratio, 3.0)
+
+
+# Spider-Man: Brand New Day's logo as 8 swatches (count per 1000 opaque pixels): a
+# shaded red split four ways, a flat navy edging, black, white and a grey.
+SHADED_RED, NAVY = (232, 0, 1), (19, 38, 98)
+LOGO_PALETTE = (
+    [SHADED_RED, (170, 12, 20), (110, 6, 12), (250, 70, 60), NAVY]
+    + [(6, 6, 8), (250, 250, 250), (120, 120, 124)],
+    [(155, 0), (130, 1), (90, 2), (75, 3), (172, 4), (200, 5), (100, 6), (78, 7)],
+)
+# The keyart's red suit and warm gold, a blue art, and a neutral one.
+KEYART, BLUE_ART, GREY_ART = (
+    ((200, 30, 30), (190, 140, 60)),
+    ((30, 60, 200),) * 2,
+    ((128, 128, 128),) * 2,
+)
+
+
+def logo_measure() -> dict:
+    """The logo's measurement as the analyser keeps it, from LOGO_PALETTE."""
+    from resources.lib.art.analyzer import ColorAnalyzer
+
+    analyzer = ColorAnalyzer(CFG)
+    dominant = analyzer.extract_dominant_color(LOGO_PALETTE)
+    return {"dominant": to_hex(dominant), "families": analyzer.families(LOGO_PALETTE)}
+
+
+@unittest.skipUnless(importlib.util.find_spec("PIL"), "the analyser needs Pillow")
+class LogoColor(unittest.TestCase):
+    """The logo's colour family apart from the art's colours (tracker row 44, C)."""
+
+    def test_families(self) -> None:
+        measure = logo_measure()
+        # the old pick: the biggest single swatch, the navy edging
+        self.assertEqual(measure["dominant"], to_hex(NAVY))
+        # the reds join across hue 0 into one family of 45%; no grey, black or white
+        self.assertEqual(
+            measure["families"], [[to_hex(SHADED_RED), 0.45], [to_hex(NAVY), 0.172]]
+        )
+
+    def test_apart_from_the_art(self) -> None:
+        measure = logo_measure()
+        pick = lambda art: compose.logo_color(measure, art, CFG)  # noqa: E731
+        self.assertEqual(pick(KEYART), NAVY)  # red and gold art: blue, on purpose
+        self.assertEqual(pick(BLUE_ART), SHADED_RED)  # blue art: the reds
+        self.assertEqual(pick(GREY_ART), SHADED_RED)  # neutral art: the biggest
+        # none far enough: the biggest family
+        self.assertEqual(pick(((200, 30, 30), (30, 60, 200))), SHADED_RED)
+
+    def test_a_speck_never_wins(self) -> None:
+        measure = {
+            "dominant": to_hex(SHADED_RED),
+            "families": [[to_hex(SHADED_RED), 0.9], [to_hex((20, 160, 40)), 0.03]],
+        }
+        self.assertEqual(compose.logo_color(measure, KEYART, CFG), SHADED_RED)
+
+    def test_kept_without_families(self) -> None:
+        # a measurement kept with no families reads as its dominant
+        self.assertEqual(
+            compose.logo_color({"dominant": to_hex(NAVY)}, BLUE_ART, CFG), NAVY
+        )
+        grey = {"dominant": "ff808080", "families": []}  # a white or grey logo
+        self.assertEqual(compose.logo_color(grey, KEYART, CFG), (128, 128, 128))
+        self.assertNotIn(
+            policy.ART_FIELD_PALETTE_LOGO,
+            compose.palette(
+                {"zones": ZONES, "accent": RED, "dominant": RED},
+                grey,
+                "blur",
+                3,
+                0,
+                CFG,
+            ),
+        )
+
+    def test_composed(self) -> None:
+        # through the editor's compose pass: the stars take the navy's tones
+        measure = {"zones": ZONES, "band": []} | {
+            key: to_hex(rgb) for key, rgb in zip(("accent", "dominant"), KEYART)
+        }
+        records = {
+            "background": {policy.ART_FIELD_MEASURE: json.dumps(measure)},
+            "clearlogo": {policy.ART_FIELD_MEASURE: json.dumps(logo_measure())},
+        }
+        art_opts = {t: ArtOpts.from_params(PARAMS, t) for t in records}
+        editor = ImageEditor.__new__(ImageEditor)
+        editor.cfg = CFG
+        editor._compose(records, art_opts, {})
+        self.assertEqual(
+            records["background"][policy.ART_FIELD_PALETTE_LOGO],
+            compose.tones(NAVY, CFG)[0],
+        )
 
 
 if __name__ == "__main__":

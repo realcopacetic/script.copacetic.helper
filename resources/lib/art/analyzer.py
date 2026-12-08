@@ -1,13 +1,16 @@
 # author: realcopacetic
 
 """
-Colour analysis of a picture: dominant and accent colours, the palette's extremes
-and whether it has alpha. Used by processor.py.
+Colour analysis of a picture: dominant and accent colours, colour families, the
+palette's extremes and whether it has alpha. Used by processor.py.
 """
+
+from operator import itemgetter
 
 from PIL import Image, ImageStat
 
 from resources.lib.art.color import RGB, luminance, rgb_to_hls, to_hex
+from resources.lib.art.compose import chroma
 from resources.lib.art.policy import ColorConfig
 from resources.lib.shared import logger as log
 
@@ -40,17 +43,56 @@ class ColorAnalyzer:
 
     def colors(self, image: Image.Image) -> dict[str, str]:
         """
-        Dominant and accent colours of the image's opaque pixels.
+        Dominant and accent colours, and colour families, of the image's opaque pixels.
 
         :param image: Input PIL image (alpha kept).
-        :return: {"dominant": hex, "accent": hex}.
+        :return: {"dominant": hex, "accent": hex, "families": families()}.
         """
         im_small = self._sample_image(image)
         rgb_small = self._opaque_rgb(im_small)
         palette = None if rgb_small is None else self._quantize_palette(rgb_small)
         dominant = self.extract_dominant_color(palette)
         accent = self.extract_accent_color(im_small, palette, dominant_rgb=dominant)
-        return {"dominant": to_hex(dominant), "accent": to_hex(accent)}
+        return {
+            "dominant": to_hex(dominant),
+            "accent": to_hex(accent),
+            "families": self.families(palette),
+        }
+
+    def families(self, palette: Palette | None) -> list[list]:
+        """
+        The palette's colour families, biggest first: swatches with colour (no greys,
+        near-blacks or near-whites) joined while their hues lie within family_hue.
+
+        :param palette: _quantize_palette result; None if no opaque pixels.
+        :return: [hex of the family's biggest swatch, share of opaque pixels] pairs.
+        """
+        if palette is None:
+            return []
+        swatches, counts = palette
+        total, gap = sum(c for c, _ in counts), self.cfg.family_hue
+        coloured = sorted(
+            (rgb_to_hls(rgb)[0], c, rgb)
+            for c, i in counts
+            if chroma(rgb := swatches[i]) >= self.cfg.palette_chroma
+        )
+        groups = []
+        for swatch in coloured:
+            if groups and swatch[0] - groups[-1][-1][0] <= gap:
+                groups[-1].append(swatch)
+            else:
+                groups.append([swatch])
+        # The wheel closes: reds either side of hue 0 are one family.
+        if len(groups) > 1 and groups[0][0][0] + 1 - groups[-1][-1][0] <= gap:
+            groups[0] += groups.pop()
+        families = [
+            (sum(c for _, c, _ in group), max(group, key=itemgetter(1))[2])
+            for group in groups
+        ]
+        return [
+            [to_hex(rgb), round(count / total, 3)]
+            for count, rgb in sorted(families, reverse=True)
+        ]
 
     def extremes(self, image: Image.Image) -> list[str]:
         """
