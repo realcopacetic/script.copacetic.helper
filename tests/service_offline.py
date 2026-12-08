@@ -58,6 +58,7 @@ _module("resources.lib.service.player", PlayerMonitor=Mock)
 _module("resources.lib.service.serve", Server=Mock)
 sys.path.insert(0, str(HELPER))
 
+from resources.lib.builders import build_elements  # noqa: E402
 from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
@@ -69,7 +70,6 @@ from resources.lib.shared.utilities import (  # noqa: E402
     runtime_state_path,
     window_property,
 )
-from resources.lib.shared.xml import XMLHandler  # noqa: E402
 
 CACHE, STATE = Path(resolver_cache_path()), Path(runtime_state_path())
 RAISES = Mock(side_effect=TokenError("unknown token"))
@@ -103,7 +103,7 @@ def failing_write():
         patch.object(
             REAL, "_process_builders", return_value={"expressions": {"a": "b"}}
         ),
-        patch.object(XMLHandler, "_save_xml", side_effect=OSError("disk full")),
+        patch.object(build_elements, "write_xml", side_effect=OSError("disk full")),
     ):
         yield
 

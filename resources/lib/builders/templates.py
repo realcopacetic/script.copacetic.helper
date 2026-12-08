@@ -10,7 +10,7 @@ from pathlib import Path
 from resources.lib.shared import logger as log
 from resources.lib.shared.genres import genre_mapping
 from resources.lib.shared.hash import HashManager
-from resources.lib.shared.json import JSONHandler, JSONMerger
+from resources.lib.shared.json import JSONMerger, read_json, write_json
 from resources.lib.shared.utilities import (
     ADDON,
     TEMPLATES,
@@ -66,10 +66,7 @@ def cache_is_current(stamp: str, outputs: dict[str, str]) -> bool:
     :param outputs: output_digests() of the outputs on disk; missing ones are absent.
     :return: True when the stamp matches and no output changed since the build.
     """
-    handler = JSONHandler(resolver_cache_path())
-    if not handler.exists:
-        return False
-    cache = next(iter(handler.data.values()), {})
+    cache = read_json(resolver_cache_path(), {})
     # Empty before outputs were recorded.
     built = cache.get("outputs", {})
     return cache.get("stamp") == stamp and outputs.items() <= built.items()
@@ -84,19 +81,18 @@ def load_template_data(base_folder: str) -> tuple[dict, dict, dict]:
     :param base_folder: Skin extras builders folder root.
     :return: (mappings, configs_data, controls_data) as nested dicts.
     """
-    handler = JSONHandler(resolver_cache_path())
-    if handler.exists:
-        cache = next(iter(handler.data.values()), {})
-        if cache.get("stamp") != cache_stamp():
-            log.info(
-                "load_template_data: resolver cache stamp mismatch — "
-                "reading templates from source"
-            )
-            return load_template_data_from_source(base_folder)
-        mappings = cache.get("mappings", {})
-        configs_data = cache.get("configs", {})
-        controls_data = cache.get("controls", {})
-        return mappings, configs_data, controls_data
+    cache = read_json(resolver_cache_path(), {})
+    if cache.get("stamp") == cache_stamp():
+        return (
+            cache.get("mappings", {}),
+            cache.get("configs", {}),
+            cache.get("controls", {}),
+        )
+    if cache:
+        log.info(
+            "load_template_data: resolver cache stamp mismatch — "
+            "reading templates from source"
+        )
     return load_template_data_from_source(base_folder)
 
 
@@ -163,14 +159,15 @@ def write_template_cache(
     :param stamp: The build's cache_stamp().
     :param outputs: output_digests() after the build.
     """
-    handler = JSONHandler(resolver_cache_path())
-    handler.write_json(
+    path = resolver_cache_path()
+    write_json(
+        path,
         {
             "stamp": stamp,
             "outputs": outputs,
             "mappings": mappings,
             "configs": configs_data,
             "controls": controls_data,
-        }
+        },
     )
-    log.debug(f"write_template_cache: cache written to {handler.path}")
+    log.debug(f"write_template_cache: cache written to {path}")

@@ -5,6 +5,8 @@ Which builder handles each template folder and how its output is written, plus t
 resolvers' read-side folders. Used by build_elements.py and templates.py.
 """
 
+from functools import partial
+
 from resources.lib.builders.modules import (
     ExpressionsBuilder,
     IncludesBuilder,
@@ -15,19 +17,13 @@ from resources.lib.shared.utilities import (
     INCLUDES,
     VARIABLES,
 )
-from resources.lib.shared.xml import XMLHandler, sort_outer_keys
+from resources.lib.shared.xml import XMLDictConverter, simple_dict_to_xml
 
 BUILDER_CONFIG = {
     "variables": {
         "module": VariablesBuilder,
         "write_path": VARIABLES,
-        "write_handler": XMLHandler,
-        "write_kwargs": {
-            "root_tag": "includes",
-            "element_tag": "variable",
-            "sub_element_tag": "value",
-            "transform_func": sort_outer_keys(XMLHandler._simple_dict_to_xml),
-        },
+        "to_xml": partial(simple_dict_to_xml, element_tag="variable"),
     },
     "includes": {
         "module": IncludesBuilder,
@@ -39,21 +35,12 @@ BUILDER_CONFIG = {
             "sub_element_tag": "include",
         },
         "write_path": INCLUDES,
-        "write_handler": XMLHandler,
-        "write_kwargs": {
-            "root_tag": "includes",
-            "transform_func": sort_outer_keys(XMLHandler._complex_dict_to_xml),
-        },
+        "to_xml": XMLDictConverter(None, root_tag="includes").dict_to_xml,
     },
     "expressions": {
         "module": ExpressionsBuilder,
         "write_path": EXPRESSIONS,
-        "write_handler": XMLHandler,
-        "write_kwargs": {
-            "root_tag": "includes",
-            "element_tag": "expression",
-            "transform_func": sort_outer_keys(XMLHandler._simple_dict_to_xml),
-        },
+        "to_xml": partial(simple_dict_to_xml, element_tag="expression"),
     },
 }
 

@@ -235,9 +235,7 @@ class Clashes(unittest.TestCase):
         self.assertEqual(len(self.asked()), 2)
 
     def test_a_list_written_before_versions_were_kept_still_loads(self):
-        clashes.JSONHandler(clashes.STATE).write_json(
-            {"answers": {LRC: True}, "off": [LRC]}
-        )
+        clashes.write_json(clashes.STATE, {"answers": {LRC: True}, "off": [LRC]})
         self.assertEqual(clashes._load(), {"answers": {LRC: True}, "off": {LRC: None}})
         self.enabled = set()  # off when this lands
         self.enter()

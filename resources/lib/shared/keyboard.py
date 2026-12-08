@@ -9,7 +9,7 @@ from xml.etree.ElementTree import Element, ElementTree
 
 import xbmcvfs
 
-from resources.lib.shared.xml import XMLHandler
+from resources.lib.shared.xml import xml_files
 
 KEYBOARD_LAYOUTS = "special://xbmc/system/keyboardlayouts"
 KEYBOARD_CAPACITY = 48
@@ -17,11 +17,11 @@ KEYBOARD_CAPACITY = 48
 
 def keyboard_layout_trees() -> dict:
     """
-    Read all Kodi keyboardlayout files via the shared XML handler.
+    Read all Kodi keyboardlayout files.
 
     :return: Dict of language stem to ElementTree.
     """
-    return XMLHandler(xbmcvfs.translatePath(KEYBOARD_LAYOUTS)).data
+    return xml_files(xbmcvfs.translatePath(KEYBOARD_LAYOUTS))
 
 
 def usable_layouts(tree: ElementTree) -> list[Element]:

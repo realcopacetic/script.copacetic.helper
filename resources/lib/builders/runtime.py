@@ -8,6 +8,7 @@ the skin's runtime state file and holds the configs and controls resolvers.
 import uuid
 from collections import Counter, defaultdict
 from itertools import count
+from pathlib import Path
 
 import xbmcvfs
 from xbmc import executebuiltin
@@ -16,7 +17,7 @@ from resources.lib.builders.resolver import ConfigsResolver, ControlsResolver
 from resources.lib.builders.substitution import TokenError, render
 from resources.lib.builders.templates import load_template_data
 from resources.lib.shared import logger as log
-from resources.lib.shared.json import JSONHandler
+from resources.lib.shared.json import read_json, write_json
 from resources.lib.shared.utilities import (
     TEMPLATES,
     condition,
@@ -78,7 +79,7 @@ class RuntimeStateManager:
         self._mappings = mappings
         self.configs = ConfigsResolver(mappings, configs_data)
         self.controls = ControlsResolver(mappings, controls_data)
-        self._runtime_state_handler = JSONHandler(state_path)
+        self.state_path = Path(state_path)
         self._runtime_state_cache = None
         self._resolved_cache = {}
         self._substitutions_cache = {}
@@ -114,8 +115,7 @@ class RuntimeStateManager:
         :return: Dict of mapping_key → list of state entries.
         """
         if self._runtime_state_cache is None:
-            self._runtime_state_handler.reload()
-            loaded = next(iter(self._runtime_state_handler.data.values()), None)
+            loaded = read_json(self.state_path)
             self._runtime_state_cache = (
                 {k: v for k, v in loaded.items() if isinstance(v, list)}
                 if isinstance(loaded, dict)
@@ -130,7 +130,7 @@ class RuntimeStateManager:
 
         :return: True if file exists.
         """
-        return self._runtime_state_handler.exists
+        return self.state_path.exists()
 
     def _write_and_invalidate(self, state: dict) -> None:
         """
@@ -139,17 +139,13 @@ class RuntimeStateManager:
 
         :param state: Full runtime state dict to persist.
         """
-        handler = self._runtime_state_handler
+        path = self.state_path
         held = None
-        if handler.exists and not isinstance(
-            next(iter(handler.data.values()), None), dict
-        ):
+        if path.exists() and not isinstance(read_json(path), dict):
             # The file holds no object: keep it, beside any earlier .bak, .bak1, …
-            backups = (handler.path.with_suffix(f".json.bak{n or ''}") for n in count())
+            backups = (path.with_suffix(f".json.bak{n or ''}") for n in count())
             try:
-                backup = handler.path.replace(
-                    next(p for p in backups if not p.exists())
-                )
+                backup = path.replace(next(p for p in backups if not p.exists()))
             except OSError as e:
                 log.error(
                     f"{self.__class__.__name__} → unreadable state left as is: {e}"
@@ -160,7 +156,7 @@ class RuntimeStateManager:
                     f"{self.__class__.__name__} → unreadable state kept as {backup}"
                 )
         if held is None:
-            handler.write_json(state)
+            write_json(path, state)
         self.reload_state()
         self._runtime_state_cache = held
         self._sync_skin_mirrors(state)

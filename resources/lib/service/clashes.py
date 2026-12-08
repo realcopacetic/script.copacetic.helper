@@ -14,7 +14,7 @@ import xbmcgui
 
 from resources.lib.service import lyrics, playnext, segments
 from resources.lib.shared import logger as log
-from resources.lib.shared.json import JSONHandler
+from resources.lib.shared.json import read_json, write_json
 from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
@@ -55,7 +55,7 @@ def _load() -> dict:
     clashes.json: the answers (id: True to switch it off) and those off for them, with
     the version each had then (None from a list, written before versions were kept).
     """
-    data = JSONHandler(STATE).data.get(STATE, {})
+    data = read_json(STATE, {})
     off = data.get("off", {})
     return {
         "answers": data.get("answers", {}),
@@ -66,7 +66,7 @@ def _load() -> dict:
 def _save(state: dict) -> None:
     """Write clashes.json when the state differs from what it holds."""
     if state != _load():
-        JSONHandler(STATE).write_json(state)
+        write_json(STATE, state)
 
 
 def _enable(addon_id: str, enabled: bool) -> bool:
