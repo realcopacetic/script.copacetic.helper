@@ -246,7 +246,9 @@ class DetailsTest(unittest.TestCase):
         found = {**art.BLANK, "title": "Tiger", "collection": None, "genre": "animal"}
         found |= {"medium": "Oil on canvas", "depicts": ["tiger"]}
         # nothing from the file: the match as it is, a painting
-        self.assertEqual(art.overlay(found, {}), found | {"kind": "painting"})
+        self.assertEqual(
+            art.overlay(found, {}), found | {"hidden": [], "kind": "painting"}
+        )
         # the file wins field by field; its null hides, the match's None is private
         entry = {"title": "The Tiger", "genre": None, "depicts": None}
         shown = art.overlay(found, entry)
@@ -254,6 +256,8 @@ class DetailsTest(unittest.TestCase):
             (shown["title"], shown["genre"], shown["depicts"], shown["collection"]),
             ("The Tiger", "", [], None),
         )
+        # hidden listed, so a skin's fallback to the tags leaves them out too
+        self.assertEqual(shown["hidden"], ["genre", "depicts"])
         self.assertEqual(art.overlay(found, {"collection": None})["collection"], "")
         self.assertEqual(art.overlay({}, {}), {})
 
@@ -346,6 +350,7 @@ class DetailsTest(unittest.TestCase):
         props = self.serve(path)
         self.assertEqual(props["art_title"], "Tiger")  # Wikidata's, the file has none
         self.assertEqual(props["art_collection"], "")  # the file hides it
+        self.assertEqual(props["art_collection_hidden"], "true")
         self.assertNotIn("Städel", [props.get(f"art_chip{n}") for n in range(1, 5)])
 
     def test_an_id_is_looked_up_in_any_folder(self):

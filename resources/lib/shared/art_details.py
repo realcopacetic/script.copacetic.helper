@@ -315,7 +315,8 @@ CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
 def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     """
     A file's fields as served: its details entry's over its match's, one the entry
-    sets to null hidden (a private collection too); kind painting unless it says.
+    sets to null hidden (a private collection too) and listed in hidden, so a skin's
+    fallback to the tags leaves it out too; kind painting unless it says.
 
     :param found: The match's fields; {} for none.
     :param entry: Its details entry, as details.entry gives it.
@@ -324,7 +325,8 @@ def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     if not (found or entry):
         return {}
     shown = {key: BLANK.get(key, "") if v is None else v for key, v in entry.items()}
-    fields = BLANK | found | shown
+    hidden = [key for key, value in entry.items() if value is None]
+    fields = BLANK | found | shown | {"hidden": hidden}
     if (fields.get("kind") or "painting") != "photograph":
         fields = {key: value for key, value in fields.items() if key not in PHOTO}
     elif fields.get("print_type"):
