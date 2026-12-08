@@ -1889,7 +1889,8 @@ class ArtDetailsTest(unittest.TestCase):
             props = self.artist(again=asker)["properties"]
             self.assertEqual(props["art_portrait_pending"], "true")
             art.TILES._drain()
-            asker.assert_called_once()  # its turn ended: served again
+            # its turn ended: settled, which serves the page again (no settled named)
+            asker.settle.assert_called_once()
             props = self.artist(again=asker)["properties"]
         self.assertNotIn("art_portrait_pending", props)  # refused: nothing to hold
 

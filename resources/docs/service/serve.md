@@ -84,6 +84,16 @@ for stands.
 An artwork row whose family should turn names the list it turns on and that list's own
 probe: `slides=<list>:<probe>` (see [multiart](#the-services-own-news)).
 
+A served call that masks a late answer's wait ([metadata](../plugins/metadata.md)'s
+`tmdb_pending`) is served again once the answer lands, news or not, so the flag clears.
+Name a Home property in its probe, `settled=<name>`, and an answer with nothing new binds
+nothing: that property takes the arrival (the list's `Property(current)`) instead. Read
+the wait as over when the flag is empty or
+`String.IsEqual(Container(<list>).ListItem.Property(current),Window(home).Property(<name>))`:
+nothing on screen changed, so nothing masked need play again. News is served again as
+before. Where one serve masks two TMDb entries (a season's own and its show's), the
+re-serve or the property comes once both have answered.
+
 ## The ring
 
 `NotifyAll(script.copacetic.helper,serve?<fields>)`, from an `<onfocus>`, `<onload>`,
@@ -305,9 +315,9 @@ during an artwork call's art reads, is waited out and the list read again.
 
 - **A late answer.** A served [metadata](../plugins/metadata.md) or artwork call reads
   TMDb from the cache only and fetches on a thread of its own; when the answer lands
-  with news (a metadata serve carrying `tmdb_pending`: whatever it is, so that clears),
-  that list is served again for the same arrival, if no newer ring has the list or the
-  window (in a dialog, a ring under another mark that names other lists leaves it be:
+  with news (a metadata serve carrying `tmdb_pending`: whatever it is, so that clears,
+  unless its probe names [`settled`](#the-probe)), that list is served again for the
+  same arrival, if no newer ring has the list or the window (in a dialog, a ring under another mark that names other lists leaves it be:
   [two rings in one dialog](#two-rings-in-one-dialog)). So does music info's
   popularity word when Deezer answers. A serve still running reaches the list itself
   if it hasn't yet; anything else waits until the serve in hand ends, never cutting it.
