@@ -925,7 +925,7 @@ def artist_bio(found: dict[str, Any]) -> dict[str, list[str]]:
 def _labels(found: dict[str, Any], kind: str) -> list[str]:
     """
     A kind's labels from its (Q-id, label) pairs, each once in the page's order:
-    Wikidata's, notable works by sitelinks.
+    Wikidata's, Known for's works (notable and famous) by sitelinks.
     """
     return [*dict.fromkeys(label for _, label in found.get(kind, []))]
 

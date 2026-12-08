@@ -1322,15 +1322,9 @@ class ArtDetailsTest(unittest.TestCase):
             ["known_for", work.format(2), "Vampire", *[""] * 4, "18"],
         ]
         with mock.patch.dict(ARTIST["pages"], {"Q90": page}):
-            known = wikidata.artist("Q90")["known_for"]
+            known = art.artist_bio(wikidata.artist("Q90"))["known_for"]
         self.assertEqual(
-            known,
-            [
-                ["Q93", "The Scream"],
-                ["Q94", "Madonna"],
-                ["Q92", "Vampire"],
-                ["Q91", "The Scream (version)"],
-            ],
+            known, ["The Scream", "Madonna", "Vampire", "The Scream (version)"]
         )
 
     def test_the_biography_band_masks_its_landing(self):
