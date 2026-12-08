@@ -626,8 +626,8 @@ def tiles(images: list[str], asker: Asker | None, masked: bool = False) -> list[
 def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | None:
     """
     Fetch pictures not in and not refused lately, in turn, until a turn's worth land
-    (SCREEN while none is in, then two screens) or none is left; one a 429 refused is
-    asked again once its hold is waited out. Each while the page is open.
+    (SCREEN until the first screen is done, then two screens) or none is left; one a
+    429 refused is asked again once its hold is waited out. Each while the page is open.
 
     :param images: Their Commons URLs, in screen order.
     :param live: Whether an asker is still current.
@@ -638,7 +638,11 @@ def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | Non
         return live() and ADDON.getSettingBool("wikidata")
 
     landed = sum(bool(commons.kept(image, TILE)) for image in images)
-    turn, new, retried = 2 * SCREEN if landed else SCREEN, 0, set()
+    shown = all(
+        commons.kept(image, TILE) or commons.refused(image, TILE)
+        for image in images[:SCREEN]
+    )
+    turn, new, retried = 2 * SCREEN if shown else SCREEN, 0, set()
     due = deque(
         image
         for image in images
