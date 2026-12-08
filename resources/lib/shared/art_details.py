@@ -703,7 +703,7 @@ def artist_fields(found: dict[str, Any]) -> dict[str, str]:
 def artist_bio(found: dict[str, Any]) -> dict[str, list[str]]:
     """
     A painter's Biography line and band from its page, as wikidata_details.bio_band
-    takes them: each kind's labels (BIO_KINDS), each once in Wikidata's order.
+    takes them: each kind's labels (BIO_KINDS), each once in the page's order.
 
     :param found: page's answer for the painter.
     :return: member_of, known_for, genre and worked_in's labels.
@@ -712,7 +712,10 @@ def artist_bio(found: dict[str, Any]) -> dict[str, list[str]]:
 
 
 def _labels(found: dict[str, Any], kind: str) -> list[str]:
-    """A kind's labels from its (Q-id, label) pairs, each once in Wikidata's order."""
+    """
+    A kind's labels from its (Q-id, label) pairs, each once in the page's order:
+    Wikidata's, notable works by sitelinks.
+    """
     return [*dict.fromkeys(label for _, label in found.get(kind, []))]
 
 

@@ -100,8 +100,9 @@ _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
   OPTIONAL { ?value rdfs:label ?valueLabel FILTER(LANG(?valueLabel) = "en") }
 }"""
 
-# An artist's page, a row per value; nationality as demonym, country and since-year.
-_ARTIST = """SELECT ?kind ?value ?valueLabel ?precision ?calendar ?country ?since
+# An artist's page, a row per value; nationality as demonym, country and since-year,
+# a notable work with its sitelinks.
+_ARTIST = """SELECT ?kind ?value ?valueLabel ?precision ?calendar ?country ?since ?links
 WHERE {
   VALUES ?artist { wd:%(qid)s }
   { ?artist rdfs:label ?value FILTER(LANG(?value) = "en") BIND("name" AS ?kind) }
@@ -122,7 +123,8 @@ WHERE {
     BIND(COALESCE(YEAR(?start), 0) AS ?since) BIND("nationality" AS ?kind) }
   UNION { ?artist wdt:P737 ?value BIND("influence" AS ?kind) }
   UNION { ?artist wdt:P463 ?value BIND("member_of" AS ?kind) }
-  UNION { ?artist wdt:P800 ?value BIND("known_for" AS ?kind) }
+  UNION { ?artist wdt:P800 ?value . ?value wikibase:sitelinks ?links
+    BIND("known_for" AS ?kind) }
   UNION { ?artist wdt:P136 ?value BIND("genre" AS ?kind) }
   UNION { ?artist wdt:P937 ?value BIND("worked_in" AS ?kind) }
   UNION { ?artist wdt:P18 ?value BIND("portrait" AS ?kind) }
@@ -357,15 +359,15 @@ def painting(qid: str) -> dict[str, Any] | None:
 def artist(qid: str) -> dict[str, list] | None:
     """
     An artist's page: name, birth and death, occupations, teachers, movements,
-    nationality, influences, memberships, notable works, genres, work places,
-    portrait, paintings, article. An unlabelled item or unknown value is left out.
+    nationality, influences, memberships, notable works (most sitelinks first),
+    genres, work places, portrait, paintings, article; unlabelled or unknown ones out.
 
     :param qid: The artist's Q-id.
     :return: Lists of values by kind; None if not asked.
     """
 
     def fetch() -> dict[str, list]:
-        fields = {}
+        fields, links = {}, {}
         query = _ARTIST % {"qid": qid, "painting": PAINTING}
         for row in sparql(query):
             kind, value = row["kind"]["value"], row["value"]["value"]
@@ -373,6 +375,8 @@ def artist(qid: str) -> dict[str, list] | None:
                 if not (label := row.get("valueLabel", {}).get("value")):
                     continue
                 value = [_qid(value), label]
+                if kind == "known_for":
+                    links[value[0]] = int(row["links"]["value"])
             elif kind in _DATES:
                 calendar = _qid(row["calendar"]["value"])
                 value = [value, int(row["precision"]["value"]), calendar]
@@ -382,6 +386,9 @@ def artist(qid: str) -> dict[str, list] | None:
             elif kind == "paintings":
                 value = int(value)
             fields.setdefault(kind, []).append(value)
+        # By fame, as the gallery rail ranks works; the sort is stable on a tie.
+        if known := fields.get("known_for"):
+            known.sort(key=lambda work: links[work[0]], reverse=True)
         return fields
 
     return cached(f"wikidata:painter:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)

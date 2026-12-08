@@ -1,5 +1,5 @@
 {
-  "note": "Hand-written in the query service's row shapes for J. M. W. Turner's artist page (the Figma mockup's): his page as [kind, value, value's English label, date precision, date calendar, a demonym's country, its citizenship's start year], his three rails as [item, English label, P18 picture, year], and his article's summary. Turner's and the named people's Q-ids are real; Q9100xx are placeholders, and the counts approximate. The rows test a day-precise birth, a year-precise death, an unlabelled teacher and an unknown birthplace (both left out), two countries' demonyms with the later citizenship (the United Kingdom, from 1801) listed first and the noun Briton before British (as the live answer has it), the painter occupation picked over others, a second movement counted, and a gallery work with no English label. The Biography band's rows (27 Nov, by hand: Wikidata was refusing this workspace) give a membership, three notable works, four genres (one unlabelled, left out) and a work place listed twice (shown once).",
+  "note": "Hand-written in the query service's row shapes for J. M. W. Turner's artist page (the Figma mockup's): his page as [kind, value, value's English label, date precision, date calendar, a demonym's country, its citizenship's start year, a notable work's sitelinks], his three rails as [item, English label, P18 picture, year], and his article's summary. Turner's and the named people's Q-ids are real; Q9100xx are placeholders, and the counts approximate. The rows test a day-precise birth, a year-precise death, an unlabelled teacher and an unknown birthplace (both left out), two countries' demonyms with the later citizenship (the United Kingdom, from 1801) listed first and the noun Briton before British (as the live answer has it), the painter occupation picked over others, a second movement counted, and a gallery work with no English label. The Biography band's rows (27 Nov, by hand: Wikidata was refusing this workspace) give a membership, three notable works (listed out of their sitelinks' order, so the page ranks them), four genres (one unlabelled, left out) and a work place listed twice (shown once).",
   "pages": {
     "Q159758": [
       ["name", "J. M. W. Turner"],
@@ -23,9 +23,9 @@
       ["influence", "http://www.wikidata.org/entity/Q130777", "Claude Lorrain"],
       ["influence", "http://www.wikidata.org/entity/Q910107", "Thomas Girtin"],
       ["member_of", "http://www.wikidata.org/entity/Q270920", "Royal Academy of Arts"],
-      ["known_for", "http://www.wikidata.org/entity/Q910111", "The Fighting Temeraire"],
-      ["known_for", "http://www.wikidata.org/entity/Q910112", "Rain, Steam and Speed"],
-      ["known_for", "http://www.wikidata.org/entity/Q910113", "The Slave Ship"],
+      ["known_for", "http://www.wikidata.org/entity/Q910113", "The Slave Ship", "", "", "", "", "30"],
+      ["known_for", "http://www.wikidata.org/entity/Q910111", "The Fighting Temeraire", "", "", "", "", "40"],
+      ["known_for", "http://www.wikidata.org/entity/Q910112", "Rain, Steam and Speed", "", "", "", "", "50"],
       ["genre", "http://www.wikidata.org/entity/Q191163", "landscape art"],
       ["genre", "http://www.wikidata.org/entity/Q158607", "marine art"],
       ["genre", "http://www.wikidata.org/entity/Q910114", "history painting"],
