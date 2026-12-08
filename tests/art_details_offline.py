@@ -1515,6 +1515,16 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 3 * art.SCREEN)
         self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 5 * art.SCREEN)
 
+    def test_the_first_screen_comes_first_whatever_else_is_in(self):
+        # later pictures in (the prune took the oldest, the first screen's) don't
+        # make the first turn two screens: the first screen lands after six
+        images = [f"{self.IMAGES[0]}?{n}" for n in range(4 * art.SCREEN)]
+        for image in images[art.SCREEN : 2 * art.SCREEN]:
+            commons.fetch(image, art.TILE)
+        self.fetched = []
+        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 2 * art.SCREEN)
+        self.assertEqual(self.fetched, self.scaled(images[: art.SCREEN]))
+
     def test_a_429_holds_commons_and_the_fetch_waits_it_out(self):
         # a 429 holds the host for its Retry-After: nothing is sent while it stands,
         # Wikidata's queue stays free, and the refused picture (here the turn's only
