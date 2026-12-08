@@ -102,13 +102,15 @@ class TextRenderer:
                     x = round(font.getlength(line[:ci]) + ci * tracking)
                     draw.text((x, y), ch, font=font, fill=255)
 
-            out = Image.new("RGBA", (w, h), (255, 255, 255, 0))
-            out.putalpha(mask)
             if s > scale:
-                out = out.resize((box_width * scale, h * scale // s), Image.LANCZOS)
+                mask = mask.resize((box_width * scale, h * scale // s), Image.LANCZOS)
+            # A palette PNG, all white, whose index is its alpha: Kodi decodes a palette
+            # image with alpha (FFmpegImage.cpp), and the file is smaller than RGBA's.
+            mask.putpalette(b"\xff" * 768)
+            mask.info["transparency"] = bytes(range(256))
 
-            write_image(path, out, "PNG", self.cfg)
-            return path, -(-out.height // scale)
+            write_image(path, mask, "PNG", self.cfg)
+            return path, -(-mask.height // scale)
         except Exception:
             log.exception(f"{self.__class__.__name__} → Unable to render text")
             return None

@@ -164,10 +164,10 @@ class ColorConfig:
     # Transparent art is composited on this (the skin's squidink).
     matte: str = "ff121217"
     # Pillow's JPEG quality, 1-95.
-    jpeg_quality: int = 90
-    jpeg_optimize: bool = False
+    jpeg_quality: int = 85
+    jpeg_optimize: bool = True
     jpeg_progressive: bool = False
-    jpeg_subsampling: str = "4:4:4"
+    jpeg_subsampling: str = "4:2:0"
     png_optimize: bool = False
     # 0 is fastest, 9 smallest.
     png_compress_level: int = 3
