@@ -562,9 +562,13 @@ def pictures(path: str) -> Iterator[str]:
 
     :param path: The folder's path.
     :return: The pictures' paths.
+    :raises OSError: When a folder can't be listed (a share offline or asleep).
     """
     directory = folder(path)
     subfolders, files = xbmcvfs.listdir(directory)
+    # Kodi lists a folder it can't reach as empty: only an empty one that is there is.
+    if not (subfolders or files) and not xbmcvfs.exists(directory):
+        raise OSError(f"not listed: {directory}")
     yield from (directory + file for file in files if is_picture(file))
     for subfolder in subfolders:
         yield from pictures(directory + subfolder)
@@ -634,7 +638,8 @@ def walk(path: str = "") -> None:
 def _walk_queue() -> None:
     """
     Walk the queued folders in turn, unless a walk runs; looked at again once done, so
-    a folder queued as it ends is walked too. One walked whole, or unmarked, leaves.
+    a folder queued as it ends is walked too. One walked whole, or unmarked, leaves;
+    one that can't be listed stays.
     """
     tried = set()
     while left := [path for path in walks() if path not in tried]:
@@ -643,7 +648,12 @@ def _walk_queue() -> None:
         try:
             for path in left:
                 tried.add(path)
-                if look_up_folder(path) or not covers(marked(), path):
+                try:
+                    whole = look_up_folder(path)
+                except OSError:
+                    log.info(f"art_details → {path} not listed: walked at next start")
+                    continue
+                if whole or not covers(marked(), path):
                     _queue(path, False)
         finally:
             _walker.release()
