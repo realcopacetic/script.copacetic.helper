@@ -310,8 +310,8 @@ the list its own `<onclick>`. Pass a focused actor's
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `type` | `movie`, `tvshow`, `episode` | — | The library type of the item. |
-| `id` | a library id | — | The item's `DBID`. |
+| `type` | `movie`, `tvshow`, `episode` | required | The library type of the item. |
+| `id` | a library id | required | The item's `DBID`. Without `type` and `id`, nothing is returned. |
 | `limit` | whole number | all | Most actors, from the top of the billing. |
 
 ```xml
