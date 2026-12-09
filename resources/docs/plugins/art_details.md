@@ -129,7 +129,7 @@ User-Agent; no key is needed.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `folder` | the listing's folder | none | Published as `art_details_checked`, and as `art_details_folder` while it is marked; leave it out where there is no listing (picture info over the slideshow), and both stay as they are |
-| `path` | a picture's or folder's path | required | The file to look up; a folder (its path ends in a separator) publishes its mark state |
+| `path` | a picture's or folder's path | none | The file to look up; a folder (its path ends in a separator) publishes its mark state. Without it the item has no properties, and only `folder` is published |
 | `chip_row` | pixels | none | Fit the chips to a row this wide: `art_chip1` … hold only the chips that fit, from the first; one too wide for the room left is left out, and the next tried |
 | `chip_font` | a font in your `Font.xml` | none | The chips' font, measured as Kodi lays it out |
 | `chip_padding` | pixels | `0` | A chip's `textoffsetx`: its text is this far in from each end |
