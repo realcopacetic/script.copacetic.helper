@@ -12,7 +12,8 @@ commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
 as a skin string's does; trailer_info and item_info are read whole, and read empty
 leave trailer and item. A clashing add-on's feature turned on or off queues the
-clashes check. A skin switch, update or reload drops the loaded fonts. A template
+clashes check. Clear add-on cache's word has the server serve its lists again. A
+skin switch, update or reload drops the loaded fonts. A template
 edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
@@ -751,6 +752,17 @@ class PlayedVersion(unittest.TestCase):
         self.assertEqual(
             [c.args[0] for c in prop.call_args_list], ["progress_version"] * 2
         )
+
+    def test_a_cleared_cache_serves_the_lists_again(self):
+        service = object.__new__(monitor.Monitor)
+        service.server = Mock()
+        word = f"Other.{monitor.CACHE_CLEARED}"
+        service.onNotification("someone.else", word, "null")  # not the action's
+        service.server.refill.assert_not_called()
+        service.onNotification(monitor.log.ADDON_ID, word, "null")
+        service.server.refill.assert_called_once_with()
+        service.server = None  # the skin left: nothing to serve
+        service.onNotification(monitor.log.ADDON_ID, word, "null")
 
     def test_an_update_keeps_a_pending_close_waiting(self):
         service = object.__new__(monitor.Monitor)

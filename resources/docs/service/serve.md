@@ -340,6 +340,10 @@ during an artwork call's art reads, is waited out and the list read again.
   fetch already asked, so name the metadata list before the bar's in `lists=`.
 - **An album's play counts.** A song heard serves again the list the window on top
   last served with the [progress bar](../plugins/progressbar.md).
+- **A cleared cache.** Once [`clear_cache`](../script/actions.md#clear_cache) has
+  deleted the helper's images, every list served is served again for the arrival that
+  answers it: the window rung last's once the worker is free (on top again, if a dialog
+  covers it), and each other window's or dialog's by its arrival's next ring.
 - **A video library update.** Outside a scan, one second after the last of a burst (a
   watched toggle, a play's saved state), the lists the window on top last served with
   the [progress bar](../plugins/progressbar.md) and [metadata](../plugins/metadata.md)

@@ -13,6 +13,7 @@ import operator
 import os
 import random
 import re
+import shutil
 import string
 import sys
 import tempfile
@@ -37,6 +38,7 @@ from xbmcplugin import addSortMethod, setContent, setPluginCategory
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.logger import ADDON, ADDON_ID
+from resources.lib.shared.notices import CACHE_CLEARED
 
 THUMB_DB = xbmcvfs.translatePath("special://thumbnails")
 # Kodi draws an image under its Thumbnails folder as it is, with no cached copy of its
@@ -460,21 +462,39 @@ def create_dir(path: str) -> None:
         log.debug(f"create_dir: could not create {path}")
 
 
+def _empty(folder: str) -> None:
+    """
+    Delete what a folder holds, one entry at a time, and keep the folder, so writers
+    always find it; a missing folder is left as it is.
+
+    :param folder: The folder to empty.
+    """
+    try:
+        entries = list(os.scandir(folder))
+    except FileNotFoundError:
+        return
+    for entry in entries:
+        # Skipped: one the service evicted meanwhile, or one Kodi holds open (Windows).
+        with suppress(OSError):
+            if entry.is_dir(follow_symlinks=False):
+                shutil.rmtree(entry.path, ignore_errors=True)
+            else:
+                os.unlink(entry.path)
+
+
 def clear_cache(**kwargs: str) -> None:
     """
     Clears all temporary artwork processing data and every table in the lookup
-    database, then compacts it. Posts a notification with the amount of space freed.
+    database, then compacts it, has the service serve its lists again (their images
+    are gone) and posts a notification with the amount of space freed.
     """
     homes = ADDONDATA, IMAGES
     size_before = sum(map(get_total_size, homes))
 
     for folder in [BLURS, CROPS, TEXTS, TEMPS]:
-        # Kodi's exists and rmdir take a path as a folder only with a trailing
-        # separator (ModuleXbmcvfs.cpp exists, FileUtils.cpp DeleteItem).
-        if xbmcvfs.exists(folder := os.path.join(folder, "")):
-            xbmcvfs.rmdir(folder, force=True)
-            create_dir(folder)
-    # Image folders that older helpers kept in add-on data, which Kodi copies from.
+        _empty(folder)
+    # Image folders that older helpers kept in add-on data, which Kodi copies from;
+    # Kodi's exists and rmdir take a folder only with a trailing separator.
     for name in ("blur", "crop", "text", "commons"):
         if xbmcvfs.exists(old := os.path.join(ADDONDATA, name, "")):
             xbmcvfs.rmdir(old, force=True)
@@ -490,6 +510,11 @@ def clear_cache(**kwargs: str) -> None:
         handler.clear_all()
     # Every table lives in the one LOOKUPS file, so one vacuum covers them.
     handlers[-1].vacuum()
+    json_call(
+        "JSONRPC.NotifyAll",
+        params={"sender": ADDON_ID, "message": CACHE_CLEARED},
+        parent="clear_cache",
+    )
 
     readable_size = readable_bytes(size_before - sum(map(get_total_size, homes)))
     log.info(f"Artwork cache cleared by user. {readable_size} freed.")

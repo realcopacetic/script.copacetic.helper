@@ -3,8 +3,10 @@ Offline checks for the helper's image files, with Kodi's xbmcvfs folder rules st
 (exists and rmdir see a folder only with a trailing separator). Clear add-on cache
 (shared/utilities.py clear_cache): the blur, crop, text and temp folders emptied and
 kept, the Commons pictures kept, the image folders older helpers kept in addon_data
-deleted. Kodi's cache box (art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720,
-1920x1080 for 16:9; a logo crop kept within it (art/processor.py crop).
+deleted, then the service told to serve its lists again; a file that goes or can't go
+meanwhile is skipped and the rest still go. Kodi's cache box (art/policy.py cache_box,
+Picture.cpp CacheTexture): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
+(art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
 """
 
@@ -40,24 +42,58 @@ class ClearCache(unittest.TestCase):
         (file := Path(folder, name)).write_bytes(bytes(1000))
         return file
 
+    def clear(self):
+        """Clear add-on cache; the toast's text and the calls to Kodi's JSON-RPC."""
+        # The lookup database made first, so the freed size counts only the pictures.
+        ArtworkCacheHandler(), ApiCacheHandler(), TruncateCacheHandler().vacuum()
+        notified = []
+        dialog = Mock(notification=lambda heading, text: notified.append(text))
+        with (
+            patch.object(utilities, "Dialog", lambda: dialog),
+            patch.object(utilities, "json_call") as json_call,
+        ):
+            utilities.clear_cache()
+        return notified[0], json_call
+
     def test_images_deleted_commons_and_folders_kept(self):
         folders = utilities.BLURS, utilities.CROPS, utilities.TEXTS, utilities.TEMPS
         for folder in folders:
             self.picture(folder)
         kept = self.picture(commons.FOLDER)
         old = [self.picture(Path(STAGE, name)) for name in ("blur", "commons")]
-        # The lookup database made first, so the freed size counts only the pictures.
-        ArtworkCacheHandler(), ApiCacheHandler(), TruncateCacheHandler().vacuum()
-        notified = []
-        dialog = Mock(notification=lambda heading, text: notified.append(text))
-        with patch.object(utilities, "Dialog", lambda: dialog):
-            utilities.clear_cache()
+        toast, json_call = self.clear()
         for folder in folders:
             self.assertTrue(Path(folder).is_dir())
             self.assertEqual(list(Path(folder).iterdir()), [])
         self.assertTrue(kept.exists())
         self.assertFalse(any(file.parent.exists() for file in old))
-        self.assertNotIn("0.0 bytes", notified[0])
+        self.assertNotIn("0.0 bytes", toast)
+        json_call.assert_called_once_with(
+            "JSONRPC.NotifyAll",
+            params={"sender": utilities.ADDON_ID, "message": "cache_cleared"},
+            parent="clear_cache",
+        )
+
+    def test_a_file_that_goes_or_stays_meanwhile_stops_nothing(self):
+        evicted, held, *rest = (
+            self.picture(utilities.BLURS, f"{name}.jpg") for name in "abcd"
+        )
+        rest.append(self.picture(utilities.TEXTS))
+        unlink = utilities.os.unlink
+
+        def contested(path):
+            if path == str(evicted):
+                unlink(path)  # the service evicts it after the folder is read
+            if path == str(held):
+                raise PermissionError(13, "in use", path)  # Kodi has it open
+            unlink(path)
+
+        with patch.object(utilities.os, "unlink", contested):
+            _, json_call = self.clear()
+        self.assertEqual(list(Path(utilities.BLURS).iterdir()), [held])
+        self.assertFalse(any(file.exists() for file in rest))
+        json_call.assert_called_once()  # the service still serves its lists again
+        held.unlink()
 
 
 class CacheBox(unittest.TestCase):

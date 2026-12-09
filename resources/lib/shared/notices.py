@@ -3,8 +3,9 @@
 """
 Words the script and the service share: what the script's actions send the service
 (JSONRPC.NotifyAll, heard in service/monitor.py) for art_artist's step
-(art_details.step_artist), a folder walk and stop_rewatch's bar, and the scan
-versions' Home properties. Import-free, so either side reads them without loading more.
+(art_details.step_artist), a folder walk, stop_rewatch's bar and a cleared cache's
+lists, and the scan versions' Home properties. Import-free, so either side reads them
+without loading more.
 """
 
 # Moved by the service at a scan's end; cleared before each ReloadSkin and at
@@ -21,3 +22,7 @@ ART_WALK = "art_walk"
 
 # The word the action sends the service to serve the bar.
 REWATCH_STOPPED = "rewatch_stopped"
+
+# The word Clear add-on cache sends the service once the images are deleted, so the
+# lists holding them are served again (Server.refill).
+CACHE_CLEARED = "cache_cleared"

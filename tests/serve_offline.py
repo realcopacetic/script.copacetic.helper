@@ -21,7 +21,9 @@ is lost as the worker frees; one refused while a newer ring has the list or the 
 is owed to its arrival's next ring, as is one its arrival rings again for first, one a
 newer ring names by the time the worker frees, and one for a list a repeat or the net
 has yet to reach; one whose serve a ring cuts, or replaces before it is taken, is asked
-again; the net's serve makes its window the one rung last); a
+again; the net's serve makes its window the one rung last); a cleared cache asks
+each kept arrival's own lists again, the window rung last's served once the worker is
+free, one at a time, the other windows' owed; a
 window keeps one arrival whatever its mark, a dialog one per mark (video info's item
 and its rails): the item's late answer is served while a rail has focus, a list both
 name is the newer's, the net serves each, newest first, a family turns through the
@@ -737,6 +739,27 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(
             server._ring.call_args_list, [call(SETTLE._replace(again=True))] * 2
         )
+
+    def test_a_cleared_cache_serves_every_list_again(self) -> None:
+        self.props["moved_item"] = "m1"
+        server = _server()
+        server._ring = Mock()
+        home = SETTLE._replace(lists=_lists(9000, 9010))
+        _kept(server, 10025, home)
+        _kept(server, 12003, ITEM, RAIL)  # video info over Home, a rail focused
+        server.busy = True  # a serve in hand: cut by nothing
+        server.refill()
+        server._ring.assert_not_called()
+        server._idle()
+        server._ring.assert_called_once_with(RAIL._replace(again=True))
+        # Home's lists wait for its next ring; the item's own for the worker.
+        self.assertEqual(server.owed, {(10025, 9000): CURSOR, (10025, 9010): CURSOR})
+        self.assertEqual(server.asked, {(12003, "moved_item"): {9000, 9030}})
+        server._idle()
+        server._ring.assert_called_with(
+            ITEM._replace(lists=((9000, 6900), *ITEM_WORD), again=True)
+        )
+        self.assertEqual(server.asked, {})
 
     def test_again_after_a_serve_stopped_short_serves_the_arrival_whole(self) -> None:
         server = _server()
