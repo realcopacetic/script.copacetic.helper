@@ -39,6 +39,10 @@ Served, it is a row of a details list's probe ([served lists](../service/serve.m
 same params without the `plugin://…?` prefix. Pass `folder` and `path` last, with
 `$INFO` and not URL-encoded, as [`clean_name`](clean_name.md)'s `path`.
 
+An [artwork](artwork.md) call with `art_details=true` returns the same item properties
+for its background picture, with its blur: no second call where a window already
+blurs the picture (a slideshow's paused pill).
+
 ## The match
 
 The file name is read as `Artist - Title (Year)`: quotes around the title are optional,

@@ -13,7 +13,8 @@ mark kept for the name's search, qid null asking nothing, an id the file states 
 no "Artist - Title" name), the verdict asked again when its given id changes; only Q
 and digits an id, none in defaults; a wrong value dropping only its field; a missing
 file never stat'ed; Refresh reading an unchanged time; an entry served pending while
-its look-up runs, its end always served, an unanswered one not asked again.
+its look-up runs, its end always served, an unanswered one not asked again; the
+artwork serve's art_details, the same properties for its background picture.
 
 Wikidata answers come from art_details_offline's fixtures and stubs. Run from the
 helper root:
@@ -552,6 +553,31 @@ class DetailsTest(unittest.TestCase):
         self.assertIsNone(art.verdict(path))  # matched under another id: asked again
         self.assertEqual(art.look_up(path, base.ALIVE)["qid"], "Q45585")
         self.assertEqual(art.verdict(path)["qid"], "Q45585")
+
+    def test_the_artwork_serve_carries_a_pictures_details(self):
+        # art_details=true on info=artwork: its background picture's properties, as
+        # info=art_details serves them; a plain plugin call asks nothing, never pending
+        started = self.asides()
+        self.write({"files": {TIGER_NAME: {"qid": TIGER, "collection": None}}})
+        path = f"{self.folder}{TIGER_NAME}"
+        artwork = base.handlers.PluginHandlers(
+            {"info": "artwork", "art_details": "true"}, query="info=artwork"
+        )
+        props = artwork._picture_details(path)
+        self.assertEqual((props["art_qid"], props["art_pending"]), (TIGER, ""))
+        self.assertEqual(props["art_title"], "")  # not looked up: the entry alone
+        self.assertEqual(started, [])
+        art.look_up(path, base.ALIVE)
+        props = artwork._picture_details(path)
+        self.assertEqual(props, self.serve(path))
+        self.assertEqual(
+            (props["art_artist"], props["art_title"]), ("Franz Marc", "Tiger")
+        )
+        # not asked for, or no picture: nothing
+        artwork.params.pop("art_details")
+        self.assertEqual(artwork._picture_details(path), {})
+        artwork.params["art_details"] = "true"
+        self.assertEqual(artwork._picture_details(f"{self.folder}a.mp4"), {})
 
     def test_a_stated_id_with_no_item_is_a_miss(self):
         self.write({"files": {"x.jpg": {"qid": "Q999999999"}}})

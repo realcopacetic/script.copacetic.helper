@@ -719,25 +719,68 @@ class MetadataHandlers:
                 art.publish(folders, path)
             fields = art.overlay({}, details.folder_entry(path))
         elif art.is_picture(path):
-            entry, askable = details.entry(path), on and art.askable(folders, path)
-            found = art.verdict(path) if askable else None
-            # An entry shown while it waits isn't asked again once unanswered.
-            if found is None and askable and self.again:
-                if not (entry and art.unanswered(path)):
-                    art.ASIDES.ask(path, self.again)
-                    # Its text is served meanwhile (art_pending), so the end is too.
-                    if pending := bool(entry):
-                        art.ASIDES.join(path, self.again)
-            fields = art.overlay(found or {}, entry)
-        if properties := self._art_properties(fields):
-            held = properties["art_collection"]
-            band = {"depicts": fields["depicts"], "collection": [held] if held else []}
-            item["properties"] = (
-                properties
-                | self._bio("painting", band)
-                | {"art_path": path, "art_pending": "true" if pending else ""}
-            )
+            fields, pending = self._art_picture(path, on, folders)
+        item["properties"] = self._art_item(fields, path, pending)
         return set_items([item])
+
+    def _picture_details(self, path: str) -> dict[str, str]:
+        """
+        With art_details, an artwork serve's background picture's properties as
+        info=art_details serves a picture's; {} without it, or for no picture.
+        """
+        # Tested before the import: every artwork serve passes here, most without it.
+        if not parse_bool(self.params.get("art_details")):
+            return {}
+        from resources.lib.shared import art_details as art
+
+        if not art.is_picture(path):
+            return {}
+        on = ADDON.getSettingBool("wikidata")
+        fields, pending = self._art_picture(path, on, art.marked() if on else [])
+        return self._art_item(fields, path, pending)
+
+    def _art_picture(
+        self, path: str, on: bool, folders: list[str]
+    ) -> tuple[dict[str, Any], bool]:
+        """
+        A picture's fields (art.overlay): its details entry over its kept painting,
+        asked for aside on a served call; and whether they wait on that look-up.
+
+        :param path: The picture's path.
+        :param on: The wikidata setting.
+        :param folders: The marked folders; none with the setting off.
+        :return: The fields, {} for none; True while an entry waits (art_pending).
+        """
+        from resources.lib.shared import art_details as art
+        from resources.lib.shared import details
+
+        entry, askable = details.entry(path), on and art.askable(folders, path)
+        found, pending = art.verdict(path) if askable else None, False
+        # An entry shown while it waits isn't asked again once unanswered.
+        if found is None and askable and self.again:
+            if not (entry and art.unanswered(path)):
+                art.ASIDES.ask(path, self.again)
+                # Its text is served meanwhile (art_pending), so the end is too.
+                if pending := bool(entry):
+                    art.ASIDES.join(path, self.again)
+        return art.overlay(found or {}, entry), pending
+
+    def _art_item(
+        self, fields: dict[str, Any], path: str, pending: bool
+    ) -> dict[str, str]:
+        """
+        A picture's or folder's item properties: its fields (_art_properties), its
+        painting band (_bio), art_path and art_pending; {} for no fields.
+        """
+        if not (properties := self._art_properties(fields)):
+            return {}
+        held = properties["art_collection"]
+        band = {"depicts": fields["depicts"], "collection": [held] if held else []}
+        return (
+            properties
+            | self._bio("painting", band)
+            | {"art_path": path, "art_pending": "true" if pending else ""}
+        )
 
     def _art_properties(self, found: dict[str, Any]) -> dict[str, str]:
         """
