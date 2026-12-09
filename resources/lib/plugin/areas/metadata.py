@@ -27,6 +27,7 @@ from resources.lib.shared.chips import chip_shifts, fit_chips, genre_paths
 from resources.lib.shared.metadata import DataHandler, merge_metadata
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.paths import folder
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import (
     clamp_text,
@@ -709,7 +710,7 @@ class MetadataHandlers:
             if listing != home().getProperty("art_details_checked"):
                 details.visit()
             # An answer may come: a marked folder, or one with a details file.
-            shown = art.folder(listing)
+            shown = folder(listing)
             answers = art.covers(folders, shown) or details.read(shown)
             window_property("art_details_checked", value=listing)
             window_property("art_details_folder", value=answers and listing)

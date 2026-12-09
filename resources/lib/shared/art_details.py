@@ -28,6 +28,7 @@ from resources.lib.apis import commons, http, wikidata
 from resources.lib.apis.cache import DAY, Asides, Asker, busy, hold, while_live
 from resources.lib.shared import details
 from resources.lib.shared import logger as log
+from resources.lib.shared.paths import folder, walkable
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import (
     ADDON,
@@ -42,10 +43,6 @@ from resources.lib.shared.wikidata_details import BIOS, Unanswered, answer
 
 FOLDERS = Path(ADDONDATA, "art_details_folders.json")
 WALKS = Path(ADDONDATA, "art_details_walks.json")
-# Protocols whose folders hold their children by name: a listing's names make paths.
-WALKABLE = frozenset(
-    ("", "file", "special", "smb", "nfs", "dav", "davs", "ftp", "sftp")
-)
 # Walks a folder may end with pictures unanswered before it leaves the queue.
 WALK_RUNS = 3
 # One walk at a time; the walk queue is read and written under its own lock.
@@ -102,7 +99,6 @@ _QID = re.compile(r"\s*\[([Qq][1-9][0-9]*)\]$")
 _QUOTE = r"['‘’\"“”]"
 _FROM = re.compile(rf"(.*?{_QUOTE})\s+from\s.*", re.I)
 _QUOTES = re.compile(rf"(?<!\w){_QUOTE}|{_QUOTE}(?!\w)")
-_USER = re.compile(r"^([a-z][a-z0-9+.-]*://)[^/@]*@", re.I)
 
 
 class Name(NamedTuple):
@@ -570,13 +566,6 @@ def forget(path: str) -> None:
 """Marked folders"""
 
 
-def folder(path: str) -> str:
-    """A folder's path ending in its separator, so a prefix is a whole folder."""
-    if path.endswith(("/", "\\")):
-        return path
-    return path + ("\\" if "\\" in path and "/" not in path else "/")
-
-
 def marked() -> list[str]:
     """The folders marked for look-ups, as their paths."""
     return json.loads(FOLDERS.read_text("utf-8")) if FOLDERS.exists() else []
@@ -590,11 +579,6 @@ def covers(folders: list[str], path: str) -> bool:
     :param path: A file's or folder's path.
     """
     return path.startswith(tuple(folders))
-
-
-def without_user(path: str) -> str:
-    """A path as Kodi shows it (ListItem.FolderPath): no user name or password."""
-    return _USER.sub(r"\1", path)
 
 
 def wanted(path: str) -> bool:
@@ -703,15 +687,6 @@ def look_up_folder(path: str) -> int | None:
         if verdict(picture) is None and look_up(picture, live) is None:
             unanswered += 1
     return unanswered
-
-
-def walkable(path: str) -> bool:
-    """
-    Whether a folder's subfolders are its path and their names, so a walk lists real
-    folders: not a multipath://, upnp:// or plugin:// folder, nor an archive's.
-    """
-    scheme, found, _ = path.partition("://")
-    return (scheme.lower() if found else "") in WALKABLE
 
 
 def _walks() -> dict[str, int]:

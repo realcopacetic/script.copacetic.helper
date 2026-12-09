@@ -88,7 +88,7 @@ from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor  # noqa: E402
 from resources.lib.shared import art_details as art  # noqa: E402
-from resources.lib.shared import utilities  # noqa: E402
+from resources.lib.shared import paths, utilities  # noqa: E402
 from resources.lib.plugin.areas.metadata import SEARCH_LIMIT  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -784,8 +784,8 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertTrue(art.covers(folders, "/pictures/Art/Munch/Scream.jpg"))
         self.assertFalse(art.covers(folders, "/pictures/Artists/Scream.jpg"))
         self.assertEqual(art.mark("/pictures/Art/", False), ["smb://nas/Art/"])
-        self.assertEqual(art.without_user("smb://ash:pw@nas/Art/"), "smb://nas/Art/")
-        self.assertEqual(art.folder("C:\\Art"), "C:\\Art\\")
+        self.assertEqual(paths.without_user("smb://ash:pw@nas/Art/"), "smb://nas/Art/")
+        self.assertEqual(paths.folder("C:\\Art"), "C:\\Art\\")
 
     def test_folder_action_publishes(self):
         with (
@@ -971,7 +971,7 @@ class ArtDetailsTest(unittest.TestCase):
                 art.walk(path)
         self.assertEqual((listed, art.walks()), ([], []))
         for path in ("/pictures/Art/", "C:\\Art\\", "smb://nas/Art/", "nfs://nas/a/"):
-            self.assertTrue(art.walkable(path), path)
+            self.assertTrue(paths.walkable(path), path)
 
     def test_folder_look_up_stops(self):
         # unmarked after its first picture: the walk stops, and leaves the queue
