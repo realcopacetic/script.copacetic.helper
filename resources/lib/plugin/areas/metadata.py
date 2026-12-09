@@ -152,9 +152,15 @@ class MetadataHandlers:
         width = to_int(self.params.get("truncate_title_width", 0))
         if not (title and width):
             return
+        if not (font := self.params.get("truncate_title_font", "")):
+            log.warning(
+                f"{self.__class__.__name__} → truncate_title_width without "
+                f"truncate_title_font; skipping"
+            )
+            return
         truncated = clamp_text(
             text=title,
-            font=self.params["truncate_title_font"],
+            font=font,
             max_width=width,
             max_lines=to_int(self.params.get("truncate_title_lines"), 3),
             sentences=False,

@@ -264,7 +264,7 @@ letter that fits. Results are cached by the font's name, so after changing the f
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `truncate_width` | whole number (skin pixels) | `0` | Width of the label. `0` turns cutting off. |
-| `truncate_font` | a font name from your `Font.xml`, e.g. `description_l` | — | Font of the label. The helper reads its file and size from the first fontset in `16x9/Font.xml`. Required with `truncate_width`. A name that is not in `Font.xml` logs a warning and the text is returned uncut. |
+| `truncate_font` | a font name from your `Font.xml`, e.g. `description_l` | — | Font of the label. The helper reads its file and size from the first fontset in `16x9/Font.xml`. Required with `truncate_width`: without it the label is not cut and a warning is logged. A name that is not in `Font.xml` logs a warning and the text is returned uncut. |
 | `truncate_lines` | whole number | `3` | Most lines to keep. |
 | `truncate_label` | any text | — | Text to cut. |
 | `truncate_label_id` | control id | — | Read the text from this label control instead (`Control.GetLabel`). It is read when the call starts, before any TMDB wait, so a label that follows the focus still gives this item's text. |
@@ -292,6 +292,6 @@ overflows, so a title that fits stays the skin's own label and doesn't change.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `truncate_title_width` | whole number (skin pixels) | `0` | Width of the title. `0` turns it off. |
-| `truncate_title_font` | a font name from your `Font.xml` | — | Font of the title. Required with `truncate_title_width`. |
+| `truncate_title_font` | a font name from your `Font.xml` | — | Font of the title. Required with `truncate_title_width`: without it the title is not cut and a warning is logged. |
 | `truncate_title_lines` | whole number | `3` | Most lines to keep. |
 | `truncate_title_id` | control id | — | The label control to read the title from, when the call starts. Required with `truncate_title_width`. |

@@ -1509,6 +1509,12 @@ class TmdbTest(Base):
             handler.params = {"truncate_title_width": width} if width else {}
             handler._apply_truncated_title(data, "Stop! A title far too long")
             self.assertEqual(data, {})
+        handler.params = {"truncate_title_width": "20"}  # no font: skipped, warned
+        logged = mock.Mock()
+        with patch_areas(log=logged):
+            handler._apply_truncated_title(data, "Stop! A title far too long")
+        self.assertEqual(data, {})
+        logged.warning.assert_called_once()
 
     def test_metadata_reads_probes_before_tmdb(self):
         handler = object.__new__(handlers.PluginHandlers)
