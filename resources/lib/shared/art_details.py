@@ -252,7 +252,7 @@ def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) 
     """
     A match's standard fields, as served: one value each, depicts up to DEPICTS;
     a collection Wikidata knows only as unknown is None (a private one); its kind
-    the first of its types TYPES names, "" for none.
+    the first in wikidata.TYPES it is, "" for none.
 
     :param name: The file's name, for what Wikidata lacks.
     :param artist: wikidata.works's answer.
@@ -268,9 +268,10 @@ def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) 
 
     height, width = first("height"), first("width")
     year = min(work.get("inception", [0])) or (name.years and name.years[0])
+    types = work.get("type", [])
     return {
         "qid": qid,
-        "kind": next(filter(None, map(TYPES.get, work.get("type", []))), ""),
+        "kind": next((kind for q, kind in wikidata.TYPES.items() if q in types), ""),
         "title": first("title") or _untitled(name.title, name.qid),
         "artist": artist["label"] or name.artist,
         "artist_qid": _artist_qid(artist["qid"]),
@@ -306,13 +307,6 @@ BLANK = dict.fromkeys(
 ) | {"depicts": [], "extra": []}
 # A photograph's own fields; print_type stands for its medium.
 PHOTO = ("published_in", "issue", "commissioned_by", "print_type")
-# The kinds a work's Wikidata type (P31) names; any other type names none.
-TYPES = {
-    wikidata.PAINTING: "painting",
-    "Q125191": "photograph",
-    "Q11060274": "print",
-    "Q93184": "drawing",
-}
 # The fields shown as chips, in order; a details entry's extra ones follow.
 CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
 

@@ -32,6 +32,13 @@ API_TIMEOUT = 6
 ENTITY = "http://www.wikidata.org/entity/"
 PAINTER = "Q1028181"
 PAINTING = "Q3305213"
+# The kinds a work's type (P31, or a subclass of one) tells; the first that fits wins.
+TYPES = {
+    PAINTING: "painting",
+    "Q125191": "photograph",
+    "Q11060274": "print",
+    "Q93184": "drawing",
+}
 # Painting surface, as a material's applies-to-part (P518).
 SURFACE = f"{ENTITY}Q861259"
 # The languages paintings are named in, Norwegian under both its codes.
@@ -83,10 +90,11 @@ _WORKS = """SELECT ?work ?links
 
 # One painting's fields, a row per value, best-rank only; a collection it left is ended.
 _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
-  VALUES ?work { wd:%s }
+  VALUES ?work { wd:%(qid)s }
   { ?work rdfs:label ?value FILTER(LANG(?value) = "en") BIND("title" AS ?kind) }
   UNION { ?work wdt:P571 ?value BIND("inception" AS ?kind) }
-  UNION { ?work wdt:P31 ?value BIND("type" AS ?kind) }
+  UNION { ?work wdt:P31/wdt:P279* ?value VALUES ?value { %(types)s }
+    BIND("type" AS ?kind) }
   UNION { ?work p:P186 ?s . ?s a wikibase:BestRank; ps:P186 ?value .
     OPTIONAL { ?s pq:P518 ?part } BIND("material" AS ?kind) }
   UNION { ?work wdt:P136 ?value BIND("genre" AS ?kind) }
@@ -340,9 +348,9 @@ def forget(
 
 def painting(qid: str) -> dict[str, Any] | None:
     """
-    One painting's standard fields: title, inception years, types (Q-ids), materials,
-    genres, current collections (None for an unknown one), height and width, depicts,
-    article. An unlabelled item and an unknown value are left out (a type's is "").
+    One painting's standard fields: title, inception years, the TYPES it is (Q-ids),
+    materials, genres, current collections (None for an unknown one), height and
+    width, depicts, article. An unlabelled item and an unknown value are left out.
 
     :param qid: The painting's Q-id.
     :return: Lists of values by kind (sizes in metres); None if not asked.
@@ -350,7 +358,8 @@ def painting(qid: str) -> dict[str, Any] | None:
 
     def fetch() -> dict[str, Any]:
         fields = {}
-        for row in sparql(_PAINTING % qid):
+        types = " ".join(f"wd:{type_}" for type_ in TYPES)
+        for row in sparql(_PAINTING % {"qid": qid, "types": types}):
             kind, value = row["kind"]["value"], row["value"]
             label = row.get("valueLabel", {}).get("value", "")
             if kind in _ITEMS:

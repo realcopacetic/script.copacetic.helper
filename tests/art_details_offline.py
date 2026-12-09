@@ -477,7 +477,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["year"], "1888")  # an unknown inception: the file's
         self.assertEqual(found["medium"], "Oil on canvas")  # canvas, no qualifier
         self.assertEqual(art.verdict(path), found)  # kept, not asked for ever
-        self.assertEqual(wikidata.painting("Q900041")["type"], [""])  # an unknown type
+        self.assertNotIn("type", wikidata.painting("Q900041"))  # none of TYPES
         props = handlers.PluginHandlers({})._art_properties(art.overlay(found, {}))
         self.assertEqual(props["art_collection"], "Private collection")
         # no type names its kind, so the match is served as a painting
@@ -500,6 +500,18 @@ class ArtDetailsTest(unittest.TestCase):
         )
         self.assertIsNone(collection({"collection": [None, None]}))  # every one unknown
         self.assertEqual(collection({}), "")  # none at all
+
+    def test_a_work_of_several_types_takes_the_first_in_types(self):
+        name, artist = art.Name("Hokusai", "Wave", None), {"qid": "", "label": ""}
+        for types, kind in (
+            (["Q93184", "Q11060274"], "print"),  # Wikidata's row order aside
+            (["Q125191", wikidata.PAINTING], "painting"),
+            (["Q93184"], "drawing"),
+            ([], ""),
+        ):
+            with self.subTest(types=types):
+                work = {"type": types}
+                self.assertEqual(art.fields(name, artist, "Q1", work, "")["kind"], kind)
 
     def test_verdict_kept_by_path_and_mtime(self):
         path = f"{FOLDER}Franz Marc - 'Tiger' (1912).jpg"
