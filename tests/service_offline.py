@@ -59,6 +59,7 @@ _module("resources.lib.service.player", PlayerMonitor=Mock)
 _module("resources.lib.service.serve", Server=Mock)
 sys.path.insert(0, str(HELPER))
 
+from resources.lib.art import cache as art_cache  # noqa: E402
 from resources.lib.builders import build_elements  # noqa: E402
 from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.builders.substitution import TokenError  # noqa: E402
@@ -1329,8 +1330,9 @@ class ClashesFollowTheFeatures(unittest.TestCase):
 
 class DailyPrune(unittest.TestCase):
     """
-    The poll's daily prune: the API cache's expired rows, the artwork rows keyed
-    without their fields, then Commons' pictures; a locked database retries in an hour.
+    The poll's daily prune: the API cache's expired rows, the artwork sweep started on
+    a daemon thread (the poll doesn't wait for it), then Commons' pictures; a locked
+    API cache retries in an hour, sweeping nothing meanwhile.
     """
 
     def setUp(self):
@@ -1344,8 +1346,7 @@ class DailyPrune(unittest.TestCase):
         for target, name, value in (
             (monitor, "release_refresh", Mock()),
             (monitor, "ApiCacheHandler", self.parts.api),
-            (monitor, "ArtworkCacheManager", self.parts.art),
-            (monitor, "ArtworkCacheHandler", Mock()),
+            (monitor, "Thread", self.parts.thread),
             (monitor, "commons", self.parts.commons),
         ):
             patcher = patch.object(target, name, value)
@@ -1357,17 +1358,35 @@ class DailyPrune(unittest.TestCase):
             self.service.poller()
             self.service.poller()
         self.assertEqual(
-            [name for name, _, _ in self.parts.mock_calls if "." in name],
-            ["api().prune", "art().sweep_unkeyed", "commons.prune"],
+            self.parts.mock_calls,
+            [
+                call.api(),
+                call.api().prune(),
+                call.thread(target=monitor.sweep_artwork, daemon=True),
+                call.thread().start(),
+                call.commons.prune(),
+            ],
         )
         self.assertEqual(self.service.prune_due, 87400.0)
 
     def test_a_locked_database_retries_in_an_hour(self):
-        self.parts.art.return_value.sweep_unkeyed.side_effect = sqlite3.OperationalError
+        self.parts.api.return_value.prune.side_effect = sqlite3.OperationalError
         with patch.object(monitor.time, "time", return_value=1000.0):
             self.service.poller()
+        self.parts.thread.assert_not_called()
         self.parts.commons.prune.assert_not_called()
         self.assertEqual(self.service.prune_due, 4600.0)
+
+    def test_the_sweep_logs_a_busy_database(self):
+        manager = Mock()
+        manager.return_value.sweep_unkeyed.side_effect = sqlite3.OperationalError
+        with (
+            patch.object(art_cache.log, "warning") as warn,
+            patch.object(art_cache, "ArtworkCacheManager", manager),
+            patch.object(art_cache, "ArtworkCacheHandler", Mock()),
+        ):
+            art_cache.sweep()  # raises nothing out of its thread
+        warn.assert_called_once()
 
 
 class SlideshowRestsAsleep(unittest.TestCase):
