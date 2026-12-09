@@ -54,8 +54,9 @@ any time without restarting Kodi.
 Kodi starts the service at its own start, at each profile load and after a helper
 update. Before the service looks at the skin, it clears `scan_version_video` and
 `scan_version_music` (see [On library scans](#on-library-scans)), sets `cache_version`
-to the count of Clears the helper keeps (cleared if none), and takes
-`helper_asleep` as it finds it (see [Asleep](#asleep)). While the helper's `wikidata`
+to the count of Clears the helper keeps (cleared if none), and takes up a sleep the
+last service flagged and whether the display is off, setting `helper_asleep` from them
+(see [Asleep](#asleep)). While the helper's `wikidata`
 setting is on, it also carries on with the marked Pictures folders whose walk Kodi's
 exit or an unanswered picture cut short (see
 [`art_details_folder`](../script/actions.md#art_details_folder)). Folder walks and
@@ -205,13 +206,17 @@ rests: it keeps the slide it shows and moves on at the first pass after. The res
 the poll loop runs as usual. Each sleep, wake, display off and display on is logged at
 info level (`System.OnSleep: slideshow rests`, `Display on: slideshow resumes`).
 
-From `System.OnSleep` to `System.OnWake` the service also sets `helper_asleep` on
-Home, in any skin, so a skin can hold its own timed work (a widget autoscroll that
-starts trailers, say) while the device sleeps:
-`!String.IsEmpty(Window(home).Property(helper_asleep))`. Kodi's add-on updates can
-run while the device sleeps, and Kodi sends no second `System.OnSleep` to the
-restarted service, so a service that starts with `helper_asleep` set counts the
-device asleep, slideshow resting, until `System.OnWake`.
+From `System.OnSleep` to `System.OnWake`, and while the display is off, the service
+also sets `helper_asleep` on Home, in any skin, so a skin can hold its own timed work
+(a widget autoscroll that starts trailers, say) while the device sleeps or the screen
+is dark: `!String.IsEmpty(Window(home).Property(helper_asleep))`. It clears once the
+device is awake and the display on, whichever comes last. Kodi's add-on updates can
+run while the device sleeps or the display is off, and Kodi sends neither
+`System.OnSleep` nor the display off again to the restarted service. So the service
+also keeps a flag of its own on Home from `System.OnSleep` to `System.OnWake`, and a
+service that starts takes the sleep from that flag and the display from
+`System.DPMSActive`: asleep, it rests until `System.OnWake`, whenever the display
+comes on; with only the display off, until the display comes on.
 
 ### On music queue edits
 
@@ -369,7 +374,7 @@ back with the next play, speed dial change or slide.
 | `helper_active` | A skin that opts in becomes active | `true` | The active skin changes, or the service stops | [Opting in](#opting-in) |
 | `helper_speed_dial` | As `helper_active`, when the skin's templates or `16x9/` XML name `info=speed_dial`; checked again on a skin update | `true` | As `helper_active`; a skin update that drops `info=speed_dial` | [Context menu items](../script/actions.md#items-the-helper-adds-to-the-context-menu) |
 | `helper_reloading` | Just before the service reloads the skin after an in-place update, except during fullscreen video. Not on a start, a switch into the skin or a helper restart | `reload` | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed | [Script actions](../script/actions.md#dynamic_settings_window) |
-| `helper_asleep` | Kodi announces `System.OnSleep`, in any skin | `true` | Kodi announces `System.OnWake` | [Asleep](#asleep) |
+| `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |
 | `playlist_revision` | Songs are added to, removed from or cleared out of the music queue (`Playlist.OnAdd`, `OnRemove`, `OnClear` for playlist 0), or it is shuffled or unshuffled (`Player.OnPropertyChanged` `shuffled`, player 0), while a skin that opts in is active. A move announces nothing: bump it from the skin where songs are moved. Not while the helper itself refills the queue (`playlist_replacing`, set by its play actions until the songs are in): the play that follows refetches the lists | A number that changes each time: put it in a queue list's path (`playlistmusic://?revision=…`), as Kodi's list providers refresh on play, resume and stop, not when the queue changes | Never | [On music queue edits](#on-music-queue-edits) |

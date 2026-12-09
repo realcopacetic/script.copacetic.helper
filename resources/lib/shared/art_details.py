@@ -804,8 +804,8 @@ def unanswered(path: str) -> bool:
     return _unanswered.get(path) == details.token()
 
 
-# Look-ups for served calls, one at a time.
-ASIDES = Asides(_aside)
+# Look-ups for served calls, one at a time, while the page is open.
+ASIDES = Asides(_aside, open_only=True)
 
 
 """Artist page"""
@@ -832,12 +832,12 @@ def page(kind: str, qid: str) -> tuple[Any, bool]:
 def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
     """
     Fetch part of an artist's page, each request while the setting is on and an
-    asker current, a busy queue waited out as the look-ups wait (answer); then the
-    part as page reads it, so an unchanged one is no news.
+    asker's page open, a busy queue waited out as the look-ups wait (answer); then
+    the part as page reads it, so an unchanged one is no news.
 
     :param key: (kind, Q-id), as page takes them.
-    :param live: Whether an asker is still current.
-    :return: The part, as page gives it.
+    :param live: Whether an asker's page is still open.
+    :return: The part, as page gives it; None when stopped.
     """
     kind, qid = key
 
@@ -857,10 +857,13 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
                 commons.fetch(found["portrait"][0], TILE)
             if found.get("enwiki"):
                 ask(wikidata.summary, found["enwiki"][0])
-    return page(kind, qid)[0]
+    # Stopped, None: a drop (Asides), so no closed page is served again and an asker
+    # that moved on is owed its list.
+    return page(kind, qid)[0] if wanted() else None
 
 
-PAGES = Asides(_ask)
+# An artist page's look-ups for served calls, one at a time, while the page is open.
+PAGES = Asides(_ask, open_only=True)
 
 
 def tiles(

@@ -672,5 +672,8 @@ def linked(key: tuple[str, ...] | None) -> dict[str, Any]:
     return kept(key)[0] or {}
 
 
-# Look-ups for served calls, one request at a time; each rechecks setting and asker.
-ASIDES = Asides(lambda key, live: details(key, lambda: live() and wanted()))
+# Look-ups for served calls, one request at a time; each rechecks the setting and
+# that an asker's page is open.
+ASIDES = Asides(
+    lambda key, live: details(key, lambda: live() and wanted()), open_only=True
+)
