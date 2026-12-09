@@ -219,8 +219,8 @@ def reach(skin: Path, generated: Path) -> dict[str, set[tuple[str, str]]]:
     }
     if "Timers.xml" in linted.roots:  # Kodi loads it always; its actions' $VARs count
         linted.check_timers(linted.roots["Timers.xml"])
-    linted.roots[EDITOR] = editor_root(skin)
     migrated = [*linted.migrated(), EDITOR]
+    linted.roots[EDITOR] = editor_root(skin)
     rest = [
         n for n, r in linted.roots.items() if r.tag == "window" and n not in migrated
     ]
