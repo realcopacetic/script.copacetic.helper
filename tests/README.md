@@ -241,14 +241,16 @@ python tests/art_details_offline.py
 # a file's entry over the defaults, its name matched with case and Unicode form
 # aside; a file that doesn't parse read as none until it changes; read once a visit,
 # again only when its time changes, "no file" kept too; the entry over Wikidata, a
-# photograph's fields; served with the setting off, a folder's own entry, the
-# listing's hold; Q-ids: the entry's over the name's, looked up in any folder, the mark
-# kept for the name's search, qid null asking nothing, a changed id asked again; only
-# Q and digits an id (never sent otherwise), none in defaults; a wrong value dropping
-# only its field; a missing file never stat'ed; Refresh reading an unchanged time; an
-# entry served pending while its look-up runs, its end always served, an unanswered
-# one not asked again that visit; the artwork serve's art_details, the same
-# properties for its background picture, never pending from a plain plugin call
+# photograph's fields; the kind (the entry's, a photograph's field, the match's
+# Wikidata type, a match a painting, else none); served with the setting off, a
+# folder's own entry, the listing's hold; Q-ids: the entry's over the name's, looked
+# up in any folder, the mark kept for the name's search, qid null asking nothing, a
+# changed id asked again; only Q and digits an id (never sent otherwise), none in
+# defaults; a wrong value dropping only its field; a missing file never stat'ed;
+# Refresh reading an unchanged time; an entry served pending while its look-up runs,
+# its end always served, an unanswered one not asked again that visit; the artwork
+# serve's art_details, the same properties for its background picture, never pending
+# from a plain plugin call
 python tests/details_offline.py
 
 # Saving an artwork (the art_save action, shared/art_details.py's saving,

@@ -464,8 +464,9 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["depicts"], ["star", "Moon", "cypress"])
         self.assertTrue(found["summary"].startswith("The Starry Night is"))
         self.assertEqual((found["qid"], found["artist_qid"]), ("Q45585", "Q5582"))
-        # its type (P31) kept as a Q-id, from the kept answer
+        # its type (P31) kept as a Q-id, from the kept answer, and named its kind
         self.assertEqual(wikidata.painting("Q45585")["type"], [wikidata.PAINTING])
+        self.assertEqual(found["kind"], "painting")
 
     def test_private_collection_and_no_article(self):
         path = f"{FOLDER}Vincent Van Gogh - The Bedroom (1888).jpg"
@@ -479,6 +480,8 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(wikidata.painting("Q900041")["type"], [""])  # an unknown type
         props = handlers.PluginHandlers({})._art_properties(art.overlay(found, {}))
         self.assertEqual(props["art_collection"], "Private collection")
+        # no type names its kind, so the match is served as a painting
+        self.assertEqual((found["kind"], props["art_kind"]), ("", "painting"))
 
     def test_an_unlabelled_collection_is_not_private(self):
         # The Starry Night's first collection has no English label: left out
