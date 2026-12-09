@@ -86,6 +86,7 @@ _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
   VALUES ?work { wd:%s }
   { ?work rdfs:label ?value FILTER(LANG(?value) = "en") BIND("title" AS ?kind) }
   UNION { ?work wdt:P571 ?value BIND("inception" AS ?kind) }
+  UNION { ?work wdt:P31 ?value BIND("type" AS ?kind) }
   UNION { ?work p:P186 ?s . ?s a wikibase:BestRank; ps:P186 ?value .
     OPTIONAL { ?s pq:P518 ?part } BIND("material" AS ?kind) }
   UNION { ?work wdt:P136 ?value BIND("genre" AS ?kind) }
@@ -337,9 +338,9 @@ def forget(
 
 def painting(qid: str) -> dict[str, Any] | None:
     """
-    One painting's standard fields: title, inception years, materials, genres,
-    current collections (None for an unknown one), height and width, depicts, article.
-    An item with no English label, and an unknown value elsewhere, is left out.
+    One painting's standard fields: title, inception years, types (Q-ids), materials,
+    genres, current collections (None for an unknown one), height and width, depicts,
+    article. An unlabelled item and an unknown value are left out (a type's is "").
 
     :param qid: The painting's Q-id.
     :return: Lists of values by kind (sizes in metres); None if not asked.
@@ -363,6 +364,8 @@ def painting(qid: str) -> dict[str, Any] | None:
                     continue
                 if kind == "material":
                     value = [value, row.get("part", {}).get("value") == SURFACE]
+            elif kind == "type":
+                value = _qid(value["value"])
             elif value["type"] != "literal":
                 # An unknown date or size comes as a node, not a literal.
                 continue

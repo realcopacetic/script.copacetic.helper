@@ -464,6 +464,8 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["depicts"], ["star", "Moon", "cypress"])
         self.assertTrue(found["summary"].startswith("The Starry Night is"))
         self.assertEqual((found["qid"], found["artist_qid"]), ("Q45585", "Q5582"))
+        # its type (P31) kept as a Q-id, from the kept answer
+        self.assertEqual(wikidata.painting("Q45585")["type"], [wikidata.PAINTING])
 
     def test_private_collection_and_no_article(self):
         path = f"{FOLDER}Vincent Van Gogh - The Bedroom (1888).jpg"
@@ -474,6 +476,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(found["year"], "1888")  # an unknown inception: the file's
         self.assertEqual(found["medium"], "Oil on canvas")  # canvas, no qualifier
         self.assertEqual(art.verdict(path), found)  # kept, not asked for ever
+        self.assertEqual(wikidata.painting("Q900041")["type"], [""])  # an unknown type
         props = handlers.PluginHandlers({})._art_properties(art.overlay(found, {}))
         self.assertEqual(props["art_collection"], "Private collection")
 
