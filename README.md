@@ -103,7 +103,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`darken.py`](resources/lib/art/darken.py) — Darken measurement and the per-pixel band: luminance, the fade ramp, and the pull and lift tables an element's step 3 bakes into its blur.
 - [`editor.py`](resources/lib/art/editor.py) — Runs an artwork serve: prepares each art (crop, blur, measure) through the cache, then composes its darken, element steps and palette.
 - [`io.py`](resources/lib/art/io.py) — Saves a PIL image to a local path as JPEG or PNG with ColorConfig's settings.
-- [`multiart.py`](resources/lib/art/multiart.py) — Multiart: builds each item's slide sequence from library art and TMDb extras, and seeds the skin's registers that rotate it.
+- [`multiart.py`](resources/lib/art/multiart.py) — Multiart: builds each item's slide sequence from library art and TMDb extras, and fills the skin's FadeLabel controls that rotate it.
 - [`opts.py`](resources/lib/art/opts.py) — Artwork options from plugin params: which art URLs are read whole and what each art type runs (crop, blur, darken, palette).
 - [`policy.py`](resources/lib/art/policy.py) — Artwork policy: database field names, which art types each process reads, and ColorConfig, the tuning numbers for colour analysis and contrast.
 - [`processor.py`](resources/lib/art/processor.py) — PIL transforms for one art: crop, blur and the darken measurement compose reads.
