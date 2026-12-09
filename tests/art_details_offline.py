@@ -1355,6 +1355,14 @@ class ArtDetailsTest(unittest.TestCase):
             known, ["The Scream", "Madonna", "Vampire", "The Scream (version)"]
         )
 
+    def test_known_for_notables_are_works_the_artist_made(self):
+        # The query service filters, so this pins the query: Turner's P800 names the
+        # Battle of Trafalgar (an event, 78 sitelinks), Michelangelo's St Peter's (P84)
+        notable = re.search(
+            r"\?artist wdt:P800 \?value[^}]*\}[^}]*\}", wikidata._ARTIST
+        )
+        self.assertIn("FILTER EXISTS { ?value wdt:P170|wdt:P84 ?artist }", notable[0])
+
     def test_the_biography_band_masks_its_landing(self):
         # a stale page is marked pending, band or not: the skin dips the page when
         # the fresh one lands; a fresh page and a plugin call aren't
