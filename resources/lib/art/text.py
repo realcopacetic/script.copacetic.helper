@@ -15,7 +15,12 @@ from resources.lib.art.io import write_image
 from resources.lib.shared import logger as log
 from resources.lib.shared.hash import short_hash
 from resources.lib.shared.text import fit_paragraphs, plain_text
-from resources.lib.shared.utilities import TEXTS, create_dir, validate_path
+from resources.lib.shared.utilities import (
+    TEXTS,
+    cache_version,
+    create_dir,
+    validate_path,
+)
 
 # Bump when the render logic changes, so stale cached PNGs are superseded.
 _RENDER_VERSION = "6"
@@ -116,6 +121,11 @@ class TextRenderer:
             return None
 
     def _cache_path(self, *parts: object) -> str:
-        """Build the content-hash cache path from output-affecting inputs."""
+        """
+        Build the content-hash cache path from output-affecting inputs and, once the
+        cache has been cleared, the count of Clears, so a mask made after one is new.
+        """
+        if version := cache_version():
+            parts += (version,)
         key = short_hash("|".join((_RENDER_VERSION, *map(str, parts))), length=16)
         return str(Path(TEXTS) / f"{key}.png")

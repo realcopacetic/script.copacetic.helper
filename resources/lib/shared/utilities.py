@@ -38,7 +38,7 @@ from xbmcplugin import addSortMethod, setContent, setPluginCategory
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.logger import ADDON, ADDON_ID
-from resources.lib.shared.notices import CACHE_CLEARED
+from resources.lib.shared.notices import CACHE_CLEARED, CACHE_VERSION
 
 THUMB_DB = xbmcvfs.translatePath("special://thumbnails")
 # Kodi draws an image under its Thumbnails folder as it is, with no cached copy of its
@@ -47,12 +47,15 @@ IMAGES = str(Path(THUMB_DB, ADDON_ID))
 BLURS = str(Path(IMAGES, "blur"))
 CROPS = str(Path(IMAGES, "crop"))
 TEXTS = str(Path(IMAGES, "text"))
+COMMONS = str(Path(IMAGES, "commons"))
 
 ADDONDATA = xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}/")
 TEMPS = str(Path(ADDONDATA) / "temp")
 LOOKUPS = str(Path(ADDONDATA) / "_lookup.db")
 # The id of the skin a pending "Reset on next start" is for (pin_dev_reset).
 DEV_RESET = Path(ADDONDATA, "dev_reset.txt")
+# The count of Clears (cache_version), kept outside the folders Clear empties.
+CACHE_VERSION_FILE = Path(ADDONDATA, "cache_version.txt")
 # A title's version part, dropped for matching: "(feat. …)", "[Remaster]", " - Live"
 VERSION = re.compile(r"(?<=\S)\s*[(\[].*|\s+-\s.*")
 # A song title's last (…), […] or " - …" naming a version, for song_version
@@ -482,6 +485,19 @@ def _empty(folder: str) -> None:
                 os.unlink(entry.path)
 
 
+def cache_version() -> int:
+    """
+    How many times Clear add-on cache has run: the helper's image file names carry it
+    (none at 0), so an image made after a Clear has a path Kodi never failed to load.
+
+    :return: The count; 0 with no file, or one a power cut left empty or garbled.
+    """
+    try:
+        return int(CACHE_VERSION_FILE.read_text())
+    except (FileNotFoundError, ValueError):
+        return 0
+
+
 def clear_cache(**kwargs: str) -> None:
     """
     Clears all temporary artwork processing data and every table in the lookup
@@ -491,13 +507,18 @@ def clear_cache(**kwargs: str) -> None:
     homes = ADDONDATA, IMAGES
     size_before = sum(map(get_total_size, homes))
 
-    for folder in [BLURS, CROPS, TEXTS, TEMPS]:
+    for folder in [BLURS, CROPS, TEXTS, COMMONS, TEMPS]:
         _empty(folder)
     # Image folders that older helpers kept in add-on data, which Kodi copies from;
     # Kodi's exists and rmdir take a folder only with a trailing separator.
     for name in ("blur", "crop", "text", "commons"):
         if xbmcvfs.exists(old := os.path.join(ADDONDATA, name, "")):
             xbmcvfs.rmdir(old, force=True)
+    # After the delete, which would take a new-count image made meanwhile; before the
+    # rows go, so an old-count row written later is dropped (write_lookup).
+    version = cache_version() + 1
+    create_dir(ADDONDATA)
+    replace_file(CACHE_VERSION_FILE, str(version).encode())
 
     from resources.lib.shared.sqlite import (
         ApiCacheHandler,
@@ -510,6 +531,8 @@ def clear_cache(**kwargs: str) -> None:
         handler.clear_all()
     # Every table lives in the one LOOKUPS file, so one vacuum covers them.
     handlers[-1].vacuum()
+    # Once the old images are gone: a plugin path a skin puts it in is listed again.
+    window_property(CACHE_VERSION, str(version))
     json_call(
         "JSONRPC.NotifyAll",
         params={"sender": ADDON_ID, "message": CACHE_CLEARED},

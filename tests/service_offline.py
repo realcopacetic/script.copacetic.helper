@@ -13,7 +13,8 @@ request that lands under a modal is dropped; its path reaches PlayMedia escaped,
 as a skin string's does; trailer_info and item_info are read whole, and read empty
 leave trailer and item. A clashing add-on's feature turned on or off queues the
 clashes check. Clear add-on cache's word has the server serve its lists again and the
-slideshow move on at once. A skin switch, update or reload drops the loaded fonts. A
+slideshow move on at once; a start publishes the kept count of Clears (cache_version),
+unset at 0. A skin switch, update or reload drops the loaded fonts. A
 template edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
@@ -550,6 +551,17 @@ class ServiceReload(unittest.TestCase):
         monitor.Monitor()  # a profile load restarts the service and reloads the skin
         self.assertEqual(home.getProperty("scan_version_video"), "")
         self.assertEqual(home.getProperty("scan_version_music"), "")
+
+    def test_a_start_publishes_the_kept_cache_version_unset_at_0(self):
+        home = sys.modules["xbmcgui"].Window()
+        self.addCleanup(window_property, "cache_version")
+        self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)
+        utilities.CACHE_VERSION_FILE.write_text("3")  # three Clears, before a restart
+        monitor.Monitor()
+        self.assertEqual(home.getProperty("cache_version"), "3")
+        utilities.CACHE_VERSION_FILE.unlink()  # another profile, never cleared
+        monitor.Monitor()
+        self.assertEqual(home.getProperty("cache_version"), "")
 
     def test_fullscreen_video_gets_no_cover(self):
         self.service.player_monitor = Mock()

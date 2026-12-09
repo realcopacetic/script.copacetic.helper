@@ -25,6 +25,7 @@ from resources.lib.shared.sqlite import ArtworkCacheHandler
 from resources.lib.shared.utilities import (
     TEMPS,
     THUMB_DB,
+    cache_version,
     infolabel,
     kodi_major,
     to_float,
@@ -52,6 +53,8 @@ class CacheContext:
     cached_file_hash: str | None
     cache_key: str
     dest_thumb: str
+    # The count of Clears a file-writing process's key was built at; None for others.
+    version: int | None = None
 
 
 class ArtworkCacheManager:
@@ -142,6 +145,11 @@ class ArtworkCacheManager:
         :param suffix: The written file's extension; None keeps the source's.
         :return: Derived CacheContext with cache_key and dest_thumb.
         """
+        # A file made after a Clear gets a new path, as Kodi doesn't reload a path whose
+        # load failed (GUITexture.cpp AllocResources); a new key evicts the old file.
+        version = cache_version() if folder else None
+        if version:
+            expected = {**(expected or {}), "cache_version": version}
         token = self._variant_token(expected)
         key_id = base.cached_file_hash or base.source_url
         cache_key = f"{key_id}|{process}" + (f"|{token}" if token else "")
@@ -154,7 +162,9 @@ class ArtworkCacheManager:
             dest_thumb = f"{stem}__{vhash}{suffix}"
         else:
             dest_thumb = str(Path(base.cached_thumb).with_suffix(suffix))
-        return replace(base, cache_key=cache_key, dest_thumb=dest_thumb)
+        return replace(
+            base, cache_key=cache_key, dest_thumb=dest_thumb, version=version
+        )
 
     def source_path(self, ctx: CacheContext) -> str | None:
         """
@@ -213,13 +223,19 @@ class ArtworkCacheManager:
         # The key holds the source's hash, so a changed source misses.
         return cleaned
 
-    def write_lookup(self, meta: dict[str, Any]) -> None:
+    def write_lookup(self, meta: dict[str, Any], version: int | None = None) -> None:
         """
         Persist a cache row into SQLite. Evicts the source's rows of this process
         with the same variant: a different cache_key means its content changed.
+        A row whose file was named before a Clear raised the count isn't kept.
 
         :param meta: Processed attributes including keys and hashes.
+        :param version: The count its file's name was built at (CacheContext.version).
         """
+        # Its eviction would take the newer count's file, remade then at the same path;
+        # its own file stays, as the serve that made it goes on to read it (darken).
+        if version is not None and version < cache_version():
+            return
         cache_key = meta.get("cache_key")
         source_url = meta.get("source_url")
         process = meta.get("process")

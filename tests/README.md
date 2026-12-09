@@ -104,7 +104,8 @@ python tests/multiart_offline.py
 # (helper_asleep set, and taken up by a service that starts with it set) and with the
 # display off only the slideshow rests; the daily prune (API rows, the radius-only
 # blur sweep on a daemon thread, Commons pictures) runs once a day, again in an hour
-# when the API cache is locked; a locked sweep logs
+# when the API cache is locked; a locked sweep logs; a start publishes the kept count
+# of Clears (cache_version), unset at 0
 python tests/service_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;
@@ -290,9 +291,13 @@ python tests/text_offline.py [../skin.copacetic2]
 
 # The helper's image files. Clear add-on cache (shared/utilities.py clear_cache) under
 # Kodi's folder rules (exists and rmdir see a folder only with a trailing separator):
-# the image and temp folders emptied and kept, Commons pictures kept, the old addon_data
-# image folders deleted, the service told to serve its lists again; a file that goes or
-# can't go meanwhile skipped and the rest still deleted. Kodi's cache box
+# the image, Commons and temp folders emptied and kept, with the Commons refusals, the
+# old addon_data image folders deleted, the service told to serve its lists again; a
+# file that goes or can't go meanwhile skipped and the rest still deleted; each Clear
+# raises the kept count of Clears (cache_version) once the images are gone, before the
+# rows go, and publishes it; a blur, crop or text mask made after one gets a new path
+# and key, none before any; a row named at a lower count is dropped (its file left to
+# its serve), never evicting a newer one; an empty or garbled count reads 0. Kodi's cache box
 # (art/policy.py cache_box): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
 python tests/image_files_offline.py
 

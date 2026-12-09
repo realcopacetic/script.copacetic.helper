@@ -67,7 +67,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`clean_image_cache`](#clean_image_cache) | Removes this device's cached images no library item uses and nothing showed for 30 days |
 | [`clear_api_cache`](#clear_api_cache) | Forgets every saved answer from TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB or Wikidata |
 | [`clear_art`](#clear_art) | Removes the current artwork of every artist or album in Kodi's list, ready for a refresh |
-| [`clear_cache`](#clear_cache) | Deletes the helper's processed artwork and its saved web service answers |
+| [`clear_cache`](#clear_cache) | Deletes the helper's processed artwork, the Commons pictures it fetched and its saved web service answers |
 | [`clear_label`](#clear_label) | Empties one or more fadelabel controls |
 | [`container_reset`](#container_reset) | Selects a container's first item, or another, without focusing it |
 | [`delete_orphans`](#delete_orphans) | Removes builder entries whose parent entry is gone |
@@ -563,8 +563,9 @@ not touched. Also in the helper's settings, under *Library*.
 
 ## clear_cache
 
-After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and resets
-its artwork lookup database. The images are kept in
+After a yes/no, deletes the helper's processed artwork (blurred, cropped and text
+images) and the Commons pictures it fetched, and resets its artwork lookup database.
+The images are kept in
 `special://thumbnails/script.copacetic.helper/`, which Kodi draws as they are, with no
 second copy in its texture cache; the image folders older versions kept in the
 helper's `addon_data` folder are deleted too. It also empties the saved answers from web services
@@ -572,8 +573,9 @@ helper's `addon_data` folder are deleted too. It also empties the saved answers 
 worked out again, and the saved text truncations,
 then compacts the database file. A notification shows how much space was saved.
 Images are made again the next time they are needed. The Wikimedia Commons pictures
-the helper fetched for artist pages (in that folder's `commons/`) stay: the service's
-[daily tidy](../service/index.md#the-poll-loop) looks after them.
+the helper fetched for artist pages (in that folder's `commons/`) are deleted too, with
+the pictures Commons refused lately: each is fetched again the next time a page
+shows it ([Pictures from Commons](../plugins/art_details.md#pictures-from-commons)).
 
 The image files go one at a time and their folders stay, so a file the service evicts
 (already gone) or Kodi holds open while the clear runs is skipped and the rest still
@@ -581,7 +583,19 @@ go. Once the images are gone, the service serves its lists again: those of the w
 it served last as soon as it is free (after you close a dialog over it), and every
 other window's at its next ring, so blurred, cropped and text images on screen are
 made again. The background slideshow moves to its next slide at once. A list the skin
-gives Kodi as a plugin path shows its new images when its path next changes.
+gives Kodi as a plugin path shows its new images when its path next changes: put
+`cache_version` in the path to have it change at once
+([Artwork](../plugins/artwork.md#plugin-path)).
+
+Each Clear also adds one to a count the helper keeps in its `addon_data` folder
+(`cache_version.txt`), once the images are gone and before the lookup database is
+emptied, and every artwork blur, crop, band and text mask made after it has the count
+in its file name. Kodi doesn't try a file again while a control that failed to load it
+stays on screen, so an image made again at its old path could stay blank; at a new
+path it loads. One a serve named before the count went up isn't kept in the lookup
+database: that serve uses it, and the next Clear deletes it.
+Until the first Clear the names carry no count, and a restart keeps it. The count is
+published as Home's `cache_version` once the database is emptied.
 
 No parameters.
 

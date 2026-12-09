@@ -306,7 +306,7 @@ class ImageEditor:
                 **(expected or {}),
                 **processed,
             }
-            self.cache_manager.write_lookup(policy.filter_db_payload(row))
+            self.cache_manager.write_lookup(policy.filter_db_payload(row), ctx.version)
 
         return attrs
 
@@ -447,7 +447,8 @@ class ImageEditor:
                     "processed_path": path,
                     "element_color": color,
                 }
-            )
+            ),
+            ctx.version,
         )
         return color, path
 
