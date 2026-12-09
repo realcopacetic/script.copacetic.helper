@@ -1,8 +1,8 @@
 """
 Lint a skin's ``16x9/*.xml`` together with freshly generated helper outputs.
 
-Mirrors Omega's ``CGUIIncludes`` load and resolve rules. By default only what
-the migrated (C2) windows load is checked; ``--all``, or a skin with none (C1),
+Mirrors Omega's ``CGUIIncludes`` load and resolve rules. By default only what a
+C2 skin's windows load is checked; ``--all``, or a skin with no C2 shell (C1),
 checks everything. Also checks that ``media`` textures store white under fully
 transparent pixels, that no string id is defined twice and that comments stay
 short. Errors exit 1.
@@ -50,6 +50,7 @@ RUNTIME_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 COMMENT = re.compile(r"(<window[^>]*>)?<!--(.*?)-->", re.S)
 COMMENT_LENGTH = 150  # characters; the bar is one sentence, near 100
 UNMIGRATED = ("_addonbrowser", "_pictures")  # pre-built for windows not yet migrated
+# C2's shell includes: a skin whose windows call one is C2, and every window is linted
 C2_SHELLS = (
     *("tpl_window", "blk_modal_", "tpl_modal_", "img_modal_", "blk_hud_"),
     *("tpl_editor", "blk_settings_panels"),  # the editors and the settings windows
@@ -57,18 +58,6 @@ C2_SHELLS = (
     "blk_musicosd",  # MusicOSD
     "blk_game",  # DialogGameControllers (its three dialogs) and GameOSD's pill
 )
-C2_SCREENS = {  # C2 windows that call no shell include
-    *("DialogButtonMenu.xml", "DialogConfirm.xml", "DialogFullScreenInfo.xml"),
-    *("DialogPVRChannelGuide.xml", "DialogPVRChannelManager.xml"),
-    *("DialogPVRChannelsOSD.xml", "DialogPVRGroupManager.xml"),
-    *("DialogPVRGuideSearch.xml", "EventLog.xml", "FileManager.xml"),
-    *("LoginScreen.xml", "MusicVisualisation.xml", "MyPVRChannels.xml"),
-    *("MyPVRProviders.xml", "MyPVRRecordings.xml", "MyPVRSearch.xml"),
-    *("MyPVRTimers.xml", "MyWeather.xml", "PlayerControls.xml", "Pointer.xml"),
-    *("Settings.xml", "SettingsProfile.xml", "SettingsSystemInfo.xml"),
-    *("SkinSettings.xml", "SlideShow.xml", "SmartPlaylistEditor.xml", "Startup.xml"),
-    *("VideoFullScreen.xml", "custom_player.xml", "custom_splash.xml"),
-}
 MEDIA_WINDOWS = {  # CGUIMediaWindow subclasses: the only windows GetMediaWindow returns
     *("AddonBrowser.xml", "EventLog.xml", "MyFavourites.xml", "MyGames.xml"),
     *("MyMusicNav.xml", "MyMusicPlaylistEditor.xml", "MyPics.xml", "MyPlaylist.xml"),
@@ -932,14 +921,14 @@ class Skin:
         )
 
     def migrated(self) -> list[str]:
-        """Window files calling a C2 shell include (``C2_SHELLS``), then C2_SCREENS."""
-        shells = [
-            name
-            for name, root in self.roots.items()
-            if root.tag == "window"
-            and any(include_name(c).startswith(C2_SHELLS) for c in root.iter("include"))
-        ]
-        return shells and [*shells, *C2_SCREENS.intersection(self.roots)]  # C1: none
+        """Every window file, once one calls a C2 shell include (``C2_SHELLS``)."""
+        windows = [name for name, root in self.roots.items() if root.tag == "window"]
+        c2 = any(
+            include_name(c).startswith(C2_SHELLS)
+            for name in windows
+            for c in self.roots[name].iter("include")
+        )
+        return windows if c2 else []  # C1: none
 
     def check_window(self, name: str) -> None:
         """Check window ``name`` as ``resolve_window`` does, then its times and ids."""
