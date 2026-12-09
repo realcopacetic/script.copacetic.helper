@@ -33,6 +33,7 @@ _slots = Lock()
 _offline = ContextVar("cache_only", default=False)
 _live = ContextVar("while_live", default=lambda: True)
 _unanswered = ContextVar("busy_unanswered", default=None)
+_page = ContextVar("page_open", default=lambda: False)
 
 
 @contextmanager
@@ -66,9 +67,6 @@ def while_live(live: Callable[[], bool]) -> AbstractContextManager[Callable]:
     :param live: The look-up's live test.
     """
     return _scoped(_live, live)
-
-
-_page = ContextVar("page_open", default=lambda: False)
 
 
 def page_open() -> bool:
@@ -338,11 +336,8 @@ class Asides:
                     followers = self.followers.pop(key, set())
                     masked = self.masked.pop(key, set())
             if not skipped:
-                token = _page.set(partial(self._open, key))
-                try:
+                with _scoped(_page, partial(self._open, key)):
                     answer = self.fetch(key, partial(self._wanted, key))
-                finally:
-                    _page.reset(token)
         except Exception:
             failed = True
             # This is the worker's own thread, so nothing above would log it.
