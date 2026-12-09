@@ -222,9 +222,8 @@ def genre_mapping() -> dict:
     }
 
 
-# MusicBrainz genres no EXCEPTIONS or KEYWORDS term finds, by the bucket of their
-# "subgenre of" genres (the first in KEYWORDS order), each matched as a whole tag
-# only ("oi" is not in "Choir"). Written by tests/genre_snapshot.py.
+# MusicBrainz genres no EXCEPTIONS or KEYWORDS term finds, by their "subgenre of"
+# genres' bucket (first in KEYWORDS order), matched as whole tags ("oi" not in "Choir").
 # --- generated: tests/genre_snapshot.py ---
 # MusicBrainz, 2026-11-15
 SUBGENRES = {
