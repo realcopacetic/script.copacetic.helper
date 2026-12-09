@@ -43,7 +43,7 @@ python tests/api_offline.py
 # jumpbar's re-serve) only for a move that stamped no visit, by the guard's own read;
 # served, a settle's cursor and visit the request's, a move's visit the live one, no
 # cursor stamp and no held item, every serve naming its identity, no art a blank, a
-# menu opening during its art reads a stop;
+# menu opening during its art reads a stop; art_details' picture the background read;
 # the TV guide's time left (epg_time_left) from the programme's start and runtime,
 # across midnight too, only while the URL's channel is on air and before its end
 python tests/artwork_serve_offline.py
@@ -242,7 +242,8 @@ python tests/art_details_offline.py
 # Q and digits an id (never sent otherwise), none in defaults; a wrong value dropping
 # only its field; a missing file never stat'ed; Refresh reading an unchanged time; an
 # entry served pending while its look-up runs, its end always served, an unanswered
-# one not asked again that visit
+# one not asked again that visit; the artwork serve's art_details, the same
+# properties for its background picture, never pending from a plain plugin call
 python tests/details_offline.py
 
 # Saving an artwork (the art_save action, shared/art_details.py's saving,

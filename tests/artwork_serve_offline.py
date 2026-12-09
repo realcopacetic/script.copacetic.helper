@@ -4,8 +4,8 @@ stubbed and the image work faked: the logo from clearlogo_source, with and witho
 a favourite's multiart_target, and the icon from icon_source (a cut band label the
 item's own); a background read whole by a skin variable's name, standing only where
 the URL's raw value is it or it cut at "&" or "|" (a cut-off URL only on top, an empty
-one never), a family outranking it; multiart_first read from the serve's own item,
-not multiart_target's; the parser keeps art URLs raw and url_decode_path
+one never), a family outranking it, art_details' picture that read; multiart_first
+read from the serve's own item, not multiart_target's; the parser keeps art URLs raw and url_decode_path
 leaves a bare URL; a held serve names its position only for a move that stamped no
 visit; served, the cursor and visit come from the request, nothing is stamped or held
 and every serve names its identity, and a menu opening during the reads stops it; a family lands only with two images or more;
@@ -258,6 +258,20 @@ class ArtworkServe(unittest.TestCase):
         alone = {"target": None, "background_source": f"$VAR[{PREVIEW}]"}
         alone |= {"background_url": None}  # a probe read with no copy: none there
         self.assertNotIn("background", self.serve(alone, False, **self.SERVED))
+
+    def test_art_details_read_for_the_background_read_whole(self):
+        # the slideshow pill's: its picture's details on the same item as its blur
+        asked = []
+
+        def details(self, path):
+            asked.append(path)
+            return {"art_found": "true"} if self.params.get("art_details") else {}
+
+        with mock.patch.object(handlers.PluginHandlers, "_picture_details", details):
+            item = self.plex(art_details="true")["items"][0]
+            self.assertEqual(asked, [PLEX])
+            self.assertEqual(item["properties"]["art_found"], "true")
+            self.assertNotIn("art_found", self.plex()["items"][0]["properties"])
 
     def test_under_a_menu_a_read_the_url_vouches_for(self):
         self.assertEqual(self.plex(on_top=False)["background"], PLEX)
