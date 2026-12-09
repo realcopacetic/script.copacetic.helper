@@ -329,7 +329,9 @@ during an artwork call's art reads, is waited out and the list read again.
   unless its probe names [`settled`](#the-probe)), that list is served again for the
   same arrival, if no newer ring has the list or the window (in a dialog, a ring under another mark that names other lists leaves it be:
   [two rings in one dialog](#two-rings-in-one-dialog)). So does music info's
-  popularity word when Deezer answers. A serve still running reaches the list itself
+  popularity word when Deezer answers. Wikidata (metadata's `wikidata` details,
+  [art details](../plugins/art_details.md)' look-ups and artist page) is asked the
+  same way, only while the window or dialog is open. A serve still running reaches the list itself
   if it hasn't yet; anything else waits until the serve in hand ends, never cutting it.
   One that lands while another ring has the list or the window is served by its
   arrival's next ring. The line follows, as its label can change. A served [progress bar](../plugins/progressbar.md)
