@@ -284,7 +284,7 @@ class ArtworkHandlers:
         if not guard.alive():
             return self._artwork_held(guard.lost_to)
 
-        cleaned = self._clean_label()
+        extra = self._clean_label()
         snap = self._art_snapshot(window_id)
         multiart_type = self.params.get("multiart")
         alive = guard.alive
@@ -306,9 +306,10 @@ class ArtworkHandlers:
         # A dialog opened during the reads answered them: stop; the service re-reads.
         if self.superseded and on_top and topmost_window_id() != window_id:
             return None
+        extra |= self._picture_details(params.get("background_url", ""))
         art_opts, jobs = art_jobs(params)
         if not jobs:
-            return self._no_art(snap.played, alive, cleaned)
+            return self._no_art(snap.played, alive, extra)
 
         image_processor = ImageEditor().image_processor
         art = image_processor(
@@ -355,7 +356,7 @@ class ArtworkHandlers:
                 window_property(prop, art.get(field, ""))
             window_property(self._scope_prop, snap.scope)
 
-        return self._served_art(art, snap, cleaned, alive)
+        return self._served_art(art, snap, extra, alive)
 
     def _clean_label(self) -> dict[str, str]:
         """
@@ -444,7 +445,7 @@ class ArtworkHandlers:
         return params, on_top
 
     def _no_art(
-        self, played: str, alive: Callable[[], bool], cleaned: dict[str, str]
+        self, played: str, alive: Callable[[], bool], extra: dict[str, str]
     ) -> list[DirectoryItem]:
         """
         A serve with no art jobs: the playing song's art cleared, a dialog's item
@@ -459,7 +460,7 @@ class ArtworkHandlers:
             self._cover_size({}, played, alive)
         # A dialog item with no art still lands, so the page isn't held back.
         return (
-            set_items([{"file": plugin_path("artwork"), "properties": cleaned}])
+            set_items([{"file": plugin_path("artwork"), "properties": extra}])
             if self.item
             else []
         )
@@ -495,7 +496,7 @@ class ArtworkHandlers:
         self,
         art: dict,
         snap: _ArtSnapshot,
-        cleaned: dict[str, str],
+        extra: dict[str, str],
         alive: Callable[[], bool],
     ) -> list[DirectoryItem]:
         """
@@ -555,7 +556,7 @@ class ArtworkHandlers:
                             else {}
                         )
                     )
-                    | cleaned,
+                    | extra,
                 }
             ]
         )
