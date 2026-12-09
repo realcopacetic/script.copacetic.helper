@@ -592,7 +592,8 @@ Each Clear also adds one to a count the helper keeps in its `addon_data` folder
 emptied, and every artwork blur, crop, band and text mask made after it has the count
 in its file name. Kodi doesn't try a file again while a control that failed to load it
 stays on screen, so an image made again at its old path could stay blank; at a new
-path it loads. One a serve named before the count went up is dropped once it is made.
+path it loads. One a serve named before the count went up isn't kept in the lookup
+database: that serve uses it, and the next Clear deletes it.
 Until the first Clear the names carry no count, and a restart keeps it. The count is
 published as Home's `cache_version` once the database is emptied.
 

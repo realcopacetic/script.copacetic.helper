@@ -227,14 +227,14 @@ class ArtworkCacheManager:
         """
         Persist a cache row into SQLite. Evicts the source's rows of this process
         with the same variant: a different cache_key means its content changed.
-        A row whose file was named before a Clear raised the count goes with its file.
+        A row whose file was named before a Clear raised the count isn't kept.
 
         :param meta: Processed attributes including keys and hashes.
         :param version: The count its file's name was built at (CacheContext.version).
         """
-        # Its eviction would take the newer count's file, remade then at the same path.
+        # Its eviction would take the newer count's file, remade then at the same path;
+        # its own file stays, as the serve that made it goes on to read it (darken).
         if version is not None and version < cache_version():
-            self._delete_file(meta)
             return
         cache_key = meta.get("cache_key")
         source_url = meta.get("source_url")

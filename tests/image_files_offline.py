@@ -8,9 +8,10 @@ or can't go meanwhile is skipped and the rest still go, nor does one that goes a
 size is counted stop the clear. Each Clear raises the kept count of Clears
 (cache_version) once the images are gone, before the rows go, and publishes it on
 Home; a blur, crop or text mask made after one has a new path and key, none changes
-before any; a row named at a lower count is dropped with its file, never evicting a
-newer one; an empty or garbled count reads 0. Kodi's cache box (art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720,
-1920x1080 for 16:9; a logo crop kept within it (art/processor.py crop).
+before any; a row named at a lower count is dropped, its file left to its serve,
+never evicting a newer one; an empty or garbled count reads 0. Kodi's cache box
+(art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720, 1920x1080 for 16:9; a
+logo crop kept within it (art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
 """
 
@@ -236,9 +237,10 @@ class CacheVersionNames(unittest.TestCase):
         new = self.at(1)[0]
         write(new, "new")  # the refill's, which evicts the count-0 row and file
         self.assertFalse(made["before"][1].exists())
-        write(old, "straddler")  # lands after it: dropped with its file
+        write(old, "straddler")  # lands after it: its row dropped
         self.assertIsNone(manager.sqlite.get_entry(old.cache_key))
-        self.assertFalse(made["straddler"][1].exists())
+        # Its file stays, as its serve reads it next (darken, band); nothing serves it.
+        self.assertEqual(made["straddler"][1].read_bytes(), b"straddler")
         self.assertEqual(
             manager.sqlite.get_entry(new.cache_key)["cache_key"], new.cache_key
         )

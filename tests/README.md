@@ -296,8 +296,8 @@ python tests/text_offline.py [../skin.copacetic2]
 # file that goes or can't go meanwhile skipped and the rest still deleted; each Clear
 # raises the kept count of Clears (cache_version) once the images are gone, before the
 # rows go, and publishes it; a blur, crop or text mask made after one gets a new path
-# and key, none before any; a row named at a lower count is dropped with its file,
-# never evicting a newer one; an empty or garbled count reads 0. Kodi's cache box
+# and key, none before any; a row named at a lower count is dropped (its file left to
+# its serve), never evicting a newer one; an empty or garbled count reads 0. Kodi's cache box
 # (art/policy.py cache_box): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
 python tests/image_files_offline.py
 
