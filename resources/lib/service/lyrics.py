@@ -231,6 +231,7 @@ class Quiet(NamedTuple):
     """
 
     again: Asker
+    settled: str = ""
 
     def __call__(self) -> None:
         """Nothing: the list keeps the lines it shows."""
