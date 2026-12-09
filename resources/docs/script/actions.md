@@ -67,7 +67,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`clean_image_cache`](#clean_image_cache) | Removes this device's cached images no library item uses and nothing showed for 30 days |
 | [`clear_api_cache`](#clear_api_cache) | Forgets every saved answer from TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB or Wikidata |
 | [`clear_art`](#clear_art) | Removes the current artwork of every artist or album in Kodi's list, ready for a refresh |
-| [`clear_cache`](#clear_cache) | Deletes the helper's processed artwork and its saved web service answers |
+| [`clear_cache`](#clear_cache) | Deletes the helper's processed artwork, the Commons pictures it fetched and its saved web service answers |
 | [`clear_label`](#clear_label) | Empties one or more fadelabel controls |
 | [`container_reset`](#container_reset) | Selects a container's first item, or another, without focusing it |
 | [`delete_orphans`](#delete_orphans) | Removes builder entries whose parent entry is gone |
@@ -563,8 +563,9 @@ not touched. Also in the helper's settings, under *Library*.
 
 ## clear_cache
 
-After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and the Commons pictures it fetched, and resets
-its artwork lookup database. The images are kept in
+After a yes/no, deletes the helper's processed artwork (blurred, cropped and text
+images) and the Commons pictures it fetched, and resets its artwork lookup database.
+The images are kept in
 `special://thumbnails/script.copacetic.helper/`, which Kodi draws as they are, with no
 second copy in its texture cache; the image folders older versions kept in the
 helper's `addon_data` folder are deleted too. It also empties the saved answers from web services
