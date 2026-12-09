@@ -160,8 +160,8 @@ image without one, a transparent colour the file declares: a PNG's `tRNS` chunk 
 per palette entry, or one RGB or grey value, which Pillow matches against 8-bit pixels
 by its low byte) or a GIF's transparent index.
 
-A blurred image is cached by its source and radius only. Changing `_edge_trim` or
-`_darken_frame` later does not replace a blur that is already cached.
+A blurred image is cached by its source, radius, `_edge_trim` and `_darken_frame`:
+the same art blurred for two frames is two files, each made once.
 
 ### Darken (background and icon)
 

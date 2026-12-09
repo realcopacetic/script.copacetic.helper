@@ -46,7 +46,7 @@ ART_DB_FIELDS = tuple(name for name, _ in ART_DB_SCHEMA)
 
 ART_FIELDS_INPUT = {
     "crop": (),
-    "blur": ("blur_radius",),
+    "blur": ("blur_radius", "edge_trim", "darken_frame"),
     "darken": (
         "darken_rects",
         "darken_label",

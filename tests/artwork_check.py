@@ -7,8 +7,9 @@ away) and, at step 3, that the tinted band reads at the ratio, then that a palet
 PNG's transparent colour is no colour, that a row measured before the measure version
 is measured again, that an RGB PNG with tRNS measures as its RGBA copy, that an
 image Kodi recached in the other format measures its newer copy and that a photo-sized
-JPEG decodes scaled down for a blur but whole for its size, and that a local source
-opens in place where a share's is copied; prints
+JPEG decodes scaled down for a blur but whole for its size, that a blur is made per
+darken frame and edge trim, and that a local source opens in place where a share's is
+copied; prints
 each serve's time. Needs Pillow and the skin (its Font.xml and fonts measure the
 label); no network.
 
@@ -280,6 +281,7 @@ def main() -> None:
     failures += check_rekey(tmp, serve, ImageEditor())
     failures += check_recache(tmp, serve, ImageEditor())
     failures += check_draft(tmp, serve, ImageEditor)
+    failures += check_blur_variants(tmp, serve, ImageEditor())
     failures += check_in_place(tmp, ImageEditor())
     shutil.rmtree(tmp)
     sys.exit(bool(failures))
@@ -303,6 +305,38 @@ def check_in_place(tmp: Path, editor: Any) -> bool:
         ok &= manager.source_path(manager.prepare(path)) is None and path in copied
     vfs.copy = copy
     print(f"{'ok  ' if ok else 'FAIL'} source: a local file in place, a share copied")
+    return not ok
+
+
+def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
+    """
+    One fanart blurred for two darken frames (strip, panorama) and two edge trims is
+    a blur each, at its own frame's size, and each is read back from the cache.
+
+    :param tmp: Scratch root for the source.
+    :param serve: Runs a serve from its params; returns (art, ms).
+    :param editor: ImageEditor, for the cache's rows.
+    :return: True when a check failed.
+    """
+    img = Image.new("RGB", (1920, 1080))
+    img.putdata([(x % 256, 0, 0) for x in range(1920)] * 1080)
+    img.save(path := str(tmp / "frames.jpg"), quality=90)
+    base = {"background_url": path, "background_blur": "true"}
+    variants = (  # extra params, the blur's size
+        ({"background_darken_frame": "1088,612"}, (1088, 612)),
+        ({"background_darken_frame": "1404,790"}, (1404, 790)),
+        ({"background_darken_frame": "1404,790", "background_edge_trim": "2"}, None),
+    )
+    paths, ok = [], True
+    for extra, size in variants:
+        blur = serve(base | extra)[0]["background"]
+        ok &= size is None or Image.open(blur).size == size
+        paths.append(blur)
+    ok &= len(set(paths)) == len(variants)
+    ok &= [serve(base | extra)[0]["background"] for extra, _ in variants] == paths
+    ok &= len(editor.sqlite.find_variants(path, "blur")) == len(variants)
+    ok &= all(os.path.exists(p) for p in paths)
+    print(f"{'ok  ' if ok else 'FAIL'} blur: one per darken frame and edge trim")
     return not ok
 
 
