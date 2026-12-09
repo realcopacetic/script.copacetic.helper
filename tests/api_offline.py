@@ -931,6 +931,27 @@ class TmdbTest(Base):
         died.assert_not_called()
         died.settle.assert_not_called()
 
+    def test_a_failed_fetch_settles_only_where_a_settle_serves_nothing(self):
+        # M634: a fetch that raises ends a masked wait with a settled property, which
+        # binds nothing; one without isn't served again, as the re-serve would re-ask
+        self.aside_queue()
+        self.net.answers = [TMDB_TV]
+        transform.tmdb_to_canonical("tvshow", 1399)
+        self.tick(8 * DAY)  # stale
+        self.net.answers = [RuntimeError("killed")]
+        quiet, plain, gone = self.asker(), self.asker(), self.asker(current=False)
+        quiet.settled, plain.settled, gone.settled = "info_settled", "", "info_settled"
+        args = "tvshow", 1399, None, None, True, False
+        for asker in (quiet, plain, gone):
+            self.assertTrue(transform.tmdb_lookup(*args, asker, masked=True)[1])
+        transform.ASIDES._drain()
+        quiet.settle.assert_called_once()
+        quiet.assert_not_called()
+        for asker in (plain, gone):
+            asker.settle.assert_not_called()
+            asker.assert_not_called()
+        self.assertEqual(transform.ASIDES.masked, {})
+
     def test_an_art_less_answer_is_news_only_outside_its_art(self):
         # N291: a stale art entry stands in for the art-less one metadata reads, which
         # merges no art, so TMDb's art-less answer of the same show is no news
