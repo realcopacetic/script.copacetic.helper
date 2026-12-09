@@ -48,6 +48,8 @@ FIELDS = frozenset(
         "extra",
     )
 )
+# A photograph's own fields: in a file's own entry they outrank a kind from defaults.
+PHOTO = ("published_in", "issue", "commissioned_by", "print_type")
 LISTS = frozenset(("depicts",))
 IDS = frozenset(("qid", "artist_qid"))
 EXTRAS = 4
@@ -214,7 +216,8 @@ def _text(value: Any) -> str | None:
 def entry(path: str) -> dict[str, Any]:
     """
     A file's entry in its folder's details file: the defaults, its own entry over
-    them; {} for none. Its name matched as written, else with case and form aside.
+    them, a defaults kind left out where its own sets a PHOTO field; {} for none. Its
+    name matched as written, else with case and form aside.
 
     :param path: The file's path.
     :return: Its fields, None for those it hides.
@@ -222,7 +225,10 @@ def entry(path: str) -> dict[str, Any]:
     found, name = read(parent(path)), path[len(parent(path)) :]
     files = found.get("files", {})
     own = files.get(name) or files.get(found.get("keys", {}).get(_key(name)), {})
-    return found.get("defaults", {}) | own
+    defaults = found.get("defaults", {})
+    if any(own.get(key) for key in PHOTO):
+        defaults = {key: value for key, value in defaults.items() if key != "kind"}
+    return defaults | own
 
 
 def folder_entry(path: str) -> dict[str, Any]:

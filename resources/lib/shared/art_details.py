@@ -306,7 +306,7 @@ BLANK = dict.fromkeys(
     "",
 ) | {"depicts": [], "extra": []}
 # A photograph's own fields; print_type stands for its medium.
-PHOTO = ("published_in", "issue", "commissioned_by", "print_type")
+PHOTO = details.PHOTO
 # The fields shown as chips, in order; a details entry's extra ones follow.
 CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
 
@@ -337,14 +337,14 @@ def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
 def _kind(found: dict[str, Any], entry: dict[str, Any]) -> str:
     """
     A file's kind: its details entry's ("" for null); else photograph for an entry
-    with a photograph's own field (PHOTO); else its match's type; else painting for a
-    match (the search finds painters' works); "" with none, left to a skin's tags.
+    with a PHOTO field; else its match's type; else painting for a match, or an entry's
+    Q-id not answered yet (the search finds painters' works); else "", for the tags.
     """
     if "kind" in entry:
         return entry["kind"] or ""
     if any(entry.get(key) for key in PHOTO):
         return "photograph"
-    return found.get("kind") or ("painting" if found else "")
+    return found.get("kind") or ("painting" if found or entry.get("qid") else "")
 
 
 def given(path: str) -> str | None:
