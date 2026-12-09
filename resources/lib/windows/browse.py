@@ -160,7 +160,7 @@ _PLAYLIST_TYPES = {
     "music": {"artists", "albums", "songs", "mixed"},
 }
 
-# Old smart playlist types Kodi still loads, as their types (CSmartPlaylist::readName).
+# Kodi reads these old smart playlist types as the new ones (CSmartPlaylist::readName).
 _OLD_XSP_TYPES = {"music": "songs", "video": "musicvideos"}
 
 
