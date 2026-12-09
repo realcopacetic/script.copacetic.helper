@@ -153,7 +153,8 @@ Each pass it:
    [Skip segments](player.md#skip-segments)), and sets `player_game_blur` while the
    game OSD is open (each poll until a blur is made) and clears it when the OSD closes
    (see [Games](games.md#when-the-game-osd-opens));
-5. moves the slideshow on if the interval has passed (see [Slideshow](slideshow.md));
+5. moves the slideshow on if the interval has passed, except while the device sleeps
+   or the display is off (see [Asleep](#asleep) and [Slideshow](slideshow.md));
 6. moves a held speed dial update from `speed_dial_held` to `speed_dial_version` once
    focus is no longer on a speed dial item (see
    [Speed dial](../plugins/speed_dial.md#plays-dont-reload-a-focused-list));
@@ -172,6 +173,22 @@ When the screensaver starts, the loop pauses; when it stops, the loop resumes. W
 paused, only lyrics carry on, while a song plays (a dim screensaver leaves them in
 view). Otherwise, while paused or while the skin doesn't opt in, the service checks
 again every 2 seconds.
+
+### Asleep
+
+Kodi's sleep (`System.OnSleep`, on the Shield when Android goes to sleep) starts no
+screensaver: it stops the screensaver's timer, so the poll loop runs on, and the
+library (a shared database, a network share) may be out of reach. From
+`System.OnSleep` to `System.OnWake`, and while Kodi has turned the display off (*Put
+display to sleep when idle*, which also starts no screensaver), only the slideshow
+rests: it keeps the slide it shows and moves on at the first pass after. The rest of
+the poll loop runs as usual. Each sleep, wake, display off and display on is logged at
+info level (`System.OnSleep: slideshow rests`, `Display on: slideshow resumes`).
+
+From `System.OnSleep` to `System.OnWake` the service also sets `helper_asleep` on
+Home, in any skin, so a skin can hold its own timed work (a widget autoscroll that
+starts trailers, say) while the device sleeps:
+`!String.IsEmpty(Window(home).Property(helper_asleep))`.
 
 ### On music queue edits
 
@@ -316,6 +333,7 @@ back with the next play, speed dial change or slide.
 | `helper_active` | A skin that opts in becomes active | `true` | The active skin changes, or the service stops | [Opting in](#opting-in) |
 | `helper_speed_dial` | As `helper_active`, when the skin's templates or `16x9/` XML name `info=speed_dial`; checked again on a skin update | `true` | As `helper_active`; a skin update that drops `info=speed_dial` | [Context menu items](../script/actions.md#items-the-helper-adds-to-the-context-menu) |
 | `helper_reloading` | Just before the service reloads the skin after an in-place update, except during fullscreen video. Not on a start, a switch into the skin or a helper restart | `reload` | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed | [Script actions](../script/actions.md#dynamic_settings_window) |
+| `helper_asleep` | Kodi announces `System.OnSleep`, in any skin | `true` | Kodi announces `System.OnWake` | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |
 | `playlist_revision` | Songs are added to, removed from or cleared out of the music queue (`Playlist.OnAdd`, `OnRemove`, `OnClear` for playlist 0), or it is shuffled or unshuffled (`Player.OnPropertyChanged` `shuffled`, player 0), while a skin that opts in is active. A move announces nothing: bump it from the skin where songs are moved. Not while the helper itself refills the queue (`playlist_replacing`, set by its play actions until the songs are in): the play that follows refetches the lists | A number that changes each time: put it in a queue list's path (`playlistmusic://?revision=…`), as Kodi's list providers refresh on play, resume and stop, not when the queue changes | Never | [On music queue edits](#on-music-queue-edits) |

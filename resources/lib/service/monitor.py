@@ -76,6 +76,11 @@ LIBRARY_ENDS = {
     "AudioLibrary.OnScanFinished",
     "AudioLibrary.OnCleanFinished",
 }
+# Kodi's sleep starts no screensaver (it stops the screensaver's timer), so the
+# slideshow rests on these, as the library may be out of reach.
+SLEEP_WAKE = {"System.OnSleep", "System.OnWake"}
+# Set on Home while the device sleeps, for a skin to hold its own timed work.
+ASLEEP_PROPERTY = "helper_asleep"
 
 
 def _play_count(songid: int) -> int | None:
@@ -98,7 +103,7 @@ class Monitor(xbmc.Monitor):
 
     def __init__(self) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
-        self.idle = False
+        self.idle = self.asleep = self.display_off = False
         self.skin = None, None
         self.reload_due = False
         self.prune_due = 0.0
@@ -337,11 +342,21 @@ class Monitor(xbmc.Monitor):
         """Kodi event hook: Resume monitoring when screensaver ends."""
         self.idle = False
 
+    def onDPMSActivated(self) -> None:
+        """Kodi event hook: the display went off (no screensaver starts): rest."""
+        self.display_off = True
+        log.info(f"{self.__class__.__name__} → Display off: slideshow rests")
+
+    def onDPMSDeactivated(self) -> None:
+        """Kodi event hook: the display came back on."""
+        self.display_off = False
+        log.info(f"{self.__class__.__name__} → Display on: slideshow resumes")
+
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
         Kodi event hook, on the service's thread: scripts' clashes writes, artist steps,
-        folder walks, a video update's TMDb id, a refresh's or library end's cached ids;
-        while active, queue edits, shuffles, Stop rewatch's bar, updates, library ends.
+        folder walks, sleep and wake, a video update's TMDb id, a refresh's or library
+        end's cached ids; while active, queue edits, Stop rewatch's bar, library news.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -371,6 +386,15 @@ class Monitor(xbmc.Monitor):
         if mine and method == f"Other.{REWATCH_STOPPED}":
             server = self.server
             self._serve_bar(server, server.served("progressbar") if server else 0)
+            return
+        # In any skin, as the property is public.
+        if method in SLEEP_WAKE:
+            self.asleep = method == "System.OnSleep"
+            window_property(ASLEEP_PROPERTY, value=self.asleep and "true")
+            log.info(
+                f"{self.__class__.__name__} → {method}: slideshow "
+                f"{'rests' if self.asleep else 'resumes'}"
+            )
             return
         if method == "AudioLibrary.OnUpdate":
             # Music updates don't reach 9010's video item
@@ -523,8 +547,9 @@ class Monitor(xbmc.Monitor):
     def poller(self) -> None:
         """
         Polling loop: trailer session watchdog, seek offset expiry, Play next's
-        switch-off, skip segments, the game OSD's blur, slideshow, held speed dial
-        refreshes, clashes on a feature or add-on change, lyrics, a daily cache prune.
+        switch-off, skip segments, the game OSD's blur, slideshow (not while asleep or
+        the display is off), held speed dial refreshes, clashes on a feature or add-on
+        change, lyrics, a daily cache prune.
         """
         # Wall-clock, so it runs on through suspend.
         if (now := time.time()) >= self.prune_due:
@@ -541,7 +566,8 @@ class Monitor(xbmc.Monitor):
         self.player_monitor.watch_playnext()
         self.player_monitor.watch_segments()
         self.player_monitor.watch_game_osd()
-        self.slideshow.tick()
+        if not (self.asleep or self.display_off):
+            self.slideshow.tick()
         release_refresh()
         if clashes.features() != self.clash_features:
             self._check_clashes()

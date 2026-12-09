@@ -100,7 +100,8 @@ python tests/multiart_offline.py
 # a trailer's path reaches PlayMedia escaped, as a skin string's does, and
 # play_trailer and trailer_fullscreen read trailer_info and item_info whole, the label
 # first, falling back to trailer and item when they read empty (then a drop unstamps,
-# and with item_info an empty item is dropped)
+# and with item_info an empty item is dropped); from System.OnSleep to OnWake
+# (helper_asleep set) and with the display off only the slideshow rests
 python tests/service_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;

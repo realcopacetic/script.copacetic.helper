@@ -71,6 +71,7 @@ class Clashes(unittest.TestCase):
         self.service.player_monitor = Mock()  # the skin active
         self.service.slideshow, self.service.waitForAbort = Mock(), Mock()
         self.service.prune_due = float("inf")
+        self.service.asleep = self.service.display_off = False
         patcher = patch.object(monitor, "release_refresh", Mock())
         patcher.start()
         self.addCleanup(patcher.stop)
