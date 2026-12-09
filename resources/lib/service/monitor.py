@@ -85,6 +85,9 @@ SLEEP_WAKE = {"System.OnSleep", "System.OnWake"}
 # Set on Home while the device sleeps or the display is off, for a skin to hold its
 # own timed work.
 ASLEEP_PROPERTY = "helper_asleep"
+# Set on Home from System.OnSleep to System.OnWake alone, so a restarted service
+# tells a sleep from the display being off.
+SLEEP_PROPERTY = "copacetic.asleep"
 
 
 def _play_count(songid: int) -> int | None:
@@ -111,9 +114,8 @@ class Monitor(xbmc.Monitor):
         # An add-on update restarts the service, and Kodi doesn't announce the display
         # off again to it.
         self.display_off = condition("System.DPMSActive")
-        # Nor a second System.OnSleep: the flag Home kept says the device still sleeps,
-        # unless the display being off set it.
-        self.asleep = bool(home().getProperty(ASLEEP_PROPERTY)) and not self.display_off
+        # Nor a second System.OnSleep: the sleep's own flag Home kept says it sleeps.
+        self.asleep = bool(home().getProperty(SLEEP_PROPERTY))
         self._publish_asleep()
         self.skin = None, None
         self.reload_due = False
@@ -366,7 +368,11 @@ class Monitor(xbmc.Monitor):
         log.info(f"{self.__class__.__name__} → Display on: slideshow resumes")
 
     def _publish_asleep(self) -> None:
-        """helper_asleep on Home while the device sleeps or the display is off."""
+        """
+        helper_asleep on Home while the device sleeps or the display is off, and the
+        sleep's own flag while it sleeps.
+        """
+        window_property(SLEEP_PROPERTY, value=self.asleep and "true")
         window_property(
             ASLEEP_PROPERTY, value=(self.asleep or self.display_off) and "true"
         )

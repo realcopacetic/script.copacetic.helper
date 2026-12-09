@@ -1418,6 +1418,8 @@ class SlideshowRestsAsleep(unittest.TestCase):
             setattr(self, name, patcher.start())
             self.addCleanup(patcher.stop)
         window_property(monitor.ASLEEP_PROPERTY)
+        window_property(monitor.SLEEP_PROPERTY)
+        self.addCleanup(window_property, monitor.SLEEP_PROPERTY)
 
     def polls(self, service: monitor.Monitor) -> None:
         """A service's poll with its work stubbed, so ticks can run it."""
@@ -1495,13 +1497,36 @@ class SlideshowRestsAsleep(unittest.TestCase):
 
     def test_a_restart_while_asleep_rests_it_until_wake(self):
         # an add-on update's restart: Kodi sends no second System.OnSleep
-        window_property(monitor.ASLEEP_PROPERTY, value="true")
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
         started = self.started()
         self.assertEqual((started.asleep, self.asleep_property()), (True, "true"))
-        self.service.asleep = started.asleep
+        self.polls(started)
         self.assertEqual(self.ticks(), 0)
         self.service.onNotification("xbmc", "System.OnWake", "null")
         self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def test_a_restart_asleep_and_dark_rests_it_until_wake(self):
+        # input wakes the display before System.OnWake comes (M663 review)
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
+        self.service.onDPMSActivated()
+        started = self.started(display_off=True)
+        self.assertEqual((started.asleep, started.display_off), (True, True))
+        self.polls(started)
+        self.service.onDPMSDeactivated()
+        self.assertEqual((self.ticks(), self.asleep_property()), (0, "true"))
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def test_a_display_on_between_two_services_holds_nothing(self):
+        # the flag left for the display is no sleep: no wake is waited for
+        self.service.onDPMSActivated()
+        started = self.started(display_off=False)
+        self.assertEqual(
+            (started.asleep, started.display_off, self.asleep_property()),
+            (False, False, ""),
+        )
+        self.polls(started)
+        self.assertEqual(self.ticks(), 1)
 
     def test_a_start_awake_counts_it_awake(self):
         self.assertEqual((self.started().asleep, self.asleep_property()), (False, ""))

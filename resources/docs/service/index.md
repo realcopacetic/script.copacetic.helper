@@ -53,9 +53,9 @@ any time without restarting Kodi.
 
 Kodi starts the service at its own start, at each profile load and after a helper
 update. Before the service looks at the skin, it clears `scan_version_video` and
-`scan_version_music` (see [On library scans](#on-library-scans)), and takes
-`helper_asleep` as it finds it, with whether the display is off (see
-[Asleep](#asleep)). While the helper's `wikidata`
+`scan_version_music` (see [On library scans](#on-library-scans)), and takes up a
+sleep the last service flagged and whether the display is off, setting
+`helper_asleep` from them (see [Asleep](#asleep)). While the helper's `wikidata`
 setting is on, it also carries on with the marked Pictures folders whose walk Kodi's
 exit or an unanswered picture cut short (see
 [`art_details_folder`](../script/actions.md#art_details_folder)). Folder walks and
@@ -211,10 +211,11 @@ also sets `helper_asleep` on Home, in any skin, so a skin can hold its own timed
 is dark: `!String.IsEmpty(Window(home).Property(helper_asleep))`. It clears once the
 device is awake and the display on, whichever comes last. Kodi's add-on updates can
 run while the device sleeps or the display is off, and Kodi sends neither
-`System.OnSleep` nor the display off again to the restarted service. So a service
-that starts reads `System.DPMSActive` for the display, and counts a `helper_asleep`
-it finds set with the display on as the device asleep, slideshow resting, until
-`System.OnWake`; one it finds with the display off clears when the display comes on.
+`System.OnSleep` nor the display off again to the restarted service. So the service
+also keeps a flag of its own on Home from `System.OnSleep` to `System.OnWake`, and a
+service that starts takes the sleep from that flag and the display from
+`System.DPMSActive`: asleep, it rests until `System.OnWake`, whenever the display
+comes on; with only the display off, until the display comes on.
 
 ### On music queue edits
 
