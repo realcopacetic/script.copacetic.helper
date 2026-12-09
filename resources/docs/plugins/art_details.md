@@ -108,7 +108,9 @@ changes, its given id changes (a `qid` added to or changed in its `details.json`
 is refreshed
 ([`art_details_refresh`](../script/actions.md#art_details_refresh)) or a year has
 passed (so a moved or deleted file's verdict goes in time). The answers it came from
-(an artist's works, a painting, a summary) are kept 30 days.
+(an artist's works, a painting, a summary) are kept 30 days; a painting saved by a
+helper version whose look-up answered differently counts as missing when a file is
+next looked up, while a verdict already kept stands until then.
 
 Look-ups run in the service only. A served call reads the verdict from the cache; a
 file not looked up yet is looked up on a thread of its own, one file at a time, and its

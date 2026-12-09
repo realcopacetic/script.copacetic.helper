@@ -191,6 +191,8 @@ CLAIMS = frozenset(
 ITEMS = "items:2"
 # Raise the version when _ARTIST's answer changes, so older pages are asked again.
 PAGE = "painter:2"
+# Raise the version when _PAINTING's answer changes, so older paintings are asked again.
+WORK = "painting:2"
 # Each rail's cache kind: version a rail, or raise its version, when its query in
 # RAILS changes, so older rails are asked again.
 RAIL_KINDS = {kind: kind for kind in RAILS} | {"gallery": "gallery:2"}
@@ -326,7 +328,7 @@ def forget(
     cache.expire(
         *searches,
         *(f"wikidata:works:{searched}" for searched in found),
-        *([f"wikidata:painting:{qid}", f"wikidata:{ITEMS}:{qid}"] if qid else []),
+        *([f"wikidata:{WORK}:{qid}", f"wikidata:{ITEMS}:{qid}"] if qid else []),
         *(f"wikidata:summary:{fold(title)}" for title in articles),
         *(
             f"wikidata:{kind}:{painter}"
@@ -378,7 +380,7 @@ def painting(qid: str) -> dict[str, Any] | None:
             fields.setdefault(kind, []).append(value)
         return fields
 
-    return cached(f"wikidata:painting:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
+    return cached(f"wikidata:{WORK}:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
 
 
 def artist(qid: str) -> dict[str, list] | None:
@@ -458,12 +460,12 @@ def kept(kind: str, key: str) -> tuple[Any, bool]:
     An answer as kept, whatever its age, and whether it is fresh: for a served call,
     which never waits on a request.
 
-    :param kind: painter (kept as PAGE), summary, or a rail's kind (as RAIL_KINDS).
+    :param kind: painter (as PAGE), painting (as WORK), summary, a rail's (RAIL_KINDS).
     :param key: The Q-id, or a summary's article title.
     :return: (answer, fresh); (None, False) for none; a failed request's is fresh.
     """
     key = fold(key) if kind == "summary" else key
-    kind = PAGE if kind == "painter" else RAIL_KINDS.get(kind, kind)
+    kind = ({"painter": PAGE, "painting": WORK} | RAIL_KINDS).get(kind, kind)
     return ApiCacheHandler().get(f"wikidata:{kind}:{key}") or (None, False)
 
 
