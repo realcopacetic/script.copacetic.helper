@@ -239,6 +239,10 @@ class Quiet(NamedTuple):
         """Whether the list's arrival is still current, so worth asking for."""
         return self.again.current()
 
+    def open(self) -> bool:
+        """Whether the list's arrival is current and its window still up."""
+        return self.again.open()
+
     def settle(self) -> None:
         """Nothing: it never masks a wait."""
 
