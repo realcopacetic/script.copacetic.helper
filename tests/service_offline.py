@@ -12,9 +12,9 @@ commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
 as a skin string's does; trailer_info and item_info are read whole, and read empty
 leave trailer and item. A clashing add-on's feature turned on or off queues the
-clashes check. Clear add-on cache's word has the server serve its lists again. A
-skin switch, update or reload drops the loaded fonts. A template
-edited without a version bump rebuilds on the next start.
+clashes check. Clear add-on cache's word has the server serve its lists again and the
+slideshow move on at once. A skin switch, update or reload drops the loaded fonts. A
+template edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
 
@@ -755,13 +755,15 @@ class PlayedVersion(unittest.TestCase):
 
     def test_a_cleared_cache_serves_the_lists_again(self):
         service = object.__new__(monitor.Monitor)
-        service.server = Mock()
+        service.server, service.slideshow = Mock(), Mock(next_slide_at=99.0)
         word = f"Other.{monitor.CACHE_CLEARED}"
         service.onNotification("someone.else", word, "null")  # not the action's
         service.server.refill.assert_not_called()
+        self.assertEqual(service.slideshow.next_slide_at, 99.0)
         service.onNotification(monitor.log.ADDON_ID, word, "null")
         service.server.refill.assert_called_once_with()
-        service.server = None  # the skin left: nothing to serve
+        self.assertEqual(service.slideshow.next_slide_at, 0.0)  # its blur is gone
+        service.server = service.slideshow = None  # the skin left: nothing to serve
         service.onNotification(monitor.log.ADDON_ID, word, "null")
 
     def test_an_update_keeps_a_pending_close_waiting(self):

@@ -392,6 +392,9 @@ class Monitor(xbmc.Monitor):
         if mine and method == f"Other.{CACHE_CLEARED}":
             if server := self.server:
                 server.refill()
+            # Home still names the deleted blur and logo: the next slide now, not later.
+            if slideshow := self.slideshow:
+                slideshow.next_slide_at = 0.0
             return
         # In any skin, as the property is public.
         if method in SLEEP_WAKE:
