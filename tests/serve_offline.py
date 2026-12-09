@@ -1714,11 +1714,14 @@ class FitTest(unittest.TestCase):
         fit=True,
         again=False,
         pending=False,
+        flip="",
     ) -> dict:
         """One bind, as _serve makes it; its first item's properties."""
         listitem = Mock()
+        pending = "true" if pending else ""
         listitem.getProperty.side_effect = {
-            "tmdb_pending": "true" if pending else ""
+            "tmdb_pending": pending,
+            "row_flip": flip,
         }.get
         params = f"info=progressbar&row_fixed=20&row_width={width}&{self.TEXTS}"
         params = params if fit else PARAMS
@@ -1838,11 +1841,17 @@ class FitTest(unittest.TestCase):
         answer = self.bind(again=True)
         self.assertNotEqual(answer["row_fit"], waiting["row_fit"])  # measured afresh
         self.assertEqual(answer["row_fit_was"], waiting["row_fit"])  # kept meanwhile
-        self.assertNotIn("row_fit_was", self.bind(again=True))  # no wait ended
+        self.assertNotIn("row_fit_was", self.bind(again=True))  # no wait before it
         self.measured(pending=True)
         self.assertNotIn("row_fit_was", self.bind(again=True, item="other"))
+        waiting = self.measured(pending=True)
+        still = self.bind(again=True, pending=True)  # an again while still waiting
+        self.assertEqual(still["row_fit_was"], waiting["row_fit"])
+        self.assertEqual(self.bind(again=True)["row_fit_was"], still["row_fit"])
         self.measured(pending=True)
-        self.assertNotIn("row_fit_was", self.bind(again=True, pending=True))
+        changed = self.bind(again=True, flip="true")  # a library change came too
+        self.assertNotIn("row_fit_was", changed)
+        self.measured(pending=True)
         self.assertNotIn("row_fit_was", self.bind())  # the net's: its token kept
 
     def test_a_kept_token_that_fails_keeps_its_measure(self) -> None:
