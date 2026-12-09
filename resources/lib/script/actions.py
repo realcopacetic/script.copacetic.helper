@@ -39,6 +39,7 @@ from resources.lib.shared.mix import (
     random_songs,
     recheck_similar,
 )
+from resources.lib.shared.paths import folder, without_user
 from resources.lib.shared.speed_dial import (
     SpeedDial,
     entry as dial_entry,
@@ -168,11 +169,11 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
     if path.startswith(art.ARCHIVES):
         return
     # A context item's path is Kodi's own, unredacted.
-    path = art.without_user(path)
+    path = without_user(path)
     folders = art.mark(path, mark == "true")
     art.publish(folders, path)
     listing = infolabel("Container.FolderPath")
-    shown = art.folder(listing)
+    shown = folder(listing)
     answers = art.covers(folders, shown) or details.read(shown)
     window_property("art_details_folder", value=answers and listing)
     if mark == "true":
@@ -262,7 +263,7 @@ def _save_folders(name: str, dialog: xbmcgui.Dialog) -> Iterator[str]:
         if not (root := dialog.browse(3, ADDON.getLocalizedString(32050), "pictures")):
             return
         ADDON.setSettingString("art_save_folder", root)
-    yield art.folder(root) + art.save_artist(name)
+    yield folder(root) + art.save_artist(name)
 
 
 @action
@@ -331,7 +332,7 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     # Keyed by the slideshow's path (no user details), as its serve reads it.
     if ADDON.getSettingBool("wikidata"):
         art.look_up(
-            art.without_user(saved),
+            without_user(saved),
             lambda: ADDON.getSettingBool("wikidata")
             and not any(map(busy, wikidata.queues())),
         )

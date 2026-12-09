@@ -25,6 +25,7 @@ from resources.lib.shared.placement import fit_height, reposition_control
 from resources.lib.plugin.registry import ongoing
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.paths import folder, walkable, without_user
 from resources.lib.shared.text import gui_scale
 from resources.lib.shared.typewriter import claim_line, reset_line, type_line
 from resources.lib.shared.utilities import (
@@ -295,9 +296,6 @@ def trail_of(path: str, sources: list[dict]) -> list[str]:
     :param sources: Files.GetSources' sources, each with its label and file.
     :return: The names, outermost first, decoded as Kodi decodes a folder's label.
     """
-    # Here, not at the top: every plugin call loads this module, few need these.
-    from resources.lib.shared.art_details import folder, walkable, without_user
-
     shown = folder(without_user(_members(path)[0]))
     if not walkable(shown):
         return []
