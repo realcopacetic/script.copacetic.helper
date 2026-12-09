@@ -326,9 +326,9 @@ class Asides:
 
     def _turn(self, key: Hashable) -> None:
         """
-        One key's fetch, skipped when no asker is current. Askers hear news or that none
-        wanted it, followers any end. A current masked one settles on another answer, or
-        on a failure if it has a settled property; one masked on another key waits.
+        One key's fetch, skipped when no asker is current. Askers hear news or that they
+        moved on, followers any end. A current masked one settles on another answer, or
+        on a failure or drop if it has a settled property; one masked elsewhere waits.
 
         :param key: What to fetch.
         """
@@ -358,18 +358,21 @@ class Asides:
         news = (answer is not None and answer != stale) or (
             answer is None and (skipped or not any(asker.current() for asker in askers))
         )
+        # Dropped for a closed page: those moved on are owed their lists, as on a skip.
+        dropped = self.open_only and answer is None and not (skipped or failed)
+        gone = {asker for asker in askers if not asker.current()} if dropped else set()
+        tell = askers if news else gone
         with self.lock:
             # Masked on another key still fetched: served now, it would bind unmasked.
             waiting = askers & set().union(*self.masked.values())
-            if news:
-                self.held |= waiting
+            self.held |= waiting & tell
             owed = (self.held & askers) - waiting
             self.held -= owed
-        told = (((askers if news else set()) | owed) - waiting) | followers
-        # An unchanged answer still ends a masked wait, so no list stays pending; a
-        # failure only where a settle serves nothing, as a re-serve would ask again.
+        told = ((tell | owed) - waiting) | followers
+        # An unchanged answer ends a masked wait, so no list stays pending; a failure or
+        # a drop only where a settle serves nothing, as a re-serve would ask again.
         settled = set()
-        if not news and (answer is not None or failed):
+        if not news and (answer is not None or failed or dropped):
             settled = {
                 asker
                 for asker in masked - waiting - told
