@@ -1456,7 +1456,7 @@ class ArtDetailsTest(unittest.TestCase):
             f"wikidata:{wikidata.PAGE}:{painter}", {"enwiki": ["Franz Marc"]}, 600
         )
         cache_put("wikidata:summary:franzmarc", "Franz Marc was a painter.", 600)
-        for kind in wikidata.RAILS:
+        for kind in wikidata.RAIL_KINDS.values():
             cache_put(f"wikidata:{kind}:{painter}", [], 600)
         page = [
             ("painter", painter),
@@ -1496,6 +1496,15 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(self.asked, [f"artist {TURNER}"])
         self.assertEqual(wikidata.kept("painter", TURNER), (found, True))
         self.assertNotEqual(found["name"], ["Old"])
+
+    def test_a_rail_kept_by_an_older_query_is_asked_again(self):
+        # under the unversioned key, as kept before Known for's famous works
+        ApiCacheHandler().put(f"wikidata:gallery:{TURNER}", [["Q1", "Old"]], 600)
+        self.assertEqual(wikidata.kept("gallery", TURNER), (None, False))
+        found = wikidata.rail("gallery", TURNER)
+        self.assertEqual(self.asked, [f"gallery {TURNER}"])
+        self.assertEqual(wikidata.kept("gallery", TURNER), (found, True))
+        self.assertNotIn(["Q1", "Old"], found)
 
     def test_artist_page_stops_when_the_setting_turns_off(self):
         on, answer = [True], self.answer

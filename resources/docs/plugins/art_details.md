@@ -383,8 +383,8 @@ Served, each reads the answers kept for it, whatever their age; one missing or o
 than 30 days is asked on a thread of its own, one request at a time with the look-ups,
 waiting out a busy queue or a `429`'s hold as they do while the page is open, and its
 list is served again when the answer differs. A plugin call reads kept answers only.
-An artist's page saved by a helper version whose look-up answered differently counts
-as missing. The setting is tested again before each request.
+An artist's page or rail saved by a helper version whose look-up answered differently
+counts as missing. The setting is tested again before each request.
 
 > **Serve these calls.** A plain `plugin://` call (a list's `<content>`, a path) asks
 > nothing, of Wikidata or of Commons: it lists only the answers and the pictures the
