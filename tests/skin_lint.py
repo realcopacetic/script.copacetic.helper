@@ -146,7 +146,21 @@ ACCEPTED = {  # (rule, file, message start): why it stands
                 )
                 for p in params
             ),
-            ("unknown-param", "marquee.xml", "ctn_marquee_primary: no param 'pre"),
+            # ctn_marquee's row call: a plain row's base reads click, a group's the rest
+            *(
+                (
+                    "unknown-param",
+                    "marquee.xml",
+                    f"ctn_marquee_primary/{names}: no param '{p}'",
+                )
+                for names, params in (
+                    ("ctn_widget_drilldown", ("click", "runtime_id")),
+                    ("ctn_widget_drilldown/ctn_widget_group", ("click",)),
+                    ("ctn_widget_group", ("click",)),
+                    ("ctn_widget_hosted", ("dual", "updating_latch")),
+                )
+                for p in params
+            ),
             # a hosted navigator's tab content: path for a drilldown, items for a group
             *(
                 (
