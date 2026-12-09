@@ -162,7 +162,7 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 | `art_found` | `true` on any answer, a match or an entry; test it, not `art_qid`, as an entry need not have an id, and `art_qid` can come from an entry alone (no match yet, or the setting off) |
 | `art_pending` | `true` while the picture's look-up runs and its entry's fields are served meanwhile ([below](#mark-state)) |
 | `art_path` | The `path` param: the picture or folder the answer is for |
-| `art_kind` | The entry's `kind`: `painting` (the default), `photograph`, `print`, `drawing` …, so your skin can caption the artist (*Photographer*) |
+| `art_kind` | What the picture is, so your skin can caption the artist (*Photographer*): the entry's `kind` (empty for `null`); else `photograph` for an entry with a photograph's own field (`published_in`, `issue`, `commissioned_by`, `print_type`); else the match's Wikidata type (`painting`, `photograph`, `print` or `drawing`); else `painting` for any other match (the name search finds painters' works); else empty: neither the entry nor a match says, so your skin can go by Kodi's tags (a camera in the EXIF, say) |
 | `art_title` | The painting's English title, else the file's; `Untitled` for none, and for a file titled by its own Wikidata id (`'Q910202' [Q910202]`, as [Save to Pictures](../script/actions.md#art_save) once named a work with no English label) |
 | `art_artist` | The artist's English name |
 | `art_year` | The earliest inception year, else the file's |
@@ -172,7 +172,7 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 | `art_dimensions` | Height by width, as `73.7 × 92.1 cm` |
 | `art_depicts` | Up to three things it depicts, comma-separated |
 | `art_summary` | The English Wikipedia summary (cut to `summary_lines`) |
-| `art_published_in`, `art_issue`, `art_commissioned_by`, `art_print_type` | A photograph's (`kind` `photograph`) fields, from its entry; its `print_type` is its `art_medium` too |
+| `art_published_in`, `art_issue`, `art_commissioned_by`, `art_print_type` | A photograph's (`art_kind` `photograph`) fields, from its entry; its `print_type` is its `art_medium` too |
 | `art_extra_1_label`, `art_extra_1` … `_4` | The entry's own chips (`extra`), in order: each one's label (`""` for none) and value |
 | `art_<field>_hidden` | `true` for each field the entry sets to `null` (`art_summary_hidden` …): leave out your fallback to Kodi's labels for it too |
 | `art_chip1` … | Medium, genre, collection and dimensions, then a photograph's published in, issue and commissioned by, then the entry's own chips as `Label: value` (the value alone with no label), empty ones left out (with `chip_row`, those that fit) |
@@ -277,9 +277,9 @@ changes within a `version`):
 | Key | What it does |
 |---|---|
 | `qid` | The work's Wikidata id: the match, looked up in any folder while the setting is on (it beats `[Q…]` in the name, which stays a fallback); `null` asks nothing of Wikidata for the file |
-| `kind` | `painting` (the default), `drawing`, `print`, `photograph` …: served as `art_kind`; `photograph` turns its own fields on |
+| `kind` | `painting`, `drawing`, `print`, `photograph` …: served as `art_kind`, over Wikidata's type; `photograph` turns its own fields on, and any other kind turns them off. Left out, an entry with a photograph's own field is a photograph, else the match decides ([`art_kind`](#the-item)); `null` leaves `art_kind` empty and keeps a photograph's fields |
 | `title`, `artist`, `artist_qid`, `year`, `medium`, `genre`, `collection`, `dimensions`, `depicts`, `summary`, `enwiki` | As [the item](#the-item)'s; `artist_qid` `null` gives no artist page |
-| `published_in`, `issue`, `commissioned_by`, `print_type` | A photograph's; `print_type` takes the medium's place |
+| `published_in`, `issue`, `commissioned_by`, `print_type` | A photograph's: with no `kind`, any of them makes the picture one; `print_type` takes the medium's place |
 | `extra` | Chips of your own after the standard ones, up to four: `[{"label": "…", "value": "…"}]`; one with no value is left out; `null` hides the defaults' |
 
 **Who wins**, field by field: the details file, then Wikidata, then Kodi's own tags

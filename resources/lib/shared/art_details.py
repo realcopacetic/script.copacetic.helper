@@ -251,7 +251,8 @@ def _medium(materials: list[list]) -> str:
 def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) -> dict:
     """
     A match's standard fields, as served: one value each, depicts up to DEPICTS;
-    a collection Wikidata knows only as unknown is None (a private one).
+    a collection Wikidata knows only as unknown is None (a private one); its kind
+    the first of its types TYPES names, "" for none.
 
     :param name: The file's name, for what Wikidata lacks.
     :param artist: wikidata.works's answer.
@@ -269,6 +270,7 @@ def fields(name: Name, artist: dict[str, Any], qid: str, work: dict, text: str) 
     year = min(work.get("inception", [0])) or (name.years and name.years[0])
     return {
         "qid": qid,
+        "kind": next(filter(None, map(TYPES.get, work.get("type", []))), ""),
         "title": first("title") or _untitled(name.title, name.qid),
         "artist": artist["label"] or name.artist,
         "artist_qid": _artist_qid(artist["qid"]),
@@ -298,12 +300,19 @@ def _artist_qid(qid: str) -> str:
 
 # Each field's value when neither the details file nor Wikidata has one.
 BLANK = dict.fromkeys(
-    "qid title artist artist_qid year medium genre collection dimensions summary "
-    "enwiki".split(),
+    "qid kind title artist artist_qid year medium genre collection dimensions "
+    "summary enwiki".split(),
     "",
 ) | {"depicts": [], "extra": []}
 # A photograph's own fields; print_type stands for its medium.
 PHOTO = ("published_in", "issue", "commissioned_by", "print_type")
+# The kinds a work's Wikidata type (P31) names; any other type names none.
+TYPES = {
+    wikidata.PAINTING: "painting",
+    "Q125191": "photograph",
+    "Q11060274": "print",
+    "Q93184": "drawing",
+}
 # The fields shown as chips, in order; a details entry's extra ones follow.
 CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
 
@@ -312,7 +321,7 @@ def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     """
     A file's fields as served: its details entry's over its match's, one the entry
     sets to null hidden (a private collection too) and listed in hidden, so a skin's
-    fallback to the tags leaves it out too; kind painting unless it says.
+    fallback to the tags leaves it out too; its kind as _kind gives it.
 
     :param found: The match's fields; {} for none.
     :param entry: Its details entry, as details.entry gives it.
@@ -322,12 +331,26 @@ def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
         return {}
     shown = {key: BLANK.get(key, "") if v is None else v for key, v in entry.items()}
     hidden = [key for key, value in entry.items() if value is None]
-    fields = BLANK | found | shown | {"hidden": hidden}
-    if (fields.get("kind") or "painting") != "photograph":
+    fields = BLANK | found | shown | {"hidden": hidden, "kind": _kind(found, entry)}
+    # Only a kind that says otherwise drops them: one left unsaid keeps the entry's.
+    if fields["kind"] not in ("photograph", ""):
         fields = {key: value for key, value in fields.items() if key not in PHOTO}
     elif fields.get("print_type"):
         fields["medium"] = fields["print_type"]
-    return fields | {"kind": fields.get("kind") or "painting"}
+    return fields
+
+
+def _kind(found: dict[str, Any], entry: dict[str, Any]) -> str:
+    """
+    A file's kind: its details entry's ("" for null); else photograph for an entry
+    with a photograph's own field (PHOTO); else its match's type; else painting for a
+    match (the search finds painters' works); "" with none, left to a skin's tags.
+    """
+    if "kind" in entry:
+        return entry["kind"] or ""
+    if any(entry.get(key) for key in PHOTO):
+        return "photograph"
+    return found.get("kind") or ("painting" if found else "")
 
 
 def given(path: str) -> str | None:

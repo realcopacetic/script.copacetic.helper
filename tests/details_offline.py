@@ -6,15 +6,17 @@ hiding a field; a list field's single text; extra's chips), a file's entry (the
 defaults under it, its name matched with case and Unicode form aside), a file that
 doesn't parse read as none until it changes; the folder's file read once a visit and
 again only when its time changes, "no file" kept too; precedence (the entry over
-Wikidata, Wikidata over the tags), a photograph's fields; the serve with the setting
-off (the file is local), a folder's own entry, the listing's hold; the Q-id rules
-(the entry's over the name's, looked up in any folder while the setting is on, the
-mark kept for the name's search, qid null asking nothing, an id the file states with
-no "Artist - Title" name), the verdict asked again when its given id changes; only Q
-and digits an id, none in defaults; a wrong value dropping only its field; a missing
-file never stat'ed; Refresh reading an unchanged time; an entry served pending while
-its look-up runs, its end always served, an unanswered one not asked again; the
-artwork serve's art_details, the same properties for its background picture.
+Wikidata, Wikidata over the tags), a photograph's fields, the kind (the entry's, a
+photograph's field, the match's type, a match a painting, else none); the serve with
+the setting off (the file is local), a folder's own entry, the listing's hold; the
+Q-id rules (the entry's over the name's, looked up in any folder while the setting
+is on, the mark kept for the name's search, qid null asking nothing, an id the file
+states with no "Artist - Title" name), the verdict asked again when its given id
+changes; only Q and digits an id, none in defaults; a wrong value dropping only its
+field; a missing file never stat'ed; Refresh reading an unchanged time; an entry
+served pending while its look-up runs, its end always served, an unanswered one not
+asked again; the artwork serve's art_details, the same properties for its background
+picture.
 
 Wikidata answers come from art_details_offline's fixtures and stubs. Run from the
 helper root:
@@ -409,6 +411,37 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(art.overlay(found, {"collection": None})["collection"], "")
         self.assertEqual(art.overlay({}, {}), {})
 
+    def test_the_kind(self):
+        painting = {**art.BLANK, "title": "Tiger", "kind": "painting"}
+        photograph = painting | {"kind": "photograph"}
+        untyped = painting | {"kind": ""}
+        kept_before = {k: v for k, v in painting.items() if k != "kind"}
+        published = {"published_in": "Life"}
+        for found, entry, kind in (
+            (photograph, {}, "photograph"),  # the match's type
+            (photograph, {"kind": "print"}, "print"),  # the entry's kind over it
+            (painting, published, "photograph"),  # a photograph's field over it
+            (painting, published | {"kind": "painting"}, "painting"),
+            (untyped, {}, "painting"),  # a match Wikidata types as none of TYPES
+            (kept_before, {}, "painting"),  # a verdict kept before types were asked
+            ({}, {"title": "Mum"}, ""),  # neither says: left to the skin's tags
+            ({}, published | {"print_type": None}, "photograph"),
+            ({}, {"print_type": None}, ""),  # a hidden field says nothing
+            (photograph, published | {"kind": None}, ""),  # a hidden kind is unsaid
+        ):
+            with self.subTest(found=found.get("kind"), entry=entry):
+                self.assertEqual(art.overlay(found, entry)["kind"], kind)
+        # unsaid, the entry's photograph fields are kept
+        unsaid = art.overlay({}, published | {"kind": None})
+        self.assertEqual(unsaid["published_in"], "Life")
+        # a typed match, end to end: the painting query's P31
+        path = f"{self.folder}{TIGER_NAME}"
+        self.write({"files": {TIGER_NAME: {"qid": TIGER}}})
+        typed = [["type", f"{base.wikidata.ENTITY}Q125191", "photograph"]]
+        with mock.patch.dict(base.FIXTURE["paintings"], {TIGER: typed}):
+            art.look_up(path, base.ALIVE)
+        self.assertEqual(self.serve(path)["art_kind"], "photograph")
+
     def test_photograph(self):
         entry = {
             "kind": "photograph",
@@ -424,6 +457,9 @@ class DetailsTest(unittest.TestCase):
         painting = art.overlay({}, entry | {"kind": "painting"})
         self.assertNotIn("published_in", painting)
         self.assertEqual(painting["medium"], "")
+        # with no kind, its own fields make it a photograph and are kept
+        unsaid = art.overlay({}, {k: v for k, v in entry.items() if k != "kind"})
+        self.assertEqual(shown, unsaid)
         self.write({"files": {"dam.jpg": entry | {"extra": [{"value": "Montana"}]}}})
         props = self.serve(f"{self.folder}dam.jpg")
         self.assertEqual(props["art_kind"], "photograph")
@@ -459,7 +495,6 @@ class DetailsTest(unittest.TestCase):
             {k: v for k, v in props.items() if v},
             {
                 "art_found": "true",
-                "art_kind": "painting",
                 "art_artist": "Franz Marc",
                 "art_qid": TIGER,
                 "art_chip1": "Seen: Lenbachhaus",
@@ -469,6 +504,7 @@ class DetailsTest(unittest.TestCase):
             },
         )
         self.assertEqual(other["art_artist"], "Franz Marc")
+        self.assertEqual(props["art_kind"], "")  # no kind and no match: unsaid
         # an answer may come: the listing holds its text
         self.assertEqual(base.HOME.getProperty("art_details_folder"), self.folder)
         empty = f"{tempfile.mkdtemp()}/"
