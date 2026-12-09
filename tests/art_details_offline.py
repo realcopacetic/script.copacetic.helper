@@ -1709,6 +1709,39 @@ class ArtDetailsTest(unittest.TestCase):
         asker.assert_called_once()
         self.assertEqual(self.serve(path)["art_title"], "Tiger")
 
+    def test_an_open_page_waits_out_each_hold(self):
+        # a rail's ask refused by 429 after 429: while the page is open it waits out
+        # each hold, one request a hold, and lands; closed, a second 429 ends it (N315)
+        self.asides()
+        queue, answer, calls = "q.next", self.answer, []
+        self.addCleanup(HOME.clearProperty, queue)
+        self.addCleanup(HOME.clearProperty, f"{queue}.held")
+
+        def refusing(*args, **kwargs):
+            calls.append(args)
+            if len(calls) <= 3:
+                raise HttpError(429, retry_after=60)
+            return answer(*args, **kwargs)
+
+        def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
+            HOME.setProperty(queue, "0")
+            HOME.setProperty(f"{queue}.held", "0")
+            return False
+
+        for page in (False, True):
+            calls.clear()
+            asker = mock.Mock(current=lambda: True, open=lambda: page)
+            with (
+                mock.patch.object(wikidata, "NEXT_CALL", queue),
+                mock.patch.object(wikidata.http, "get_json", refusing),
+                mock.patch.object(Monitor, "waitForAbort", free),
+            ):
+                self.assertEqual(self.rail("gallery", again=asker), [])
+                art.PAGES._drain()
+            self.assertEqual((len(calls), asker.called), (4 if page else 2, page))
+        self.assertEqual(self.asked, [f"gallery {TURNER}"])
+        self.assertEqual(len(self.rail("gallery")), 2)
+
     def test_queries_paced_by_their_time(self):
         # the query service allows 60 s of query time a minute: the next query waits
         # as long as the last took, failed or not; the wiki's API isn't held by it

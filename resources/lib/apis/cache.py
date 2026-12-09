@@ -64,6 +64,17 @@ def while_live(live: Callable[[], bool]) -> Iterator[None]:
         _live.reset(token)
 
 
+_page = ContextVar("page_open", default=lambda: False)
+
+
+def page_open() -> bool:
+    """
+    Whether the page an Asides fetch runs for is still open (an asker's Asker.open),
+    so a 429's hold is worth waiting out again; False outside an Asides fetch.
+    """
+    return _page.get()()
+
+
 _unanswered = ContextVar("busy_unanswered", default=None)
 
 
@@ -213,12 +224,15 @@ def busy(queue: str) -> bool:
 class Asker(Protocol):
     """
     A served call's re-serve once its late answer lands, its settle once a masked wait
-    ends with nothing new, and its unsettle as one begins (serve.py's Again).
+    ends with nothing new, its unsettle as one begins, and whether its page is still
+    open (serve.py's Again).
     """
 
     def __call__(self) -> None: ...
 
     def current(self) -> bool: ...
+
+    def open(self) -> bool: ...
 
     def settle(self) -> None: ...
 
@@ -325,7 +339,11 @@ class Asides:
                     followers = self.followers.pop(key, set())
                     masked = self.masked.pop(key, set())
             if not skipped:
-                answer = self.fetch(key, partial(self._wanted, key))
+                token = _page.set(partial(self._open, key))
+                try:
+                    answer = self.fetch(key, partial(self._wanted, key))
+                finally:
+                    _page.reset(token)
         except Exception:
             # This is the worker's own thread, so nothing above would log it.
             log.exception(f"Asides → {key!r}")
@@ -362,3 +380,10 @@ class Asides:
         """Whether any asker of a running key still wants it: a fetch's live test."""
         with self.lock:
             return any(asker.current() for asker in self.asked[key][0])
+
+    def _open(self, key: Hashable) -> bool:
+        """Whether any asker of a running key still has its page open: page_open."""
+        with self.lock:
+            askers = [*self.asked[key][0]]
+        # Outside the lock: a window's state is a graphics-lock wait.
+        return any(asker.open() for asker in askers)

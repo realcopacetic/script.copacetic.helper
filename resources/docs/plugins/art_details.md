@@ -122,8 +122,10 @@ half of that. It limits clients hard when it is busy: a `429` holds that host's
 requests for its `Retry-After`, while the info screens' [Wikidata
 details](metadata.md), asked of the wiki's API, go on. A request with a fresh answer
 cached waits for nothing; any other waits a busy queue out before asking, a second at
-a time while its list is still wanted, and asks once more after a `429`'s hold. A
-look-up stopped, or refused, keeps no verdict, so the next visit asks again. A
+a time while its list is still wanted. After a `429`'s hold it asks again: while the
+window or dialog that served it is still open, after each hold, one request per hold;
+otherwise once more. A look-up stopped, or refused, keeps no verdict, so the next
+visit asks again. A
 [refresh](../script/actions.md#art_details_refresh) waits for nothing: pressed while a
 queue is busy, it leaves the verdict as it is. Requests carry the helper's contact
 User-Agent; no key is needed.

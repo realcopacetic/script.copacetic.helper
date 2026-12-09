@@ -20,6 +20,7 @@ from resources.lib.apis.cache import (
     busy_unanswered,
     cache_only,
     hold,
+    page_open,
     while_live,
 )
 from resources.lib.shared.sqlite import ApiCacheHandler
@@ -583,7 +584,8 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
     """
     A request's answer, while the look-up is live: asked at once (a fresh one needs
     no queue), then, only if cached left it unasked, once the queue is waited out a
-    second at a time, and once more after a 429; raises Unanswered otherwise.
+    second at a time; after a 429, once more, or while its page is open (page_open)
+    after each hold. Raises Unanswered otherwise.
 
     :param live: Tested before each try; False stops the wait.
     :param call: The request, a cached fetch: None when not answered.
@@ -602,9 +604,9 @@ def answer(live: Callable[[], bool], call: Callable, *args: Any) -> Any:
                 # Refused, failed, timed out, exited or stopped: no retry.
                 if not unasked:
                     break
-                # A 429 held the queue meanwhile.
+                # A 429 held the queue meanwhile: an open page keeps its one more try.
                 if hold(queue) != last:
-                    tries -= 1
+                    tries = 1 if page_open() else tries - 1
             if Monitor().waitForAbort(1):
                 break
     raise Unanswered

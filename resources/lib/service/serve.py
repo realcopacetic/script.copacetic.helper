@@ -163,6 +163,13 @@ class Again(NamedTuple):
             self.value, self.window_id, self.list_id
         )
 
+    def open(self) -> bool:
+        """
+        Whether it is current and its window still up: a dialog that closes rings
+        nothing, so its arrival stays current until the next ring.
+        """
+        return self.current() and self.server._open(self.window_id)
+
 
 def home_property(key: str) -> str:
     """

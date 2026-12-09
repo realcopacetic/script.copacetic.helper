@@ -1284,6 +1284,22 @@ class ServeTest(unittest.TestCase):
         server.request = SETTLE._replace(value="54/4/13/v")  # a newer ring waits
         self.assertFalse(again.current())
 
+    def test_an_again_is_open_while_its_window_is_up(self) -> None:
+        # a 429's hold is waited out again only while its page is open (N315)
+        server = _server()
+        self._run(server, SETTLE)
+        again = serve.Again(server, 9010, CURSOR, 10025)
+        self.assertTrue(again.open())  # the active window
+        with (
+            patch.object(serve, "getCurrentWindowId", return_value=10000),
+            patch.object(serve, "condition", return_value=False) as visible,
+        ):
+            self.assertTrue(again.current())  # nothing rang as it closed
+            self.assertFalse(again.open())
+        visible.assert_called_once_with("Window.IsVisible(10025)")
+        server.request = SETTLE._replace(value="54/4/13/v")  # a newer ring waits
+        self.assertFalse(again.open())
+
     def test_an_again_is_never_current_once_the_service_stops(self) -> None:
         server = _server()
         self._run(server, SETTLE)

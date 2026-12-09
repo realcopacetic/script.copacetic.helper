@@ -933,6 +933,83 @@ class DetailsTest(WikidataCase):
         rows = ApiCacheHandler().starting("wikidata:")
         self.assertTrue(all(ApiCacheHandler().get(key)[1] for key, _ in rows))
 
+    def test_an_open_page_waits_out_each_hold(self):
+        # while the page that asked is open (page_open), each 429's hold is waited out
+        # and asked again, one request a hold; once it closes, or with no page (a
+        # folder walk, a script), a second 429 ends the ask (N315)
+        home, queue, calls, refused = cache.home(), "test.wikidata_next", [], [0]
+        self.addCleanup(home.clearProperty, queue)
+        self.addCleanup(home.clearProperty, f"{queue}.held")
+
+        def answer(*args, **kwargs):
+            calls.append(args)
+            if refused[0]:
+                refused[0] -= 1
+                raise HttpError(429, 30)
+            return self.answer(*args, **kwargs)
+
+        def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
+            home.setProperty(queue, "0")
+            home.setProperty(f"{queue}.held", "0")
+            return False
+
+        def ask(page, refusals):
+            ApiCacheHandler().clear("wikidata:%")
+            calls.clear()
+            refused[0] = refusals
+            with (
+                mock.patch.object(wikidata, "API_NEXT", queue),
+                mock.patch.object(Monitor, "waitForAbort", free),
+                mock.patch.object(wikidata.http, "get_json", answer),
+                mock.patch.object(wd, "page_open", page),
+            ):
+                return wd.answer(ALIVE, wikidata.having, "P4947", "438631")
+
+        self.assertTrue(ask(lambda: True, 3))  # three holds waited out while open
+        self.assertEqual(len(calls), 4)
+        opens = iter([True, True, False])  # closed during the second hold
+        with self.assertRaises(wd.Unanswered):
+            ask(lambda: next(opens), 10)
+        self.assertEqual(len(calls), 3)
+        with self.assertRaises(wd.Unanswered):
+            ask(cache.page_open, 10)  # no Asides fetch: no page
+        self.assertEqual(len(calls), 2)
+
+    def test_a_served_look_up_waits_while_its_page_is_open(self):
+        # ASIDES tests its askers' pages: open, a third 429 is waited out too and the
+        # details kept and served again; closed, the second ends it, nothing kept
+        home, queue, started = cache.home(), "test.wikidata_next", []
+        self.addCleanup(home.clearProperty, queue)
+        self.addCleanup(home.clearProperty, f"{queue}.held")
+        thread = lambda target, daemon: mock.Mock(start=lambda: started.append(target))
+
+        def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
+            home.setProperty(queue, "0")
+            home.setProperty(f"{queue}.held", "0")
+            return False
+
+        for page in (True, False):
+            ApiCacheHandler().clear("wikidata:%")
+            refused = iter([HttpError(429, 30)] * 3)
+
+            def answer(*args, **kwargs):
+                if failure := next(refused, None):
+                    raise failure
+                return self.answer(*args, **kwargs)
+
+            asker = mock.Mock(current=lambda: True, open=lambda: page)
+            with (
+                mock.patch.object(wikidata, "API_NEXT", queue),
+                mock.patch.object(Monitor, "waitForAbort", free),
+                mock.patch.object(wikidata.http, "get_json", answer),
+                mock.patch.object(cache, "Thread", thread),
+            ):
+                wd.ASIDES.ask(DUNE, asker)
+                wd.ASIDES._drain()
+            self.assertEqual((wd.kept(DUNE)[1], asker.called), (page, page))
+            self.assertEqual(next(refused, None) is None, page)  # all three asked
+        self.assertEqual(len(started), 2)
+
     def test_a_failure_while_the_queue_looks_busy_is_not_asked_again(self):
         # the queue reads busy before the first ask, then frees as cached reads it: a
         # real failure is not taken for a skip, so the batch isn't sent again (M618)
