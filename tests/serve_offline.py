@@ -1707,10 +1707,19 @@ class FitTest(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def bind(
-        self, list_id=9010, width="181", item="54/3/12/", fit=True, again=False
+        self,
+        list_id=9010,
+        width="181",
+        item="54/3/12/",
+        fit=True,
+        again=False,
+        pending=False,
     ) -> dict:
         """One bind, as _serve makes it; its first item's properties."""
         listitem = Mock()
+        listitem.getProperty.side_effect = {
+            "tmdb_pending": "true" if pending else ""
+        }.get
         params = f"info=progressbar&row_fixed=20&row_width={width}&{self.TEXTS}"
         params = params if fit else PARAMS
         serve.Server._bind(
@@ -1823,6 +1832,18 @@ class FitTest(unittest.TestCase):
             self.writes[-2:],
             [(10025, "row_short", "true"), (10025, "row_fit", again["row_fit"])],
         )
+
+    def test_the_answer_ending_a_tmdb_wait_names_the_waiting_measure(self) -> None:
+        waiting = self.measured(pending=True)  # M656: a next row shown meanwhile
+        answer = self.bind(again=True)
+        self.assertNotEqual(answer["row_fit"], waiting["row_fit"])  # measured afresh
+        self.assertEqual(answer["row_fit_was"], waiting["row_fit"])  # kept meanwhile
+        self.assertNotIn("row_fit_was", self.bind(again=True))  # no wait ended
+        self.measured(pending=True)
+        self.assertNotIn("row_fit_was", self.bind(again=True, item="other"))
+        self.measured(pending=True)
+        self.assertNotIn("row_fit_was", self.bind(again=True, pending=True))
+        self.assertNotIn("row_fit_was", self.bind())  # the net's: its token kept
 
     def test_a_kept_token_that_fails_keeps_its_measure(self) -> None:
         self.labels[6914] = "New episodes"  # 20 + 71 + 10 + 120 + 50 = 271

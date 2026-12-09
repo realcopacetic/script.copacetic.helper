@@ -3731,6 +3731,27 @@ class ProgressbarTest(unittest.TestCase):
         followed[0] = False  # ended: its re-serve comes without the flag
         self.assertEqual(self.prop("tmdb_pending", **show), "")
 
+    def test_tmdb_answer_turns_no_row_flip(self):
+        # M656: a show's first focus; its next row shows through the wait, no dip
+        followed = [True]
+        self.handler._get_tmdb_item = lambda **kwargs: (None, followed[0])
+        self.handler.params["follow_tmdb"] = "true"
+        self.handler.again = mock.Mock()
+        show = {"DBType": "tvshow", "DBID": "7", "Property(UnwatchedEpisodes)": "4"}
+        waiting = self.prop_all(**show)
+        self.assertEqual(waiting["tmdb_pending"], "true")
+        followed[0] = False  # the fetch ended: TMDb's answer, served again
+        answer = self.prop_all(**show)
+        self.assertEqual(answer["tmdb_pending"], "")
+        self.assertEqual(answer["next_episode"], waiting["next_episode"])
+        self.assertEqual(answer["row_flip"], waiting["row_flip"])
+        self.episodes = self.episodes[:3]  # 2x10 watched since: a change in place
+        self.assertNotEqual(self.prop("row_flip", **show), answer["row_flip"])
+        followed[0] = True  # asked again: a change during the wait still turns it
+        waiting = self.prop_all(**show)
+        self.episodes = self.episodes[:1]
+        self.assertNotEqual(self.prop("row_flip", **show), waiting["row_flip"])
+
     def test_rewatch(self):
         def bar(days, resumed=(), **labels):
             """The played episodes' lastplayed, days ago each; resumed: part-played."""

@@ -221,7 +221,7 @@ class _Fit(NamedTuple):
 _FIT_LOCK = Lock()
 _BINDS: dict[tuple[int, int], str] = {}
 _FITS: dict[int, _Fit] = {}
-_FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str]] = {}
+_FIT_KEYS: dict[tuple[int, int], tuple[str, str, str, str, bool]] = {}
 # A run's own tokens: a counter after a prefix no earlier service run shares.
 _RUN, _BIND_IDS = secrets.token_hex(3), count(1)
 _MEASURES = count(1)
@@ -1159,13 +1159,19 @@ class Server:
             bind = _BINDS[key] = f"{_RUN}.{next(_BIND_IDS)}"
             if "row_texts=" in params:
                 same = (params, current, item)
-                kept = None if again else _FIT_KEYS.get(key)
-                token = kept[3] if kept and kept[:3] == same else bind
-                _FIT_KEYS[key] = (*same, token)
+                kept = _FIT_KEYS.get(key)
+                kept = kept if kept and kept[:3] == same else None
+                token = kept[3] if kept and not again else bind
+                pending = listitems[0].getProperty("tmdb_pending") == "true"
+                _FIT_KEYS[key] = (*same, token, pending)
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
                 fit = _Fit(window_id, list_id, bind, token, fields, same)
                 _FITS[window_id] = fit
                 listitems[0].setProperty("row_fit", token)
+                # The bind ending the item's TMDb wait: a row shown through it can't
+                # change, so the skin may keep its measure while this one is taken.
+                if again and kept and kept[4] and not pending:
+                    listitems[0].setProperty("row_fit_was", kept[3])
         listitems[0].setProperty("bind", bind)
         # A new Window each bind: a kept one's ControlList rebinds all it was given.
         window = Window(window_id)

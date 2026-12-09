@@ -168,8 +168,8 @@ class ProgressHandlers:
     def _row_flip(pb: ProgressBarManager, props: dict[str, str]) -> str:
         """
         row_flip, turned when this window's last bar was the same library item with
-        other properties: a re-serve that changes its row in place (a song heard,
-        TMDb's answer), which the skin can dip over. An item with no DBID never is.
+        other properties: a re-serve that changes its row in place (a song heard), which
+        the skin can dip over. An item with no DBID, or TMDb's answer, never turns it.
 
         :param pb: The serve's bar, for its window and the focused item's labels.
         :param props: The progress item's properties.
@@ -182,7 +182,15 @@ class ProgressHandlers:
             return flip
         item = f"{labels['DBType']}{labels['DBID']}"
         row = f"{item} {json.dumps(props, sort_keys=True)}"
-        if last != row and last.partition(" ")[0] == item:
+        last_item, _, last_props = last.partition(" ")
+        same = last_item == item
+        # A row that reads TMDb waits out tmdb_pending, so its end changes none in view.
+        answered = (
+            same
+            and "tmdb_pending" in json.loads(last_props)
+            and "tmdb_pending" not in props
+        )
+        if last != row and same and not answered:
             flip = "" if flip else "true"
             window.setProperty("progress_flip", flip)
         window.setProperty("progress_row", row)
