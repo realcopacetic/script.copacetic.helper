@@ -991,7 +991,8 @@ class DetailsTest(WikidataCase):
 
     def test_a_served_look_up_waits_while_its_page_is_open(self):
         # ASIDES tests its askers' pages: open, a third 429 is waited out too and the
-        # details kept and served again; closed, the second ends it, nothing kept
+        # details kept and served again; closed in the first hold, nothing more is
+        # asked, kept or served (N339)
         home, queue, started = cache.home(), "test.wikidata_next", []
         self.addCleanup(home.clearProperty, queue)
         self.addCleanup(home.clearProperty, f"{queue}.held")
@@ -1000,18 +1001,20 @@ class DetailsTest(WikidataCase):
         def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
             home.setProperty(queue, "0")
             home.setProperty(f"{queue}.held", "0")
+            opened[0] = page
             return False
 
         for page in (True, False):
             ApiCacheHandler().clear("wikidata:%")
-            refused = iter([HttpError(429, 30)] * 3)
+            refused, opened = iter([HttpError(429, 30)] * 3), [True]
+            home.setProperty(queue, "0")  # the open run's last request took the slot
 
             def answer(*args, **kwargs):
                 if failure := next(refused, None):
                     raise failure
                 return self.answer(*args, **kwargs)
 
-            asker = mock.Mock(current=lambda: True, open=lambda: page)
+            asker = mock.Mock(current=lambda: True, open=lambda: opened[0])
             with (
                 mock.patch.object(wikidata, "API_NEXT", queue),
                 mock.patch.object(Monitor, "waitForAbort", free),
@@ -1021,8 +1024,28 @@ class DetailsTest(WikidataCase):
                 wd.ASIDES.ask(DUNE, asker)
                 wd.ASIDES._drain()
             self.assertEqual((wd.kept(DUNE)[1], asker.called), (page, page))
-            self.assertEqual(next(refused, None) is None, page)  # all three asked
+            # open, all three refused and asked again; closed, only the first
+            self.assertEqual(len([*refused]), 0 if page else 2)
         self.assertEqual(len(started), 2)
+
+    def test_a_closed_page_asks_nothing_and_owes_who_moved_on(self):
+        # N339: a closed dialog's arrival stays current, but nothing is asked for it
+        # or served into it; an asker of the key that moved on is told, so it's owed
+        calls = []
+        gone = mock.Mock(current=lambda: False, open=lambda: False)
+        closed = mock.Mock(current=lambda: True, open=lambda: False)
+        with (
+            mock.patch.object(
+                wikidata.http, "get_json", lambda *a, **k: calls.append(a)
+            ),
+            mock.patch.object(cache, "Thread", lambda target, daemon: mock.Mock()),
+        ):
+            for asker in (gone, closed):
+                wd.ASIDES.ask(DUNE, asker)
+            wd.ASIDES._drain()
+        self.assertEqual((calls, wd.kept(DUNE)), ([], (None, False)))
+        self.assertEqual((gone.call_count, closed.call_count), (1, 0))
+        self.assertEqual((wd.ASIDES.asked, wd.ASIDES.held), ({}, set()))
 
     def test_a_failure_while_the_queue_looks_busy_is_not_asked_again(self):
         # the queue reads busy before the first ask, then frees as cached reads it: a

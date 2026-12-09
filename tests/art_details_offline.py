@@ -1782,7 +1782,8 @@ class ArtDetailsTest(unittest.TestCase):
 
     def test_an_open_page_waits_out_each_hold(self):
         # a rail's ask refused by 429 after 429: while the page is open it waits out
-        # each hold, one request a hold, and lands; closed, a second 429 ends it (N315)
+        # each hold, one request a hold, and lands (N315); closed in the first hold,
+        # it asks nothing more and serves nothing (N339)
         self.asides()
         queue, answer, calls = "q.next", self.answer, []
         self.addCleanup(HOME.clearProperty, queue)
@@ -1797,11 +1798,12 @@ class ArtDetailsTest(unittest.TestCase):
         def free(monitor, seconds=0):  # the wait's end: the slot and the hold pass
             HOME.setProperty(queue, "0")
             HOME.setProperty(f"{queue}.held", "0")
+            opened[0] = page
             return False
 
         for page in (False, True):
-            calls.clear()
-            asker = mock.Mock(current=lambda: True, open=lambda: page)
+            calls[:], opened = [], [True]
+            asker = mock.Mock(current=lambda: True, open=lambda: opened[0])
             with (
                 mock.patch.object(wikidata, "NEXT_CALL", queue),
                 mock.patch.object(wikidata.http, "get_json", refusing),
@@ -1809,7 +1811,7 @@ class ArtDetailsTest(unittest.TestCase):
             ):
                 self.assertEqual(self.rail("gallery", again=asker), [])
                 art.PAGES._drain()
-            self.assertEqual((len(calls), asker.called), (4 if page else 2, page))
+            self.assertEqual((len(calls), asker.called), (4 if page else 1, page))
         self.assertEqual(self.asked, [f"gallery {TURNER}"])
         self.assertEqual(len(self.rail("gallery")), 2)
 
@@ -2045,6 +2047,57 @@ class ArtDetailsTest(unittest.TestCase):
             self.assertEqual(waits[:3], [1, 1, 1])
             self.assertEqual(self.fetched, self.scaled(fetched))
             self.assertEqual(asker.called, bool(fetched))
+
+    def test_look_ups_ask_nothing_once_their_page_closes(self):
+        # N339: a closed dialog's arrival stays current, but picture info's look-up
+        # and the artist page's ask nothing for it, and its next open asks again
+        self.asides()
+        art.mark(FOLDER, True)
+        HOME.setProperty(art.details.VISIT, "v1")
+        self.addCleanup(HOME.clearProperty, art.details.VISIT)
+        self.addCleanup(art._unanswered.clear)
+        path = f"{FOLDER}Franz Marc - 'Tiger' (1912).jpg"
+        closed = mock.Mock(current=lambda: True, open=lambda: False)
+        self.assertEqual(self.serve(path, again=closed), {})
+        self.assertEqual(self.artist(again=closed)["properties"], {})
+        art.ASIDES._drain()
+        art.PAGES._drain()
+        self.assertEqual((self.asked, self.fetched, closed.called), ([], [], False))
+        self.assertIsNone(art.verdict(path))
+        self.assertFalse(art.unanswered(path))  # not noted: asked on the next open
+        opened = mock.Mock(current=lambda: True, open=lambda: True)
+        self.assertEqual(self.serve(path, again=opened), {})
+        art.ASIDES._drain()
+        self.assertEqual(self.serve(path)["art_title"], "Tiger")
+
+    def test_an_artist_page_closed_mid_look_up_asks_no_more(self):
+        # N339: closed once the artist answers, no portrait or summary is asked; with
+        # a stale page kept, a drop tells the asker that moved on, so it is owed
+        self.asides()
+        opened, answer = [True], self.answer
+
+        def closing(*args, **kwargs):
+            found = answer(*args, **kwargs)
+            opened[0] = False  # the dialog closes as the artist's answer comes
+            return found
+
+        asker = mock.Mock(current=lambda: True, open=lambda: opened[0])
+        with mock.patch.object(wikidata.http, "get_json", closing):
+            self.assertEqual(self.artist(again=asker)["properties"], {})
+            art.PAGES._drain()
+        self.assertEqual((self.asked, self.fetched), ([f"artist {TURNER}"], []))
+        asker.assert_not_called()
+        art._ask(("painter", TURNER), ALIVE)
+        ApiCacheHandler().expire(f"wikidata:{wikidata.PAGE}:{TURNER}")
+        self.asked[:], self.fetched[:] = [], []
+        gone = mock.Mock(current=lambda: False, open=lambda: False)
+        closed = mock.Mock(current=lambda: True, open=lambda: False)
+        found = art.page("painter", TURNER)[0]
+        for again in (gone, closed):
+            art.PAGES.ask(("painter", TURNER), again, found)
+        art.PAGES._drain()
+        self.assertEqual((self.asked, self.fetched), ([], []))
+        self.assertEqual((gone.call_count, closed.call_count), (1, 0))
 
     def test_pictures_kept_as_jpeg_and_pruned(self):
         from PIL import Image
