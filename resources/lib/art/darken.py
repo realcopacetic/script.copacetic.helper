@@ -474,12 +474,9 @@ class ColorDarken:
         if src_w <= 0 or src_h <= 0:
             return image
 
-        scale = max(frame_w / src_w, frame_h / src_h)
-        new_w = max(1, int(round(src_w * scale)))
-        new_h = max(1, int(round(src_h * scale)))
-        resized = image.resize((new_w, new_h), Image.BOX)
-        left = max(0, (new_w - frame_w) // 2)
-        top = max(0, (new_h - frame_h) // 2)
-        right = min(new_w, left + frame_w)
-        bottom = min(new_h, top + frame_h)
-        return resized.crop((left, top, right, bottom))
+        # The frame's shape centred on the source, cut in one resize from an exact
+        # box, as a whole-pixel crop lands off centre.
+        left = (src_w - min(src_w, src_h * frame_w / frame_h)) / 2
+        top = (src_h - min(src_h, src_w * frame_h / frame_w)) / 2
+        box = left, top, src_w - left, src_h - top
+        return image.resize((frame_w, frame_h), Image.BOX, box=box)
