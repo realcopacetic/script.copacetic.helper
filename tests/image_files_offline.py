@@ -5,7 +5,9 @@ Offline checks for the helper's image files, with Kodi's xbmcvfs folder rules st
 kept, the Commons pictures kept, the image folders older helpers kept in addon_data
 deleted, then the service told to serve its lists again; a file that goes or can't go
 meanwhile is skipped and the rest still go, nor does one that goes as its size is
-counted stop the clear. Kodi's cache box (art/policy.py cache_box,
+counted stop the clear. Each Clear raises the kept count of Clears (cache_version)
+before any image goes and publishes it on Home once they have; a blur, crop or text
+mask made after one has a new path and key, none changes before any. Kodi's cache box (art/policy.py cache_box,
 Picture.cpp CacheTexture): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
 (art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
@@ -111,6 +113,79 @@ class ClearCache(unittest.TestCase):
             _, json_call = self.clear()
         self.assertFalse(kept.exists())
         json_call.assert_called_once()
+
+    def test_each_clear_raises_the_cache_version_first(self):
+        self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)
+        self.addCleanup(utilities.window_property, "cache_version")
+        utilities.CACHE_VERSION_FILE.unlink(missing_ok=True)
+        self.assertEqual(utilities.cache_version(), 0)
+        seen = []
+        empty = utilities._empty
+        with patch.object(
+            utilities,
+            "_empty",
+            lambda folder: seen.append(utilities.cache_version()) or empty(folder),
+        ):
+            self.clear()
+        self.assertEqual(seen, [1] * 4)  # raised before any image goes
+        home = sys.modules["xbmcgui"].Window()
+        self.assertEqual(home.getProperty("cache_version"), "1")
+        self.clear()
+        self.assertEqual(utilities.CACHE_VERSION_FILE.read_text(), "2")
+        self.assertEqual(home.getProperty("cache_version"), "2")
+
+
+class CacheVersionNames(unittest.TestCase):
+    """An image made after a Clear has a new path and key; none changes before one."""
+
+    def setUp(self):
+        self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)
+        utilities.CACHE_VERSION_FILE.unlink(missing_ok=True)
+
+    def at(self, version):
+        """Blur, crop and measure contexts, and a text mask's path, at a version."""
+        from resources.lib.art.cache import ArtworkCacheManager, CacheContext
+        from resources.lib.art.text import TextRenderer
+
+        if version:
+            utilities.CACHE_VERSION_FILE.write_text(str(version))
+        base = CacheContext(
+            "image://a.jpg/",
+            "image://a.jpg/",
+            ".jpg",
+            "ab12.jpg",
+            Path(),
+            "f00d",
+            "",
+            "",
+        )
+        variant = ArtworkCacheManager(None).with_process_variant
+        renderer = TextRenderer.__new__(TextRenderer)
+        return (
+            variant(base, process="blur", expected={"blur_radius": 50}, folder="b"),
+            variant(base, process="crop", folder="c", suffix=".png"),
+            variant(base, process="darken", expected={"version": 1}),
+            renderer._cache_path("plot", "font.ttf", 30),
+        )
+
+    def test_names_unchanged_before_any_clear(self):
+        blur, crop, darken, text = self.at(0)
+        self.assertEqual(blur.cache_key, "f00d|blur|blur_radius=50")
+        self.assertEqual(crop.dest_thumb, "ab12.png")
+        self.assertEqual(crop.cache_key, "f00d|crop")
+        self.assertEqual(darken.cache_key, "f00d|darken|version=1")
+        self.assertEqual(text, self.at(0)[3])
+
+    def test_files_made_after_a_clear_get_new_paths_and_keys(self):
+        before, after, again = self.at(0), self.at(1), self.at(2)
+        for made in range(2):  # blur and crop write files
+            paths = {ctx.dest_thumb for ctx in (before[made], after[made], again[made])}
+            keys = {ctx.cache_key for ctx in (before[made], after[made], again[made])}
+            self.assertEqual((len(paths), len(keys)), (3, 3))
+        self.assertTrue(after[1].dest_thumb.startswith("f00d__"))
+        self.assertEqual(len({before[3], after[3], again[3]}), 3)
+        # A measurement writes no file: its row is kept across the count.
+        self.assertEqual(before[2].cache_key, after[2].cache_key)
 
 
 class CacheBox(unittest.TestCase):

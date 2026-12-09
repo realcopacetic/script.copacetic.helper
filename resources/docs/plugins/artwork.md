@@ -45,6 +45,14 @@ it or reads its size (`clearlogo_crop`, `icon_shape`) decodes it whole.
 </control>
 ```
 
+Kodi lists a plugin path again only when the path changes, so after
+[`clear_cache`](../script/actions.md#clear_cache) deletes the images, such a list keeps
+pointing at the deleted files. To have it made again at once, put the helper's
+`cache_version` in the path, before the art URLs:
+`$INFO[Window(home).Property(cache_version),&amp;cache_version=]`. It is empty until
+the first Clear, so the path stays the same until then
+([Window properties the service sets](../service/index.md#window-properties-the-service-sets)).
+
 ### Served
 
 The same call can be a [served list](../service/serve.md) (Copacetic's `9300` with

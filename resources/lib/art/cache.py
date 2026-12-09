@@ -25,6 +25,7 @@ from resources.lib.shared.sqlite import ArtworkCacheHandler
 from resources.lib.shared.utilities import (
     TEMPS,
     THUMB_DB,
+    cache_version,
     infolabel,
     kodi_major,
     to_float,
@@ -142,6 +143,10 @@ class ArtworkCacheManager:
         :param suffix: The written file's extension; None keeps the source's.
         :return: Derived CacheContext with cache_key and dest_thumb.
         """
+        # A file made after a Clear gets a new path, as Kodi doesn't reload a path whose
+        # load failed (GUITexture.cpp AllocResources); a new key evicts the old file.
+        if folder and (version := cache_version()):
+            expected = {**(expected or {}), "cache_version": version}
         token = self._variant_token(expected)
         key_id = base.cached_file_hash or base.source_url
         cache_key = f"{key_id}|{process}" + (f"|{token}" if token else "")

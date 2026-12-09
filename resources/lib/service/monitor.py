@@ -31,6 +31,7 @@ from resources.lib.shared.notices import (
     ART_WALK,
     ARTIST_STEP,
     CACHE_CLEARED,
+    CACHE_VERSION,
     REWATCH_STOPPED,
     SCAN_VERSIONS,
 )
@@ -40,6 +41,7 @@ from resources.lib.shared.text import load_font
 from resources.lib.shared.utilities import (
     ADDON,
     adopt_shared_state,
+    cache_version,
     condition,
     dev_reset_due,
     home,
@@ -124,6 +126,8 @@ class Monitor(xbmc.Monitor):
         # the skin: a number left set fetches twice.
         for name in SCAN_VERSIONS.values():
             window_property(name)
+        # Home's properties go with Kodi's exit, the kept count of Clears doesn't.
+        window_property(CACHE_VERSION, str(cache_version() or ""))
         log.info(f"{self.__class__.__name__} → Started, Python {sys.version}")
         # Walks of marked folders that Kodi's exit or an unanswered picture cut short.
         from resources.lib.shared.art_details import walk

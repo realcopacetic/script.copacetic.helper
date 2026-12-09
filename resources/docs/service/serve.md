@@ -343,7 +343,9 @@ during an artwork call's art reads, is waited out and the list read again.
 - **A cleared cache.** Once [`clear_cache`](../script/actions.md#clear_cache) has
   deleted the helper's images, every list served is served again for the arrival that
   answers it: the window rung last's once the worker is free (on top again, if a dialog
-  covers it), and each other window's or dialog's by its arrival's next ring.
+  covers it), and each other window's or dialog's by its arrival's next ring. The
+  images are made at new paths (their names carry `cache_version`), so Kodi loads them
+  even where it failed to load the deleted file meanwhile.
 - **A video library update.** Outside a scan, one second after the last of a burst (a
   watched toggle, a play's saved state), the lists the window on top last served with
   the [progress bar](../plugins/progressbar.md) and [metadata](../plugins/metadata.md)
