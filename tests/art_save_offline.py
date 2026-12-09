@@ -270,6 +270,10 @@ class ArtSaveTest(unittest.TestCase):
                 label = " - ".join(parts)
                 self.assertGreater(len(label.encode()), art.ARTIST_BYTES)
                 self.assertEqual(art.save_artist(label), "-".join(parts))
+        # nor one that fits once a stray quote mark and its space are gone
+        label = "A" * 147 + " ' BB"
+        self.assertGreater(len(label.encode()), art.ARTIST_BYTES)
+        self.assertEqual(art.save_artist(label), "A" * 147 + " BB")
 
     def test_a_255_byte_name_saves(self):
         # the longest name a folder takes, its part file beside it named by a token

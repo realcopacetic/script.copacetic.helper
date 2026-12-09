@@ -1099,8 +1099,8 @@ def save_artist(name: str) -> str:
     parse would drop, nor a dash between spaces, which ends the name in parse; one
     over ARTIST_BYTES cut, at a word.
     """
-    # Close up dashes before the cut measures the name, as the name keeps them closed.
-    name = _SPACED_DASH.sub(r"\1", _unquote(safe(name)))
+    # Cleaned whole before the cut measures it, so a name that fits once clean is kept.
+    name = _SPACED_DASH.sub(r"\1", safe(_unquote(safe(name))))
     # Cleaned again after the cut, which can end on a quote mark (as save_name's title).
     name = safe(_unquote(_cut(name, ARTIST_BYTES)))
     # Closed up again, as a dropped quote mark or dot can leave a dash at the end.
