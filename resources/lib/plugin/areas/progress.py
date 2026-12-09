@@ -40,6 +40,19 @@ from resources.lib.shared.utilities import (
 )
 
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
+# The progress item's properties read from TMDb (_show_context), and its wait.
+_TMDB_KEYS = frozenset(
+    (
+        "new_episode",
+        "new_episode_aired",
+        "new_episode_today",
+        "next_air",
+        "next_air_episode",
+        "next_air_today",
+        "show_status",
+        "tmdb_pending",
+    )
+)
 
 
 class ProgressHandlers:
@@ -184,11 +197,14 @@ class ProgressHandlers:
         row = f"{item} {json.dumps(props, sort_keys=True)}"
         last_item, _, last_props = last.partition(" ")
         same = last_item == item
-        # A row that reads TMDb waits out tmdb_pending, so its end changes none in view.
+        was = json.loads(last_props) if same else {}
+        plain = lambda p: {k: v for k, v in p.items() if k not in _TMDB_KEYS}
+        # A row that reads TMDb waits out tmdb_pending, so its end alone changes none
+        # in view; a library change that comes with it still turns.
         answered = (
-            same
-            and "tmdb_pending" in json.loads(last_props)
+            "tmdb_pending" in was
             and "tmdb_pending" not in props
+            and plain(was) == plain(props)
         )
         if last != row and same and not answered:
             flip = "" if flip else "true"

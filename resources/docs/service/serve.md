@@ -281,7 +281,7 @@ and says on the window whether the row fits. Any handler's probe can carry it; t
 | Read | Value |
 |---|---|
 | `Container(id).ListItem.Property(row_fit)` | A token naming this item's measure, set before Kodi has it. A re-serve of the same item that isn't an again (same probe text, `is` and item: the net's, when the list doesn't hold that bind: not yet landed, or lost) keeps the last one. Its handler runs again, so its text is the same unless what that reads changed meanwhile. Once a measure was written under the token, the row shows at once with it and is measured again, keeping it if that fails; until one was, it waits as a new item's does. A late answer's (an again: TMDb's, a song heard; or one owed to its arrival, served by its next ring) always takes a new one, as its text can change |
-| `Container(id).ListItem.Property(row_fit_was)` | On the late answer that ends the item's `tmdb_pending` wait (same probe text, `is` and item): the token its waiting bind carried. A row the skin showed through the wait reads no TMDB, so it can't change: it may keep that measure (`Window.Property(row_fit)` still equal to it) until its own is written, never blinking out. A row that waited needs the new measure. Empty otherwise |
+| `Container(id).ListItem.Property(row_fit_was)` | On a late answer whose last bind (same probe text, `is` and item) waited on `tmdb_pending`, when the item's `row_flip` is as that bind's (no library change came with it): the token that bind carried. A row the skin showed through the wait reads no TMDb, so it hasn't changed: it may keep that measure (`Window.Property(row_fit)` still equal to it) until its own is written, never blinking out. A row that waited needs the new measure. Empty otherwise |
 | `Window.Property(row_fit)` | The token last measured in this window: equal to the item's once its row is measured |
 | `Window.Property(row_short)` | `true` when that row is wider than `row_width`, else empty; written before `row_fit` |
 
@@ -289,11 +289,14 @@ Every served item also carries `bind`, a token naming that bind alone: the servi
 waits for it to tell that Kodi holds the bind.
 
 So a row that should change when it doesn't fit tests both, and can wait for the
-measure so it never shows the full row first:
+measure so it never shows the full row first; a row it showed through a TMDb wait
+(here `RowTmdbFree`: one with a next episode, which reads no TMDb) can keep that wait's measure:
 
 ```xml
-<expression name="RowShort">String.IsEqual(Window.Property(row_short),true) + String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit))</expression>
-<expression name="RowMeasured">String.IsEmpty(Container(9010).ListItem.Property(row_fit)) | String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit))</expression>
+<expression name="RowTmdbFree">!String.IsEmpty(Container(9010).ListItem.Property(next_episode))</expression>
+<expression name="RowKept">!String.IsEmpty(Container(9010).ListItem.Property(row_fit_was)) + String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit_was)) + $EXP[RowTmdbFree]</expression>
+<expression name="RowShort">String.IsEqual(Window.Property(row_short),true) + [String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit)) | $EXP[RowKept]]</expression>
+<expression name="RowMeasured">String.IsEmpty(Container(9010).ListItem.Property(row_fit)) | String.IsEqual(Window.Property(row_fit),Container(9010).ListItem.Property(row_fit)) | $EXP[RowKept]</expression>
 ```
 
 What the skin drops on a short row is its own choice. Only the list's latest bind
