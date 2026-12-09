@@ -425,6 +425,8 @@ class DetailsTest(unittest.TestCase):
             (untyped, {}, "painting"),  # a match Wikidata types as none of TYPES
             (kept_before, {}, "painting"),  # a verdict kept before types were asked
             ({}, {"title": "Mum"}, ""),  # neither says: left to the skin's tags
+            ({}, {"qid": TIGER}, "painting"),  # an id not answered yet: a match's
+            ({}, {"qid": None}, ""),  # an id the entry hides asks nothing
             ({}, published | {"print_type": None}, "photograph"),
             ({}, {"print_type": None}, ""),  # a hidden field says nothing
             (photograph, published | {"kind": None}, ""),  # a hidden kind is unsaid
@@ -441,6 +443,29 @@ class DetailsTest(unittest.TestCase):
         with mock.patch.dict(base.FIXTURE["paintings"], {TIGER: typed}):
             art.look_up(path, base.ALIVE)
         self.assertEqual(self.serve(path)["art_kind"], "photograph")
+
+    def test_a_files_photograph_field_beats_the_defaults_kind(self):
+        self.write(
+            {
+                "defaults": {"artist": "Margaret Bourke-White", "kind": "painting"},
+                "files": {
+                    "dam.jpg": {"published_in": "Life"},
+                    "own.jpg": {"published_in": "Life", "kind": "painting"},
+                    "other.jpg": {"title": "Not a photograph"},
+                },
+            }
+        )
+        entry = details.entry(f"{self.folder}dam.jpg")
+        self.assertEqual(
+            entry, {"artist": "Margaret Bourke-White", "published_in": "Life"}
+        )
+        props = self.serve(f"{self.folder}dam.jpg")
+        self.assertEqual(
+            (props["art_kind"], props["art_chip1"]), ("photograph", "Life")
+        )
+        # the file's own kind still wins; the defaults' stands for the others
+        for name in ("own.jpg", "other.jpg"):
+            self.assertEqual(self.serve(f"{self.folder}{name}")["art_kind"], "painting")
 
     def test_photograph(self):
         entry = {
@@ -495,6 +520,7 @@ class DetailsTest(unittest.TestCase):
             {k: v for k, v in props.items() if v},
             {
                 "art_found": "true",
+                "art_kind": "painting",  # its qid: a match's, though not asked
                 "art_artist": "Franz Marc",
                 "art_qid": TIGER,
                 "art_chip1": "Seen: Lenbachhaus",
@@ -504,7 +530,7 @@ class DetailsTest(unittest.TestCase):
             },
         )
         self.assertEqual(other["art_artist"], "Franz Marc")
-        self.assertEqual(props["art_kind"], "")  # no kind and no match: unsaid
+        self.assertEqual(other["art_kind"], "")  # no kind, no id, no match: unsaid
         # an answer may come: the listing holds its text
         self.assertEqual(base.HOME.getProperty("art_details_folder"), self.folder)
         empty = f"{tempfile.mkdtemp()}/"
