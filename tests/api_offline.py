@@ -877,8 +877,8 @@ class TmdbTest(Base):
 
     def test_aside_asks_nothing_once_its_page_closes(self):
         # N331: a dialog that closes rings nothing, so its arrival stays current; its
-        # queued fetch asks TMDb nothing and tells nobody (no news): it serves afresh
-        # when it opens again
+        # queued fetch asks TMDb nothing and tells no asker; its followers, as for any
+        # end. It serves afresh when it opens again
         self.aside_queue()
         page = [True]
         closed = mock.Mock(current=lambda: True, open=lambda: page[0], settled="")
