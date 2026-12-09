@@ -104,6 +104,20 @@ def cache_box(width: int, height: int) -> tuple[int, int]:
     return tall * 16 // 9, tall
 
 
+def blur_size(frame: str, box: tuple[int, int]) -> tuple[int, int]:
+    """
+    The size a framed blur is made at: the frame scaled down to cover the plain
+    blur's box, as a heavy blur scaled back up to the frame looks the same.
+
+    :param frame: The darken frame, "w,h" in skin px.
+    :param box: The plain blur's box (w, h).
+    :return: (w, h); the frame itself when it is no bigger than the box.
+    """
+    width, height = map(int, frame.split(","))
+    scale = min(1, max(box[0] / width, box[1] / height))
+    return round(width * scale), round(height * scale)
+
+
 def filter_db_payload(row: Mapping[str, Any]) -> dict[str, Any]:
     """
     Filter a record down to DB-safe fields only.

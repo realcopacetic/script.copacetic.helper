@@ -13,7 +13,7 @@ from PIL import Image, ImageFilter
 from resources.lib.art.analyzer import ColorAnalyzer, has_alpha
 from resources.lib.art.darken import ColorDarken
 from resources.lib.art.opts import ArtOpts
-from resources.lib.art.policy import ColorConfig, cache_box
+from resources.lib.art.policy import ColorConfig, blur_size, cache_box
 from resources.lib.shared import logger as log
 
 
@@ -130,9 +130,9 @@ class ImageProcessor:
         self, image: Image.Image, opts: ArtOpts, **_: Any
     ) -> dict[str, Any] | None:
         """
-        Resize (to the darken frame when given, so the blur matches the art as
-        drawn), flatten transparent art on the matte, apply Gaussian blur; art
-        smaller than the cover box blurs in proportion, as Kodi zooms it more.
+        Resize (framed art at a small copy of its frame, scaled back after, so the blur
+        matches the art as drawn), flatten transparent art on the matte, apply Gaussian
+        blur; art smaller than the cover box blurs in proportion, as Kodi zooms it more.
 
         :param image: Input PIL Image.
         :param opts: Parsed ArtOpts for this art_type.
@@ -148,17 +148,24 @@ class ImageProcessor:
                 dx = round(image.width * opts.edge_trim / 100)
                 dy = round(image.height * opts.edge_trim / 100)
                 image = image.crop((dx, dy, image.width - dx, image.height - dy))
+            frame = None
             if opts.darken and opts.darken.frame:
-                frame_w, frame_h = map(int, opts.darken.frame.split(","))
-                image = ColorDarken.frame_image(image, frame_w, frame_h)
+                frame = tuple(map(int, opts.darken.frame.split(",")))
+                small = blur_size(opts.darken.frame, self.cfg.blur_target_size)
+                image = ColorDarken.frame_image(image, *small)
+                sigma *= small[0] / frame[0]
             else:
                 image = self._cover(image, self.cfg.blur_target_size)
                 width, height = self.cfg.blur_target_size
                 sigma *= min(image.width / width, image.height / height)
+            blurred = self._flatten(image).filter(
+                ImageFilter.GaussianBlur(radius=sigma)
+            )
+            # Back to the frame, as the band and its rects work in frame px.
+            if frame and blurred.size != frame:
+                blurred = blurred.resize(frame, Image.BILINEAR)
             return {
-                "image": self._flatten(image).filter(
-                    ImageFilter.GaussianBlur(radius=sigma)
-                ),
+                "image": blurred,
                 "format": "JPEG",
                 "metadata": {"blur_radius": radius},
             }

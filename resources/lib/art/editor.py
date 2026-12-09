@@ -190,7 +190,8 @@ class ImageEditor:
             if not ((opts := art_opts.get(art_type)) and opts.url):
                 continue
             frame = opts.darken and opts.darken.frame
-            box = map(int, frame.split(",")) if frame else self.cfg.blur_target_size
+            box = self.cfg.blur_target_size
+            box = policy.blur_size(frame, box) if frame else box
             side = math.ceil(max(box) / (1 - opts.edge_trim / 50))
             whole = any(p in FULL_SIZE and opts.enabled(p) for p in processes)
             # Another art type's draft of the same source, if any.
