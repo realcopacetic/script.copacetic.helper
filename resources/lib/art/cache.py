@@ -5,6 +5,7 @@ Texture-cache paths and processed-art lookups for one artwork URL: Kodi's cached
 thumb, unique output names and the artwork database rows. Used by editor.py.
 """
 
+import sqlite3
 import time
 from contextlib import suppress
 from dataclasses import dataclass, replace
@@ -228,47 +229,59 @@ class ArtworkCacheManager:
         # Every input field, unused ones as None: a row setting more is another variant.
         variant = {k: meta.get(k) for k in policy.ART_FIELDS_INPUT.get(process, ())}
         for row in self.sqlite.find_variants(source_url, process, variant):
-            # Its own key is replaced by add_entry below.
-            if row.get("cache_key") != cache_key:
-                self._evict(row, new_path)
+            # Its own key is replaced by add_entry below; a kept file keeps its row.
+            if row.get("cache_key") != cache_key and self._delete_file(row, new_path):
+                self.sqlite.delete_entry(row.get("cache_key"))
 
         self.sqlite.add_entry(meta)
 
     def sweep_unkeyed(self) -> int:
         """
         Evict every row keyed without its process's UNKEYED fields, and its file: a
-        source never processed again would keep them. The service's daily prune runs it.
+        source never processed again would keep them. Files first, then the rows in
+        one transaction; a file Kodi can't delete keeps its row for the next sweep.
 
         :return: How many rows went.
         """
-        return sum(
-            self._evict(row)
+        gone = [
+            row["cache_key"]
             for process, fields in UNKEYED.items()
             for row in self.sqlite.find_unset(process, fields)
-        )
+            if self._delete_file(row)
+        ]
+        self.sqlite.delete_entries(gone)
+        return len(gone)
 
-    def _evict(self, row: Mapping[str, Any], keep: str | None = None) -> bool:
+    def _delete_file(self, row: Mapping[str, Any], keep: str | None = None) -> bool:
         """
-        Delete a row's file, then the row; a file Kodi can't delete keeps its row
-        known, so the next eviction retries.
+        Delete a stale row's file.
 
         :param row: The stale artwork row.
         :param keep: A path not to delete, the replacing row's own file.
-        :return: True when the row went.
+        :return: True when no file is left, so the row can go.
         """
         path = row.get("processed_path")
-        if path and path != keep:
-            try:
-                # xbmcvfs.delete is False if Kodi failed or the file was gone.
-                kept = not xbmcvfs.delete(path) and xbmcvfs.exists(path)
-                outcome = "could not delete" if kept else "evicted"
-                log.debug(f"{self.__class__.__name__} → {outcome} stale file → {path}")
-            except Exception:
-                log.exception(
-                    f"{self.__class__.__name__} → could not delete {path}", log.DEBUG
-                )
-                kept = True
-            if kept:
-                return False
-        self.sqlite.delete_entry(row.get("cache_key"))
-        return True
+        if not path or path == keep:
+            return True
+        try:
+            # xbmcvfs.delete is False if Kodi failed or the file was gone.
+            kept = not xbmcvfs.delete(path) and xbmcvfs.exists(path)
+            outcome = "could not delete" if kept else "evicted"
+            log.debug(f"{self.__class__.__name__} → {outcome} stale file → {path}")
+        except Exception:
+            log.exception(
+                f"{self.__class__.__name__} → could not delete {path}", log.DEBUG
+            )
+            kept = True
+        return not kept
+
+
+def sweep() -> None:
+    """
+    The daily sweep of rows keyed without their UNKEYED fields, for a thread of its
+    own; a busy database is logged and left for the next day's.
+    """
+    try:
+        ArtworkCacheManager(ArtworkCacheHandler()).sweep_unkeyed()
+    except sqlite3.OperationalError as e:
+        log.warning(f"artwork cache → sweep: {e}")

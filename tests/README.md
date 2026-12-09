@@ -102,8 +102,8 @@ python tests/multiart_offline.py
 # first, falling back to trailer and item when they read empty (then a drop unstamps,
 # and with item_info an empty item is dropped); from System.OnSleep to OnWake
 # (helper_asleep set) and with the display off only the slideshow rests; the daily
-# prune (API rows, radius-only blurs, Commons pictures) runs once a day, again in an
-# hour when a database is locked
+# prune (API rows, the radius-only blur sweep on a daemon thread, Commons pictures)
+# runs once a day, again in an hour when the API cache is locked; a locked sweep logs
 python tests/service_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;

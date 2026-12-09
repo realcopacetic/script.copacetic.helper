@@ -458,8 +458,8 @@ def kept(kind: str, key: str) -> tuple[Any, bool]:
 
 def kept_before(qid: str) -> dict[str, list] | None:
     """
-    An artist's page kept under the kind before PAGE, whatever its age: its
-    movements read as PAGE's do, so search finds them until the page is asked again.
+    An artist's unversioned page, whatever its age: its movements read as PAGE's
+    do, so search finds them until the page is asked again.
 
     :param qid: The artist's Q-id.
     :return: The page; None for none.

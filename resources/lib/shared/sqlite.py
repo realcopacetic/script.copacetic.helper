@@ -261,6 +261,18 @@ class ArtworkCacheHandler(SQLiteHandler):
         unset = " AND ".join(f"{field} IS NULL" for field in fields)
         return self._get_many(where=f"process = ? AND {unset}", params=(process,))
 
+    def delete_entries(self, cache_keys: Collection[str]) -> None:
+        """
+        Delete rows by cache_key in one transaction.
+
+        :param cache_keys: Unique keys of the rows to remove.
+        """
+        with self._conn as conn:
+            conn.executemany(
+                f"DELETE FROM {self.TABLE_NAME} WHERE cache_key = ?",
+                [(key,) for key in cache_keys],
+            )
+
     def delete_entry(self, cache_key: str) -> None:
         """
         Delete a single row by cache_key.
