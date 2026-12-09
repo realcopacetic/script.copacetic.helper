@@ -130,7 +130,22 @@ ACCEPTED = {  # (rule, file, message start): why it stands
     " take the visible one (CGUIControlLookup::GetControl)",
     **dict.fromkeys(
         (
-            ("unknown-param", "grid.xml", "ctn_grid_primary/ctn_grid_widget/"),
+            # ctn_grid's row call: the drilldown and group bases read these on grid
+            *(
+                (
+                    "unknown-param",
+                    "grid.xml",
+                    f"ctn_grid_primary/{names}: no param '{p}'",
+                )
+                for names, params in (
+                    (
+                        "ctn_grid_widget",
+                        ("dual", "runtime_id", "updating_latch", "widget"),
+                    ),
+                    ("ctn_grid_widget/ctn_widget_drilldown", ("runtime_id",)),
+                )
+                for p in params
+            ),
             ("unknown-param", "marquee.xml", "ctn_marquee_primary: no param 'pre"),
             ("unknown-param", "widgets.xml", "atr_dual_tab_content_path: no param"),
             ("unknown-param", "widgets.xml", "ctn_grid_widget: no param 'parallax'"),
