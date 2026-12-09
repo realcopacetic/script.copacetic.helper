@@ -1288,7 +1288,7 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     Widget mode returns ``{path, label, icon, target}``; menu mode adds
     ``{type, window, action, update}``; ``item_type`` when ``sibling_fields`` maps it.
 
-    :param cfg: Onclick config (heading, mode, clearable, pictures, depth, db_paths).
+    :param cfg: heading, mode, clearable, pictures, depth, db_paths, hide_playlists.
     :return: Result dict, ``""`` for None (``clearable``), or None if cancelled.
     """
     s = _get_strings()
