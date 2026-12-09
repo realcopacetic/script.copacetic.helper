@@ -6,17 +6,18 @@ hiding a field; a list field's single text; extra's chips), a file's entry (the
 defaults under it, its name matched with case and Unicode form aside), a file that
 doesn't parse read as none until it changes; the folder's file read once a visit and
 again only when its time changes, "no file" kept too; precedence (the entry over
-Wikidata, Wikidata over the tags), a photograph's fields, the kind (the entry's, a
-photograph's field, the match's type, a match a painting, else none); the serve with
-the setting off (the file is local), a folder's own entry, the listing's hold; the
-Q-id rules (the entry's over the name's, looked up in any folder while the setting
-is on, the mark kept for the name's search, qid null asking nothing, an id the file
-states with no "Artist - Title" name), the verdict asked again when its given id
-changes; only Q and digits an id, none in defaults; a wrong value dropping only its
-field; a missing file never stat'ed; Refresh reading an unchanged time; an entry
-served pending while its look-up runs, its end always served, an unanswered one not
-asked again; the artwork serve's art_details, the same properties for its background
-picture.
+Wikidata, Wikidata over the tags), a photograph's fields, the kind (the entry's; a
+photograph's field, a file's own over a defaults kind; the match's type; a painting
+for a match, or an id (the entry's qid, the name's [Q…]) with none; else none); the
+serve with the setting off (the file is local), a folder's own entry, the listing's
+hold; the Q-id rules (the entry's over the name's, looked up in any folder while the
+setting is on, the mark kept for the name's search, qid null asking nothing, an id
+the file states with no "Artist - Title" name), the verdict asked again when its
+given id changes; only Q and digits an id, none in defaults; a wrong value dropping
+only its field; a missing file never stat'ed; Refresh reading an unchanged time; an
+entry served pending while its look-up runs, its end always served, an unanswered one
+not asked again; the artwork serve's art_details, the same properties for its
+background picture.
 
 Wikidata answers come from art_details_offline's fixtures and stubs. Run from the
 helper root:
@@ -425,8 +426,6 @@ class DetailsTest(unittest.TestCase):
             (untyped, {}, "painting"),  # a match Wikidata types as none of TYPES
             (kept_before, {}, "painting"),  # a verdict kept before types were asked
             ({}, {"title": "Mum"}, ""),  # neither says: left to the skin's tags
-            ({}, {"qid": TIGER}, "painting"),  # an id not answered yet: a match's
-            ({}, {"qid": None}, ""),  # an id the entry hides asks nothing
             ({}, published | {"print_type": None}, "photograph"),
             ({}, {"print_type": None}, ""),  # a hidden field says nothing
             (photograph, published | {"kind": None}, ""),  # a hidden kind is unsaid
@@ -443,6 +442,30 @@ class DetailsTest(unittest.TestCase):
         with mock.patch.dict(base.FIXTURE["paintings"], {TIGER: typed}):
             art.look_up(path, base.ALIVE)
         self.assertEqual(self.serve(path)["art_kind"], "photograph")
+
+    def test_a_given_id_counts_as_a_match(self):
+        # an id and no match (not answered, not found, the setting off): a painting
+        self.assertEqual(art.overlay({}, {"title": "Tiger"}, TIGER)["kind"], "painting")
+        named = f"Franz Marc - 'Tiger' (1912) [{TIGER}].jpg"
+        self.write(
+            {
+                "defaults": {"year": "1912"},
+                "files": {"hidden.jpg": {"qid": None}, "own.jpg": {"qid": TIGER}},
+            }
+        )
+        off = mock.patch.object(
+            base.utilities.ADDON, "getSettingBool", lambda key: False
+        )
+        with off:
+            for name, kind in (
+                (named, "painting"),  # the file name's [Q…]
+                ("own.jpg", "painting"),  # the entry's qid
+                ("hidden.jpg", ""),  # qid null: no id, so unsaid
+                ("plain.jpg", ""),  # no id at all
+            ):
+                with self.subTest(name=name):
+                    props = self.serve(f"{self.folder}{name}")
+                    self.assertEqual(props["art_kind"], kind)
 
     def test_a_files_photograph_field_beats_the_defaults_kind(self):
         self.write(
@@ -520,7 +543,7 @@ class DetailsTest(unittest.TestCase):
             {k: v for k, v in props.items() if v},
             {
                 "art_found": "true",
-                "art_kind": "painting",  # its qid: a match's, though not asked
+                "art_kind": "painting",  # an id and no match (the setting off)
                 "art_artist": "Franz Marc",
                 "art_qid": TIGER,
                 "art_chip1": "Seen: Lenbachhaus",

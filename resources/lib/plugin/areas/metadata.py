@@ -773,7 +773,7 @@ class MetadataHandlers:
                 # Its text is served meanwhile (art_pending), so the end is too.
                 if pending := bool(entry):
                     art.ASIDES.join(path, self.again)
-        return art.overlay(found or {}, entry), pending
+        return art.overlay(found or {}, entry, art.given(path) or ""), pending
 
     def _art_item(
         self, fields: dict[str, Any], path: str, pending: bool

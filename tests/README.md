@@ -219,7 +219,8 @@ python tests/picture_bar_offline.py
 # creator is the file's artist (a namesake, a sculptor, two creators, an anonymous one,
 # a label in another language, a merged id, a refresh), else as one of the searched
 # painter's works or ignored; a match's fields (unknown and unlabelled values, a bare
-# canvas, no title Untitled, as one kept titled by its own Q-id, merged since or not);
+# canvas, no title Untitled, as one kept titled by its own Q-id, merged since or not;
+# its type kept as Q-ids, its kind the first in wikidata.TYPES' order, none untyped);
 # the verdict kept by path and mtime, a miss kept, none kept unanswered, a 429 holding
 # the queue, a refresh's exact delete; nothing sent with the setting off or the folder
 # unmarked; plugin calls cache-only; pictures only; marked folders, archives refused,
@@ -241,8 +242,9 @@ python tests/art_details_offline.py
 # a file's entry over the defaults, its name matched with case and Unicode form
 # aside; a file that doesn't parse read as none until it changes; read once a visit,
 # again only when its time changes, "no file" kept too; the entry over Wikidata, a
-# photograph's fields; the kind (the entry's, a photograph's field, the match's
-# Wikidata type, a match a painting, else none); served with the setting off, a
+# photograph's fields; the kind (the entry's; a photograph's field, a file's own over
+# a defaults kind; the match's Wikidata type; a painting for a match, or an id, the
+# entry's qid or the name's [Q…], with none; else none); served with the setting off, a
 # folder's own entry, the listing's hold; Q-ids: the entry's over the name's, looked
 # up in any folder, the mark kept for the name's search, qid null asking nothing, a
 # changed id asked again; only Q and digits an id (never sent otherwise), none in
