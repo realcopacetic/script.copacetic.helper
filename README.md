@@ -34,7 +34,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`artwork.py`](resources/lib/plugin/areas/artwork.py) — Artwork serves: an item's art, cover sizes and held art, multiart tiles and families, and a favourite's library item.
 - [`base.py`](resources/lib/plugin/areas/base.py) — The handlers' shared core: request params, the focus guard and the info dialog reads every area leans on.
 - [`credits.py`](resources/lib/plugin/areas/credits.py) — Credits rails: an item's cast and the actor, artist, creator, director, genre, studio and writer credits lists.
-- [`labels.py`](resources/lib/plugin/areas/labels.py) — On-screen label serves: clean names, the TV guide's time left, repositioned controls, measured text and the typewriter.
+- [`labels.py`](resources/lib/plugin/areas/labels.py) — On-screen label serves: clean names, a folder's trail, the TV guide's time left, repositioned controls, measured text and the typewriter.
 - [`metadata.py`](resources/lib/plugin/areas/metadata.py) — Info text: an item's metadata, its Wikidata band and story, and the art gallery's details, artist and search rails.
 - [`music.py`](resources/lib/plugin/areas/music.py) — Music rails: genre and similar music, top songs, discography, popularity words, lyrics and a film's soundtracks.
 - [`progress.py`](resources/lib/plugin/areas/progress.py) — TV progress: info=progressbar's bar, next episode, rewatch and airing rows for a show, season or episode.
@@ -96,13 +96,13 @@ What each Python file is for, from its docstring. Everything but the entry point
 
 **`art/`**
 
-- [`analyzer.py`](resources/lib/art/analyzer.py) — Colour analysis of a picture: dominant and accent colours, the palette's extremes and whether it has alpha.
+- [`analyzer.py`](resources/lib/art/analyzer.py) — Colour analysis of a picture: dominant and accent colours, colour families, the palette's extremes and whether it has alpha.
 - [`cache.py`](resources/lib/art/cache.py) — Texture-cache paths and processed-art lookups for one artwork URL: Kodi's cached thumb, unique output names and the artwork database rows.
 - [`color.py`](resources/lib/art/color.py) — Colour maths for the analyser and compose; no PIL, so a cached serve never imports it.
 - [`compose.py`](resources/lib/art/compose.py) — Compose maths: the second pass over prepared art, run once per serve from each art's measurement and never cached.
 - [`darken.py`](resources/lib/art/darken.py) — Darken measurement and the per-pixel band: luminance, the fade ramp, and the pull and lift tables an element's step 3 bakes into its blur.
 - [`editor.py`](resources/lib/art/editor.py) — Runs an artwork serve: prepares each art (crop, blur, measure) through the cache, then composes its darken, element steps and palette.
-- [`io.py`](resources/lib/art/io.py) — Saves a PIL image to a VFS path as JPEG or PNG with ColorConfig's settings.
+- [`io.py`](resources/lib/art/io.py) — Saves a PIL image to a local path as JPEG or PNG with ColorConfig's settings.
 - [`multiart.py`](resources/lib/art/multiart.py) — Multiart: builds each item's slide sequence from library art and TMDb extras, and seeds the skin's registers that rotate it.
 - [`opts.py`](resources/lib/art/opts.py) — Artwork options from plugin params: which art URLs are read whole and what each art type runs (crop, blur, darken, palette).
 - [`policy.py`](resources/lib/art/policy.py) — Artwork policy: database field names, which art types each process reads, and ColorConfig, the tuning numbers for colour analysis and contrast.
@@ -125,8 +125,8 @@ What each Python file is for, from its docstring. Everything but the entry point
 **`shared/`**
 
 - [`art_details.py`](resources/lib/shared/art_details.py) — Art details: a picture named "Artist - 'Title' (Year)" in a marked folder, or given a Q-id, matched to its painting on Wikidata, the verdict kept by path and mtime, its details.json entry laid over it; its artist's page; a gallery work saved to Pictures.
-- [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
 - [`chips.py`](resources/lib/shared/chips.py) — The info screen's chips: the names two chips hold, a row's fit and each chip's start, and each genre's listing in the item's library (genre ids cached to a scan's end).
+- [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
 - [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
 - [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.
 - [`hash.py`](resources/lib/shared/hash.py) — File and text hashes: a file's SHA-256, kept by path, mtime and size, and short hashes for cache keys.
