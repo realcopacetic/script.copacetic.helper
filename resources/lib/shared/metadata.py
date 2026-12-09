@@ -3,9 +3,7 @@
 """
 An item's metadata for info=metadata (DataHandler): its labels, chips, a set's years,
 an album's format, most played song and compilation artists; TMDb's merged into the
-library's (merge_metadata); and get_infolabels, which the progress bar and multiart
-read labels with. Called by plugin/areas (metadata, progress), shared/progress.py and
-art/multiart.py.
+library's (merge_metadata). Called by plugin/areas/metadata.py.
 """
 
 from __future__ import annotations
@@ -18,6 +16,7 @@ from typing import Any, Collection, Iterable, Mapping
 
 from resources.lib.shared.chips import chip_names
 from resources.lib.shared.utilities import (
+    get_infolabels,
     infolabel,
     json_call,
     library_details,
@@ -82,17 +81,6 @@ def merge_metadata(
         _merge(base.setdefault("properties", {}), props)
     _merge(base, incoming, skip=("properties", *ignore_keys))
     return base
-
-
-def get_infolabels(target: str, keys: Iterable[str]) -> dict[str, str]:
-    """
-    Fetch multiple infolabels for the targeted listitem.
-
-    :param target: Container/listitem prefix indicating where to read from.
-    :param keys: Iterable of infolabel suffixes.
-    :return: Dict mapping suffix → value.
-    """
-    return {key: infolabel(f"{target}.{key}") for key in keys}
 
 
 class DataHandler:

@@ -170,6 +170,19 @@ def patch(test, *patches):
         test.addCleanup(patcher.stop)
 
 
+def reads(label):
+    """
+    get_infolabels with label answering each read, patched where a module reads an
+    item's labels, so utilities' other readers (kodi_major …) stay on Kodi's stub.
+    """
+    return lambda target, keys: {key: label(f"{target}.{key}") for key in keys}
+
+
+def item_labels(label):
+    """DataHandler's label reads, its own and get_infolabels', answered by label."""
+    return mock.patch.multiple(metadata, infolabel=label, get_infolabels=reads(label))
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.now = 1_800_000_000.0
@@ -1232,7 +1245,7 @@ class TmdbTest(Base):
         probes = []
         handler._apply_truncated_label = lambda *a, **kw: probes.append(kw["probe"])
         label = lambda path: library.get(path.rpartition(".")[2], "")
-        with mock.patch.object(metadata, "infolabel", label):
+        with item_labels(label):
             (item,) = handler.metadata()
             self.assertEqual(item["Plot"], "Library plot")
             self.assertEqual(item["TagLine"], "Winter is coming.")  # library has none
@@ -1248,15 +1261,12 @@ class TmdbTest(Base):
         handler.dbtype, library["Plot"] = "season", "The library's plot"
         # Omega's season plot is its show's, so TMDb's replaces it; Kodi 22's is its own
         for major, plot in ((21, "Seven noble families"), (22, "The library's plot")):
-            with (
-                mock.patch.object(metadata, "infolabel", label),
-                patch_areas(kodi_major=lambda: major),
-            ):
+            with item_labels(label), patch_areas(kodi_major=lambda: major):
                 (item,) = handler.metadata()
             self.assertTrue(item["Plot"].startswith(plot))
         self.assertEqual(item["TagLine"], "Library tagline")
         handler.params["truncate_probe"] = "season"
-        with mock.patch.object(metadata, "infolabel", label):
+        with item_labels(label):
             handler.metadata()
             handler.dbtype = "episode"  # an episode's plot is its own: keeps the probe
             handler.metadata()
@@ -1338,9 +1348,7 @@ class TmdbTest(Base):
         handler._guard = lambda: mock.Mock(alive=lambda: True)
         handler._apply_truncated_label = lambda *a, **kw: None
         label = lambda path: library.get(path.rpartition(".")[2], "")
-        with mock.patch.object(metadata, "infolabel", label), mock.patch.object(
-            context, "infolabel", label
-        ):
+        with item_labels(label), mock.patch.object(context, "infolabel", label):
             (item,) = handler.metadata()  # no request: net.answers is empty
             del handler.params["show_creators"]  # opt-in
             (plain,) = handler.metadata()
@@ -1356,7 +1364,7 @@ class TmdbTest(Base):
         asks = []
         handler._get_tmdb_item = lambda **kw: asks.append(kw) or (None, False)
         handler.params["enrich_with_tmdb"] = "true"
-        with mock.patch.object(metadata, "infolabel", label):
+        with item_labels(label):
             (browsed,) = handler.metadata()
         self.assertEqual([ask.get("show", False) for ask in asks], [False, True])
         self.assertEqual(asks[1]["aside"], handler.again)
@@ -3185,8 +3193,9 @@ class ProgressbarTest(unittest.TestCase):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (metadata, "infolabel", self.label),
+            (progress, "get_infolabels", reads(self.label)),
             (progress, "infolabel", self.label),
+            *area_patches("get_infolabels", reads(self.label)),
             *area_patches("infolabel", self.label),
             (progress.time, "strptime", kodi_strptime),
             (progress, "condition", lambda expr: self.watched),
