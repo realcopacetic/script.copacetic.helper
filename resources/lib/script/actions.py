@@ -1705,8 +1705,8 @@ def _key(text: str, key: str) -> str:
 def set_search_query(id: str, **kwargs: str) -> None:
     """
     Mirror an edit control's text into the search_query property, encoded for the
-    search rails' paths, until the edit is unchanged after the write: runs in any
-    order end on its text. Keyboard mode's writer; the keys write raw.
+    search rails' paths, until the edit is unchanged (or covered) after the write:
+    runs in any order end on its text. Keyboard mode's writer; the keys write raw.
 
     :param id: Edit control id to read.
     :param min_length: Minimum characters before the query is published.
@@ -1714,11 +1714,17 @@ def set_search_query(id: str, **kwargs: str) -> None:
     :param hold_while: A Kodi condition hold also needs.
     :param ring: A served ring to send once it is published (serve.md), with no is.
     """
-    min_length, text = to_int(kwargs.get("min_length"), 3), None
-    while (typed := infolabel(f"Control.GetLabel({id}).index(1)")) != text:
+    label = f"Control.GetLabel({id}).index(1)"
+    min_length, hold = to_int(kwargs.get("min_length"), 3), kwargs.get("hold")
+    text = infolabel(label)
+    while True:
+        _write_query(_encode_query(text, min_length), hold, kwargs.get("hold_while"))
+        typed = infolabel(label)
+        # Python reads the topmost modal dialog's controls first: under one, or once
+        # the edit's window has gone, the read is not the edit's.
+        if typed == text or not condition(f"Control.IsVisible({id})"):
+            break
         text = typed
-        query = _encode_query(text, min_length)
-        _write_query(query, kwargs.get("hold"), kwargs.get("hold_while"))
     _ring_search(kwargs.get("ring"))
 
 

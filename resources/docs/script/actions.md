@@ -1799,7 +1799,9 @@ xsp value and `&`, `+` and `%` survive. It isn't meant for a label (a space show
 `SetProperty` builtin run with `wait`, as [`search_backspace`](#search_backspace)'s.
 Each key starts a run, and runs overlap when you type fast, so an older run can write
 after a newer one: each reads the edit again after its write and repeats until the text
-hasn't changed, so the property ends on what the edit shows.
+hasn't changed, so the property ends on what the edit shows. It stops when the edit is
+no longer visible to it: Python reads the topmost modal dialog's controls first, so
+under a dialog, or once Back has closed the window, the read is not the edit's.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
