@@ -311,7 +311,9 @@ PHOTO = details.PHOTO
 CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
 
 
-def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
+def overlay(
+    found: dict[str, Any], entry: dict[str, Any], qid: str = ""
+) -> dict[str, Any]:
     """
     A file's fields as served: its details entry's over its match's, one the entry
     sets to null hidden (a private collection too) and listed in hidden, so a skin's
@@ -319,13 +321,15 @@ def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
 
     :param found: The match's fields; {} for none.
     :param entry: Its details entry, as details.entry gives it.
+    :param qid: The Q-id the file is given (given); "" for none.
     :return: The fields; {} with neither.
     """
     if not (found or entry):
         return {}
     shown = {key: BLANK.get(key, "") if v is None else v for key, v in entry.items()}
     hidden = [key for key, value in entry.items() if value is None]
-    fields = BLANK | found | shown | {"hidden": hidden, "kind": _kind(found, entry)}
+    kind = _kind(found, entry, qid)
+    fields = BLANK | found | shown | {"hidden": hidden, "kind": kind}
     # Only a kind that says otherwise drops them: one left unsaid keeps the entry's.
     if fields["kind"] not in ("photograph", ""):
         fields = {key: value for key, value in fields.items() if key not in PHOTO}
@@ -334,17 +338,17 @@ def overlay(found: dict[str, Any], entry: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
-def _kind(found: dict[str, Any], entry: dict[str, Any]) -> str:
+def _kind(found: dict[str, Any], entry: dict[str, Any], qid: str) -> str:
     """
-    A file's kind: its details entry's ("" for null); else photograph for an entry
-    with a PHOTO field; else its match's type; else painting for a match, or an entry's
-    Q-id not answered yet (the search finds painters' works); else "", for the tags.
+    A file's kind: its entry's ("" for null); else photograph for an entry with a PHOTO
+    field; else its match's type; else painting for a match or a given id (unanswered,
+    not found, the setting off), as the search finds painters'; else "", for the tags.
     """
     if "kind" in entry:
         return entry["kind"] or ""
     if any(entry.get(key) for key in PHOTO):
         return "photograph"
-    return found.get("kind") or ("painting" if found or entry.get("qid") else "")
+    return found.get("kind") or ("painting" if found or qid else "")
 
 
 def given(path: str) -> str | None:
@@ -540,7 +544,8 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
         path = key.removeprefix(prefix)
         if not (is_picture(path) and (covers(folders, path) or kept.get("given"))):
             continue
-        fields = overlay(_kept(path, kept["fields"]), details.entry(path))
+        entry = details.entry(path)
+        fields = overlay(_kept(path, kept["fields"]), entry, given(path) or "")
         if (tier := rank(path, fields)) is None:
             continue
         if fields or terms:
