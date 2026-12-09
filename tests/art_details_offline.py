@@ -1551,6 +1551,19 @@ class ArtDetailsTest(unittest.TestCase):
         art.mark(FOLDER, False)
         self.assertEqual(self.found("starry"), [])  # marked folders only
 
+    def test_search_reads_a_movement_kept_under_the_older_page(self):
+        art.mark(FOLDER, True)
+        tiger = "Franz Marc - 'Tiger' (1912).jpg"
+        art.look_up(f"{FOLDER}{tiger}", ALIVE)
+        page = {"movement": [["Q1", "Der Blaue Reiter"]]}
+        ApiCacheHandler().put("wikidata:painter:Q44054", page, -1)  # stale, unversioned
+        self.asked = []
+        self.assertEqual(self.found("der blaue reiter"), [tiger])
+        self.assertEqual(self.asked, [])  # nothing asked
+        newer = {"movement": [["Q2", "Expressionism"]]}
+        ApiCacheHandler().put(f"wikidata:{wikidata.PAGE}:Q44054", newer, 600)
+        self.assertEqual(self.found("blaue"), [])  # the current page wins
+
     def test_search_serve(self):
         art.mark(FOLDER, True)
         path = f"{FOLDER}Vincent Van Gogh - 'Starry Night' (1890).jpg"
