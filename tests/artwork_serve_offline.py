@@ -4,12 +4,14 @@ stubbed and the image work faked: the logo from clearlogo_source, with and witho
 a favourite's multiart_target, and the icon from icon_source (a cut band label the
 item's own); a background read whole by a skin variable's name, standing only where
 the URL's raw value is it or it cut at "&" or "|" (a cut-off URL only on top, an empty
-one never), a family outranking it, art_details' picture that read; multiart_first
-read from the serve's own item, not multiart_target's; the parser keeps art URLs raw and url_decode_path
-leaves a bare URL; a held serve names its position only for a move that stamped no
-visit; served, the cursor and visit come from the request, nothing is stamped or held
-and every serve names its identity, and a menu opening during the reads stops it; a family lands only with two images or more;
-under Kodi's slideshow a run stops once its picture has moved on;
+one never), a family outranking it, art_details' picture that read (an error in it
+costing only the details); multiart_first read from the serve's own item, not
+multiart_target's; the parser keeps art URLs raw and url_decode_path leaves a bare
+URL; a held serve names its position only for a move that stamped no visit; served,
+the cursor and visit come from the request, nothing is stamped or held and every
+serve names its identity, and a menu opening during the reads stops it; a family
+lands only with two images or more; under Kodi's slideshow a run stops once its
+picture has moved on;
 the TV guide's time left (epg_time_left) from the programme's start and runtime,
 across midnight too, only while the URL's channel is on air and before its end.
 Run from the helper root:
@@ -42,6 +44,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.art import editor, multiart  # noqa: E402
 from resources.lib.art import opts  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
+from resources.lib.plugin.areas import artwork as areas_artwork  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
@@ -272,6 +275,19 @@ class ArtworkServe(unittest.TestCase):
             self.assertEqual(asked, [PLEX])
             self.assertEqual(item["properties"]["art_found"], "true")
             self.assertNotIn("art_found", self.plex()["items"][0]["properties"])
+
+    def test_a_details_error_costs_only_the_details(self):
+        # a details file or cache that can't be read must not take the blur too
+        def broken(self, path):
+            raise ValueError("details.json")
+
+        logged = mock.patch.object(areas_artwork.log, "exception")
+        with mock.patch.object(handlers.PluginHandlers, "_picture_details", broken):
+            with logged as exception:
+                item = self.plex(art_details="true")["items"][0]
+        self.assertEqual(item["art"]["background"], "blur.png")
+        self.assertNotIn("art_found", item["properties"])
+        exception.assert_called_once()
 
     def test_under_a_menu_a_read_the_url_vouches_for(self):
         self.assertEqual(self.plex(on_top=False)["background"], PLEX)
