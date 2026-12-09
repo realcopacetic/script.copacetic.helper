@@ -180,7 +180,10 @@ class KeysTest(unittest.TestCase):
         # the older's write lands last, then it reads the edit again and rewrites it
         self.props["search_query"] = "abcd"
         reads = iter(("abc", "abcd", "abcd"))
-        with mock.patch.object(actions, "infolabel", lambda label: next(reads)):
+        with (
+            mock.patch.object(actions, "infolabel", lambda label: next(reads)),
+            mock.patch.object(actions, "condition", lambda text: True),
+        ):
             actions.set_search_query("4200")
         self.assertEqual(self.props["search_query"], "abcd")
         self.assertEqual(
@@ -191,6 +194,24 @@ class KeysTest(unittest.TestCase):
             ],
         )
         self.assertIsNone(next(reads, None))  # read once more after each write
+
+    def test_edit_covered_after_the_write_stops(self):
+        # Python reads the topmost modal's controls first: Back or a dialog landing
+        # after the write reads "" there, which only a visible edit's read writes
+        for visible, query in ((False, "abc"), (True, "")):
+            with self.subTest(visible=visible):
+                self.calls.clear()
+                reads, asked = iter(("abc", "", "")), []
+                with (
+                    mock.patch.object(actions, "infolabel", lambda label: next(reads)),
+                    mock.patch.object(
+                        actions, "condition", lambda text: asked.append(text) or visible
+                    ),
+                ):
+                    actions.set_search_query("4200", min_length="1")
+                self.assertEqual(self.props["search_query"], query)
+                self.assertEqual(len(self.calls), 1 + visible)
+                self.assertEqual(asked[0], "Control.IsVisible(4200)")
 
     def test_edit_hold(self):
         # held: unwaited, back to back ahead of the query's waited write
