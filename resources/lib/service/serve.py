@@ -384,6 +384,19 @@ class Server:
             if not (self.busy or self.rung.is_set()):
                 self._again()
 
+    def refill(self) -> None:
+        """
+        Every list served, again for the arrival that answers it, as Clear add-on cache
+        deleted their images: the window rung last's once the worker is free, the
+        others' owed to their arrival's next ring.
+        """
+        with self.lock:
+            for window_id in dict.fromkeys(window for window, _ in self.last):
+                for place, arrival in self._arrivals(window_id):
+                    self.asked.setdefault(place, set()).update(arrival.ids)
+            if not (self.busy or self.rung.is_set()):
+                self._again()
+
     def current(self, value: str, window_id: int, list_id: int) -> bool:
         """
         Whether an arrival still answers a list: its window's newest naming it, in the

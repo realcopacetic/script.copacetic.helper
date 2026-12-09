@@ -30,6 +30,7 @@ from resources.lib.shared.chips import GENRE_IDS, GENRE_LIBRARIES
 from resources.lib.shared.notices import (
     ART_WALK,
     ARTIST_STEP,
+    CACHE_CLEARED,
     REWATCH_STOPPED,
     SCAN_VERSIONS,
 )
@@ -357,7 +358,7 @@ class Monitor(xbmc.Monitor):
         """
         Kodi event hook, on the service's thread: scripts' clashes writes, artist steps,
         folder walks, sleep and wake, a video update's TMDb id, a refresh's or library
-        end's cached ids; while active, queue edits, Stop rewatch's bar, library news.
+        end's cached ids; while active, queue edits, Stop rewatch, Clear, library news.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -387,6 +388,10 @@ class Monitor(xbmc.Monitor):
         if mine and method == f"Other.{REWATCH_STOPPED}":
             server = self.server
             self._serve_bar(server, server.served("progressbar") if server else 0)
+            return
+        if mine and method == f"Other.{CACHE_CLEARED}":
+            if server := self.server:
+                server.refill()
             return
         # In any skin, as the property is public.
         if method in SLEEP_WAKE:
