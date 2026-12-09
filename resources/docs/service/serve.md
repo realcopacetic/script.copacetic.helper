@@ -88,7 +88,9 @@ A served call that masks a late answer's wait ([metadata](../plugins/metadata.md
 `tmdb_pending`, a painter's `art_portrait_pending`) is served again once the answer
 lands, news or not, so the flag clears. Name a Home property in its probe,
 `settled=<name>`, and an answer with nothing new binds nothing: that property takes the
-arrival (the list's `Property(current)`) instead. This covers every masked wait of that
+arrival (the list's `Property(current)`) instead, and so does a fetch that fails with an
+error (without the property, that serves nothing, as serving again would ask again: the
+flag stays until your own time-out). This covers every masked wait of that
 list, so pass it only where you read each one this way. Read the wait as over when the
 flag is empty or
 `String.IsEqual(Container(<list>).ListItem.Property(current),Window(home).Property(<name>))`:

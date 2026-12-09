@@ -216,6 +216,9 @@ class Asker(Protocol):
     ends with nothing new, and its unsettle as one begins (serve.py's Again).
     """
 
+    # The Home property a settle writes; "" when a settle serves the call again.
+    settled: str
+
     def __call__(self) -> None: ...
 
     def current(self) -> bool: ...
@@ -310,13 +313,13 @@ class Asides:
 
     def _turn(self, key: Hashable) -> None:
         """
-        One key's fetch, skipped when no asker is still current. Askers are told on news
-        or when none wanted it (owing them their lists), followers whatever came, and a
-        current masked one settles on any other answer; one masked elsewhere waits.
+        One key's fetch, skipped when no asker is current. Askers hear news or that none
+        wanted it, followers any end. A current masked one settles on another answer, or
+        on a failure if it has a settled property; one masked on another key waits.
 
         :param key: What to fetch.
         """
-        answer, skipped = None, False
+        answer, skipped, failed = None, False, False
         try:
             with self.lock:
                 # Skip and drop in one hold, so no asker joins in between.
@@ -327,6 +330,7 @@ class Asides:
             if not skipped:
                 answer = self.fetch(key, partial(self._wanted, key))
         except Exception:
+            failed = True
             # This is the worker's own thread, so nothing above would log it.
             log.exception(f"Asides → {key!r}")
         if not skipped:
@@ -347,10 +351,15 @@ class Asides:
             owed = (self.held & askers) - waiting
             self.held -= owed
         told = (((askers if news else set()) | owed) - waiting) | followers
-        # An unchanged answer still ends a masked wait, so no list stays pending.
+        # An unchanged answer still ends a masked wait, so no list stays pending; a
+        # failure only where a settle serves nothing, as a re-serve would ask again.
         settled = set()
-        if not news and answer is not None:
-            settled = {asker for asker in masked if asker.current()} - waiting - told
+        if not news and (answer is not None or failed):
+            settled = {
+                asker
+                for asker in masked - waiting - told
+                if asker.current() and (answer is not None or asker.settled)
+            }
         for call in (*told, *(asker.settle for asker in settled)):
             try:
                 call()
