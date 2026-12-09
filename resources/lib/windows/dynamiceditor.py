@@ -357,7 +357,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         :param update_row: Flag determining whether the current row's label should be updated.
         :param focus_id: Control with focus when known (onAction's, a queued SetFocus).
         """
-        if self.current_listitem is None or self.current_listitem not in self.listitems:
+        if self.current_listitem not in self.listitems:
             return
 
         focus_id = focus_id or self.getFocusId()
@@ -541,10 +541,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                     if pressed := self._handler_by_focus_id.get(focus_id):
                         pressed.pressed()
 
-            has_valid_selection = (
-                self.current_listitem is not None
-                and self.current_listitem in self.listitems
-            )
+            has_valid_selection = self.current_listitem in self.listitems
 
             if has_valid_selection:
                 requested_focus = None
