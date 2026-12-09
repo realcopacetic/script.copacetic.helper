@@ -387,6 +387,7 @@ class XspTypes(unittest.TestCase):
         ),
         "capital.xsp": ('<SmartPlaylist type="movies"/>', "movies", {"video"}),
         "mixed.xsp": ('<smartplaylist type="mixed"/>', "mixed", {"video", "music"}),
+        "blank.xsp": ('<smartplaylist type=""/>', "", set()),  # given, so not songs
         "other.xsp": ('<playlist type="movies"/>', "unknown", set()),
     }
 
