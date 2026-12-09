@@ -2189,5 +2189,25 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(sent, ["serve?x"] * 2)
 
 
+class FolderItemsTest(unittest.TestCase):
+    def test_no_mark_where_a_walk_never_goes(self):
+        # M639: no picture path starts with multipath://, so a mark there matches
+        # nothing; a mark made before can still be taken off
+        addon = (HELPER / "addon.xml").read_text("utf-8")
+        visible = dict(
+            re.findall(
+                r'args="action=art_details_folder(,mark=true)?">.*?'
+                r"<visible>(.*?)</visible>",
+                addon,
+                re.S,
+            )
+        )
+        self.assertEqual(len(visible), 2)
+        for scheme in ("multipath", "zip", "rar", "archive"):
+            refused = f"!String.StartsWith(ListItem.FolderPath,{scheme}://)"
+            self.assertIn(refused, visible[",mark=true"])
+            self.assertEqual(refused in visible[""], scheme != "multipath")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

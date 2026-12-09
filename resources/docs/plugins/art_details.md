@@ -20,7 +20,9 @@ Three things must be true before anything is sent:
    **Look up art details** on a folder in Pictures (see
    [Items the helper adds to the context menu](../script/actions.md#items-the-helper-adds-to-the-context-menu)).
    The marks are kept in `art_details_folders.json` in the helper's profile folder.
-   A folder inside an archive (`zip://`, `rar://`, `archive://`) can't be marked.
+   A folder inside an archive (`zip://`, `rar://`, `archive://`) can't be marked, nor
+   a `multipath://` folder (a source of several paths, or folders of the same name in
+   them that Kodi shows as one): no picture's path starts with it.
    An entry whose `qid` is `null` is never looked up.
 3. Your skin asks, by serving `info=art_details` for the focused item, or the user
    has just marked the folder: [**Look up art details**](../script/actions.md#art_details_folder)
