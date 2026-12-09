@@ -1957,6 +1957,35 @@ class ArtDetailsTest(unittest.TestCase):
             )
         self.assertEqual(len(self.fetched), 1)
 
+    def test_tiles_stop_when_the_page_closes(self):
+        # N331: a dialog that closes rings nothing, so its arrival stays current; a
+        # turn's wait for a busy Commons queue ends once the page closes, asking
+        # nothing, and goes on to fetch while it stays open
+        self.asides()
+        queue, waits = "copacetic.commons_next", []
+        self.addCleanup(HOME.clearProperty, queue)
+
+        def wait(monitor, seconds=0):
+            waits.append(seconds)
+            if len(waits) == 3:  # the third second of the wait
+                page[0] = stays
+                HOME.setProperty(queue, "0")  # the queue frees
+            return False
+
+        for stays, fetched in ((False, []), (True, self.IMAGES[: art.SCREEN])):
+            page, waits[:] = [True], []
+            HOME.setProperty(queue, f"{time.time() + 60}")  # busy for a minute
+            asker = mock.Mock(current=lambda: True, open=lambda: page[0])
+            with (
+                mock.patch.object(commons, "NEXT_CALL", queue),
+                mock.patch.object(Monitor, "waitForAbort", wait),
+            ):
+                art.tiles(self.IMAGES, asker)
+                art.TILES._drain()
+            self.assertEqual(waits[:3], [1, 1, 1])
+            self.assertEqual(self.fetched, self.scaled(fetched))
+            self.assertEqual(asker.called, bool(fetched))
+
     def test_pictures_kept_as_jpeg_and_pruned(self):
         from PIL import Image
 

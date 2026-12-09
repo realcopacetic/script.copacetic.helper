@@ -241,9 +241,12 @@ def _compared(item: dict[str, Any], art: bool) -> dict[str, Any]:
     return item if art else {key: value for key, value in item.items() if key != "art"}
 
 
-# Fetches for served calls; a dead network's stale answer is no news.
+# Fetches for served calls, none once every asker's page has closed (no news then); a
+# dead network's stale answer is no news.
 ASIDES = Asides(
-    lambda args, live: _compared(tmdb_to_canonical(*args), args[4]), ASIDE_WORKERS
+    lambda args, live: _compared(tmdb_to_canonical(*args), args[4]) if live() else None,
+    ASIDE_WORKERS,
+    open_only=True,
 )
 
 

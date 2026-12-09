@@ -321,7 +321,9 @@ during an artwork call's art reads, is waited out and the list read again.
 ## The service's own news
 
 - **A late answer.** A served [metadata](../plugins/metadata.md) or artwork call reads
-  TMDb from the cache only and fetches on a thread of its own; when the answer lands
+  TMDb from the cache only and fetches on a thread of its own, only while the window or
+  dialog it serves is open (one that closes asks nothing, and its next opening asks
+  again); when the answer lands
   with news (a metadata serve carrying `tmdb_pending`: whatever it is, so that clears,
   unless its probe names [`settled`](#the-probe)), that list is served again for the
   same arrival, if no newer ring has the list or the window (in a dialog, a ring under another mark that names other lists leaves it be:

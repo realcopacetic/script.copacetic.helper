@@ -483,7 +483,8 @@ once, with the helper's contact User-Agent, into
 file, which a blur of it reads too. Kodi asks a web picture's server again on every
 draw that fails, which Wikimedia answers with `429 Too Many Requests`; a local file
 never asks. A served call lists the pictures already
-in and asks the rest aside, one at a time, a second apart, in the rail's order: a
+in and asks the rest aside while its page is open, one at a time, a second apart, in
+the rail's order: a
 turn ends once six (a screenful) have landed, twelve once the rail has some, and the
 list is served again after each turn that landed any; with `focused=false`, past the
 first twelve none is asked. A plugin call lists those in and asks nothing.

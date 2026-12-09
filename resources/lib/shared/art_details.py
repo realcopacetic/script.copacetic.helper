@@ -867,7 +867,7 @@ def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | Non
     429 refused is asked again once its hold is waited out. Each while the page is open.
 
     :param images: Their Commons URLs, in screen order.
-    :param live: Whether an asker is still current.
+    :param live: Whether an asker's page is still open.
     :return: How many of them are in after; None on Kodi's exit.
     """
 
@@ -909,7 +909,7 @@ def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | Non
 
 
 # Commons fetches for served calls, one at a time, a screen or two a turn.
-TILES = Asides(_fetch_tiles)
+TILES = Asides(_fetch_tiles, open_only=True)
 
 
 def _julian(year: int, month: int, day: int) -> tuple[int, int, int]:
