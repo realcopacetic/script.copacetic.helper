@@ -2465,6 +2465,23 @@ class TypewriterHandlerTest(unittest.TestCase):
         self.assertEqual(self._typewriter(None, reset="true")[0], [])
         self.assertIsNone(self._typewriter(Mock(return_value=True), label="A")[0])
 
+    def test_its_pos_is_the_identity_its_guard_checks(self) -> None:
+        params = {"info": "typewriter", "target_id": "4020", "label": "A"}
+        params["identity_labels"] = "Container(50).ListItem.DBID"
+        ph = handlers.PluginHandlers(params, None)
+        prop = MagicMock()
+        with (
+            patch_areas(getCurrentWindowId=MagicMock(return_value=10025)),
+            patch_areas(window_property=prop),
+            patch_areas(infolabel=MagicMock(return_value="42")),
+            patch.object(base._FocusGuard, "alive", return_value=True),
+            patch_areas(type_line=MagicMock()),
+            patch_areas(claim_line=MagicMock(return_value="t1")),
+        ):
+            ph.typewriter()
+        # No focus_guard: the identity read at the start, not empty.
+        prop.assert_any_call("typewriter_pos", value="42")
+
     def test_a_lines_error_is_logged_on_its_thread(self) -> None:
         ph = handlers.PluginHandlers({"info": "typewriter"}, Mock())
         with patch.object(log, "exception") as logged:

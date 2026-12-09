@@ -253,7 +253,7 @@ class LabelHandlers:
             "typewriter_container",
             value=str(self.identity_id) if self.identity_id is not None else "",
         )
-        window_property("typewriter_pos", value=self.expected_identity)
+        window_property("typewriter_pos", value=guard.expected_identity)
         run = partial(
             type_line,
             self.window_id,
