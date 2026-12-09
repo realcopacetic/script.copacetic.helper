@@ -67,7 +67,7 @@ wants. End the variable in `none`, so a mounted list always answers.
 Leave out of a probe's rows what only a watched URL needed: `visit`, the held count,
 the version bumps. A probe is read off the main thread, and the net compares it with
 what was served, so keep its rows to settled state (the view, a setting, the item),
-not a latch the skin times to the frame.
+not a short-lived property the skin sets and clears within a frame or two.
 
 Art URLs: name each image by its source (`clearlogo_source`, `icon_source`,
 `background_source`, see [artwork](../plugins/artwork.md#the-three-images)) and leave
@@ -227,8 +227,8 @@ OR-ed: a probe that names a handler and no longer reads as what its list holds. 
 dialog first, so a menu over the window reads false. Kodi tests it twice a second; no
 Python runs until a probe has changed.
 
-**The rule.** A list that is in no ring of a window (another region's, say, while its
-rail has no focus) must have its probe read empty or `none` there, or guard its term
+**The rule.** A list that is in no ring of a window (one for another part of the
+window, say, while its rail has no focus) must have its probe read empty or `none` there, or guard its term
 with the same condition: the net only serves lists of the window's last ring (a
 dialog's last ring of each mark), so any other probe that names a handler would ring
 for ever. Put the group outside anything
@@ -352,8 +352,8 @@ during an artwork call's art reads, is waited out and the list read again.
   list, or once the slide probe
   reads other than the params a slide was made with, and holds
   while another window is on top; a ring that finds the list still holding its answer
-  (the same arrival rung again) turns the family again if its turn had ended. No
-  FadeLabel register is needed.
+  (the same arrival rung again) turns the family again if its turn had ended. The
+  skin needs no fadelabel to turn the pictures.
 - **The line.** The [typewriter](../plugins/typewriter.md) answers at once and types on
   a thread of its own, so the lists after it aren't held; the skin's lease
   (`Window(home).Property(typewriter_current_<target_id>)`) stops it at the next move. A
