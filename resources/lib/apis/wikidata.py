@@ -102,7 +102,7 @@ _PAINTING = """SELECT ?kind ?value ?valueLabel ?part WHERE {
 }"""
 
 # An artist's page, a row per value; nationality as demonym, country and since-year, a
-# notable work it made or designed (not an event), each FAMOUS work, with sitelinks.
+# notable work it made, designed or illustrated (not an event), each FAMOUS work.
 _ARTIST = """SELECT ?kind ?value ?valueLabel ?precision ?calendar ?country ?since ?links
 WHERE {
   VALUES ?artist { wd:%(qid)s }
@@ -125,7 +125,8 @@ WHERE {
   UNION { ?artist wdt:P737 ?value BIND("influence" AS ?kind) }
   UNION { ?artist wdt:P463 ?value BIND("member_of" AS ?kind) }
   UNION { ?artist wdt:P800 ?value . ?value wikibase:sitelinks ?links
-    FILTER EXISTS { ?value wdt:P170|wdt:P84 ?artist } BIND("known_for" AS ?kind) }
+    FILTER EXISTS { ?value wdt:P170|wdt:P84|wdt:P110 ?artist }
+    BIND("known_for" AS ?kind) }
   UNION { SELECT ?value ?links ("known_for" AS ?kind) WHERE {
     ?value wdt:P170 wd:%(qid)s; wikibase:sitelinks ?links FILTER(?links > 0) }
     ORDER BY DESC(?links) ?value LIMIT %(famous)s }
