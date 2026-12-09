@@ -104,17 +104,19 @@ def cache_box(width: int, height: int) -> tuple[int, int]:
     return tall * 16 // 9, tall
 
 
-def blur_size(frame: str, box: tuple[int, int]) -> tuple[int, int]:
+def blur_size(frame: str, box: tuple[int, int], radius: int) -> tuple[int, int]:
     """
     The size a framed blur is made at: the frame scaled down to cover the plain
-    blur's box, as a heavy blur scaled back up to the frame looks the same.
+    blur's box, keeping the radius at that size at least 1.5 px, as a finer blur
+    scaled back up to the frame looks softer.
 
     :param frame: The darken frame, "w,h" in skin px.
     :param box: The plain blur's box (w, h).
-    :return: (w, h); the frame itself when it is no bigger than the box.
+    :param radius: The blur radius, in frame px.
+    :return: (w, h); the frame itself when the box or a radius ≤ 1.5 needs it.
     """
     width, height = map(int, frame.split(","))
-    scale = min(1, max(box[0] / width, box[1] / height))
+    scale = min(1, max(box[0] / width, box[1] / height, 1.5 / radius))
     return round(width * scale), round(height * scale)
 
 
