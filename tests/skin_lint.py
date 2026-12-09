@@ -147,7 +147,16 @@ ACCEPTED = {  # (rule, file, message start): why it stands
                 for p in params
             ),
             ("unknown-param", "marquee.xml", "ctn_marquee_primary: no param 'pre"),
-            ("unknown-param", "widgets.xml", "atr_dual_tab_content_path: no param"),
+            # a hosted navigator's tab content: path for a drilldown, items for a group
+            *(
+                (
+                    "unknown-param",
+                    "widgets.xml",
+                    f"atr_dual_tab_content_{t}: no param '{p}'",
+                )
+                for t, params in (("items", ("id",)), ("path", ("limit", "runtime_id")))
+                for p in params
+            ),
             ("unknown-param", "widgets.xml", "ctn_grid_widget: no param 'parallax'"),
             *(
                 ("unknown-param", "widgets.xml", f"ctn_widget_dual: no param '{p}'")
