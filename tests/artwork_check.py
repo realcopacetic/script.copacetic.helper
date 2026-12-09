@@ -8,9 +8,9 @@ PNG's transparent colour is no colour, that a row measured before the measure ve
 is measured again, that an RGB PNG with tRNS measures as its RGBA copy, that an
 image Kodi recached in the other format measures its newer copy and that a photo-sized
 JPEG decodes scaled down for a blur but whole for its size, that a blur is made per
-darken frame and edge trim and evicts one keyed by radius alone, and that a local
-source opens in place where a share's is copied; prints each serve's time. Needs Pillow and the skin (its Font.xml and fonts measure the
-label); no network.
+darken frame and edge trim and the sweep evicts one keyed by radius alone, and that a
+local source opens in place where a share's is copied; prints each serve's time.
+Needs Pillow and the skin (its Font.xml and fonts measure the label); no network.
 
     python tests/artwork_check.py ../skin.copacetic2
 """
@@ -311,7 +311,7 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
     """
     One fanart blurred for two darken frames (strip, panorama) and two edge trims is
     a blur each, at its own frame's size, and each is read back from the cache; the
-    first new blur evicts a row keyed by radius alone, and its file, but no other.
+    sweep evicts a row keyed by radius alone, and its file, once, and no other row.
 
     :param tmp: Scratch root for the source.
     :param serve: Runs a serve from its params; returns (art, ms).
@@ -346,12 +346,15 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
         paths.append(blur)
     ok &= len(set(paths)) == len(variants)
     ok &= [serve(base | extra)[0]["background"] for extra, _ in variants] == paths
+    ok &= len(editor.sqlite.find_variants(path, "blur")) == len(variants) + 2
+    swept = editor.cache_manager.sweep_unkeyed(), editor.cache_manager.sweep_unkeyed()
+    ok &= swept == (1, 0)
     ok &= len(editor.sqlite.find_variants(path, "blur")) == len(variants) + 1
     ok &= all(os.path.exists(p) for p in (kept, *paths))
     ok &= not os.path.exists(unkeyed)
     print(
         f"{'ok  ' if ok else 'FAIL'} blur: one per darken frame and edge trim, "
-        "a row keyed by radius alone evicted"
+        f"a row keyed by radius alone swept {swept}"
     )
     return not ok
 

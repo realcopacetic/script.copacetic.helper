@@ -1327,6 +1327,49 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.assertEqual(self.execute.mock_calls, [self.CHECK] * 3)
 
 
+class DailyPrune(unittest.TestCase):
+    """
+    The poll's daily prune: the API cache's expired rows, the artwork rows keyed
+    without their fields, then Commons' pictures; a locked database retries in an hour.
+    """
+
+    def setUp(self):
+        self.service = object.__new__(monitor.Monitor)
+        self.service.asleep = self.service.display_off = False
+        self.service.player_monitor, self.service.slideshow = Mock(), Mock()
+        self.service.prune_due = 0.0
+        self.service.clash_features = monitor.clashes.features()
+        self.service.waitForAbort = Mock()
+        self.parts = Mock()
+        for target, name, value in (
+            (monitor, "release_refresh", Mock()),
+            (monitor, "ApiCacheHandler", self.parts.api),
+            (monitor, "ArtworkCacheManager", self.parts.art),
+            (monitor, "ArtworkCacheHandler", Mock()),
+            (monitor, "commons", self.parts.commons),
+        ):
+            patcher = patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_once_a_day(self):
+        with patch.object(monitor.time, "time", return_value=1000.0):
+            self.service.poller()
+            self.service.poller()
+        self.assertEqual(
+            [name for name, _, _ in self.parts.mock_calls if "." in name],
+            ["api().prune", "art().sweep_unkeyed", "commons.prune"],
+        )
+        self.assertEqual(self.service.prune_due, 87400.0)
+
+    def test_a_locked_database_retries_in_an_hour(self):
+        self.parts.art.return_value.sweep_unkeyed.side_effect = sqlite3.OperationalError
+        with patch.object(monitor.time, "time", return_value=1000.0):
+            self.service.poller()
+        self.parts.commons.prune.assert_not_called()
+        self.assertEqual(self.service.prune_due, 4600.0)
+
+
 class SlideshowRestsAsleep(unittest.TestCase):
     """
     Only the slideshow rests, from System.OnSleep to System.OnWake (helper_asleep set

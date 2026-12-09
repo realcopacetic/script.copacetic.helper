@@ -171,7 +171,9 @@ Each pass it:
    [Speed dial](../plugins/speed_dial.md#plays-dont-reload-a-focused-list));
 7. once a day, starting with the first pass, deletes saved TMDB, ListenBrainz,
    Deezer, TheIntroDB, LRCLIB and Wikidata answers in the add-on's `_lookup.db` that expired
-   more than 30 days ago. If the database is busy, it tries again an hour later.
+   more than 30 days ago, and the blurs an older helper cached by source and radius
+   alone, row and file (see [Artwork](../plugins/artwork.md)). If a database is busy,
+   it tries again an hour later.
    Otherwise it then tidies the Wikimedia Commons pictures the helper fetched for
    artist pages (`special://thumbnails/script.copacetic.helper/commons/`): it deletes
    those fetched more than 30 days ago, then the oldest until the folder holds 200 MB at
