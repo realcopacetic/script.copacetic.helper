@@ -2,7 +2,7 @@
 
 """
 Multiart: builds each item's slide sequence from library art and TMDb extras, and
-seeds the skin's registers that rotate it. Used by the artwork area and
+fills the skin's FadeLabel controls that rotate it. Used by the artwork area and
 service/serve.py.
 """
 
