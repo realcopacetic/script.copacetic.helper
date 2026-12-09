@@ -31,7 +31,8 @@ from resources.lib.shared.utilities import (
 
 # Seconds a failed web source is not asked for again.
 DEAD_SOURCE_TTL = 900
-# A process's row with all of these unset was keyed without them: no read matches it.
+# A process's rows with all of these unset are keyed without them: no read matches
+# them, and no write makes one (a blur always sets edge_trim).
 UNKEYED = {"blur": ("edge_trim", "darken_frame")}
 
 
@@ -208,8 +209,7 @@ class ArtworkCacheManager:
     def write_lookup(self, meta: dict[str, Any]) -> None:
         """
         Persist a cache row into SQLite. Evicts the source's rows of this process
-        with the same variant (a different cache_key means its content changed) or
-        keyed without the process's UNKEYED fields.
+        with the same variant: a different cache_key means its content changed.
 
         :param meta: Processed attributes including keys and hashes.
         """
@@ -227,36 +227,48 @@ class ArtworkCacheManager:
         new_path = meta.get("processed_path")
         # Every input field, unused ones as None: a row setting more is another variant.
         variant = {k: meta.get(k) for k in policy.ART_FIELDS_INPUT.get(process, ())}
-        rows = self.sqlite.find_variants(source_url, process, variant)
-        if unkeyed := UNKEYED.get(process):
-            rows += self.sqlite.find_variants(
-                source_url, process, dict.fromkeys(unkeyed)
-            )
-        for row in rows:
-            stale_key = row.get("cache_key")
-            if stale_key == cache_key:
-                # Replaced by add_entry below.
-                continue
-            stale_path = row.get("processed_path")
-            if stale_path and stale_path != new_path:
-                try:
-                    # xbmcvfs.delete is False if Kodi failed or the file was gone.
-                    kept = not xbmcvfs.delete(stale_path) and xbmcvfs.exists(stale_path)
-                    outcome = "could not delete" if kept else "evicted"
-                    log.debug(
-                        f"{self.__class__.__name__} → write_lookup {outcome} stale "
-                        f"file → {stale_path}"
-                    )
-                except Exception:
-                    log.exception(
-                        f"{self.__class__.__name__} → write_lookup could not "
-                        f"delete {stale_path}",
-                        log.DEBUG,
-                    )
-                    kept = True
-                if kept:
-                    # Its row keeps the file known, so the next write retries.
-                    continue
-            self.sqlite.delete_entry(stale_key)
+        for row in self.sqlite.find_variants(source_url, process, variant):
+            # Its own key is replaced by add_entry below.
+            if row.get("cache_key") != cache_key:
+                self._evict(row, new_path)
 
         self.sqlite.add_entry(meta)
+
+    def sweep_unkeyed(self) -> int:
+        """
+        Evict every row keyed without its process's UNKEYED fields, and its file: a
+        source never processed again would keep them. The service's daily prune runs it.
+
+        :return: How many rows went.
+        """
+        return sum(
+            self._evict(row)
+            for process, fields in UNKEYED.items()
+            for row in self.sqlite.find_unset(process, fields)
+        )
+
+    def _evict(self, row: Mapping[str, Any], keep: str | None = None) -> bool:
+        """
+        Delete a row's file, then the row; a file Kodi can't delete keeps its row
+        known, so the next eviction retries.
+
+        :param row: The stale artwork row.
+        :param keep: A path not to delete, the replacing row's own file.
+        :return: True when the row went.
+        """
+        path = row.get("processed_path")
+        if path and path != keep:
+            try:
+                # xbmcvfs.delete is False if Kodi failed or the file was gone.
+                kept = not xbmcvfs.delete(path) and xbmcvfs.exists(path)
+                outcome = "could not delete" if kept else "evicted"
+                log.debug(f"{self.__class__.__name__} → {outcome} stale file → {path}")
+            except Exception:
+                log.exception(
+                    f"{self.__class__.__name__} → could not delete {path}", log.DEBUG
+                )
+                kept = True
+            if kept:
+                return False
+        self.sqlite.delete_entry(row.get("cache_key"))
+        return True
