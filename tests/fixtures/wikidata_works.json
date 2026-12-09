@@ -1,5 +1,5 @@
 {
-  "note": "Hand-written from the 25 Nov 2026 filename test (Ash's 16 files, coding-notes briefs/2026-11-25-pictures-api.md): per artist search, the painter and some works as [qid, sitelinks, inception years, labels and aliases]. Q-ids the test reported are real; Q9000xx are placeholders for its unnamed runners-up and for the 25 Nov review's false-positive cases (Girls on the Bridge, Green Forest dated 1912 as the Yellow and Green Forest file is, Self-Portrait); sitelink counts are approximate. The Bedroom's rows test an unknown inception (a node, not a literal), canvas with no painting-surface qualifier and an unknown collection; The Starry Night's an unlabelled collection. tests/art_details_offline.py turns each into the query service's answer shape.",
+  "note": "Hand-written from the 25 Nov 2026 filename test (Ash's 16 files, coding-notes briefs/2026-11-25-pictures-api.md): per artist search, the painter and some works as [qid, sitelinks, inception years, labels and aliases]. Q-ids the test reported are real; Q9000xx are placeholders for its unnamed runners-up and for the 25 Nov review's false-positive cases (Girls on the Bridge, Green Forest dated 1912 as the Yellow and Green Forest file is, Self-Portrait); sitelink counts are approximate. The Bedroom's rows test an unknown inception and type (nodes, not a literal or an entity), canvas with no painting-surface qualifier and an unknown collection; The Starry Night's an unlabelled collection. tests/art_details_offline.py turns each into the query service's answer shape.",
   "artists": {
     "Edvard Munch": {
       "qid": "Q41406",
@@ -78,6 +78,7 @@
     "Q45585": [
       ["title", "The Starry Night"],
       ["inception", "1889-06-01T00:00:00Z"],
+      ["type", "http://www.wikidata.org/entity/Q3305213", "painting"],
       ["material", "http://www.wikidata.org/entity/Q296955", "oil paint"],
       ["material", "http://www.wikidata.org/entity/Q12321255", "canvas", "http://www.wikidata.org/entity/Q861259"],
       ["genre", "http://www.wikidata.org/entity/Q191163", "landscape art"],
@@ -95,6 +96,7 @@
     "Q900041": [
       ["title", "The Bedroom"],
       ["inception", "http://www.wikidata.org/.well-known/genid/9b1e07"],
+      ["type", "http://www.wikidata.org/.well-known/genid/5d3e81"],
       ["material", "http://www.wikidata.org/entity/Q296955", "oil paint"],
       ["material", "http://www.wikidata.org/entity/Q12321255", "canvas"],
       ["collection", "http://www.wikidata.org/.well-known/genid/4f2a9c"],
