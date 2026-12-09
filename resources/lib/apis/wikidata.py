@@ -188,6 +188,8 @@ CLAIMS = frozenset(
 )
 # Raise the version when CLAIMS gains a statement, so older items are asked again.
 ITEMS = "items:2"
+# Raise the version when _ARTIST's answer changes, so older pages are asked again.
+PAGE = "painter:2"
 YEARS = 35
 PAINTINGS = 5
 CANDIDATES = 60
@@ -322,11 +324,7 @@ def forget(
         *(f"wikidata:works:{searched}" for searched in found),
         *([f"wikidata:painting:{qid}", f"wikidata:{ITEMS}:{qid}"] if qid else []),
         *(f"wikidata:summary:{fold(title)}" for title in articles),
-        *(
-            f"wikidata:{kind}:{painter}"
-            for kind in ("painter", "labels", *RAILS)
-            if painter
-        ),
+        *(f"wikidata:{kind}:{painter}" for kind in (PAGE, "labels", *RAILS) if painter),
     )
 
 
@@ -408,7 +406,7 @@ def artist(qid: str) -> dict[str, list] | None:
             known.sort(key=lambda work: links[work[0]], reverse=True)
         return fields
 
-    return cached(f"wikidata:painter:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
+    return cached(f"wikidata:{PAGE}:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
 
 
 def rail(kind: str, qid: str) -> list[list] | None:
@@ -449,11 +447,12 @@ def kept(kind: str, key: str) -> tuple[Any, bool]:
     An answer as kept, whatever its age, and whether it is fresh: for a served call,
     which never waits on a request.
 
-    :param kind: painter, summary, or a rail's kind.
+    :param kind: painter (kept as PAGE), summary, or a rail's kind.
     :param key: The Q-id, or a summary's article title.
     :return: (answer, fresh); (None, False) for none; a failed request's is fresh.
     """
     key = fold(key) if kind == "summary" else key
+    kind = PAGE if kind == "painter" else kind
     return ApiCacheHandler().get(f"wikidata:{kind}:{key}") or (None, False)
 
 

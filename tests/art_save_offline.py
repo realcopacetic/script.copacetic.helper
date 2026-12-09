@@ -388,7 +388,7 @@ class ArtSaveTest(unittest.TestCase):
 
     def test_kept_answers_whatever_their_age(self):
         cache = base.ApiCacheHandler()
-        for kind in ("painter", "gallery"):  # stale: kept, but past their 30 days
+        for kind in (base.wikidata.PAGE, "gallery"):  # stale: kept, past 30 days
             key = f"wikidata:{kind}:{TURNER}"
             cache.put(key, cache.get(key)[0], -1)
         found = art.gallery_work(TURNER, DIDO)
