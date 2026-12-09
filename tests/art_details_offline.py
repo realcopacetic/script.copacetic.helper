@@ -1373,7 +1373,7 @@ class ArtDetailsTest(unittest.TestCase):
         with mock.patch.object(art, "getLocalizedString", MONTHS.get):
             art._ask(("painter", TURNER), ALIVE)
             self.assertNotIn("wikidata_pending", self.artist(again=asker)["properties"])
-            ApiCacheHandler().expire(f"wikidata:painter:{TURNER}")
+            ApiCacheHandler().expire(f"wikidata:{wikidata.PAGE}:{TURNER}")
             for params in ("&story_bio=true", ""):
                 props = self.artist(params, again=asker)["properties"]
                 self.assertEqual(props["wikidata_pending"], "true")
@@ -1452,7 +1452,9 @@ class ArtDetailsTest(unittest.TestCase):
         art.look_up(path, ALIVE)
         painter = art.verdict(path)["artist_qid"]
         cache_put = ApiCacheHandler().put
-        cache_put(f"wikidata:painter:{painter}", {"enwiki": ["Franz Marc"]}, 600)
+        cache_put(
+            f"wikidata:{wikidata.PAGE}:{painter}", {"enwiki": ["Franz Marc"]}, 600
+        )
         cache_put("wikidata:summary:franzmarc", "Franz Marc was a painter.", 600)
         for kind in wikidata.RAILS:
             cache_put(f"wikidata:{kind}:{painter}", [], 600)
@@ -1480,11 +1482,20 @@ class ArtDetailsTest(unittest.TestCase):
             props = self.artist(again=asker)["properties"]
         self.assertEqual(props["art_name"], "J. M. W. Turner")
         self.assertEqual(len(started), 1)  # fresh: no second ask
-        ApiCacheHandler().expire(f"wikidata:painter:{TURNER}")
+        ApiCacheHandler().expire(f"wikidata:{wikidata.PAGE}:{TURNER}")
         with mock.patch.object(art, "getLocalizedString", MONTHS.get):
             self.artist(again=asker)  # stale: served, and asked again
         art.PAGES._drain()
         asker.assert_called_once()  # the same answer: no news
+
+    def test_a_page_kept_by_an_older_query_is_asked_again(self):
+        # under the unversioned key, as kept before Known for's filter
+        ApiCacheHandler().put(f"wikidata:painter:{TURNER}", {"name": ["Old"]}, 600)
+        self.assertEqual(wikidata.kept("painter", TURNER), (None, False))
+        found = wikidata.artist(TURNER)
+        self.assertEqual(self.asked, [f"artist {TURNER}"])
+        self.assertEqual(wikidata.kept("painter", TURNER), (found, True))
+        self.assertNotEqual(found["name"], ["Old"])
 
     def test_artist_page_stops_when_the_setting_turns_off(self):
         on, answer = [True], self.answer
@@ -1518,7 +1529,7 @@ class ArtDetailsTest(unittest.TestCase):
         for name in (starry, tiger, gatos):
             art.look_up(f"{FOLDER}{name}", ALIVE)
         page = {"movement": [["Q1", "Der Blaue Reiter"]]}
-        ApiCacheHandler().put("wikidata:painter:Q44054", page, 600)
+        ApiCacheHandler().put(f"wikidata:{wikidata.PAGE}:Q44054", page, 600)
         self.asked = []
         self.assertEqual(self.found("starry"), [starry])  # the title
         self.assertEqual(self.found("van gogh"), [starry])  # the artist, word by word
