@@ -189,7 +189,7 @@ class LogoColor(unittest.TestCase):
                 )
                 art = {"zones": ZONES, "accent": RED, "dominant": RED}
                 got = compose.palette(art, measure, "blur", 3, 0, CFG)
-                self.assertNotIn(policy.ART_FIELD_PALETTE_LOGO, got)
+                self.assertNotIn("palette_logo", got)
         # an emblem of the floor or more still colours it
         emblem = {"dominant": "fff5f5f5", "families": [[to_hex(NAVY), 0.05]]}
         self.assertEqual(compose.logo_color(emblem, KEYART, CFG), NAVY)
@@ -202,7 +202,7 @@ class LogoColor(unittest.TestCase):
         grey = {"dominant": "ff808080", "families": []}  # a white or grey logo
         self.assertEqual(compose.logo_color(grey, KEYART, CFG), (128, 128, 128))
         self.assertNotIn(
-            policy.ART_FIELD_PALETTE_LOGO,
+            "palette_logo",
             compose.palette(
                 {"zones": ZONES, "accent": RED, "dominant": RED},
                 grey,
@@ -219,15 +219,15 @@ class LogoColor(unittest.TestCase):
             key: to_hex(rgb) for key, rgb in zip(("accent", "dominant"), KEYART)
         }
         records = {
-            "background": {policy.ART_FIELD_MEASURE: json.dumps(measure)},
-            "clearlogo": {policy.ART_FIELD_MEASURE: json.dumps(logo_measure())},
+            "background": {"measure": json.dumps(measure)},
+            "clearlogo": {"measure": json.dumps(logo_measure())},
         }
         art_opts = {t: ArtOpts.from_params(PARAMS, t) for t in records}
         editor = ImageEditor.__new__(ImageEditor)
         editor.cfg = CFG
         editor._compose(records, art_opts, {})
         self.assertEqual(
-            records["background"][policy.ART_FIELD_PALETTE_LOGO],
+            records["background"]["palette_logo"],
             compose.tones(NAVY, CFG)[0],
         )
 
