@@ -134,7 +134,13 @@ ACCEPTED = {  # (rule, file, message start): why it stands
             ("unknown-param", "marquee.xml", "ctn_marquee_primary: no param 'pre"),
             ("unknown-param", "widgets.xml", "atr_dual_tab_content_path: no param"),
             ("unknown-param", "widgets.xml", "ctn_grid_widget: no param 'parallax'"),
-            ("unknown-param", "widgets.xml", "ctn_widget_dual: no param"),
+            *(
+                ("unknown-param", "widgets.xml", f"ctn_widget_dual: no param '{p}'")
+                for p in (
+                    *("art", "entry", "navigator", "reveal_hold", "runtime_id"),
+                    *("tab_content", "tab_path", "up_target", "wrap_from"),
+                )
+            ),
         ),
         DISPATCH,
     ),
