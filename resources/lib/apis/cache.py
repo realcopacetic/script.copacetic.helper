@@ -9,7 +9,7 @@ Used by every apis/ client and the plugin's served lists.
 import time
 from collections import deque
 from collections.abc import Hashable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
 from functools import partial
 from threading import Lock, Thread
@@ -31,37 +31,41 @@ ONE_MEDIA = "specific_media_usage_limit_exceeded"
 _slots = Lock()
 # Per thread, so one thread's cache-only hold leaves the service's others online.
 _offline = ContextVar("cache_only", default=False)
+_live = ContextVar("while_live", default=lambda: True)
+_unanswered = ContextVar("busy_unanswered", default=None)
 
 
 @contextmanager
-def cache_only() -> Iterator[None]:
+def _scoped(var: ContextVar, value: Any) -> Iterator[Any]:
+    """
+    A context variable set to a value for a with block, then reset.
+
+    :param var: The context variable.
+    :param value: Its value while held, also the block's ``as`` value.
+    """
+    token = var.set(value)
+    try:
+        yield value
+    finally:
+        var.reset(token)
+
+
+def cache_only() -> AbstractContextManager[bool]:
     """
     While held, cached answers whatever their age and fetches nothing: for a plugin
     call (its own interpreter) that must not wait on the network.
     """
-    token = _offline.set(True)
-    try:
-        yield
-    finally:
-        _offline.reset(token)
+    return _scoped(_offline, True)
 
 
-_live = ContextVar("while_live", default=lambda: True)
-
-
-@contextmanager
-def while_live(live: Callable[[], bool]) -> Iterator[None]:
+def while_live(live: Callable[[], bool]) -> AbstractContextManager[Callable]:
     """
     While held, a call that waited its queue slot tests live again before asking:
     none goes out once the look-up it serves has stopped.
 
     :param live: The look-up's live test.
     """
-    token = _live.set(live)
-    try:
-        yield
-    finally:
-        _live.reset(token)
+    return _scoped(_live, live)
 
 
 _page = ContextVar("page_open", default=lambda: False)
@@ -75,21 +79,13 @@ def page_open() -> bool:
     return _page.get()()
 
 
-_unanswered = ContextVar("busy_unanswered", default=None)
-
-
-@contextmanager
-def busy_unanswered() -> Iterator[list[str]]:
+def busy_unanswered() -> AbstractContextManager[list[str]]:
     """
     While held, a call cached skips for a busy queue or leaves to a 429's hold answers
     None, not a stale answer, its key noted in the list given, for a caller that asks
     again only those; one dropped for Kodi's exit or a stopped look-up, None unnoted.
     """
-    token = _unanswered.set(unasked := [])
-    try:
-        yield unasked
-    finally:
-        _unanswered.reset(token)
+    return _scoped(_unanswered, [])
 
 
 def _unasked(key: str, payload: Any) -> Any:
