@@ -553,9 +553,13 @@ def get_total_size(path: str | Path) -> int:
     path = Path(path)
     if path.is_file():
         return path.stat().st_size
-    elif path.is_dir():
-        return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
-    return 0
+    total = 0
+    for folder, _, names in os.walk(path):
+        for name in names:
+            # One the service evicts, or a serve's temp copy, can go before its stat.
+            with suppress(FileNotFoundError):
+                total += os.stat(os.path.join(folder, name)).st_size
+    return total
 
 
 def replace_file(path: Path, data: bytes) -> None:
