@@ -57,7 +57,18 @@ C2_SHELLS = (
     "blk_musicosd",  # MusicOSD
     "blk_game",  # DialogGameControllers (its three dialogs) and GameOSD's pill
 )
-C2_SCREENS = {"DialogFullScreenInfo.xml"}  # C2 windows that call no shell include
+C2_SCREENS = {  # C2 windows that call no shell include
+    *("DialogButtonMenu.xml", "DialogConfirm.xml", "DialogFullScreenInfo.xml"),
+    *("DialogPVRChannelGuide.xml", "DialogPVRChannelManager.xml"),
+    *("DialogPVRChannelsOSD.xml", "DialogPVRGroupManager.xml"),
+    *("DialogPVRGuideSearch.xml", "EventLog.xml", "FileManager.xml"),
+    *("LoginScreen.xml", "MusicVisualisation.xml", "MyPVRChannels.xml"),
+    *("MyPVRProviders.xml", "MyPVRRecordings.xml", "MyPVRSearch.xml"),
+    *("MyPVRTimers.xml", "MyWeather.xml", "PlayerControls.xml", "Pointer.xml"),
+    *("Settings.xml", "SettingsProfile.xml", "SettingsSystemInfo.xml"),
+    *("SkinSettings.xml", "SlideShow.xml", "SmartPlaylistEditor.xml", "Startup.xml"),
+    *("VideoFullScreen.xml", "custom_player.xml", "custom_splash.xml"),
+}
 MEDIA_WINDOWS = {  # CGUIMediaWindow subclasses: the only windows GetMediaWindow returns
     *("AddonBrowser.xml", "EventLog.xml", "MyFavourites.xml", "MyGames.xml"),
     *("MyMusicNav.xml", "MyMusicPlaylistEditor.xml", "MyPics.xml", "MyPlaylist.xml"),
