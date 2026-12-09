@@ -1512,6 +1512,15 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(wikidata.kept("gallery", TURNER), (found, True))
         self.assertNotIn(["Q1", "Old"], found)
 
+    def test_a_painting_kept_by_an_older_query_is_asked_again(self):
+        # under the unversioned key, as kept before the query asked the work's type
+        ApiCacheHandler().put("wikidata:painting:Q45585", {"title": ["Old"]}, 600)
+        self.assertEqual(wikidata.kept("painting", "Q45585"), (None, False))
+        found = wikidata.painting("Q45585")
+        self.assertEqual(self.asked, ["painting Q45585"])
+        self.assertEqual(wikidata.kept("painting", "Q45585"), (found, True))
+        self.assertEqual(found["type"], [wikidata.PAINTING])
+
     def test_artist_page_stops_when_the_setting_turns_off(self):
         on, answer = [True], self.answer
 
