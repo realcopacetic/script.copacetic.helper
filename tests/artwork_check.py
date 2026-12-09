@@ -8,9 +8,8 @@ PNG's transparent colour is no colour, that a row measured before the measure ve
 is measured again, that an RGB PNG with tRNS measures as its RGBA copy, that an
 image Kodi recached in the other format measures its newer copy and that a photo-sized
 JPEG decodes scaled down for a blur but whole for its size, that a blur is made per
-darken frame and edge trim, and that a local source opens in place where a share's is
-copied; prints
-each serve's time. Needs Pillow and the skin (its Font.xml and fonts measure the
+darken frame and edge trim and evicts one keyed by radius alone, and that a local
+source opens in place where a share's is copied; prints each serve's time. Needs Pillow and the skin (its Font.xml and fonts measure the
 label); no network.
 
     python tests/artwork_check.py ../skin.copacetic2
@@ -311,7 +310,8 @@ def check_in_place(tmp: Path, editor: Any) -> bool:
 def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
     """
     One fanart blurred for two darken frames (strip, panorama) and two edge trims is
-    a blur each, at its own frame's size, and each is read back from the cache.
+    a blur each, at its own frame's size, and each is read back from the cache; the
+    first new blur evicts a row keyed by radius alone, and its file, but no other.
 
     :param tmp: Scratch root for the source.
     :param serve: Runs a serve from its params; returns (art, ms).
@@ -322,6 +322,18 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
     img.putdata([(x % 256, 0, 0) for x in range(1920)] * 1080)
     img.save(path := str(tmp / "frames.jpg"), quality=90)
     base = {"background_url": path, "background_blur": "true"}
+    # No frame: a row whose darken_frame is unset too, which must stay.
+    kept = serve(base)[0]["background"]
+    (row,) = editor.sqlite.find_variants(path, "blur")
+    shutil.copy(kept, unkeyed := str(tmp / "unkeyed blur.jpg"))
+    editor.sqlite.add_entry(
+        {
+            **row,
+            "cache_key": f"{row['cache_key'].split('|')[0]}|blur",
+            "processed_path": unkeyed,
+            "edge_trim": None,
+        }
+    )
     variants = (  # extra params, the blur's size
         ({"background_darken_frame": "1088,612"}, (1088, 612)),
         ({"background_darken_frame": "1404,790"}, (1404, 790)),
@@ -334,9 +346,13 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
         paths.append(blur)
     ok &= len(set(paths)) == len(variants)
     ok &= [serve(base | extra)[0]["background"] for extra, _ in variants] == paths
-    ok &= len(editor.sqlite.find_variants(path, "blur")) == len(variants)
-    ok &= all(os.path.exists(p) for p in paths)
-    print(f"{'ok  ' if ok else 'FAIL'} blur: one per darken frame and edge trim")
+    ok &= len(editor.sqlite.find_variants(path, "blur")) == len(variants) + 1
+    ok &= all(os.path.exists(p) for p in (kept, *paths))
+    ok &= not os.path.exists(unkeyed)
+    print(
+        f"{'ok  ' if ok else 'FAIL'} blur: one per darken frame and edge trim, "
+        "a row keyed by radius alone evicted"
+    )
     return not ok
 
 

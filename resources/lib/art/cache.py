@@ -31,6 +31,8 @@ from resources.lib.shared.utilities import (
 
 # Seconds a failed web source is not asked for again.
 DEAD_SOURCE_TTL = 900
+# A process's row with all of these unset was keyed without them: no read matches it.
+UNKEYED = {"blur": ("edge_trim", "darken_frame")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,9 +207,9 @@ class ArtworkCacheManager:
 
     def write_lookup(self, meta: dict[str, Any]) -> None:
         """
-        Persist a cache row into SQLite.
-        Evicts existing rows for the same source+process+variant — a different
-        cache_key for the same variant means the source content has changed.
+        Persist a cache row into SQLite. Evicts the source's rows of this process
+        with the same variant (a different cache_key means its content changed) or
+        keyed without the process's UNKEYED fields.
 
         :param meta: Processed attributes including keys and hashes.
         """
@@ -225,7 +227,12 @@ class ArtworkCacheManager:
         new_path = meta.get("processed_path")
         # Every input field, unused ones as None: a row setting more is another variant.
         variant = {k: meta.get(k) for k in policy.ART_FIELDS_INPUT.get(process, ())}
-        for row in self.sqlite.find_variants(source_url, process, variant):
+        rows = self.sqlite.find_variants(source_url, process, variant)
+        if unkeyed := UNKEYED.get(process):
+            rows += self.sqlite.find_variants(
+                source_url, process, dict.fromkeys(unkeyed)
+            )
+        for row in rows:
             stale_key = row.get("cache_key")
             if stale_key == cache_key:
                 # Replaced by add_entry below.
