@@ -151,7 +151,7 @@ class ImageProcessor:
             frame = None
             if opts.darken and opts.darken.frame:
                 frame = tuple(map(int, opts.darken.frame.split(",")))
-                small = blur_size(opts.darken.frame, self.cfg.blur_target_size)
+                small = blur_size(opts.darken.frame, self.cfg.blur_target_size, radius)
                 image = ColorDarken.frame_image(image, *small)
                 sigma *= small[0] / frame[0]
             else:

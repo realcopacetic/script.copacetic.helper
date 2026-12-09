@@ -191,7 +191,8 @@ class ImageEditor:
                 continue
             frame = opts.darken and opts.darken.frame
             box = self.cfg.blur_target_size
-            box = policy.blur_size(frame, box) if frame else box
+            radius = opts.blur_radius or self.cfg.blur_radius
+            box = policy.blur_size(frame, box, radius) if frame else box
             side = math.ceil(max(box) / (1 - opts.edge_trim / 50))
             whole = any(p in FULL_SIZE and opts.enabled(p) for p in processes)
             # Another art type's draft of the same source, if any.
