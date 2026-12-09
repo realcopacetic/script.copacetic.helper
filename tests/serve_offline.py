@@ -1302,22 +1302,35 @@ class ServeTest(unittest.TestCase):
 
     def test_an_open_only_aside_stops_once_its_window_closes(self) -> None:
         # N331: TMDb's and the Commons tiles' fetches test Again.open, so a dialog that
-        # closed, its arrival still current, is fetched nothing and told nothing
-        server = _server()
+        # closed, its arrival still current, is fetched nothing and served nothing; its
+        # masked wait settles through the probe's settled, so a return to the same
+        # arrival (a trailer's end, a repeat ring that serves nothing) isn't left waiting
+        server, lives = _server(), []
         self._run(server, SETTLE)
-        again, lives = serve.Again(server, 9010, CURSOR, 10025), []
-        asides = cache.Asides(lambda key, live: lives.append(live()), open_only=True)
-        with patch.object(cache, "Thread"), patch.object(server, "again") as served:
+        again = serve.Again(server, 9010, CURSOR, 10025, "info_settled")
+
+        def fetch(key, live):
+            lives.append(live())
+            return "answer" if lives[-1] else None
+
+        asides, home = cache.Asides(fetch, open_only=True), Mock()
+        with (
+            patch.object(cache, "Thread"),
+            patch.object(serve, "home", return_value=home),
+            patch.object(server, "again") as served,
+        ):
             asides.ask("item", again)
-            asides._drain()  # the active window
+            asides._drain()  # the active window: news, served again
+            served.assert_called_once_with(9010, CURSOR, 10025)
             with (
                 patch.object(serve, "getCurrentWindowId", return_value=10000),
                 patch.object(serve, "condition", return_value=False),
             ):
-                asides.ask("item", again)
+                asides.ask("item", again, "answer", masked=True)
                 asides._drain()
         self.assertEqual(lives, [True, False])
-        served.assert_not_called()
+        served.assert_called_once()  # not again for the closed dialog
+        home.setProperty.assert_called_once_with("info_settled", CURSOR)
 
     def test_an_again_is_never_current_once_the_service_stops(self) -> None:
         server = _server()

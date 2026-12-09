@@ -89,8 +89,9 @@ A served call that masks a late answer's wait ([metadata](../plugins/metadata.md
 lands, news or not, so the flag clears. Name a Home property in its probe,
 `settled=<name>`, and an answer with nothing new binds nothing: that property takes the
 arrival (the list's `Property(current)`) instead, and so does a fetch that fails with an
-error (without the property, that serves nothing, as serving again would ask again: the
-flag stays until your own time-out). This covers every masked wait of that
+error or isn't made because the window or dialog has closed (without the property, that
+serves nothing, as serving again would ask again: the flag stays until your own
+time-out). This covers every masked wait of that
 list, so pass it only where you read each one this way. Read the wait as over when the
 flag is empty or
 `String.IsEqual(Container(<list>).ListItem.Property(current),Window(home).Property(<name>))`:
@@ -322,9 +323,9 @@ during an artwork call's art reads, is waited out and the list read again.
 
 - **A late answer.** A served [metadata](../plugins/metadata.md) or artwork call reads
   TMDb from the cache only and fetches on a thread of its own, only while the window or
-  dialog it serves is open (one that closes asks nothing, and its next opening asks
-  again); when the answer lands
-  with news (a metadata serve carrying `tmdb_pending`: whatever it is, so that clears,
+  dialog it serves is open (one that closes asks nothing, its masked wait settles as a
+  failure's does, and its next opening asks again); when the answer lands with news
+  (a metadata serve carrying `tmdb_pending`: whatever it is, so that clears,
   unless its probe names [`settled`](#the-probe)), that list is served again for the
   same arrival, if no newer ring has the list or the window (in a dialog, a ring under another mark that names other lists leaves it be:
   [two rings in one dialog](#two-rings-in-one-dialog)). So does music info's

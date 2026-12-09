@@ -881,7 +881,7 @@ class TmdbTest(Base):
         # when it opens again
         self.aside_queue()
         page = [True]
-        closed = mock.Mock(current=lambda: True, open=lambda: page[0])
+        closed = mock.Mock(current=lambda: True, open=lambda: page[0], settled="")
         args = "tvshow", 1399, None, None, True, False
         self.assertTrue(transform.tmdb_lookup(*args, closed, masked=True)[1])
         page[0] = False  # closed before the fetch began
@@ -897,6 +897,29 @@ class TmdbTest(Base):
         transform.ASIDES._drain()
         self.assertEqual(len(self.net.requests), 1)
         shown.assert_called_once()
+
+    def test_a_dropped_fetch_settles_and_owes_as_a_failure_and_a_skip_do(self):
+        # N331 review: a fetch dropped for a closed page ends a masked wait that names
+        # settled (a trailer's return rings the same arrival, which serves nothing),
+        # and an asker that moved on is told, so its next ring owes its list
+        self.aside_queue()
+        closed = lambda settled: mock.Mock(
+            current=lambda: True, open=lambda: False, settled=settled
+        )
+        quiet, plain, gone = closed("info_settled"), closed(""), self.asker(False)
+        gone.settled = "info_settled"
+        args = "tvshow", 1399, None, None, True, False
+        for asker in (quiet, plain, gone):
+            self.assertTrue(transform.tmdb_lookup(*args, asker, masked=True)[1])
+        transform.ASIDES._drain()
+        self.assertEqual(self.net.requests, [])
+        quiet.settle.assert_called_once()  # binds nothing
+        quiet.assert_not_called()
+        plain.settle.assert_not_called()  # its settle would serve it again: none
+        plain.assert_not_called()
+        gone.assert_called_once()  # owed, as on a skip
+        gone.settle.assert_not_called()
+        self.assertEqual((transform.ASIDES.masked, transform.ASIDES.held), ({}, set()))
 
     def test_the_lookup_tells_whether_it_asked_aside(self):
         self.aside_queue()
