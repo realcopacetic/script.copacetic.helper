@@ -335,7 +335,8 @@ class ArtSaveTest(unittest.TestCase):
         ), mock.patch.dict(
             base.ENTITIES, {sketch: ("", (TURNER,)), study: ("", (TURNER,))}
         ):
-            base.ApiCacheHandler().drop(f"wikidata:gallery:{TURNER}")
+            gallery = base.wikidata.RAIL_KINDS["gallery"]
+            base.ApiCacheHandler().drop(f"wikidata:{gallery}:{TURNER}")
             base.wikidata.rail("gallery", TURNER)  # the page shows the study too
             for qid in (sketch, study):
                 actions.art_save(path=f"{RAIL_PATH[:-len(DIDO)]}{qid}")
@@ -388,7 +389,8 @@ class ArtSaveTest(unittest.TestCase):
 
     def test_kept_answers_whatever_their_age(self):
         cache = base.ApiCacheHandler()
-        for kind in (base.wikidata.PAGE, "gallery"):  # stale: kept, past 30 days
+        kinds = base.wikidata.PAGE, base.wikidata.RAIL_KINDS["gallery"]
+        for kind in kinds:  # stale: kept, past 30 days
             key = f"wikidata:{kind}:{TURNER}"
             cache.put(key, cache.get(key)[0], -1)
         found = art.gallery_work(TURNER, DIDO)
