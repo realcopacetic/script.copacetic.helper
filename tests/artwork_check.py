@@ -362,7 +362,7 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
 def check_draft(tmp: Path, serve: Callable, editor: type) -> bool:
     """
     A photo-sized JPEG decodes scaled down for a blur and its measure (stored on its
-    side too) with the same darken, and whole for a job that reads its size.
+    side, or framed, too) with the same darken, and whole for a job that reads its size.
 
     :param tmp: Scratch root for the sources.
     :param serve: Runs a serve from its params; returns (art, ms).
@@ -374,11 +374,22 @@ def check_draft(tmp: Path, serve: Callable, editor: type) -> bool:
     turned = Image.Exif()
     turned[0x0112] = 6  # stored on its side
     blur = {"blur": "true", "edge_trim": "2", "darken": "true"}
-    cases = {  # name: (art types, shape, EXIF, the size opened)
-        "blur": (("background",), False, None, (1000, 750)),
-        "blur, on its side": (("background",), False, turned, (750, 1000)),
-        "shape": (("icon",), True, None, (4000, 3000)),
-        "blur and shape": (("background", "icon"), True, None, (4000, 3000)),
+    framed = {"background_darken_frame": "1404,790"}
+    cases = {  # name: (art types, shape, EXIF, extra params, the size opened)
+        "blur": (("background",), False, None, {}, (1000, 750)),
+        "blur, on its side": (("background",), False, turned, {}, (750, 1000)),
+        # Opened for the blur's small size (480x270 here), not the frame's.
+        "blur, framed": (("background",), False, None, framed, (1000, 750)),
+        # A fine radius keeps the frame's own size: 1404 wide, so the half decode.
+        "blur, framed, radius 1": (
+            ("background",),
+            False,
+            None,
+            framed | {"background_blur_radius": "1"},
+            (2000, 1500),
+        ),
+        "shape": (("icon",), True, None, {}, (4000, 3000)),
+        "blur and shape": (("background", "icon"), True, None, {}, (4000, 3000)),
     }
     opened, opener, drafts, failed = [], editor._image_open, editor._drafts, False
 
@@ -387,9 +398,9 @@ def check_draft(tmp: Path, serve: Callable, editor: type) -> bool:
         return image
 
     editor._image_open = watch
-    for name, (art_types, shape, exif, want) in cases.items():
+    for name, (art_types, shape, exif, extra, want) in cases.items():
         params = {f"{t}_{k}": v for t in art_types for k, v in blur.items()}
-        params |= {"icon_shape": "true"} if shape else {}
+        params |= ({"icon_shape": "true"} if shape else {}) | extra
         arts = []
         for copy in ("", " whole"):  # the second decoded whole, to compare
             path = str(tmp / f"draft {name}{copy}.jpg")
@@ -404,7 +415,7 @@ def check_draft(tmp: Path, serve: Callable, editor: type) -> bool:
         ok &= not shape or (art["icon_width"], art["icon_height"]) == (4000, 3000)
         failed |= not ok
         print(
-            f"{'ok  ' if ok else 'FAIL'} draft {name:17} opened {opened[0].size} "
+            f"{'ok  ' if ok else 'FAIL'} draft {name:22} opened {opened[0].size} "
             f"{ms:4.0f} ms, whole {whole_ms:4.0f} ms"
         )
         opened.clear()
