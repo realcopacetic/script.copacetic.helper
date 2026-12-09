@@ -575,13 +575,13 @@ Images are made again the next time they are needed. The Wikimedia Commons pictu
 the helper fetched for artist pages (in that folder's `commons/`) stay: the service's
 [daily tidy](../service/index.md#the-poll-loop) looks after them.
 
-The image files go one at a time and their folders stay, so a file the service
-replaces, or Kodi holds open, while the clear runs is skipped and the rest still go.
-Once the images are gone, the service serves its lists again: those of the window it
-served last as soon as it is free (after you close a dialog over it), and every other
-window's at its next ring, so blurred, cropped and text images on screen are made
-again. A list the skin gives Kodi as a plugin path shows its new images when its path
-next changes.
+The image files go one at a time and their folders stay, so a file the service evicts
+(already gone) or Kodi holds open while the clear runs is skipped and the rest still
+go. Once the images are gone, the service serves its lists again: those of the window
+it served last as soon as it is free (after you close a dialog over it), and every
+other window's at its next ring, so blurred, cropped and text images on screen are
+made again. The background slideshow moves to its next slide at once. A list the skin
+gives Kodi as a plugin path shows its new images when its path next changes.
 
 No parameters.
 
