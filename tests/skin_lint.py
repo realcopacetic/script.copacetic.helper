@@ -46,6 +46,7 @@ LAYOUTS = {"itemlayout", "focusedlayout"}
 NUMBER = re.compile(r"\s*[-+]?\.?\d")  # the prefix sscanf's %f needs
 BUDGET = 1_000_000  # include expansions per window; C1 master's Home.xml took ~580,000
 GENERATED = "script-copacetic-helper_"
+RUNTIME_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 COMMENT = re.compile(r"(<window[^>]*>)?<!--(.*?)-->", re.S)
 COMMENT_LENGTH = 150  # characters; the bar is one sentence, near 100
 UNMIGRATED = ("_addonbrowser", "_pictures")  # pre-built for windows not yet migrated
@@ -137,9 +138,14 @@ ACCEPTED = {  # (rule, file, message start): why it stands
         ),
         DISPATCH,
     ),
-    ("unknown-param", "widgets.xml", "tabs_items_"): "a group's tabs call passes"
-    " what any tab reads (limit, a Random tab's runtime_id); Kodi ignores one that"
-    " group's tabs never name",
+    **dict.fromkeys(
+        (
+            ("unknown-param", "widgets.xml", f"tabs_items_{{id}}: no param '{p}'")
+            for p in ("limit", "runtime_id")
+        ),
+        "a group's tabs call passes what any tab reads (limit, a Random tab's"
+        " runtime_id); Kodi ignores one that group's tabs never name",
+    ),
     **{
         (
             "constant-param",
@@ -1607,10 +1613,14 @@ def check_properties(skin: Path, trees: list[Node], helper: Path) -> Iterator[Fi
 
 
 def is_accepted(finding: Finding) -> bool:
-    """True when ``ACCEPTED`` lists ``finding`` (its rule, file and message start)."""
+    """
+    True when ``ACCEPTED`` lists ``finding`` (its rule, file and message start), a
+    runtime id in the message read as ``{id}``.
+    """
     file = location(finding)[0]
+    message = RUNTIME_ID.sub("{id}", finding.message)
     return any(
-        finding.rule == rule and file == where and finding.message.startswith(start)
+        finding.rule == rule and file == where and message.startswith(start)
         for rule, where, start in ACCEPTED
     )
 
