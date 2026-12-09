@@ -306,7 +306,11 @@ class ArtworkHandlers:
         # A dialog opened during the reads answered them: stop; the service re-reads.
         if self.superseded and on_top and topmost_window_id() != window_id:
             return None
-        extra |= self._picture_details(params.get("background_url", ""))
+        # A details file or cache that can't be read costs the details, not the art.
+        try:
+            extra |= self._picture_details(params.get("background_url", ""))
+        except Exception:
+            log.exception(f"{self.__class__.__name__} → artwork: art_details")
         art_opts, jobs = art_jobs(params)
         if not jobs:
             return self._no_art(snap.played, alive, extra)

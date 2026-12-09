@@ -726,7 +726,10 @@ class MetadataHandlers:
     def _picture_details(self, path: str) -> dict[str, str]:
         """
         With art_details, an artwork serve's background picture's properties as
-        info=art_details serves a picture's; {} without it, or for no picture.
+        info=art_details serves a picture's.
+
+        :param path: The background picture's path, as read whole.
+        :return: Its properties; {} without art_details, or for no picture.
         """
         # Tested before the import: every artwork serve passes here, most without it.
         if not parse_bool(self.params.get("art_details")):
@@ -770,7 +773,12 @@ class MetadataHandlers:
     ) -> dict[str, str]:
         """
         A picture's or folder's item properties: its fields (_art_properties), its
-        painting band (_bio), art_path and art_pending; {} for no fields.
+        painting band (_bio), art_path and art_pending.
+
+        :param fields: Its fields (art.overlay); {} for none.
+        :param path: The picture's or folder's path, served as art_path.
+        :param pending: Whether an entry waits on its look-up.
+        :return: The properties; {} for no fields.
         """
         if not (properties := self._art_properties(fields)):
             return {}
