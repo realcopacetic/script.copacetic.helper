@@ -4,7 +4,8 @@ Offline checks for the helper's image files, with Kodi's xbmcvfs folder rules st
 (shared/utilities.py clear_cache): the blur, crop, text and temp folders emptied and
 kept, the Commons pictures kept, the image folders older helpers kept in addon_data
 deleted, then the service told to serve its lists again; a file that goes or can't go
-meanwhile is skipped and the rest still go. Kodi's cache box (art/policy.py cache_box,
+meanwhile is skipped and the rest still go, nor does one that goes as its size is
+counted stop the clear. Kodi's cache box (art/policy.py cache_box,
 Picture.cpp CacheTexture): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
 (art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
@@ -94,6 +95,22 @@ class ClearCache(unittest.TestCase):
         self.assertFalse(any(file.exists() for file in rest))
         json_call.assert_called_once()  # the service still serves its lists again
         held.unlink()
+
+    def test_a_file_that_goes_as_its_size_is_counted_stops_nothing(self):
+        temp = self.picture(utilities.TEMPS, "copy.jpg")
+        kept = self.picture(utilities.BLURS)
+        walk = utilities.os.walk
+
+        def evicted(path):
+            for listed in walk(path):
+                temp.unlink(missing_ok=True)  # a serve deletes its listed temp copy
+                yield listed
+
+        with patch.object(utilities.os, "walk", evicted):
+            self.assertEqual(utilities.get_total_size(utilities.TEMPS), 0)
+            _, json_call = self.clear()
+        self.assertFalse(kept.exists())
+        json_call.assert_called_once()
 
 
 class CacheBox(unittest.TestCase):
