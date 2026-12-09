@@ -72,8 +72,10 @@ Kodi saves the game every 10 seconds of play and writes a picture beside each sa
 `special://home/saves/<game file name>/`. The service blurs the newest one, so a manual
 save made since the last autosave counts too. Each blur is a new file, named after the
 picture's time, because Kodi won't load a changed picture at a path it has already
-shown. The last blur, and Kodi's cached copy of it, are deleted. If the OSD opens again
-before the next autosave, the same file is reused.
+shown. The last blur is deleted. Blurs are kept in
+`special://thumbnails/script.copacetic.helper/blur/`, which Kodi draws as they are,
+with no second copy in its texture cache. If the OSD opens again before the next
+autosave, the same file is reused.
 
 A dialog opened over the game OSD leaves it open, so `player_game_blur` stays set while
 the dialog shows. Open the OSD's dialogs (saves, settings, controllers) with

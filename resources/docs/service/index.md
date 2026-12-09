@@ -49,6 +49,17 @@ any time without restarting Kodi.
 
 ## What runs when
 
+### When the service starts
+
+Kodi starts the service at its own start, at each profile load and after a helper
+update. Before the service looks at the skin, it clears `scan_version_video` and
+`scan_version_music` (see [On library scans](#on-library-scans)). While the helper's
+`wikidata` setting is on, it also carries on with the marked Pictures folders whose
+walk Kodi's exit or an unanswered picture cut short (see
+[`art_details_folder`](../script/actions.md#art_details_folder)). Folder walks and
+[`art_artist`](../script/actions.md#art_artist)'s steps run in any skin: those actions
+hand their work to the service.
+
 ### When a skin that opts in becomes active
 
 This happens at start-up and each time the user switches to such a skin. After an
@@ -160,7 +171,11 @@ Each pass it:
    [Speed dial](../plugins/speed_dial.md#plays-dont-reload-a-focused-list));
 7. once a day, starting with the first pass, deletes saved TMDB, ListenBrainz,
    Deezer, TheIntroDB, LRCLIB and Wikidata answers in the add-on's `_lookup.db` that expired
-   more than 30 days ago. If the database is busy, it tries again an hour later;
+   more than 30 days ago. If the database is busy, it tries again an hour later.
+   Otherwise it then tidies the Wikimedia Commons pictures the helper fetched for
+   artist pages (`special://thumbnails/script.copacetic.helper/commons/`): it deletes
+   those fetched more than 30 days ago, then the oldest until the folder holds 200 MB at
+   most. A picture deleted is fetched again the next time it is shown;
 8. when a feature an add-on clashes with is turned on or off, or one of those
    add-ons is switched on or off or updated, applies the answers again and, if one
    needs asking about, queues `action=check_clashes` (see
@@ -247,6 +262,19 @@ scan Home hasn't seen yet: if the scan ended while Home was closed or the list h
 (a container reads its path only while shown, `CGUIBaseContainer::UpdateVisibility`),
 the start clears the number before the list reads it, so an empty list that last
 fetched with no number sees its old path and stays empty until the next scan.
+
+In any skin, the end of a scan or clean of either library also makes the helper forget
+some answers it keeps from the library, so the next list that needs them reads them
+again:
+
+- the genre ids behind [metadata](../plugins/metadata.md)'s `genre_N_path`, as a scan
+  or clean can add or remove genres. A refresh of one video item ends no scan, so its
+  library update (`VideoLibrary.OnUpdate` with `added`) does the same;
+- after a music scan or clean, the library's most played artists, which
+  [`popularity_label`](../plugins/library.md#popularity_label)'s places are counted
+  from;
+- after a music clean, the [daily mix cards](../plugins/library.md#daily_mixes)' kept
+  mixes, as a clean can remove their songs. Each card draws its mix again.
 
 ### On video library updates
 

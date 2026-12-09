@@ -51,8 +51,8 @@ A trailer session moves through these states, stored in
      and `trailer_state` becomes `orphaned`.
    - A newer request is waiting (`trailer_request` is another trailer): this one is
      paused and the waiting one flies, replacing it in the same player.
-   - Still wanted and `trailer_fullscreen` `true`: the trailer goes full screen (see
-     [Full screen](#full-screen)).
+   - Still wanted and `trailer_fullscreen` on (`true`, `1`, `yes` or `on`): the trailer
+     goes full screen (see [Full screen](#full-screen)).
    - Still wanted otherwise: `trailer_state` becomes `playing` and the zoom is applied.
 3. Once a second, the poll loop checks the session:
    - The flight is 5 seconds old and hasn't started, and it is the request's own
