@@ -501,9 +501,12 @@ def search(query: str, limit: int) -> list[tuple[str, dict]]:
     folders, movements = marked(), {}
 
     def movement(qid: str) -> str:
-        """The artist's movements, from its kept page; "" with none kept."""
+        """
+        The artist's movements, from its kept page, else one kept before the page's
+        version; "" with none kept.
+        """
         if qid not in movements:
-            page = wikidata.kept("painter", qid)[0] or {}
+            page = wikidata.kept("painter", qid)[0] or wikidata.kept_before(qid) or {}
             movements[qid] = " ".join(label for _, label in page.get("movement", []))
         return movements[qid]
 

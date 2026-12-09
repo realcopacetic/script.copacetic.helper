@@ -225,10 +225,12 @@ python tests/picture_bar_offline.py
 # their Home properties; chips fitted to a row; the summary cut at a sentence. The
 # artist page (info=art_artist, info=art_rail, the art_artist action): its fields,
 # kept answers served and stale ones asked aside, the setting tested before each
-# request, the first country's demonym, a death year alone, a refresh marking the page
+# request, a page kept under the unversioned key asked again, the first country's
+# demonym, a death year alone, a refresh marking the page
 # stale, the rails (a work with no label Untitled), the Back history, quick presses'
 # steps all taken, in turn, by the service. The search (info=art_search): kept verdicts
-# in marked folders only, ranked title, artist, details, file name, never a request
+# in marked folders only, ranked title, artist, details (an artist's movement from its
+# page, else the unversioned one), file name, never a request
 # (Wikidata's and Wikipedia's answers stubbed from tests/fixtures)
 python tests/art_details_offline.py
 

@@ -456,6 +456,17 @@ def kept(kind: str, key: str) -> tuple[Any, bool]:
     return ApiCacheHandler().get(f"wikidata:{kind}:{key}") or (None, False)
 
 
+def kept_before(qid: str) -> dict[str, list] | None:
+    """
+    An artist's page kept under the kind before PAGE, whatever its age: its
+    movements read as PAGE's do, so search finds them until the page is asked again.
+
+    :param qid: The artist's Q-id.
+    :return: The page; None for none.
+    """
+    return (ApiCacheHandler().get(f"wikidata:painter:{qid}") or (None,))[0]
+
+
 def summary(title: str) -> str | None:
     """
     An English Wikipedia article's summary: its first paragraph, as plain text.
