@@ -81,7 +81,11 @@ def every_row(manager: RuntimeStateManager) -> dict:
             hosts = {row["mapping_item"]: row["runtime_id"] for row in state[parent]}
             # no parent row named by metadata: one that seeds this mapping, or the first
             host = next(
-                (i for i in hosts.values() if manager.default_children(key, i)),
+                (
+                    rid
+                    for item, rid in hosts.items()
+                    if manager.default_children(key, item)
+                ),
                 next(iter(hosts.values())),
             )
             for row in new:
