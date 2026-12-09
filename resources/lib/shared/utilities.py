@@ -363,6 +363,17 @@ def infolabel(infolabel: str) -> str:
     return xbmc.getInfoLabel(infolabel)
 
 
+def get_infolabels(target: str, keys: Iterable[str]) -> dict[str, str]:
+    """
+    Fetch multiple infolabels for the targeted listitem.
+
+    :param target: Container/listitem prefix indicating where to read from.
+    :param keys: Iterable of infolabel suffixes.
+    :return: Dict mapping suffix → value.
+    """
+    return {key: infolabel(f"{target}.{key}") for key in keys}
+
+
 @cache
 def kodi_major() -> int:
     """

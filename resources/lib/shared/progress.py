@@ -27,12 +27,12 @@ from resources.lib.shared.geometry import (
     compute_rect,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.metadata import get_infolabels
 from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
     clamp,
     condition,
+    get_infolabels,
     infolabel,
     json_call,
     replace_file,

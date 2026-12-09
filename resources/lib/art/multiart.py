@@ -17,11 +17,11 @@ from xbmc import Monitor
 from xbmcgui import Window, getCurrentWindowId
 
 from resources.lib.apis.tmdb.fields import TMDB_IMAGE_BASE
-from resources.lib.shared.metadata import get_infolabels
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     clamp,
     clear_label,
+    get_infolabels,
     infolabel,
     to_int,
     topmost_window_id,

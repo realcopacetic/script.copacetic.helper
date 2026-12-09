@@ -202,6 +202,14 @@ class Capitals:
         return sum(20 if ch.isupper() else 10 for ch in text)
 
 
+def label_reads(test):
+    """
+    A get_infolabels answering from test.labels (Kodi's labels by path), to patch where
+    metadata reads an item's labels, so utilities' other readers stay on Kodi's stub.
+    """
+    return lambda target, keys: {k: test.labels.get(f"{target}.{k}", "") for k in keys}
+
+
 class WikidataCase(unittest.TestCase):
     """Wikidata answers from the fixture; each request is in self.asked."""
 
@@ -1057,6 +1065,7 @@ class ServeTest(WikidataCase):
             (cache, "Thread", thread),
             *area_patches("infolabel", lambda label: self.labels.get(label, "")),
             (metadata, "infolabel", lambda label: self.labels.get(label, "")),
+            (metadata, "get_infolabels", label_reads(self)),
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
@@ -2150,6 +2159,7 @@ class HeadingTest(unittest.TestCase):
             *area_patches("infolabel", lambda label: self.labels.get(label, "")),
             *area_patches("set_items", lambda items, **kwargs: items),
             (metadata, "infolabel", lambda label: self.labels.get(label, "")),
+            (metadata, "get_infolabels", label_reads(self)),
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("skin_metric", lambda name: TenWide),
         ):
