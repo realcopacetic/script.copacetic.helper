@@ -72,7 +72,7 @@ from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches, patch_areas  # noqa: E402
 from resources.lib.script import library  # noqa: E402
-from resources.lib.shared import metadata  # noqa: E402
+from resources.lib.shared import metadata, utilities  # noqa: E402
 from resources.lib.shared import wikidata_details as wd  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
@@ -204,10 +204,16 @@ class Capitals:
 
 def label_reads(test):
     """
-    A get_infolabels answering from test.labels (Kodi's labels by path), to patch where
-    metadata reads an item's labels, so utilities' other readers stay on Kodi's stub.
+    The real get_infolabels answering from test.labels (Kodi's labels by path), patched
+    where metadata reads an item's labels, so utilities' other readers stay on the stub.
     """
-    return lambda target, keys: {k: test.labels.get(f"{target}.{k}", "") for k in keys}
+
+    def read(target, keys):
+        label = lambda path: test.labels.get(path, "")
+        with mock.patch.object(utilities, "infolabel", label):
+            return utilities.get_infolabels(target, keys)
+
+    return read
 
 
 class WikidataCase(unittest.TestCase):

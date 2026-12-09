@@ -172,10 +172,15 @@ def patch(test, *patches):
 
 def reads(label):
     """
-    get_infolabels with label answering each read, patched where a module reads an
-    item's labels, so utilities' other readers (kodi_major …) stay on Kodi's stub.
+    The real get_infolabels with label answering its reads, patched where a module
+    reads an item's labels, so utilities' other readers (kodi_major …) stay real.
     """
-    return lambda target, keys: {key: label(f"{target}.{key}") for key in keys}
+
+    def read(target, keys):
+        with mock.patch.object(utilities, "infolabel", label):
+            return utilities.get_infolabels(target, keys)
+
+    return read
 
 
 def item_labels(label):
