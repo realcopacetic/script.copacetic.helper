@@ -115,6 +115,21 @@ class KeysTest(unittest.TestCase):
         self.assertEqual(self.props["held"], "")
         self.assertEqual(len(self.calls), 1)
 
+    def test_hold_write_logged(self):
+        query = 'SetProperty(search_query,"ab",home)'
+        for held, logged in (
+            ("abc", f'Search query: SetProperty(held,"ab",home), {query}'),
+            ("", f"Search query: {query}"),  # left alone: not logged
+        ):
+            with (
+                self.subTest(held=held),
+                mock.patch.object(actions.log, "log") as log,
+            ):
+                self.props.update(search_query="abc", held=held)
+                self.backspace("abc←", hold="held")
+                lines = [c.args[0] for c in log.call_args_list]
+                self.assertEqual([x for x in lines if x.startswith("Search")], [logged])
+
     def test_hold_while(self):
         for holds, held in ((True, "ab"), (False, "abc")):
             with self.subTest(holds=holds):

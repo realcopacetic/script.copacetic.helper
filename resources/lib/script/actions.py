@@ -1735,12 +1735,13 @@ def _write_query(query: str, hold: str | None, hold_while: str | None) -> None:
     """
     held = f"SetProperty({hold},{paramify(query)},home)"
     written = f"SetProperty(search_query,{paramify(query)},home)"
-    log.log(f"Search query: {written}")
-    if (
+    holds = (
         hold
         and home().getProperty(hold) == home().getProperty("search_query")
         and (not hold_while or condition(hold_while))
-    ):
+    )
+    log.log(f"Search query: {held}, {written}" if holds else f"Search query: {written}")
+    if holds:
         # Queued back to back, they almost always run in one frame; two setProperty
         # calls each take the GUI lock, so a frame can fall between them.
         xbmc.executebuiltin(held)
