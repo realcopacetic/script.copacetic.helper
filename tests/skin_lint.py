@@ -194,6 +194,21 @@ ACCEPTED = {  # (rule, file, message start): why it stands
         for item in ("reel", "zoom")
         for window in ("favourites", "games", "music", "playlist", "programs", "videos")
     },
+    # every group defines both Random tabs' path and sort, under the group's id
+    **{
+        (
+            "unreferenced-definition",
+            f"{GENERATED}variables.xml",
+            f"variable {name}",
+        ): "a group defines its Random movies and Random TV tabs' path and sort by"
+        " its own id, as a tab's pass can't see its group's autoplay; a group"
+        " without that tab never reads it"
+        for name in (
+            "content_tab_random_movies_",
+            "content_tab_random_tvshows_",
+            "sortby_tab_random_",
+        )
+    },
     # whole messages, every window that reads it named: a new one shows the finding
     (
         "media-window-info",
