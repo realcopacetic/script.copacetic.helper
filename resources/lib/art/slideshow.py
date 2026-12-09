@@ -37,12 +37,6 @@ PROPS = (
     "slideshow_title_b",
     "slideshow_empty",
 )
-# Full-screen playback, which hides the slideshow; Kodi counts no input during it (a
-# game pad's included), so the service's idle pause leaves it be too.
-WATCHED = (
-    "Window.IsVisible(fullscreenvideo) | Window.IsVisible(fullscreengame)"
-    " | Window.IsVisible(visualisation)"
-)
 
 
 class Slideshow:
@@ -120,7 +114,9 @@ class Slideshow:
 
     def _paused(self) -> bool:
         """True while fullscreen playback should freeze the slideshow."""
-        return condition(WATCHED)
+        return condition(
+            "Window.IsVisible(fullscreenvideo) | Window.IsVisible(visualisation)"
+        )
 
     def _advance(self, query: str) -> None:
         """

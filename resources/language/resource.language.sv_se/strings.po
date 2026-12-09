@@ -316,16 +316,6 @@ msgctxt "#32050"
 msgid "Save artworks to"
 msgstr "Spara konstverk i"
 
-#: /resources/settings.xml
-msgctxt "#32051"
-msgid "Power saving"
-msgstr "Energisparande"
-
-#: /resources/settings.xml
-msgctxt "#32052"
-msgid "Pause background work when idle for"
-msgstr "Pausa bakgrundsarbete efter inaktivitet i"
-
 
 
 
@@ -484,11 +474,6 @@ msgstr "Glöm alla sparade Wikidata-svar (målningar som hittats eller inte), s�
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
 msgstr "Spara i Bilder sparar bredvid bilden som konstnärssidan öppnades från, eller i konstnärens mapp bredvid den; den här mappen används utan en sådan bild eller när dess mapp inte går att skriva till. Mappen som Spara i Bilder sparar ett konstverk i, från dess snabbmeny på en konstnärssida: varje konstnärs verk i en egen mapp, namngivna så som konstdetaljerna läser dem, Konstnär - 'Titel' (År) [Wikidata-id]. Tom: frågas första gången du sparar. Markera den, eller en mapp ovanför, med Slå upp konstdetaljer så att sparade verk visar sina detaljer."
-
-#: /resources/settings.xml
-msgctxt "#32152"
-msgid "After this long with no button pressed, the background slideshow and the helper's other regular work pause, so a device left on or asleep stops reaching your library. A video or game playing full screen, or the music visualisation, keeps them going. Any button press resumes them. The device going to sleep pauses them at once. Off: they pause only for the screensaver and sleep."
-msgstr "Efter så lång tid utan knapptryck pausas bakgrundsbildspelet och hjälptilläggets övriga återkommande arbete, så att en enhet som står på eller sover slutar nå ditt bibliotek. En video eller ett spel i helskärm, eller musikvisualiseringen, håller dem igång. Ett knapptryck återupptar dem. När enheten somnar pausas de direkt. Av: de pausas bara för skärmsläckaren och viloläget."
 
 
 

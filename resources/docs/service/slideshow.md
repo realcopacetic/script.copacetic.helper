@@ -10,10 +10,7 @@ All properties on this page are on the Home window (`10000`).
 ## When it runs
 
 - The slideshow runs inside the service's [poll loop](index.md#the-poll-loop), so only
-  for a skin that opts in, and not while that loop
-  [pauses](index.md#when-the-loop-pauses): under the screensaver, while the device
-  sleeps, or after the helper's *Pause background work when idle for* setting with
-  nothing pressed. The slide on screen stays until the loop resumes.
+  for a skin that opts in, and not while the screensaver is active.
 - The first slide is published as soon as the loop starts, including right after the
   user switches to your skin. After that, a new slide is published each time the
   interval passes.
@@ -23,8 +20,7 @@ All properties on this page are on the Home window (`10000`).
   source.
 - When `slideshow_artwork_params` changes, the current slide's darken is published
   again at once (see [Processing options](#processing-options)).
-- The slideshow pauses while `fullscreenvideo`, `fullscreengame` or `visualisation` is
-  visible.
+- The slideshow pauses while `fullscreenvideo` or `visualisation` is visible.
 
 There is no setting to turn it off. If your skin doesn't show the properties, they
 have no visible effect.

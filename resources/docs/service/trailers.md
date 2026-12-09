@@ -54,8 +54,7 @@ A trailer session moves through these states, stored in
    - Still wanted and `trailer_fullscreen` `true`: the trailer goes full screen (see
      [Full screen](#full-screen)).
    - Still wanted otherwise: `trailer_state` becomes `playing` and the zoom is applied.
-3. Once a second (up to 2 seconds apart while the [poll loop pauses](index.md#when-the-loop-pauses),
-   which never stops this check), the service checks the session:
+3. Once a second, the poll loop checks the session:
    - The flight is 5 seconds old and hasn't started, and it is the request's own
      trailer, still `pending` or `cancelled`: the request is retired, so a trailer
      slower than 5 seconds doesn't play. The resolve is left to finish and is stopped

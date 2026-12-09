@@ -316,16 +316,6 @@ msgctxt "#32050"
 msgid "Save artworks to"
 msgstr "Guardar obras en"
 
-#: /resources/settings.xml
-msgctxt "#32051"
-msgid "Power saving"
-msgstr "Ahorro de energía"
-
-#: /resources/settings.xml
-msgctxt "#32052"
-msgid "Pause background work when idle for"
-msgstr "Pausar el trabajo en segundo plano tras una inactividad de"
-
 
 
 
@@ -484,11 +474,6 @@ msgstr "Olvida todas las respuestas guardadas de Wikidata (pinturas encontradas 
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
 msgstr "Guardar en Imágenes guarda junto a la imagen desde la que se abrió la página del artista, o en la carpeta del artista junto a ella; esta carpeta se usa sin esa imagen o si no se puede escribir en su carpeta. La carpeta en la que Guardar en Imágenes guarda una obra desde su menú contextual en la página de un artista: las obras de cada artista en una carpeta propia, con el nombre que leen los detalles de arte, Artista - 'Título' (Año) [id de Wikidata]. Vacía: se pregunta la primera vez que guardas. Márcala, o una carpeta superior, con Buscar detalles de arte para que las obras guardadas muestren sus detalles."
-
-#: /resources/settings.xml
-msgctxt "#32152"
-msgid "After this long with no button pressed, the background slideshow and the helper's other regular work pause, so a device left on or asleep stops reaching your library. A video or game playing full screen, or the music visualisation, keeps them going. Any button press resumes them. The device going to sleep pauses them at once. Off: they pause only for the screensaver and sleep."
-msgstr "Tras este tiempo sin pulsar ningún botón, la presentación de fondo y el resto del trabajo periódico del helper se pausan, para que un dispositivo encendido o en reposo deje de acceder a tu biblioteca. Un vídeo o un juego a pantalla completa, o la visualización de música, los mantienen en marcha. Cualquier pulsación los reanuda. Si el dispositivo entra en reposo, se pausan al instante. Desactivado: solo se pausan con el salvapantallas y el reposo."
 
 
 
