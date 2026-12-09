@@ -809,8 +809,8 @@ class TmdbTest(Base):
         return started
 
     @staticmethod
-    def asker(current=True):
-        return mock.Mock(current=lambda: current)
+    def asker(current=True, page=True):
+        return mock.Mock(current=lambda: current, open=lambda: current and page)
 
     def test_aside_serves_the_cache_and_tells_every_asker(self):
         started = self.aside_queue()
@@ -874,6 +874,29 @@ class TmdbTest(Base):
         self.assertEqual(self.net.requests, [])
         landed.assert_called_once()  # its list is owed: its next ring asks again
         self.assertEqual(transform.ASIDES.asked, {})
+
+    def test_aside_asks_nothing_once_its_page_closes(self):
+        # N331: a dialog that closes rings nothing, so its arrival stays current; its
+        # queued fetch asks TMDb nothing and tells nobody (no news): it serves afresh
+        # when it opens again
+        self.aside_queue()
+        page = [True]
+        closed = mock.Mock(current=lambda: True, open=lambda: page[0])
+        args = "tvshow", 1399, None, None, True, False
+        self.assertTrue(transform.tmdb_lookup(*args, closed, masked=True)[1])
+        page[0] = False  # closed before the fetch began
+        transform.ASIDES._drain()
+        self.assertEqual(self.net.requests, [])
+        closed.assert_not_called()
+        closed.settle.assert_not_called()
+        self.assertEqual((transform.ASIDES.asked, transform.ASIDES.masked), ({}, {}))
+        self.net.answers = [TMDB_TV]  # another asker's page still open: one fetch
+        shown = self.asker()
+        transform.tmdb_to_canonical("tvshow", 1399, aside=closed)
+        transform.tmdb_to_canonical("tvshow", 1399, aside=shown)
+        transform.ASIDES._drain()
+        self.assertEqual(len(self.net.requests), 1)
+        shown.assert_called_once()
 
     def test_the_lookup_tells_whether_it_asked_aside(self):
         self.aside_queue()

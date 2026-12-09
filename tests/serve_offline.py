@@ -1300,6 +1300,25 @@ class ServeTest(unittest.TestCase):
         server.request = SETTLE._replace(value="54/4/13/v")  # a newer ring waits
         self.assertFalse(again.open())
 
+    def test_an_open_only_aside_stops_once_its_window_closes(self) -> None:
+        # N331: TMDb's and the Commons tiles' fetches test Again.open, so a dialog that
+        # closed, its arrival still current, is fetched nothing and told nothing
+        server = _server()
+        self._run(server, SETTLE)
+        again, lives = serve.Again(server, 9010, CURSOR, 10025), []
+        asides = cache.Asides(lambda key, live: lives.append(live()), open_only=True)
+        with patch.object(cache, "Thread"), patch.object(server, "again") as served:
+            asides.ask("item", again)
+            asides._drain()  # the active window
+            with (
+                patch.object(serve, "getCurrentWindowId", return_value=10000),
+                patch.object(serve, "condition", return_value=False),
+            ):
+                asides.ask("item", again)
+                asides._drain()
+        self.assertEqual(lives, [True, False])
+        served.assert_not_called()
+
     def test_an_again_is_never_current_once_the_service_stops(self) -> None:
         server = _server()
         self._run(server, SETTLE)

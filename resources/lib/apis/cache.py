@@ -244,15 +244,20 @@ class Asides:
     """
 
     def __init__(
-        self, fetch: Callable[[Hashable, Callable[[], bool]], Any], workers: int = 1
+        self,
+        fetch: Callable[[Hashable, Callable[[], bool]], Any],
+        workers: int = 1,
+        open_only: bool = False,
     ) -> None:
         """
         A queue with no worker yet.
 
         :param fetch: Fetches a key's answer, given a test of its askers; None for none.
         :param workers: Threads at most.
+        :param open_only: The test is whether an asker's page is open, not just current.
         """
         self.fetch, self.workers, self.running = fetch, workers, 0
+        self.open_only = open_only
         # Key to its askers and the answer they were served meanwhile.
         self.asked = {}
         # Key to the askers told when its fetch ends, news or not.
@@ -336,8 +341,9 @@ class Asides:
                     followers = self.followers.pop(key, set())
                     masked = self.masked.pop(key, set())
             if not skipped:
+                live = self._open if self.open_only else self._wanted
                 with _scoped(_page, partial(self._open, key)):
-                    answer = self.fetch(key, partial(self._wanted, key))
+                    answer = self.fetch(key, partial(live, key))
         except Exception:
             failed = True
             # This is the worker's own thread, so nothing above would log it.
@@ -382,7 +388,10 @@ class Asides:
             return any(asker.current() for asker in self.asked[key][0])
 
     def _open(self, key: Hashable) -> bool:
-        """Whether any asker of a running key still has its page open: page_open."""
+        """
+        Whether any asker of a running key still has its page open: page_open, and an
+        open_only fetch's live test.
+        """
         with self.lock:
             askers = [*self.asked[key][0]]
         # Outside the lock: a window's state is a graphics-lock wait.
