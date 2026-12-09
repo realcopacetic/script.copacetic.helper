@@ -147,7 +147,7 @@ the action named. In any other skin they are hidden.
 | Refresh cached data | Library films, sets, TV shows, seasons, episodes, music videos, artists, albums and songs | [`refresh_cached`](#refresh_cached) |
 | Look up art details | Folders in Pictures, not inside an archive, that aren't marked, nor inside a marked one (`art_details_unmarked`, below), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) with `mark=true` |
 | Stop looking up art details | Folders in Pictures that are marked (`art_details_marked`), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) |
-| Save to Pictures | Works with an English title on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below), while the `wikidata` setting is on | [`art_save`](#art_save) |
+| Save to Pictures | Works on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below), while the `wikidata` setting is on | [`art_save`](#art_save) |
 | Save to… | The same works | [`art_save`](#art_save) with `choose=true` |
 
 On [speed dial](../plugins/speed_dial.md) items, Shuffle, Start mix and Unpin come
@@ -571,7 +571,9 @@ helper's `addon_data` folder are deleted too. It also empties the saved answers 
 (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata) and the daily mix cards' kept mixes, so they are
 worked out again, and the saved text truncations,
 then compacts the database file. A notification shows how much space was saved.
-Images are made again the next time they are needed.
+Images are made again the next time they are needed. The Wikimedia Commons pictures
+the helper fetched for artist pages (in that folder's `commons/`) stay: the service's
+[daily tidy](../service/index.md#the-poll-loop) looks after them.
 
 No parameters.
 
@@ -1214,7 +1216,7 @@ watches it:
 | `trailer_item` | What `item_info` read when `trailer_info` read a value, else the `item` param |
 | `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen` | The values passed |
 | `trailer_request` | What `trailer_info` read, else the `trailer` param |
-| `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it |
+| `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 5 seconds count from the new request |
 
 For example, show your `videowindow` only while
 `String.IsEqual(Window(home).Property(trailer_state),playing)`.
