@@ -182,6 +182,19 @@ ACCEPTED = {  # (rule, file, message start): why it stands
                 for t, params in (("items", ("id",)), ("path", ("limit", "runtime_id")))
                 for p in params
             ),
+            # ctn_widget_hosted's navigator: a plain row's atr_none mounts nothing
+            *(
+                ("unknown-param", "widgets.xml", f"atr_none: no param '{p}'")
+                for p in (
+                    *("id", "limit", "onback", "onleft", "prev"),
+                    *("runtime_id", "tab_content"),
+                )
+            ),
+            # ctn_widget_hosted's widget: only grid's sizes its cells by art and size
+            *(
+                ("unknown-param", "widgets.xml", f"ctn_marquee_widget: no param '{p}'")
+                for p in ("art", "size")
+            ),
             ("unknown-param", "widgets.xml", "ctn_grid_widget: no param 'parallax'"),
             *(
                 ("unknown-param", "widgets.xml", f"ctn_widget_dual: no param '{p}'")
@@ -246,6 +259,10 @@ ACCEPTED = {  # (rule, file, message start): why it stands
             ("nowplaying_shown_true_secondary_fanart_base_", "a billboard or panorama"),
             ("nowplaying_shown_false_widgets_", "a widget's layout is strip or reel"),
             ("nowplaying_live_false_widgets_", "a widget is reel with zoom transition"),
+            (
+                "vue_billboard_fanart_visible_",
+                "a widget's layout is billboard (modes.xml:72)",
+            ),
         )
     },
     # a widget rail keys its reel transition on its own id (skin M408), so no Home
