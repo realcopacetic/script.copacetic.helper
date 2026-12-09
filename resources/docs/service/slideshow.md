@@ -10,7 +10,9 @@ All properties on this page are on the Home window (`10000`).
 ## When it runs
 
 - The slideshow runs inside the service's [poll loop](index.md#the-poll-loop), so only
-  for a skin that opts in, and not while the screensaver is active.
+  for a skin that opts in, and not while the screensaver is active, the device sleeps
+  or the display is off (see [Asleep](index.md#asleep)). The slide on screen stays
+  until it resumes.
 - The first slide is published as soon as the loop starts, including right after the
   user switches to your skin. After that, a new slide is published each time the
   interval passes.

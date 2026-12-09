@@ -5,7 +5,8 @@ still start; helper_speed_dial follows the skin naming info=speed_dial; each ski
 keeps its own runtime state; a script rebuild sets and clears helper_reloading, and
 the editor close and delete_orphans reload only when the build wrote (or for a host
 open once the session has closed), else clear it. Under the screensaver only lyrics
-follow, while audio plays. played_version moves only for a counted play. Subtitles
+follow, while audio plays; asleep (helper_asleep set) or with the display off, only
+the slideshow rests. played_version moves only for a counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
@@ -1297,6 +1298,7 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.service = object.__new__(monitor.Monitor)
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = float("inf")
+        self.service.asleep = self.service.display_off = False
         self.service.waitForAbort = Mock()
         for target, name, value in (
             (monitor.clashes, "condition", lambda text: text in self.on),
@@ -1323,6 +1325,65 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.on.clear()
         self.service.poller()
         self.assertEqual(self.execute.mock_calls, [self.CHECK] * 3)
+
+
+class SlideshowRestsAsleep(unittest.TestCase):
+    """
+    Only the slideshow rests, from System.OnSleep to System.OnWake (helper_asleep set
+    meanwhile) and while the display is off; the rest of the poll runs on.
+    """
+
+    def setUp(self):
+        self.service = object.__new__(monitor.Monitor)
+        self.service.asleep = self.service.display_off = False
+        self.service.player_monitor, self.service.slideshow = Mock(), Mock()
+        self.service.prune_due = float("inf")
+        self.service.clash_features = monitor.clashes.features()
+        self.service.waitForAbort = Mock()
+        for target, name in ((monitor, "release_refresh"), (monitor.log, "info")):
+            patcher = patch.object(target, name)
+            setattr(self, name, patcher.start())
+            self.addCleanup(patcher.stop)
+        window_property(monitor.ASLEEP_PROPERTY)
+
+    def ticks(self) -> int:
+        """Slideshow ticks of one poll, which still runs the rest."""
+        self.service.slideshow.tick.reset_mock()
+        self.service.player_monitor.watch_trailer_session.reset_mock()
+        self.service.poller()
+        self.service.player_monitor.watch_trailer_session.assert_called_once_with()
+        self.release_refresh.assert_called()
+        return self.service.slideshow.tick.call_count
+
+    @staticmethod
+    def asleep_property() -> str:
+        return sys.modules["xbmcgui"].Window().getProperty(monitor.ASLEEP_PROPERTY)
+
+    def test_awake_it_ticks(self):
+        self.assertEqual(self.ticks(), 1)
+
+    def test_sleep_rests_it_until_wake(self):
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (0, "true"))
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+        self.assertEqual(
+            [c.args[0] for c in self.info.call_args_list],
+            [
+                "Monitor → System.OnSleep: slideshow rests",
+                "Monitor → System.OnWake: slideshow resumes",
+            ],
+        )
+
+    def test_the_display_off_rests_it(self):
+        self.service.onDPMSActivated()
+        self.assertEqual(self.ticks(), 0)
+        self.service.onDPMSDeactivated()
+        self.assertEqual(self.ticks(), 1)
+
+    def test_a_wake_alone_changes_nothing(self):
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
 
 
 if __name__ == "__main__":
