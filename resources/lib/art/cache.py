@@ -2,13 +2,15 @@
 
 """
 Texture-cache paths and processed-art lookups for one artwork URL: Kodi's cached
-thumb, unique output names and the artwork database rows. Used by editor.py.
+thumb (as its texture database names it), unique output names and the artwork
+database rows. Used by editor.py and multiart.py.
 """
 
 import sqlite3
 import time
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
 from typing import Any, Mapping
 from uuid import uuid4
@@ -24,6 +26,7 @@ from resources.lib.shared.utilities import (
     TEMPS,
     THUMB_DB,
     infolabel,
+    kodi_major,
     to_float,
     url_decode_path,
     validate_path,
@@ -65,9 +68,9 @@ class ArtworkCacheManager:
 
     def prepare(self, url: str) -> CacheContext:
         """
-        Resolve Kodi texture-cache paths and compute source hash. Kodi picks its
-        copy's suffix by alpha and keeps the old copy when a changed image recaches
-        in the other format (TextureDatabase.cpp AddCachedTexture): take the newer.
+        Resolve the copy Kodi draws for a URL and hash it: the file its texture database
+        names (TextureCache.cpp GetCachedImage), else the newer of the URL's .jpg and
+        .png copies, as Kodi keeps the old one when a recache changes format.
 
         :param url: Original artwork URL.
         :return: CacheContext for the resolved source.
@@ -76,15 +79,18 @@ class ArtworkCacheManager:
         suffix = ".png" if decoded_url.lower().endswith(".png") else ".jpg"
         cached_thumb = self.get_cached_thumb(decoded_url, suffix)
         cached_image_path = Path(THUMB_DB) / cached_thumb[0] / cached_thumb
-        other = ".jpg" if suffix == ".png" else ".png"
-        # The URL's own suffix goes first, so it wins when both copies have equal times.
-        mtimes = {}
-        for path in (cached_image_path, cached_image_path.with_suffix(other)):
-            with suppress(FileNotFoundError):
-                mtimes[path] = path.stat().st_mtime
-        if mtimes:
-            cached_image_path = max(mtimes, key=mtimes.get)
-            suffix, cached_thumb = cached_image_path.suffix, cached_image_path.name
+        if drawn := kodi_cached_file(decoded_url):
+            cached_image_path = Path(THUMB_DB, drawn)
+        else:
+            other = ".jpg" if suffix == ".png" else ".png"
+            # The URL's own suffix goes first, so it wins when both have equal times.
+            mtimes = {}
+            for path in (cached_image_path, cached_image_path.with_suffix(other)):
+                with suppress(FileNotFoundError):
+                    mtimes[path] = path.stat().st_mtime
+            if mtimes:
+                cached_image_path = max(mtimes, key=mtimes.get)
+        suffix, cached_thumb = cached_image_path.suffix, cached_image_path.name
         return CacheContext(
             source_url=url,
             decoded_url=decoded_url,
@@ -274,6 +280,44 @@ class ArtworkCacheManager:
             )
             kept = True
         return not kept
+
+
+@cache
+def texture_db() -> Path:
+    """
+    The running Kodi's texture database, always SQLite in the profile's database
+    folder (Database.cpp InitSettings): schema 13 on Omega, 14 on Piers. An upgrade
+    leaves the older file behind, frozen, so the schema comes from the version.
+
+    :return: Its path.
+    """
+    schema = 13 if kodi_major() == 21 else 14
+    return Path(xbmcvfs.translatePath(f"special://database/Textures{schema}.db"))
+
+
+def kodi_cached_file(url: str) -> str | None:
+    """
+    The Thumbnails file Kodi draws url from, as its texture database names it; None
+    when Kodi has no copy, or its database is missing, busy or unreadable.
+
+    :param url: Decoded artwork URL, as Kodi keys it.
+    :return: The cached file's path under the Thumbnails folder, or None.
+    """
+    try:
+        # Closed at once, as an open read makes Kodi's writes wait in 100 ms retries
+        # (sqlitedataset.cpp busy_callback); the timeout is in seconds.
+        with closing(
+            sqlite3.connect(f"{texture_db().as_uri()}?mode=ro", uri=True, timeout=0.1)
+        ) as conn:
+            # Kodi's own lookup (TextureDatabase.cpp GetCachedTexture).
+            row = conn.execute(
+                "SELECT cachedurl FROM texture JOIN sizes ON "
+                "(texture.id=sizes.idtexture AND sizes.size=1) WHERE url = ?",
+                (url,),
+            ).fetchone()
+    except sqlite3.DatabaseError:
+        return None
+    return row and row[0] or None
 
 
 def sweep() -> None:

@@ -81,6 +81,7 @@ def install_stubs(
         f"special://profile/addon_data/{addon_id}/": out,
         "special://profile/": out / "profile",
         "special://masterprofile/": out / "masterprofile",
+        "special://database/": out / "profile" / "Database",
         "special://thumbnails": out / "profile" / "Thumbnails",
         "special://skin/": stage,
     }
@@ -144,7 +145,10 @@ def install_stubs(
         PlayList=lambda kind: None,
         log=log,
         getCondVisibility=lambda condition: False,
-        getInfoLabel=lambda label: "",
+        # Omega, the target (utilities.kodi_major); every other label is empty.
+        getInfoLabel=lambda label: {"System.BuildVersion": "21.3 (21.3.0)"}.get(
+            label, ""
+        ),
         getLocalizedString=lambda string_id: f"#{string_id}",  # windows/browse.py
         getRegion=lambda key: {"dateshort": "%-d/%-m/%Y", "time": "%H:%M:%S"}.get(
             key, ""  # Kodi's for an unknown key

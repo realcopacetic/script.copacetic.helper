@@ -8,8 +8,9 @@ PNG's transparent colour is no colour, that a row measured before the measure ve
 is measured again, that an RGB PNG with tRNS measures as its RGBA copy, that an
 image Kodi recached in the other format measures its newer copy and that a photo-sized
 JPEG decodes scaled down for a blur but whole for its size, that a blur is made per
-darken frame and edge trim and the sweep evicts one keyed by radius alone, and that a
-local source opens in place where a share's is copied; prints each serve's time.
+darken frame and edge trim and the sweep evicts one keyed by radius alone, that a
+local source opens in place where a share's is copied, and that the copy Kodi's
+texture database names is measured over the newer one; prints each serve's time.
 Needs Pillow and the skin (its Font.xml and fonts measure the label); no network.
 
     python tests/artwork_check.py ../skin.copacetic2
@@ -20,10 +21,12 @@ import json
 import os
 import random
 import shutil
+import sqlite3
 import sys
 import tempfile
 import time
 import zlib
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Callable
 
@@ -282,6 +285,7 @@ def main() -> None:
     failures += check_draft(tmp, serve, ImageEditor)
     failures += check_blur_variants(tmp, serve, ImageEditor())
     failures += check_in_place(tmp, ImageEditor())
+    failures += check_drawn(tmp, serve, ImageEditor())
     shutil.rmtree(tmp)
     sys.exit(bool(failures))
 
@@ -499,6 +503,63 @@ def check_recache(tmp: Path, serve: Callable, editor: Any) -> bool:
         art = serve(params)[0]
         ok &= (art["icon_width"], art["icon_opaque"]) == (720, want)
     print(f"{'ok  ' if ok else 'FAIL'} recache: the newer of Kodi's two copies")
+    return not ok
+
+
+def check_drawn(tmp: Path, serve: Callable, editor: Any) -> bool:
+    """
+    Kodi's texture database row names the copy it draws, so that one is measured
+    even when the other format's copy is newer; a row whose file is gone reads the
+    source, as Kodi caches it again; no row keeps the newer copy.
+
+    :param tmp: Scratch root for the sources and Kodi's database.
+    :param serve: Runs a serve from its params; returns (art, ms).
+    :param editor: ImageEditor, for its cache manager.
+    :return: True when a check failed.
+    """
+    from resources.lib.art.cache import texture_db
+
+    manager, database = editor.cache_manager, texture_db()
+    ok = database.name == "Textures13.db"  # the stubs' Kodi is Omega
+    path = str(tmp / "drawn.png")
+    Image.new("RGB", (300, 300), "white").save(path)
+    params = {"icon_url": path, "icon_shape": "true"}
+    copy = manager.prepare(path).cached_image_path
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (720, 720), "white").save(drawn := copy.with_suffix(".jpg"))
+    os.utime(drawn, (time.time() - 86400,) * 2)
+    Image.new("RGBA", (360, 360), "white").save(copy.with_suffix(".png"))
+    ok &= serve(params)[0]["icon_width"] == 360  # no database: the newer copy
+    database.parent.mkdir(parents=True, exist_ok=True)
+    database.write_bytes(b"not a database " * 100)
+    ok &= serve(params)[0]["icon_width"] == 360  # unreadable: the newer copy
+    database.unlink()
+    with closing(sqlite3.connect(database)) as conn:
+        # Omega's tables (TextureDatabase.cpp CreateTables)
+        conn.execute(
+            "CREATE TABLE texture (id integer primary key, url text, cachedurl text, "
+            "imagehash text, lasthashcheck text)"
+        )
+        conn.execute(
+            "CREATE TABLE sizes (idtexture integer, size integer, width integer, "
+            "height integer, usecount integer, lastusetime text)"
+        )
+    ok &= serve(params)[0]["icon_width"] == 360  # no row: the newer copy
+    with closing(sqlite3.connect(database)) as conn, conn:
+        cached = f"{drawn.parent.name}/{drawn.name}"
+        texture = conn.execute(
+            "INSERT INTO texture (url, cachedurl) VALUES (?, ?)", (path, cached)
+        ).lastrowid
+    ok &= serve(params)[0]["icon_width"] == 360  # no size 1 row: not Kodi's copy
+    with closing(sqlite3.connect(database)) as conn, conn:
+        conn.execute("INSERT INTO sizes (idtexture, size) VALUES (?, 1)", (texture,))
+    ok &= manager.prepare(path).cached_image_path == drawn
+    ok &= serve(params)[0]["icon_width"] == 720  # the row's copy, though older
+    drawn.unlink()
+    ok &= manager.source_path(manager.prepare(path)) == path
+    ok &= serve(params)[0]["icon_width"] == 300  # its file gone: the source
+    database.unlink()
+    print(f"{'ok  ' if ok else 'FAIL'} drawn: the copy Kodi's texture database names")
     return not ok
 
 
