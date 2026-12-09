@@ -17,10 +17,10 @@ from resources.lib.apis.cache import DAY, cached, held, hold
 from resources.lib.art.policy import cache_box
 from resources.lib.shared import logger as log
 from resources.lib.shared.sqlite import ApiCacheHandler
-from resources.lib.shared.utilities import IMAGES, replace_file
+from resources.lib.shared.utilities import COMMONS, replace_file
 
 NEXT_CALL = "copacetic.commons_next"
-FOLDER = Path(IMAGES, "commons")
+FOLDER = Path(COMMONS)
 # A file is fetched again after this, as the rails' answers are.
 KEEP = 30 * DAY
 # Bytes the daily prune trims the folder to, the latest fetched kept: a file's mtime

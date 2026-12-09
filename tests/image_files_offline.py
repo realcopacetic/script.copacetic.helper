@@ -1,15 +1,15 @@
 """
 Offline checks for the helper's image files, with Kodi's xbmcvfs folder rules stubbed
 (exists and rmdir see a folder only with a trailing separator). Clear add-on cache
-(shared/utilities.py clear_cache): the blur, crop, text and temp folders emptied and
-kept, the Commons pictures kept, the image folders older helpers kept in addon_data
-deleted, then the service told to serve its lists again; a file that goes or can't go
-meanwhile is skipped and the rest still go, nor does one that goes as its size is
-counted stop the clear. Each Clear raises the kept count of Clears (cache_version)
-before any image goes and publishes it on Home once they have; a blur, crop or text
-mask made after one has a new path and key, none changes before any. Kodi's cache box (art/policy.py cache_box,
-Picture.cpp CacheTexture): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
-(art/processor.py crop).
+(shared/utilities.py clear_cache): the blur, crop, text, Commons and temp folders
+emptied and kept, with the Commons refusals, the image folders older helpers kept in
+addon_data deleted, then the service told to serve its lists again; a file that goes
+or can't go meanwhile is skipped and the rest still go, nor does one that goes as its
+size is counted stop the clear. Each Clear raises the kept count of Clears
+(cache_version) before any image goes and publishes it on Home once they have; a
+blur, crop or text mask made after one has a new path and key, none changes before
+any. Kodi's cache box (art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720,
+1920x1080 for 16:9; a logo crop kept within it (art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
 """
 
@@ -58,17 +58,23 @@ class ClearCache(unittest.TestCase):
             utilities.clear_cache()
         return notified[0], json_call
 
-    def test_images_deleted_commons_and_folders_kept(self):
-        folders = utilities.BLURS, utilities.CROPS, utilities.TEXTS, utilities.TEMPS
+    def test_images_and_commons_pictures_deleted_folders_kept(self):
+        folders = (
+            utilities.BLURS,
+            utilities.CROPS,
+            utilities.TEXTS,
+            commons.FOLDER,
+            utilities.TEMPS,
+        )
         for folder in folders:
             self.picture(folder)
-        kept = self.picture(commons.FOLDER)
         old = [self.picture(Path(STAGE, name)) for name in ("blur", "commons")]
+        ApiCacheHandler().put("commons:refused", None, 300)
         toast, json_call = self.clear()
         for folder in folders:
             self.assertTrue(Path(folder).is_dir())
             self.assertEqual(list(Path(folder).iterdir()), [])
-        self.assertTrue(kept.exists())
+        self.assertIsNone(ApiCacheHandler().get("commons:refused"))
         self.assertFalse(any(file.parent.exists() for file in old))
         self.assertNotIn("0.0 bytes", toast)
         json_call.assert_called_once_with(
@@ -127,7 +133,7 @@ class ClearCache(unittest.TestCase):
             lambda folder: seen.append(utilities.cache_version()) or empty(folder),
         ):
             self.clear()
-        self.assertEqual(seen, [1] * 4)  # raised before any image goes
+        self.assertEqual(seen, [1] * 5)  # raised before any image goes
         home = sys.modules["xbmcgui"].Window()
         self.assertEqual(home.getProperty("cache_version"), "1")
         self.clear()

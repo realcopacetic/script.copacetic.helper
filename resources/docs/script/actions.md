@@ -563,7 +563,7 @@ not touched. Also in the helper's settings, under *Library*.
 
 ## clear_cache
 
-After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and resets
+After a yes/no, deletes the helper's processed artwork (blurred, cropped and text images) and the Commons pictures it fetched, and resets
 its artwork lookup database. The images are kept in
 `special://thumbnails/script.copacetic.helper/`, which Kodi draws as they are, with no
 second copy in its texture cache; the image folders older versions kept in the
@@ -572,8 +572,9 @@ helper's `addon_data` folder are deleted too. It also empties the saved answers 
 worked out again, and the saved text truncations,
 then compacts the database file. A notification shows how much space was saved.
 Images are made again the next time they are needed. The Wikimedia Commons pictures
-the helper fetched for artist pages (in that folder's `commons/`) stay: the service's
-[daily tidy](../service/index.md#the-poll-loop) looks after them.
+the helper fetched for artist pages (in that folder's `commons/`) are deleted too, with
+the pictures Commons refused lately: each is fetched again the next time a page
+shows it ([Pictures from Commons](../plugins/art_details.md#pictures-from-commons)).
 
 The image files go one at a time and their folders stay, so a file the service evicts
 (already gone) or Kodi holds open while the clear runs is skipped and the rest still

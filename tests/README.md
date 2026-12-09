@@ -291,12 +291,12 @@ python tests/text_offline.py [../skin.copacetic2]
 
 # The helper's image files. Clear add-on cache (shared/utilities.py clear_cache) under
 # Kodi's folder rules (exists and rmdir see a folder only with a trailing separator):
-# the image and temp folders emptied and kept, Commons pictures kept, the old addon_data
-# image folders deleted, the service told to serve its lists again; a file that goes or
-# can't go meanwhile skipped and the rest still deleted; each Clear raises the kept
-# count of Clears (cache_version) before any image goes and publishes it once they
-# have, and a blur, crop or text mask made after one gets a new path and key, none
-# before any. Kodi's cache box
+# the image, Commons and temp folders emptied and kept, with the Commons refusals, the
+# old addon_data image folders deleted, the service told to serve its lists again; a
+# file that goes or can't go meanwhile skipped and the rest still deleted; each Clear
+# raises the kept count of Clears (cache_version) before any image goes and publishes
+# it once they have, and a blur, crop or text mask made after one gets a new path and
+# key, none before any. Kodi's cache box
 # (art/policy.py cache_box): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
 python tests/image_files_offline.py
 

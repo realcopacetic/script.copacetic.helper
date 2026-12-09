@@ -47,6 +47,7 @@ IMAGES = str(Path(THUMB_DB, ADDON_ID))
 BLURS = str(Path(IMAGES, "blur"))
 CROPS = str(Path(IMAGES, "crop"))
 TEXTS = str(Path(IMAGES, "text"))
+COMMONS = str(Path(IMAGES, "commons"))
 
 ADDONDATA = xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}/")
 TEMPS = str(Path(ADDONDATA) / "temp")
@@ -508,7 +509,7 @@ def clear_cache(**kwargs: str) -> None:
     version = cache_version() + 1
     create_dir(ADDONDATA)
     replace_file(CACHE_VERSION_FILE, str(version).encode())
-    for folder in [BLURS, CROPS, TEXTS, TEMPS]:
+    for folder in [BLURS, CROPS, TEXTS, COMMONS, TEMPS]:
         _empty(folder)
     # Image folders that older helpers kept in add-on data, which Kodi copies from;
     # Kodi's exists and rmdir take a folder only with a trailing separator.

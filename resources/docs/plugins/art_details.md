@@ -490,6 +490,9 @@ its page is open, one at a time, a second apart, in the rail's order: a turn end
 six (a screenful) have landed, twelve once the rail has some, and the list is served
 again after each turn that landed any; with `focused=false`, past the first twelve none
 is asked. A plugin call lists those in and asks nothing.
+[`clear_cache`](../script/actions.md#clear_cache) deletes them all, and the
+service's daily tidy the old ones; either way a picture is fetched again the next
+time a page shows it.
 
 A `429` holds every picture request for its `Retry-After`, waited out while the page
 is open, and the picture it refused is asked once more after it; Wikidata's queues are
