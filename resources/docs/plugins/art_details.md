@@ -115,8 +115,9 @@ next looked up, while a verdict already kept stands until then.
 Look-ups run in the service only. A served call reads the verdict from the cache; a
 file not looked up yet is looked up on a thread of its own, one file at a time, and its
 list is served again when the verdict lands, as long as that arrival is still the
-window's last; meanwhile the item has no `art_*` properties. A plugin call reads kept
-verdicts only and starts no look-up.
+window's last; meanwhile the item has no `art_*` properties. It asks only while the
+window or dialog that served it is open: one that closes asks nothing more, and its
+next opening asks again. A plugin call reads kept verdicts only and starts no look-up.
 
 Every request waits its turn, a second apart, in its host's queue: the Wikidata query
 service's, the wiki's API's (an id in brackets) or Wikipedia's (the summary). The query
@@ -126,10 +127,10 @@ half of that. It limits clients hard when it is busy: a `429` holds that host's
 requests for its `Retry-After`, while the info screens' [Wikidata
 details](metadata.md), asked of the wiki's API, go on. A request with a fresh answer
 cached waits for nothing; any other waits a busy queue out before asking, a second at
-a time while its list is still wanted. After a `429`'s hold it asks again: while the
-window or dialog that served it is still open, after each hold, one request per hold;
-otherwise once more. A look-up stopped, or refused, keeps no verdict, so the next
-visit asks again. A
+a time while its list is still wanted. After a `429`'s hold it asks again: a served
+call's, after each hold, one request per hold, while its window or dialog is open;
+any other (a marked folder's walk, Save to Pictures), once more. A look-up stopped,
+or refused, keeps no verdict, so the next visit asks again. A
 [refresh](../script/actions.md#art_details_refresh) waits for nothing: pressed while a
 queue is busy, it leaves the verdict as it is. Requests carry the helper's contact
 User-Agent; no key is needed.
@@ -383,7 +384,8 @@ marking, as the artist comes from a match.
 
 Served, each reads the answers kept for it, whatever their age; one missing or older
 than 30 days is asked on a thread of its own, one request at a time with the look-ups,
-waiting out a busy queue or a `429`'s hold as they do while the page is open, and its
+waiting out a busy queue or a `429`'s hold as they do, and only while the page is open
+(one closed, portrait included, asks nothing more; its next opening asks again); its
 list is served again when the answer differs. A plugin call reads kept answers only.
 An artist's page or rail saved by a helper version whose look-up answered differently
 counts as missing. The setting is tested again before each request.

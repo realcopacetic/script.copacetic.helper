@@ -5,8 +5,8 @@ still start; helper_speed_dial follows the skin naming info=speed_dial; each ski
 keeps its own runtime state; a script rebuild sets and clears helper_reloading, and
 the editor close and delete_orphans reload only when the build wrote (or for a host
 open once the session has closed), else clear it. Under the screensaver only lyrics
-follow, while audio plays; asleep (helper_asleep set) or with the display off, only
-the slideshow rests. played_version moves only for a counted play. Subtitles
+follow, while audio plays; asleep or with the display off (helper_asleep set either
+way), only the slideshow rests. played_version moves only for a counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
@@ -1405,22 +1405,29 @@ class DailyPrune(unittest.TestCase):
 
 class SlideshowRestsAsleep(unittest.TestCase):
     """
-    Only the slideshow rests, from System.OnSleep to System.OnWake (helper_asleep set
-    meanwhile) and while the display is off; the rest of the poll runs on.
+    Only the slideshow rests, from System.OnSleep to System.OnWake and while the
+    display is off (helper_asleep set meanwhile); the rest of the poll runs on.
     """
 
     def setUp(self):
         self.service = object.__new__(monitor.Monitor)
         self.service.asleep = self.service.display_off = False
-        self.service.player_monitor, self.service.slideshow = Mock(), Mock()
-        self.service.prune_due = float("inf")
-        self.service.clash_features = monitor.clashes.features()
-        self.service.waitForAbort = Mock()
+        self.polls(self.service)
         for target, name in ((monitor, "release_refresh"), (monitor.log, "info")):
             patcher = patch.object(target, name)
             setattr(self, name, patcher.start())
             self.addCleanup(patcher.stop)
         window_property(monitor.ASLEEP_PROPERTY)
+        window_property(monitor.SLEEP_PROPERTY)
+        self.addCleanup(window_property, monitor.SLEEP_PROPERTY)
+
+    def polls(self, service: monitor.Monitor) -> None:
+        """A service's poll with its work stubbed, so ticks can run it."""
+        self.service = service
+        service.player_monitor, service.slideshow = Mock(), Mock()
+        service.prune_due = float("inf")
+        service.clash_features = monitor.clashes.features()
+        service.waitForAbort = Mock()
 
     def ticks(self) -> int:
         """Slideshow ticks of one poll, which still runs the rest."""
@@ -1452,35 +1459,92 @@ class SlideshowRestsAsleep(unittest.TestCase):
         )
 
     def test_the_display_off_rests_it(self):
+        # helper_asleep too, so a skin's autoscroll rests on a dark screen (M663)
         self.service.onDPMSActivated()
-        self.assertEqual(self.ticks(), 0)
+        self.assertEqual((self.ticks(), self.asleep_property()), (0, "true"))
         self.service.onDPMSDeactivated()
-        self.assertEqual(self.ticks(), 1)
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def test_a_wake_with_the_display_off_rests_it_until_it_is_on(self):
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
+        self.service.onDPMSActivated()
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (0, "true"))
+        self.service.onDPMSDeactivated()
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def test_the_display_on_while_asleep_rests_it_until_wake(self):
+        self.service.onDPMSActivated()
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
+        self.service.onDPMSDeactivated()
+        self.assertEqual((self.ticks(), self.asleep_property()), (0, "true"))
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
 
     def test_a_wake_alone_changes_nothing(self):
         self.service.onNotification("xbmc", "System.OnWake", "null")
         self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
 
-    def started(self) -> monitor.Monitor:
+    def started(self, display_off: bool = False) -> monitor.Monitor:
         """A service as a restart leaves it, its loop and walks stubbed."""
+        dpms = {"System.DPMSActive": display_off}
         with (
             patch.object(monitor.Monitor, "_run"),
             patch.object(art_details, "walk"),
+            patch.object(monitor, "condition", dpms.__getitem__),
         ):
             return monitor.Monitor()
 
     def test_a_restart_while_asleep_rests_it_until_wake(self):
         # an add-on update's restart: Kodi sends no second System.OnSleep
-        window_property(monitor.ASLEEP_PROPERTY, value="true")
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
         started = self.started()
         self.assertEqual((started.asleep, self.asleep_property()), (True, "true"))
-        self.service.asleep = started.asleep
+        self.polls(started)
         self.assertEqual(self.ticks(), 0)
         self.service.onNotification("xbmc", "System.OnWake", "null")
         self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
 
+    def test_a_restart_asleep_and_dark_rests_it_until_wake(self):
+        # input wakes the display before System.OnWake comes (M663 review)
+        self.service.onNotification("xbmc", "System.OnSleep", "null")
+        self.service.onDPMSActivated()
+        started = self.started(display_off=True)
+        self.assertEqual((started.asleep, started.display_off), (True, True))
+        self.polls(started)
+        self.service.onDPMSDeactivated()
+        self.assertEqual((self.ticks(), self.asleep_property()), (0, "true"))
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def test_a_display_on_between_two_services_holds_nothing(self):
+        # the flag left for the display is no sleep: no wake is waited for
+        self.service.onDPMSActivated()
+        started = self.started(display_off=False)
+        self.assertEqual(
+            (started.asleep, started.display_off, self.asleep_property()),
+            (False, False, ""),
+        )
+        self.polls(started)
+        self.assertEqual(self.ticks(), 1)
+
     def test_a_start_awake_counts_it_awake(self):
         self.assertEqual((self.started().asleep, self.asleep_property()), (False, ""))
+
+    def test_a_restart_with_the_display_off_rests_it_until_it_is_on(self):
+        # the flag it finds was set for the display, not a sleep: the display's
+        # return clears it (M663); one an older version left unset is set
+        for found in ("true", ""):
+            window_property(monitor.ASLEEP_PROPERTY, value=found)
+            started = self.started(display_off=True)
+            self.assertEqual(
+                (started.asleep, started.display_off, self.asleep_property()),
+                (False, True, "true"),
+            )
+            self.polls(started)
+            self.assertEqual(self.ticks(), 0)
+            self.service.onDPMSDeactivated()
+            self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
 
 
 if __name__ == "__main__":

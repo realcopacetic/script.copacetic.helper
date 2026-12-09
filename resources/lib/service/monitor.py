@@ -82,8 +82,12 @@ LIBRARY_ENDS = {
 # Kodi's sleep starts no screensaver (it stops the screensaver's timer), so the
 # slideshow rests on these, as the library may be out of reach.
 SLEEP_WAKE = {"System.OnSleep", "System.OnWake"}
-# Set on Home while the device sleeps, for a skin to hold its own timed work.
+# Set on Home while the device sleeps or the display is off, for a skin to hold its
+# own timed work.
 ASLEEP_PROPERTY = "helper_asleep"
+# Set on Home from System.OnSleep to System.OnWake alone, so a restarted service
+# tells a sleep from the display being off.
+SLEEP_PROPERTY = "copacetic.asleep"
 
 
 def _play_count(songid: int) -> int | None:
@@ -106,10 +110,13 @@ class Monitor(xbmc.Monitor):
 
     def __init__(self) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
-        self.idle = self.display_off = False
-        # An add-on update restarts the service while the device sleeps, and Kodi sends
-        # no second System.OnSleep: the flag Home kept says it still sleeps.
-        self.asleep = bool(home().getProperty(ASLEEP_PROPERTY))
+        self.idle = False
+        # An add-on update restarts the service, and Kodi doesn't announce the display
+        # off again to it.
+        self.display_off = condition("System.DPMSActive")
+        # Nor a second System.OnSleep: the sleep's own flag Home kept says it sleeps.
+        self.asleep = bool(home().getProperty(SLEEP_PROPERTY))
+        self._publish_asleep()
         self.skin = None, None
         self.reload_due = False
         self.prune_due = 0.0
@@ -351,12 +358,24 @@ class Monitor(xbmc.Monitor):
     def onDPMSActivated(self) -> None:
         """Kodi event hook: the display went off (no screensaver starts): rest."""
         self.display_off = True
+        self._publish_asleep()
         log.info(f"{self.__class__.__name__} → Display off: slideshow rests")
 
     def onDPMSDeactivated(self) -> None:
         """Kodi event hook: the display came back on."""
         self.display_off = False
+        self._publish_asleep()
         log.info(f"{self.__class__.__name__} → Display on: slideshow resumes")
+
+    def _publish_asleep(self) -> None:
+        """
+        helper_asleep on Home while the device sleeps or the display is off, and the
+        sleep's own flag while it sleeps.
+        """
+        window_property(SLEEP_PROPERTY, value=self.asleep and "true")
+        window_property(
+            ASLEEP_PROPERTY, value=(self.asleep or self.display_off) and "true"
+        )
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
@@ -403,7 +422,7 @@ class Monitor(xbmc.Monitor):
         # In any skin, as the property is public.
         if method in SLEEP_WAKE:
             self.asleep = method == "System.OnSleep"
-            window_property(ASLEEP_PROPERTY, value=self.asleep and "true")
+            self._publish_asleep()
             log.info(
                 f"{self.__class__.__name__} → {method}: slideshow "
                 f"{'rests' if self.asleep else 'resumes'}"
