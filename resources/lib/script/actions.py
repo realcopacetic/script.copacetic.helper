@@ -1704,8 +1704,9 @@ def _key(text: str, key: str) -> str:
 @action
 def set_search_query(id: str, **kwargs: str) -> None:
     """
-    Mirror an edit control's text into the search_query property, encoded
-    for the search rails' paths. Keyboard mode's writer; the keys write raw.
+    Mirror an edit control's text into the search_query property, encoded for the
+    search rails' paths, until the edit is unchanged after the write: runs in any
+    order end on its text. Keyboard mode's writer; the keys write raw.
 
     :param id: Edit control id to read.
     :param min_length: Minimum characters before the query is published.
@@ -1713,9 +1714,11 @@ def set_search_query(id: str, **kwargs: str) -> None:
     :param hold_while: A Kodi condition hold also needs.
     :param ring: A served ring to send once it is published (serve.md), with no is.
     """
-    text = infolabel(f"Control.GetLabel({id}).index(1)")
-    query = _encode_query(text, to_int(kwargs.get("min_length"), 3))
-    _write_query(query, kwargs.get("hold"), kwargs.get("hold_while"))
+    min_length, text = to_int(kwargs.get("min_length"), 3), None
+    while (typed := infolabel(f"Control.GetLabel({id}).index(1)")) != text:
+        text = typed
+        query = _encode_query(text, min_length)
+        _write_query(query, kwargs.get("hold"), kwargs.get("hold_while"))
     _ring_search(kwargs.get("ring"))
 
 

@@ -1799,6 +1799,9 @@ path: JSON-escaped and URL-encoded, so it drops between `$ESCINFO[…]`'s quotes
 xsp value and `&`, `+` and `%` survive. It isn't meant for a label (a space shows as
 `%20`). Text shorter than `min_length` empties the property instead. The write is a
 `SetProperty` builtin run with `wait`, as [`search_backspace`](#search_backspace)'s.
+Each key starts a run, and runs overlap when you type fast, so an older run can write
+after a newer one: each reads the edit again after its write and repeats until the text
+hasn't changed, so the property ends on what the edit shows.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
