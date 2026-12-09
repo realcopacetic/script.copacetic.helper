@@ -133,9 +133,13 @@ ACCEPTED = {  # (rule, file, message start): why it stands
             ("unknown-param", "marquee.xml", "ctn_marquee_primary: no param 'pre"),
             ("unknown-param", "widgets.xml", "atr_dual_tab_content_path: no param"),
             ("unknown-param", "widgets.xml", "ctn_grid_widget: no param 'parallax'"),
+            ("unknown-param", "widgets.xml", "ctn_widget_dual: no param"),
         ),
         DISPATCH,
     ),
+    ("unknown-param", "widgets.xml", "tabs_items_"): "a group's tabs call passes"
+    " what any tab reads (limit, a Random tab's runtime_id); Kodi ignores one that"
+    " group's tabs never name",
     **{
         (
             "constant-param",
