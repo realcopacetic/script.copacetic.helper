@@ -251,8 +251,8 @@ def skin_metric(name: str) -> KodiMetric | None:
     return KodiMetric(
         face,
         spec[1],
-        to_int(infolabel("System.ScreenWidth")) / 1920,
-        to_int(infolabel("System.ScreenHeight")) / 1080,
+        to_int(infolabel("System.ScreenWidth")) / _SKIN_WIDTH,
+        to_int(infolabel("System.ScreenHeight")) / _SKIN_HEIGHT,
     )
 
 
@@ -292,7 +292,9 @@ def _row_metric(
     """
     if spec is None or not (face := load_font(spec[0])):
         return None
-    return KodiMetric(face, spec[1], to_int(screen_w) / 1920, to_int(screen_h) / 1080)
+    return KodiMetric(
+        face, spec[1], to_int(screen_w) / _SKIN_WIDTH, to_int(screen_h) / _SKIN_HEIGHT
+    )
 
 
 def plain_text(text: str) -> str:
