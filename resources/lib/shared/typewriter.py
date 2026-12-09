@@ -248,5 +248,6 @@ def type_line(
 
     log.debug(
         f"typewriter → DONE → '{label}' "
-        f"(len={len(label)} grows={grows} h={current_height}/{max_height} line_h={line_h})"
+        f"(len={len(label)} grows={grows} h={current_height}/{max_height} "
+        f"line_h={line_h})"
     )

@@ -252,7 +252,7 @@ class ProgressBarManager:
         Initialize default control IDs and sizing.
 
         :param target: InfoLabel prefix (e.g. "ListItem" or "Container(50).ListItem").
-        :param base_id: Base group ID that wraps the bar/btn; sub-controls default to +1/+2/+3/+4.
+        :param base_id: Group id around the bar and button; parts default to +1 to +4.
         :param window_id: Window that holds the controls.
         :param album_days: How far back a song's last play counts towards an album.
         """
@@ -442,7 +442,8 @@ class ProgressBarManager:
 
         if width <= 0 or height <= 0:
             log.debug(
-                f"{self.__class__.__name__} → Zero-size rect → ({posx},{posy},{width},{height}); aborting."
+                f"{self.__class__.__name__} → Zero-size rect → "
+                f"({posx},{posy},{width},{height}); aborting."
             )
             return
 
@@ -473,19 +474,22 @@ class ProgressBarManager:
             btn_w, btn_h = button.getWidth(), button.getHeight()
             if not (btn_w and btn_h):
                 log.warning(
-                    f"{self.__class__.__name__} → btn_id {btn_id} has no size; set width/height in XML"
+                    f"{self.__class__.__name__} → btn_id {btn_id} has no size; "
+                    "set width/height in XML"
                 )
                 button = None
 
+        placed = "skipped"
         if button is not None:
             fraction = clamp((percent or 0) / 100.0, 0.0, 1.0)
             unwatched_centre = width * (1 + fraction) / 2
             btn_posx = int(max(0, min(unwatched_centre - btn_w / 2, width - btn_w)))
             btn_posy = int((height - btn_h) / 2)
             button.setPosition(btn_posx, btn_posy)
+            placed = f"({btn_posx},{btn_posy}) {btn_w}x{btn_h}"
         log.debug(
             f"{self.__class__.__name__} → DONE → "
             f"rect=({posx},{posy},{width},{height}) "
             f"percent={percent} "
-            f"btn={'skipped' if button is None else f'({btn_posx},{btn_posy}) {btn_w}x{btn_h}'}"
+            f"btn={placed}"
         )
