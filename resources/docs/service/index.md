@@ -53,9 +53,10 @@ any time without restarting Kodi.
 
 Kodi starts the service at its own start, at each profile load and after a helper
 update. Before the service looks at the skin, it clears `scan_version_video` and
-`scan_version_music` (see [On library scans](#on-library-scans)). While the helper's
-`wikidata` setting is on, it also carries on with the marked Pictures folders whose
-walk Kodi's exit or an unanswered picture cut short (see
+`scan_version_music` (see [On library scans](#on-library-scans)), and takes
+`helper_asleep` as it finds it (see [Asleep](#asleep)). While the helper's `wikidata`
+setting is on, it also carries on with the marked Pictures folders whose walk Kodi's
+exit or an unanswered picture cut short (see
 [`art_details_folder`](../script/actions.md#art_details_folder)). Folder walks and
 [`art_artist`](../script/actions.md#art_artist)'s steps run in any skin: those actions
 hand their work to the service.
@@ -206,7 +207,10 @@ info level (`System.OnSleep: slideshow rests`, `Display on: slideshow resumes`).
 From `System.OnSleep` to `System.OnWake` the service also sets `helper_asleep` on
 Home, in any skin, so a skin can hold its own timed work (a widget autoscroll that
 starts trailers, say) while the device sleeps:
-`!String.IsEmpty(Window(home).Property(helper_asleep))`.
+`!String.IsEmpty(Window(home).Property(helper_asleep))`. Kodi's add-on updates can
+run while the device sleeps, and Kodi sends no second `System.OnSleep` to the
+restarted service, so a service that starts with `helper_asleep` set counts the
+device asleep, slideshow resting, until `System.OnWake`.
 
 ### On music queue edits
 

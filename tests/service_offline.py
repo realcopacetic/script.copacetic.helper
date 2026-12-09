@@ -66,7 +66,7 @@ from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor, trailer  # noqa: E402
-from resources.lib.shared import utilities  # noqa: E402
+from resources.lib.shared import art_details, utilities  # noqa: E402
 from resources.lib.shared.parser import parse_params  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     resolver_cache_path,
@@ -1460,6 +1460,27 @@ class SlideshowRestsAsleep(unittest.TestCase):
     def test_a_wake_alone_changes_nothing(self):
         self.service.onNotification("xbmc", "System.OnWake", "null")
         self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def started(self) -> monitor.Monitor:
+        """A service as a restart leaves it, its loop and walks stubbed."""
+        with (
+            patch.object(monitor.Monitor, "_run"),
+            patch.object(art_details, "walk"),
+        ):
+            return monitor.Monitor()
+
+    def test_a_restart_while_asleep_rests_it_until_wake(self):
+        # an add-on update's restart: Kodi sends no second System.OnSleep
+        window_property(monitor.ASLEEP_PROPERTY, value="true")
+        started = self.started()
+        self.assertEqual((started.asleep, self.asleep_property()), (True, "true"))
+        self.service.asleep = started.asleep
+        self.assertEqual(self.ticks(), 0)
+        self.service.onNotification("xbmc", "System.OnWake", "null")
+        self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+    def test_a_start_awake_counts_it_awake(self):
+        self.assertEqual((self.started().asleep, self.asleep_property()), (False, ""))
 
 
 if __name__ == "__main__":

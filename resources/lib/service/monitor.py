@@ -42,6 +42,7 @@ from resources.lib.shared.utilities import (
     adopt_shared_state,
     condition,
     dev_reset_due,
+    home,
     infolabel,
     json_call,
     library_details,
@@ -105,7 +106,10 @@ class Monitor(xbmc.Monitor):
 
     def __init__(self) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
-        self.idle = self.asleep = self.display_off = False
+        self.idle = self.display_off = False
+        # An add-on update restarts the service while the device sleeps, and Kodi sends
+        # no second System.OnSleep: the flag Home kept says it still sleeps.
+        self.asleep = bool(home().getProperty(ASLEEP_PROPERTY))
         self.skin = None, None
         self.reload_due = False
         self.prune_due = 0.0
