@@ -2,7 +2,8 @@
 Offline checks for the on-screen keys' delete (script/actions.py search_backspace)
 and the edit's set_search_query with Kodi's builtins run on a fake Home, split by
 library/favourites.py's port of Omega's SplitParams: the query rewritten from the key
-log, quotes and backslashes kept; the edit's text encoded; hold's property written
+log, quotes and backslashes kept; the edit's text encoded, its last text written
+whatever order runs end in; hold's property written
 back to back with the query, only while it equals it and hold_while holds. Run from
 the helper root: python tests/search_keys_offline.py
 """
@@ -173,6 +174,23 @@ class KeysTest(unittest.TestCase):
             [('SetProperty(search_query,"a%20%26%20%5C%22b%5C%22",home)', True)],
         )
         self.assertEqual(self.edit("ab"), "")  # below the default min_length, 3
+
+    def test_edit_ends_on_its_text(self):
+        # M635: an older run read "abc" at its start, a newer one wrote "abcd" first;
+        # the older's write lands last, then it reads the edit again and rewrites it
+        self.props["search_query"] = "abcd"
+        reads = iter(("abc", "abcd", "abcd"))
+        with mock.patch.object(actions, "infolabel", lambda label: next(reads)):
+            actions.set_search_query("4200")
+        self.assertEqual(self.props["search_query"], "abcd")
+        self.assertEqual(
+            self.calls,
+            [
+                ('SetProperty(search_query,"abc",home)', True),
+                ('SetProperty(search_query,"abcd",home)', True),
+            ],
+        )
+        self.assertIsNone(next(reads, None))  # read once more after each write
 
     def test_edit_hold(self):
         # held: unwaited, back to back ahead of the query's waited write

@@ -289,7 +289,8 @@ python tests/image_files_offline.py
 # The on-screen keys' delete (script/actions.py search_backspace) and the edit's
 # set_search_query with Kodi's SetProperty run on a fake Home, split as Omega's
 # SplitParams splits it: the query from the key log, a key pressed meanwhile, quotes
-# and backslashes kept; the edit's text encoded, empty below min_length; hold's
+# and backslashes kept; the edit's text encoded, empty below min_length, read again
+# after each write so an older run that writes last ends on the edit; hold's
 # property written back to back with the query, only while it equals it and
 # hold_while's condition holds
 python tests/search_keys_offline.py
