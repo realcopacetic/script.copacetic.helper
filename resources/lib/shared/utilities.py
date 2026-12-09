@@ -489,10 +489,12 @@ def cache_version() -> int:
     """
     How many times Clear add-on cache has run: the helper's image file names carry it
     (none at 0), so an image made after a Clear has a path Kodi never failed to load.
+
+    :return: The count; 0 with no file, or one a power cut left empty or garbled.
     """
     try:
         return int(CACHE_VERSION_FILE.read_text())
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         return 0
 
 
@@ -505,10 +507,6 @@ def clear_cache(**kwargs: str) -> None:
     homes = ADDONDATA, IMAGES
     size_before = sum(map(get_total_size, homes))
 
-    # First, so an image made while the clear runs gets a new name too.
-    version = cache_version() + 1
-    create_dir(ADDONDATA)
-    replace_file(CACHE_VERSION_FILE, str(version).encode())
     for folder in [BLURS, CROPS, TEXTS, COMMONS, TEMPS]:
         _empty(folder)
     # Image folders that older helpers kept in add-on data, which Kodi copies from;
@@ -516,6 +514,11 @@ def clear_cache(**kwargs: str) -> None:
     for name in ("blur", "crop", "text", "commons"):
         if xbmcvfs.exists(old := os.path.join(ADDONDATA, name, "")):
             xbmcvfs.rmdir(old, force=True)
+    # After the delete, which would take a new-count image made meanwhile; before the
+    # rows go, so an old-count row written later is dropped (write_lookup).
+    version = cache_version() + 1
+    create_dir(ADDONDATA)
+    replace_file(CACHE_VERSION_FILE, str(version).encode())
 
     from resources.lib.shared.sqlite import (
         ApiCacheHandler,

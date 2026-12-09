@@ -6,9 +6,10 @@ emptied and kept, with the Commons refusals, the image folders older helpers kep
 addon_data deleted, then the service told to serve its lists again; a file that goes
 or can't go meanwhile is skipped and the rest still go, nor does one that goes as its
 size is counted stop the clear. Each Clear raises the kept count of Clears
-(cache_version) before any image goes and publishes it on Home once they have; a
-blur, crop or text mask made after one has a new path and key, none changes before
-any. Kodi's cache box (art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720,
+(cache_version) once the images are gone, before the rows go, and publishes it on
+Home; a blur, crop or text mask made after one has a new path and key, none changes
+before any; a row named at a lower count is dropped with its file, never evicting a
+newer one; an empty or garbled count reads 0. Kodi's cache box (art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720,
 1920x1080 for 16:9; a logo crop kept within it (art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
 """
@@ -120,20 +121,31 @@ class ClearCache(unittest.TestCase):
         self.assertFalse(kept.exists())
         json_call.assert_called_once()
 
-    def test_each_clear_raises_the_cache_version_first(self):
+    def test_each_clear_raises_the_cache_version_after_the_delete_before_the_rows(self):
         self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)
         self.addCleanup(utilities.window_property, "cache_version")
         utilities.CACHE_VERSION_FILE.unlink(missing_ok=True)
         self.assertEqual(utilities.cache_version(), 0)
-        seen = []
-        empty = utilities._empty
-        with patch.object(
-            utilities,
-            "_empty",
-            lambda folder: seen.append(utilities.cache_version()) or empty(folder),
+        seen, rows = [], []
+        empty, clear_all = utilities._empty, ArtworkCacheHandler.clear_all
+        with (
+            patch.object(
+                utilities,
+                "_empty",
+                lambda folder: seen.append(utilities.cache_version()) or empty(folder),
+            ),
+            patch.object(
+                ArtworkCacheHandler,
+                "clear_all",
+                lambda handler: rows.append(utilities.cache_version())
+                or clear_all(handler),
+            ),
         ):
             self.clear()
-        self.assertEqual(seen, [1] * 5)  # raised before any image goes
+        # A new-count image made during the delete would go with the old ones.
+        self.assertEqual(seen, [0] * 5)
+        # An old-count row written once the rows have gone is dropped (write_lookup).
+        self.assertEqual(rows, [1])
         home = sys.modules["xbmcgui"].Window()
         self.assertEqual(home.getProperty("cache_version"), "1")
         self.clear()
@@ -192,6 +204,45 @@ class CacheVersionNames(unittest.TestCase):
         self.assertEqual(len({before[3], after[3], again[3]}), 3)
         # A measurement writes no file: its row is kept across the count.
         self.assertEqual(before[2].cache_key, after[2].cache_key)
+
+    def test_an_empty_or_garbled_count_reads_0(self):
+        for text in ("", "1\x00\x00", "x"):  # a power cut's leftovers
+            utilities.CACHE_VERSION_FILE.write_text(text)
+            self.assertEqual(utilities.cache_version(), 0)
+
+    def test_a_row_named_before_a_clear_never_evicts_a_newer_one(self):
+        from resources.lib.art.cache import ArtworkCacheManager
+
+        manager = ArtworkCacheManager(ArtworkCacheHandler())
+        made = {}
+
+        def write(ctx, name):
+            path = Path(utilities.BLURS, ctx.dest_thumb)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+            meta = {
+                "cache_key": ctx.cache_key,
+                "source_url": "image://a.jpg/",
+                "process": "blur",
+                "blur_radius": 50,
+                "processed_path": str(path),
+            }
+            manager.write_lookup(meta, ctx.version)
+            made[name] = ctx.cache_key, path
+
+        old = self.at(0)[0]  # a serve's blur named before the Clear
+        write(self.at(0)[0], "before")  # one stored while the count is still 0
+        self.assertIsNotNone(manager.sqlite.get_entry(made["before"][0]))
+        new = self.at(1)[0]
+        write(new, "new")  # the refill's, which evicts the count-0 row and file
+        self.assertFalse(made["before"][1].exists())
+        write(old, "straddler")  # lands after it: dropped with its file
+        self.assertIsNone(manager.sqlite.get_entry(old.cache_key))
+        self.assertFalse(made["straddler"][1].exists())
+        self.assertEqual(
+            manager.sqlite.get_entry(new.cache_key)["cache_key"], new.cache_key
+        )
+        self.assertEqual(made["new"][1].read_bytes(), b"new")
 
 
 class CacheBox(unittest.TestCase):
