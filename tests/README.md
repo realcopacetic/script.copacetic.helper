@@ -133,7 +133,9 @@ python tests/serve_offline.py
 # Kodi stubbed: a new or re-preset parent gets a seed_with_parent mapping's default
 # children once (a group widget's tabs); a removed parent's children's children go too;
 # a new rail page is flagged for the rail's Right only once its rows are up; a mouse
-# click acts as Select, and a click on a sliderex's slider keeps its value
+# click acts as Select, and a click on a sliderex's slider keeps its value; an editor's
+# restores wait for its own dialog to leave the top, and a hosted exit for no modal
+# dialog to be left (script/actions.py)
 python tests/editor_offline.py
 
 # Add-ons that clash (service/clashes.py) with Kodi's reads stubbed: asked once Home

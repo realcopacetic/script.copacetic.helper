@@ -764,6 +764,10 @@ editable lists and hosting — is in
 | `host_exit_target` | You set this (to a window name) to leave a hosted window. The helper clears it. |
 | `helper_reloading` | `rebuild` while the builder outputs rebuild on close, then `reload` as the skin reload is sent (also in `rebuild` and `delete_orphans`, and `reload` alone when the service reloads for a skin update, except during fullscreen video), so the skin can cover both, for example with its splash. The skin clears it, once its window is ready after the reload; the helper clears it only when no reload follows: a failed rebuild, a rebuild on close or in `delete_orphans` that changed no output file (unless the editor's host window was opened again meanwhile, which still reloads), or a dropped or postponed reload. |
 
+On close, `active_editor_name`, `current_mapping` and `editor_label` change only once
+the window's close animation has ended (up to a second), so a label reading them
+doesn't change as it fades out.
+
 If the list is empty and it is an editable list, the Add dialog opens straight away.
 Cancel it and the window closes. An empty fixed list closes at once, unless
 `host_focus` is set.

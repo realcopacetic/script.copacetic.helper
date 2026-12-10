@@ -50,6 +50,8 @@ class Editor:
     def __init__(self, *args):
         self.runtime_manager = Mock(runtime_state=Editor.changed)
         self._runtime_state_snapshot = False
+        # The id onInit reads; the stubbed top dialog is never it, so it's gone at once.
+        self._window_id = "13002"
 
     def doModal(self):
         pass

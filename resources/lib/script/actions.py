@@ -8,7 +8,7 @@ Every RunScript action the skin and context menu call, registered in REGISTRY by
 import json
 import random
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from functools import cache, reduce
 from urllib.parse import quote, urlsplit
 
@@ -639,6 +639,23 @@ def dialog_yesno(heading: str, message: str, **kwargs: str) -> None:
         log.execute(builtin)
 
 
+def _wait_top_dialog(until: Callable[[int], bool]) -> bool:
+    """
+    Waits up to a second until ``until`` holds for the top modal dialog: doModal returns
+    as a dialog's close fade starts, and builtins and labels address it till it ends.
+
+    :param until: Takes the top dialog's id, NO_DIALOG when there is none.
+    :return: True when Kodi asked the add-on to stop meanwhile.
+    """
+    monitor = xbmc.Monitor()
+    for _ in range(50):
+        if until(xbmcgui.getCurrentWindowDialogId()):
+            return False
+        if monitor.waitForAbort(0.02):
+            return True
+    return False
+
+
 @action
 def dynamic_settings_window(**kwargs: str) -> None:
     """
@@ -684,17 +701,15 @@ def dynamic_settings_window(**kwargs: str) -> None:
     rebuilt = written = False
     try:
         myWindow.doModal()
+        # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
+        aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)
 
         # Leave the host before the rebuild's reload re-fires its onload.
         if not previous_editor and host:
+            # ReplaceWindow and Back don't reach the host past a modal, e.g. busy.
+            if aborted or _wait_top_dialog(lambda top: top == NO_DIALOG):
+                return
             target = infolabel("Window(home).Property(host_exit_target)")
-            # doModal returns 200 ms early; builtins address the dialog till it's gone.
-            monitor = xbmc.Monitor()
-            for _ in range(50):
-                if xbmcgui.getCurrentWindowDialogId() == NO_DIALOG:
-                    break
-                if monitor.waitForAbort(0.02):
-                    return
             window_property("host_exit_target")
             log.debug(f"dynamic_settings_window: host exit — target='{target}'")
             if target:
