@@ -372,8 +372,8 @@ msgstr "Sprachcode für TMDB-Metadaten, z. B. 'en-US', 'fr-FR', 'de-DE'."
 
 #: /resources/settings.xml
 msgctxt "#32119"
-msgid "Delete all processed artwork (blurred, cropped, text images), reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB), the daily mix cards' kept mixes and saved text truncations. Asks first. Source artwork is unaffected."
-msgstr "Löscht alles verarbeitete Artwork (weichgezeichnete, zugeschnittene und Textbilder), setzt die Artwork-Datenbank zurück und vergisst gespeicherte Antworten von Webdiensten (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB), die behaltenen Mixe der Tagesmix-Karten und gespeicherte Textkürzungen. Fragt vorher nach. Das Quell-Artwork bleibt unberührt."
+msgid "Delete all processed artwork (blurred, cropped, text images) and the pictures fetched from Wikimedia Commons, reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), the daily mix cards' kept mixes and saved text truncations. Asks first. Each is made or fetched again when next needed; your library's artwork is unaffected."
+msgstr "Löscht alles verarbeitete Artwork (weichgezeichnete, zugeschnittene und Textbilder) und die von Wikimedia Commons abgerufenen Bilder, setzt die Artwork-Datenbank zurück und vergisst gespeicherte Antworten von Webdiensten (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), die behaltenen Mixe der Tagesmix-Karten und gespeicherte Textkürzungen. Fragt vorher nach. Alles wird bei Bedarf neu erstellt oder abgerufen; das Artwork deiner Bibliothek bleibt unberührt."
 
 #: /resources/settings.xml
 msgctxt "#32120"
