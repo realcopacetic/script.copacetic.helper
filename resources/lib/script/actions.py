@@ -329,6 +329,9 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         return
     saved, written = saved
     dialog.notification(ADDON.getLocalizedString(32241 if written else 32246), title)
+    # Kodi lists a folder once: a Pictures window behind the dialogs lists it again.
+    if condition("Window.IsActive(pictures)"):
+        log.execute("Container.Refresh")
     # Keyed by the slideshow's path (no user details), as its serve reads it.
     if ADDON.getSettingBool("wikidata"):
         art.look_up(

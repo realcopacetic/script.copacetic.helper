@@ -11,7 +11,8 @@ the name, as where details.json can't be written; a name another work has taken 
 its id); a file already there not fetched again; a picture Commons serves whole as a
 PNG converted to JPEG; a failure toasted and logged with its traceback, leaving no
 file; the saved file's art details kept at once, by its path and mtime, read by the
-serve in any folder, as given its id; the context items on works only.
+serve in any folder, as given its id; an open Pictures window listed again; the
+context items on works only.
 
 Wikidata answers come from art_details_offline's fixtures and stubs, with J. M. W.
 Turner's works added; Commons and Kodi's dialogs are stubbed. Run from the helper
@@ -23,6 +24,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
 import urllib.request
@@ -613,6 +615,22 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.fetched, [])  # nothing fetched
         self.assertEqual(path.read_bytes(), b"Ash's own")  # nor overwritten
         self.assertEqual(self.toasts, [self.toast(32245), self.toast(32242)])
+
+    def test_pictures_listed_again(self):
+        # a save lists an open Pictures window again; a work already there doesn't
+        for active, fresh, expected in (
+            (False, True, []),
+            (True, True, ["Container.Refresh"]),
+            (True, False, []),
+        ):
+            executed = []
+            with self.subTest(active=active, fresh=fresh), mock.patch.object(
+                actions, "condition", {"Window.IsActive(pictures)": active}.get
+            ), mock.patch.object(actions.log, "execute", executed.append):
+                if fresh:
+                    shutil.rmtree(self.root / "J. M. W. Turner", ignore_errors=True)
+                actions.art_save(path=RAIL_PATH)
+                self.assertEqual(executed, expected)
 
     def test_saved_before_under_another_title(self):
         # its Q-id's file in the artist's folder, under an older label or the id
