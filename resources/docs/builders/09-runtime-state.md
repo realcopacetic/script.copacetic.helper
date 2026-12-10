@@ -102,7 +102,7 @@ The editor is a modal dialog, and sometimes that's the wrong shape: a dialog can
 Two Kodi engine facts shape the design, and explain why the exits run through python instead of skin actions:
 
 - `ReplaceWindow` is refused while any modal lives — a skin action list can't close-and-replace a python modal.
-- `doModal()` returns ~200 ms before the GUI finishes tearing the dialog down, and until then builtins and infolabels address the dying dialog. The exit router waits for provable death before touching windows.
+- `doModal()` returns ~200 ms before the GUI finishes tearing the dialog down, and until then builtins and infolabels address the dying dialog. The helper waits (up to a second) for the dialog to leave the top before touching windows or the editor properties below, and the exit router then waits (up to a second more) until no modal dialog is left, as a busy dialog over the host would refuse its `ReplaceWindow`.
 
 ### The contract
 
@@ -127,7 +127,7 @@ one would then clear. That is why the shell still gets a reload when the rebuild
 no file (see [On close](#on-close)), if it is the active window once the session has
 closed.
 
-**The exit verdict.** Any control in the session may record a forwarding address — write a window name to `host_exit_target` and the editor closes itself; once the dialog is provably dead, the router runs `ReplaceWindow(<target>)`. Close with the verdict *empty* (Back on `host_focus`) and the router leaves the whole system with `Action(Back)`. Two verdicts, nothing else: forward, or leave.
+**The exit verdict.** Any control in the session may record a forwarding address — write a window name to `host_exit_target` and the editor closes itself; once the dialog has left the top and no modal dialog is left (see above), the router runs `ReplaceWindow(<target>)`. Close with the verdict *empty* (Back on `host_focus`) and the router leaves the whole system with `Action(Back)`. Two verdicts, nothing else: forward, or leave.
 
 ```xml
 <onright>SetProperty(host_exit_target,$INFO[Container(3000).ListItem(1).Property(window)],home)</onright>
@@ -250,7 +250,7 @@ String.IsEqual(Window(home).Property(active_editor_name),menusettings)
 String.IsEqual(Window(home).Property(current_mapping),shutdownmenu)
 ```
 
-On close each goes back to what it was before the window opened (empty for a top-level window). When an editor is opened with `parent=`, its mapping property gets the parent id as a suffix — `current_mapping_<uuid>` — so inner and outer don't fight over the name. In a template that already has `{runtime_id}`, you can target the inner one directly:
+On close each goes back to what it was before the window opened (empty for a top-level window), once the window's close animation has ended, so a label reading them doesn't change as it fades out. When an editor is opened with `parent=`, its mapping property gets the parent id as a suffix — `current_mapping_<uuid>` — so inner and outer don't fight over the name. In a template that already has `{runtime_id}`, you can target the inner one directly:
 
 ```
 String.IsEqual(Window(home).Property(current_mapping_{runtime_id}),tabs)

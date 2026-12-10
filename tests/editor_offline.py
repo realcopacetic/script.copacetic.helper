@@ -20,7 +20,10 @@ aren't written again unchanged (a Select forgets a radio's state, whether focus 
 on it or came with the press), an edit shows what it saved, and entry substitutions
 are cached until the state changes; the editor looks up only the optional Reset and
 Close the skin names (optional_buttons; both by default), skipping a missing one, and
-only a button it found responds to a press.
+only a button it found responds to a press; an editor's restores wait for its own
+dialog to leave the top (a nested one's parent stays on), and one whose onInit never
+ran doesn't wait; a hosted exit then waits for no modal dialog to be left (a busy
+one over the host); a stop meanwhile skips only the host's exit and its rebuild.
 Run from the helper root: python tests/editor_offline.py
 """
 
@@ -810,6 +813,102 @@ class OptionalButtons(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     actions.dynamic_settings_window(mapping="menu", **kwargs)
                 self.assertEqual(window.return_value.optional_buttons, expected)
+
+
+class CloseWait(unittest.TestCase):
+    """The restores wait for the editor's own dialog to leave the top."""
+
+    def run_editor(
+        self, tops, previous="", host=None, abort=False, target="", window_id="13002"
+    ):
+        """Events after doModal: each top dialog read, property written and builtin."""
+        events = []
+        tops = iter(tops)
+
+        def top():
+            events.append(("top", value := next(tops)))
+            return value
+
+        def write(key, value=""):
+            events.append((key, value))
+
+        def read(label):
+            if "active_editor_name" in label:
+                return previous
+            return target if "host_exit_target" in label else ""
+
+        monitor = Mock(**{"waitForAbort.return_value": abort})
+        with (
+            patch.object(dynamiceditor, "DynamicEditor") as window,
+            patch.object(actions.xbmc, "Monitor", create=True, return_value=monitor),
+            patch.object(actions.xbmcgui, "getCurrentWindowDialogId", top, create=True),
+            patch.object(actions, "infolabel", read),
+            patch.object(actions, "window_property", write),
+            patch.object(actions, "condition", return_value=False),
+            patch.object(actions, "log") as log,
+        ):
+            log.execute.side_effect = lambda text: events.append(("execute", text))
+            editor = window.return_value
+            editor._window_id = window_id
+            editor._runtime_state_snapshot = editor.runtime_manager.runtime_state
+            editor.doModal.side_effect = events.clear
+            actions.dynamic_settings_window(mapping="menu", name="child", host=host)
+        self.monitor = monitor
+        return events, editor, log
+
+    def test_a_hosted_exit_waits_for_a_busy_dialog_over_the_host_to_go(self):
+        events, _, _ = self.run_editor(
+            [13002, 10138, 10138, 9999], host="skinsettings", target="home"
+        )
+        self.assertEqual(
+            events,
+            [
+                ("top", 13002),
+                ("top", 10138),
+                ("top", 10138),
+                ("top", 9999),
+                ("host_exit_target", ""),
+                ("editor_label", ""),
+                ("execute", "ReplaceWindow(home)"),
+                ("current_mapping", ""),
+                ("editor_label", ""),
+                ("active_editor_name", ""),
+            ],
+        )
+
+    def test_an_editor_whose_oninit_never_ran_does_not_wait(self):
+        window_id = DynamicEditor("", "", "", "")._window_id
+        events, _, _ = self.run_editor([9999], window_id=window_id)
+        self.assertEqual(events[0], ("top", 9999))
+        self.assertEqual(events[1], ("current_mapping", ""))
+        self.monitor.waitForAbort.assert_not_called()
+
+    def test_a_nested_editor_restores_once_its_parent_is_on_top(self):
+        events, _, _ = self.run_editor([13002, 13002, 13001], previous="parent")
+        self.assertEqual(
+            events,
+            [
+                ("top", 13002),
+                ("top", 13002),
+                ("top", 13001),
+                ("current_mapping", ""),
+                ("editor_label", ""),
+                ("active_editor_name", "parent"),
+            ],
+        )
+
+    def test_a_stop_skips_the_host_exit_and_the_rebuild_but_not_the_restores(self):
+        events, editor, log = self.run_editor([13002], host="skinsettings", abort=True)
+        self.assertEqual(events[0], ("top", 13002))
+        self.assertNotIn(("host_exit_target", ""), events)
+        self.assertEqual(events[-1], ("active_editor_name", ""))
+        log.execute.assert_not_called()
+        editor.runtime_manager.reload_state.assert_not_called()
+
+    def test_a_stop_without_a_host_still_checks_for_a_rebuild(self):
+        events, editor, _ = self.run_editor([13002], abort=True)
+        self.assertEqual(events[-1], ("active_editor_name", ""))
+        editor.runtime_manager.reload_state.assert_called_once()
 
 
 if __name__ == "__main__":

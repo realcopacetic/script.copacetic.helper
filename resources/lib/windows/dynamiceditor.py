@@ -57,6 +57,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.runtime_manager = RuntimeStateManager.from_templates()
         # Here, not in onInit, so the post-doModal check works if onInit aborts.
         self._runtime_state_snapshot = copy.deepcopy(self.runtime_manager.runtime_state)
+        # Until onInit: matches no dialog, so the close wait ends if onInit never ran.
+        self._window_id = ""
 
         self.handlers = {}
         self.dynamic_controls = {}
