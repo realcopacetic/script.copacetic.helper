@@ -372,8 +372,8 @@ msgstr "Språkkod för TMDB-metadata, t.ex. 'en-US', 'fr-FR', 'de-DE'."
 
 #: /resources/settings.xml
 msgctxt "#32119"
-msgid "Delete all processed artwork (blurred, cropped, text images), reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB), the daily mix cards' kept mixes and saved text truncations. Asks first. Source artwork is unaffected."
-msgstr "Radera alla bearbetade bilder (suddade, beskurna, textbilder), återställ bilduppslagsdatabasen och glöm sparade svar från webbtjänster (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB), de dagliga mixkortens sparade mixar och sparade textavkortningar. Frågar först. Källbilderna påverkas inte."
+msgid "Delete all processed artwork (blurred, cropped, text images) and the pictures fetched from Wikimedia Commons, reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), the daily mix cards' kept mixes and saved text truncations. Asks first. Each is made or fetched again when next needed; your library's artwork is unaffected."
+msgstr "Radera alla bearbetade bilder (suddade, beskurna, textbilder) och bilderna som hämtats från Wikimedia Commons, återställ bilduppslagsdatabasen och glöm sparade svar från webbtjänster (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), de dagliga mixkortens sparade mixar och sparade textavkortningar. Frågar först. Vart och ett skapas eller hämtas igen när det behövs nästa gång; bilderna i ditt bibliotek påverkas inte."
 
 #: /resources/settings.xml
 msgctxt "#32120"
