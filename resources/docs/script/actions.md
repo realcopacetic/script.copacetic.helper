@@ -397,6 +397,12 @@ while the path is still free, so a failure, or a second press saving the same wo
 leaves no torn file: the one that finds the file there drops its part and says
 **Already in your pictures**.
 
+Kodi reads a folder's files once, when the folder opens, and doesn't watch it. So
+after a save, while the Pictures window is active (under any dialogs, such as the
+artist page), the action runs `Container.Refresh`, which lists the window's folder
+again and keeps its selection; the new picture shows without leaving the folder. A
+work already there refreshes nothing.
+
 Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
 serve would, and its verdict kept by its path (with no user name or password, as the
 slideshow names it) and modification time, so opening it asks nothing. The id is the
