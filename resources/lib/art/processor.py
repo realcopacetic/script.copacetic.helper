@@ -164,9 +164,10 @@ class ImageProcessor:
             # Back to the frame, as the band and its rects work in frame px.
             if frame and blurred.size != frame:
                 blurred = blurred.resize(frame, Image.BILINEAR)
+            # PNG: a JPEG's blocks show once Kodi stretches the small blur full screen.
             return {
                 "image": blurred,
-                "format": "JPEG",
+                "format": "PNG",
                 "metadata": {"blur_radius": radius},
             }
         except Exception:
