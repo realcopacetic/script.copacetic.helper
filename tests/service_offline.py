@@ -9,7 +9,8 @@ build wrote (or for a host open once the session has closed), else clear it; an
 editor that fails to open leaves no editor named; the service's reload waits while a
 settings editor's session runs, ten minutes at most, and raises the dots again, with
 a frame, before a covered reload unless an editor's rebuild holds them. Under the
-screensaver only lyrics follow, while audio plays; asleep or with the display off
+screensaver only lyrics follow, while audio plays; the loop ending, or raising (the
+raise kept), releases the active state once; asleep or with the display off
 (helper_asleep set either way), only the slideshow rests. played_version moves only
 for a counted play. Subtitles match the preferred languages as codes on Omega and Kodi
 22, never prefer a commentary, and step through several languages in turn. A trailer
@@ -1084,6 +1085,25 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
             service._run()
         self.assertEqual(waits, [0.2, 2])  # a song, then nothing playing
         service.poller.assert_not_called()
+        service._deactivate.assert_called_once()
+
+
+class LoopRaises(unittest.TestCase):
+    def test_a_raise_releases_the_active_state_and_still_raises(self):
+        service = object.__new__(monitor.Monitor)
+        service.idle, service.skin = False, ("skin", "1")
+        service.player_monitor = Mock()
+        service.abortRequested = Mock(return_value=False)
+        service.poller = Mock(side_effect=ValueError)
+        service._deactivate = Mock()
+        with (
+            patch.object(monitor, "skin_path", lambda: "skin"),
+            patch.object(monitor, "skin_version", lambda skin: "1"),
+            self.assertRaises(ValueError),
+        ):
+            service._run()
+        # helper_active goes, so the skin's Left falls back to the script.
+        service._deactivate.assert_called_once()
 
 
 @contextmanager
