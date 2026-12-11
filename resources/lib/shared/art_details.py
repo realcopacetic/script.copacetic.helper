@@ -711,15 +711,25 @@ def starter(path: str) -> dict[str, Any]:
         found = verdict(path + name) or {}
         artists[name] = {k: found[k] for k in ("artist", "artist_qid") if found.get(k)}
         if not artists[name] and (parsed := parse(name)) and fold(parsed.artist):
-            others.append(parsed.artist)
+            others.append(parsed)
     named = {tuple(artist.items()) for artist in artists.values() if artist}
     one = dict(named.pop()) if len(named) == 1 else {}
     # Defaults reach every picture: one named for another artist would show this one,
     # and its given id's creator check would test it (a kept miss).
-    if not one or not all(_named(other, one["artist"]) for other in others):
+    if not one or not all(_names(other, one["artist"]) for other in others):
         return {"version": details.VERSION, "files": artists}
     files = {name: {} for name in names}
     return {"version": details.VERSION, "defaults": one, "files": files}
+
+
+def _names(name: Name, artist: str) -> bool:
+    """
+    Whether a file's name names an artist: with a [Q-id], exactly, as _given checks
+    the id's creator (Tintoretto isn't Domenico Tintoretto); else as _named reads it.
+    """
+    if name.qid:
+        return fold(name.artist) in (fold(artist), fold(save_artist(artist)))
+    return _named(name.artist, artist)
 
 
 def _listable(name: str) -> bool:
@@ -1193,8 +1203,9 @@ _SUFFIXES = frozenset(("elder", "younger", "jr", "sr"))
 
 def _named(name: str, artist: str) -> bool:
     """
-    Whether a folder's name is an artist's: the whole name or as a save cuts it, its
-    last words (Munch, Van Gogh; the Elder dropped), or its words in another order.
+    Whether a name (a folder's, or a file's artist) is an artist's: the whole name or
+    as a save cuts it, its last words (Munch, Van Gogh; the Elder dropped), or its
+    words in another order.
     """
     mine, names = words(name), (words(artist), words(save_artist(artist)))
     # "Bruegel" is Pieter Bruegel the Elder's folder too.

@@ -230,7 +230,8 @@ by its name with an empty entry, in name order; hidden files (a name starting wi
 (logged), which JSON can't hold. The artist comes from the pictures' kept matches, as
 the serve shows them (no request is sent, whatever the `wikidata` setting): when every
 match names the same artist, and no picture without a match is named
-`Artist - Title` for another artist, its `artist` and `artist_qid` go in `defaults`,
+`Artist - Title` for another artist (one with a `[Q…]` id in its name must give the
+artist's whole name, as its id's check wants), its `artist` and `artist_qid` go in `defaults`,
 once for the folder; otherwise each matched picture's entry holds its own, so a
 picture named for another artist never takes the folder's (its own id's creator check
 would test that artist too). A picture with no match kept (none yet, a miss, or never

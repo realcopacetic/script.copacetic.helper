@@ -20,8 +20,9 @@ not asked again; the artwork serve's art_details, the same properties for its
 background picture. Make details file (art_details_file): a starter listing the
 folder's own pictures with empty entries (hidden and non-UTF-8 names left out), the
 kept matches' artist in defaults when they name one and no unmatched picture's name
-gives another (a miss misattributed, a given id's creator check failed), else in each
-match's entry, nothing asked; never written over a file
+gives another (a miss misattributed, a given id's creator check failed; a name with
+an id must give the artist whole), else in each match's entry, nothing asked; never
+written over a file
 there or one that appears meanwhile; a folder with no pictures, one that can't be
 listed or written, each toasted; the path without user details, a folder no walk can
 list refused; the serve's art_details_no_file and the context item that tests it.
@@ -802,14 +803,36 @@ class StarterTest(unittest.TestCase):
         self.assertEqual(written["defaults"], MARC)
         self.assertEqual(set(written["files"]), {study, "IMG_2041.jpg", TIGER_NAME})
 
+    def test_a_name_with_an_id_must_name_the_artist_exactly(self):
+        # Jacopo's "Tintoretto - … [Q…]" beside Domenico Tintoretto's matches: its
+        # id's creator check (_given) wants the whole name, so defaults stay out
+        jacopo = art.parse("Tintoretto - 'Paradise' [Q1].jpg")
+        self.assertFalse(art._names(jacopo, "Domenico Tintoretto"))
+        self.assertTrue(art._names(jacopo._replace(qid=""), "Domenico Tintoretto"))
+        self.assertTrue(art._names(jacopo, "Tintoretto"))
+        given = f"Marc - 'Study' [{TIGER}].jpg"
+        self.pictures(given, TIGER_NAME, matched=(TIGER_NAME,))
+        written = self.make()
+        self.assertEqual(
+            written, {"version": 1, "files": {given: {}, TIGER_NAME: MARC}}
+        )
+        # named whole, its id keeps the defaults
+        Path(self.folder, details.NAME).unlink()
+        Path(self.folder, given).rename(Path(self.folder, f"Franz {given}"))
+        self.assertEqual(self.make()["defaults"], MARC)
+
     def test_hidden_and_undecodable_names_left_out(self):
         # macOS's ._ files (shown with hidden files on); a name that isn't UTF-8,
         # listed surrogate-escaped, logged and left out so the rest is written
         self.pictures("._" + TIGER_NAME, TIGER_NAME, matched=(TIGER_NAME,))
-        os.close(os.open(os.fsencode(self.folder) + b"Caf\xe9.jpg", os.O_CREAT))
+        try:
+            os.close(os.open(os.fsencode(self.folder) + b"Caf\xe9.jpg", os.O_CREAT))
+            undecodable = 1
+        except OSError:  # APFS refuses a name that isn't UTF-8 (EILSEQ)
+            undecodable = 0
         with mock.patch.object(art.log, "warning") as warned:
             written = self.make()
-        warned.assert_called_once()
+        self.assertEqual(warned.call_count, undecodable)
         self.assertEqual(
             written, {"version": 1, "defaults": MARC, "files": {TIGER_NAME: {}}}
         )
