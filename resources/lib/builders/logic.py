@@ -40,6 +40,8 @@ class RuleEngine:
     def __init__(self):
         """Initializes the RuleEngine with an empty condition cache."""
         self.condition_cache = {}
+        # Set once an xml() or focused() test asked Kodi, so the answer can change.
+        self.asked_kodi = False
 
     def evaluate(self, condition_str: str, runtime: bool = False) -> bool:
         """
@@ -76,6 +78,7 @@ class RuleEngine:
                 return False
 
             inner = condition_str[4:-1].strip()
+            self.asked_kodi = True
             return condition(inner)
 
         # focused(123) becomes Control.HasFocus(123), so a builder can substitute a name
@@ -83,6 +86,7 @@ class RuleEngine:
         if condition_str.lower().startswith("focused(") and condition_str.endswith(")"):
             inner = condition_str[8:-1].strip()
             if inner.isdigit():
+                self.asked_kodi = True
                 return condition(f"Control.HasFocus({inner})")
 
             # Non-numeric focused() args are resolved at runtime by the dynamic editor.
