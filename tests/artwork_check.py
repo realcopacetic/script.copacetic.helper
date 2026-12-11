@@ -353,6 +353,19 @@ def check_web(editor: Any) -> bool:
             aside=aside,
         )
         ok &= stopped is None and asked == [url, url]
+        fanart = "https://x/fanart.jpg"  # a second missing source: both asked at once
+        stopped = editor.image_processor(
+            jobs={"background": ["blur"], "clearlogo": ["crop"]},
+            art_opts={
+                "background": ArtOpts.from_params(
+                    {"background_url": fanart, "background_blur": "true"}, "background"
+                ),
+                "clearlogo": ArtOpts.from_params(logo, "clearlogo"),
+            },
+            aside=aside,
+        )
+        ok &= stopped is None and asked[2:] == [fanart, url]
+        del asked[2:]
         ctx = manager.prepare(url)  # in place: Kodi fetches it here
         ok &= opened == [f"image://{quote(url, safe='')}/"]
         ok &= manager.source_path(ctx) == str(own(url)) and not copied

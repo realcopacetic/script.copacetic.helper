@@ -152,6 +152,16 @@ class ImageEditor:
                 "alive": alive,
                 "aside": aside,
             }
+            if aside:
+                # Every source first, so each web one Kodi lacks is fetched at once.
+                contexts = {
+                    art_type: self.cache_manager.prepare(opts.url, aside)
+                    for art_type in art_types
+                    if (opts := art_opts.get(art_type)) and opts.url
+                }
+                if not all(contexts.values()):
+                    raise _Stopped
+                shared["contexts"] = contexts
             records = {
                 art_type: merged
                 for art_type, processes in jobs.items()
