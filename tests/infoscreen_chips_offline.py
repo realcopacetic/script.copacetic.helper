@@ -422,6 +422,9 @@ class DataHandlerChipsTest(unittest.TestCase):
         self.answers["AudioLibrary.GetSongs"] = {"songs": [{"songid": 7}]}
         properties = self.fetch("song", one_track_album=True)
         self.assertEqual(properties["one_track_album"], "true")
+        # the song's album comes with its album artists, in one call
+        (details,) = [c for c in self.calls if c["method"].endswith("SongDetails")]
+        self.assertIn("albumid", details["params"]["properties"])
         (call,) = self.songs_calls()
         self.assertEqual(call["params"]["filter"], {"albumid": 3})
         self.assertEqual(call["params"]["limits"], {"start": 0, "end": 2})
