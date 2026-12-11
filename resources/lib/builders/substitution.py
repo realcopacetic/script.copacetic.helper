@@ -6,6 +6,7 @@ per-template items) and the runtime resolvers (without).
 """
 
 import re
+from functools import cache
 from itertools import product
 from typing import Any, Mapping
 
@@ -185,24 +186,65 @@ def render(
     :param context: Error-message suffix identifying the caller.
     :return: Rendered text.
     """
-    out = []
+    if "{" not in text:
+        return text
+    return _render(_compile(text), tokens, mode, registry, context)
+
+
+@cache
+def _compile(text: str) -> tuple:
+    """
+    Split a template once into literal strings and tokens, each token a tuple of
+    its own inner parts; an unbalanced brace and all after it stay literal.
+
+    :param text: Template text.
+    :return: Parts in order: ``str`` for literal text, ``tuple`` for a token.
+    """
+    parts = []
     i = 0
-    while i < len(text):
-        start = text.find("{", i)
-        if start == -1:
-            out.append(text[i:])
-            break
-        out.append(text[i:start])
+    while (start := text.find("{", i)) != -1:
         end = _match_brace(text, start)
         if end == -1:
-            out.append(text[start:])
             break
-        inner = render(
-            text[start + 1 : end], tokens, mode=mode, registry=registry, context=context
-        )
-        out.append(_resolve_key(inner, tokens, mode, registry, context))
+        parts += text[i:start], _compile(text[start + 1 : end])
         i = end + 1
-    return "".join(out)
+    parts.append(text[i:])
+    return tuple(part for part in parts if part != "")
+
+
+def _render(
+    parts: tuple,
+    tokens: Mapping[str, Any],
+    mode: str,
+    registry: dict | None,
+    context: str,
+) -> str:
+    """
+    Join compiled parts, rendering each token's inner parts before resolving it.
+
+    :param parts: ``_compile``'s parts.
+    :param tokens: Local substitution values.
+    :param mode: Strictness for unknown tokens — see ``_resolve_key``.
+    :param registry: Registry for ``@`` foreign references.
+    :param context: Error-message suffix identifying the caller.
+    :return: Rendered text.
+    """
+    return "".join(
+        [
+            (
+                part
+                if isinstance(part, str)
+                else _resolve_key(
+                    _render(part, tokens, mode, registry, context),
+                    tokens,
+                    mode,
+                    registry,
+                    context,
+                )
+            )
+            for part in parts
+        ]
+    )
 
 
 def token_words(text: str) -> list[str]:

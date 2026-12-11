@@ -1250,6 +1250,21 @@ def _eval_node(node: ast.AST, names: Mapping[str, Any]) -> Any:
     raise ValueError(f"Unsupported expression node: {type(node).__name__}")
 
 
+@cache
+def _parse_expression(expr: str) -> ast.AST | None:
+    """
+    An expression's syntax tree, parsed once per text (the builder asks again for
+    every pass); None when it isn't Python syntax.
+
+    :param expr: Expression text.
+    :return: The tree's body, or None.
+    """
+    try:
+        return ast.parse(expr, mode="eval").body
+    except (SyntaxError, ValueError):
+        return None
+
+
 def evaluate_expression(expr: str, names: Mapping[str, Any]) -> str | None:
     """
     Evaluate a small numeric expression against a name table. Supports + - * /,
@@ -1260,10 +1275,12 @@ def evaluate_expression(expr: str, names: Mapping[str, Any]) -> str | None:
     :param names: Identifier to numeric value; integer strings parsed, others ignored.
     :return: Stringified result (int when whole), or None if it cannot be evaluated.
     """
+    if (node := _parse_expression(expr)) is None:
+        return None
     try:
         # _eval_node reads only the names used: the builder passes all its tokens.
-        result = _eval_node(ast.parse(expr, mode="eval").body, names)
-    except (SyntaxError, ValueError, TypeError, ZeroDivisionError):
+        result = _eval_node(node, names)
+    except (ValueError, TypeError, ZeroDivisionError):
         return None
 
     if isinstance(result, float) and result.is_integer():
