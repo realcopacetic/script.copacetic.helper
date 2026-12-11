@@ -217,12 +217,30 @@ class DataHandler:
         ids, names = (
             ("albumartistid", "albumartist") if song else ("artistid", "artist")
         )
-        found = library_details(
-            self.dbtype, to_int(self.dbid), [ids, names], self.__class__.__name__
-        )
-        if not (found and found.get(ids)):
+        found = self._music_details
+        if not found.get(ids):
             return {}
         return {"albumartist_id": str(found[ids][0]), "albumartist": found[names][0]}
+
+    @cached_property
+    def _music_details(self) -> dict[str, Any]:
+        """
+        An album's or song's library details for _albumartist and _one_track_album,
+        in one call: its album artists, and a song's album.
+
+        :return: The details; {} for an id Kodi no longer has.
+        """
+        fields = (
+            ["albumartistid", "albumartist", "albumid"]
+            if self.dbtype == "song"
+            else ["artistid", "artist"]
+        )
+        return (
+            library_details(
+                self.dbtype, to_int(self.dbid), fields, self.__class__.__name__
+            )
+            or {}
+        )
 
     def _genres(self, genres: str) -> list[str]:
         """
@@ -300,10 +318,8 @@ class DataHandler:
 
         :return: one_track_album "true"; {} for a song with others on its album.
         """
-        song = library_details(
-            "song", to_int(self.dbid), ["albumid"], self.__class__.__name__
-        )
-        if not (song and lone_song(song["albumid"], self.__class__.__name__)):
+        albumid = self._music_details.get("albumid")
+        if not (albumid and lone_song(albumid, self.__class__.__name__)):
             return {}
         return {"one_track_album": "true"}
 
