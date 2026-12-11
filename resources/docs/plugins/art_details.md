@@ -200,7 +200,8 @@ is on):
 So **Look up art details** shows on a folder only once your skin has served it, and
 neither item shows on a folder inside a marked one: it follows its parent. **Make
 details file** ([`art_details_file`](../script/actions.md#art_details_file)) shows
-only on a served folder with no `details.json`, so it never writes over yours.
+only on a served folder with no `details.json`, so it never writes over yours, and
+only while the `wikidata` setting is on (the property is published either way).
 
 A skin can hold a picture's text until the serve answers where it may match, so its
 own labels never show first and change: while `art_details_checked` isn't the

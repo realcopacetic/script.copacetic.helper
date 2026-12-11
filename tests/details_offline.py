@@ -25,7 +25,8 @@ an id must give the artist whole), else in each match's entry, nothing asked; ne
 written over a file
 there or one that appears meanwhile; a folder with no pictures, one that can't be
 listed or written, each toasted; the path without user details, a folder no walk can
-list refused; the serve's art_details_no_file and the context item that tests it.
+list refused; the serve's art_details_no_file and the context item that tests it
+with the wikidata setting.
 
 Wikidata answers come from art_details_offline's fixtures and stubs. Run from the
 helper root:
@@ -917,7 +918,7 @@ class StarterTest(unittest.TestCase):
         )
 
     def test_the_serve_offers_the_item(self):
-        # on a folder with no details.json, whatever the wikidata setting
+        # on a folder with no details.json, whatever the setting (the item tests it)
         painter = f"{self.folder}Franz Marc/"
         os.mkdir(painter)
         off = mock.patch.object(
@@ -943,16 +944,19 @@ class StarterTest(unittest.TestCase):
             i for i in addon.iter("item") if i.get("args") == "action=art_details_file"
         ]
         self.assertEqual(item.findtext("label"), "32853")
-        visible = item.findtext("visible")
-        for test in (
-            "!String.IsEmpty(Window(home).Property(helper_active))",
-            "Window.IsActive(pictures)",
-            "ListItem.IsFolder",
-            "String.IsEqual(Window(home).Property(art_details_no_file),"
-            "ListItem.FolderPath)",
-        ):
-            self.assertIn(test, visible)
-        self.assertNotIn("wikidata", visible)  # the file is local
+        # every test must hold: the setting's gate is one of them, not an alternative
+        tests = item.findtext("visible").split(" + ")
+        self.assertCountEqual(
+            tests,
+            [
+                "!String.IsEmpty(Window(home).Property(helper_active))",
+                "Addon.SettingBool(script.copacetic.helper,wikidata)",
+                "Window.IsActive(pictures)",
+                "ListItem.IsFolder",
+                "String.IsEqual(Window(home).Property(art_details_no_file),"
+                "ListItem.FolderPath)",
+            ],
+        )
 
 
 if __name__ == "__main__":
