@@ -2413,7 +2413,7 @@ class TypewriterTest(unittest.TestCase):
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
     def _typed(self, texts: list) -> tuple[list, Mock]:
-        """Type "A" as the box reads texts, then "A"; return reads and shows."""
+        """Type "A" as the box reads texts, then its own; return reads and shows."""
         home = _Home()
         monitor = Mock(**{"abortRequested.return_value": False})
         monitor.waitForAbort.return_value = False
@@ -2425,7 +2425,8 @@ class TypewriterTest(unittest.TestCase):
         def reads(info: str) -> str:
             if info != "Control.GetLabel(4020)":
                 return "1"  # NumPages
-            events.append(shown := next(texts, "A"))
+            # Once the scripted reads run out, the box reads what was last sent to it.
+            events.append(shown := next(texts, box.setText.call_args.args[0]))
             return shown
 
         box.setVisible.side_effect = lambda shown: events.append(shown)
