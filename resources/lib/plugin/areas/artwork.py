@@ -312,7 +312,8 @@ class ArtworkHandlers:
         except Exception:
             log.exception(f"{self.__class__.__name__} → artwork: art_details")
         art_opts, jobs = art_jobs(params)
-        if not jobs:
+        # Only a call with no art at all; one whose art has no job still lands bare.
+        if not any(opts.url for opts in art_opts.values()):
             return self._no_art(snap.played, alive, extra)
 
         image_processor = ImageEditor().image_processor
