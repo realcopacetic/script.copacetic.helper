@@ -678,9 +678,22 @@ class ServiceReload(unittest.TestCase):
         window_property("helper_reloading", value="rebuild")
         self.service.rebuilding = True
         self.service._reload()
-        self.assertEqual(self.reloading(), "reload")
         self.assertFalse(self.service.rebuilding)
         self.service.waitForAbort.assert_not_called()
+        # Queued with the reload, so Kodi runs both in one pass of its messages.
+        self.assertEqual(
+            monitor.xbmc.executebuiltin.mock_calls,
+            [call("SetProperty(helper_reloading,reload,home)"), call("ReloadSkin()")],
+        )
+
+    def test_a_film_since_the_check_drops_its_dots_before_the_reload(self):
+        window_property("helper_reloading", value="rebuild")
+        self.service.rebuilding = True
+        # Not full screen when _reload starts, full screen by the send.
+        with patch.object(monitor, "condition", Mock(side_effect=[False, True])):
+            self.service._reload()
+        self.assertEqual(self.reloading(), "")
+        self.assertFalse(self.service.rebuilding)
         monitor.xbmc.executebuiltin.assert_called_once_with("ReloadSkin()")
 
     def test_a_start_builds_dots_that_lapsed_come_back_with_a_frame(self):
@@ -736,6 +749,8 @@ class StartRebuildDots(unittest.TestCase):
     def builtin(self, text: str, wait: bool = False) -> None:
         if text == "ReloadSkin()":
             self.seen.append(text)
+        elif text.startswith("SetProperty(helper_reloading,"):
+            window_property("helper_reloading", value=text.split(",")[1])
 
     def reloading(self) -> str:
         return sys.modules["xbmcgui"].Window().getProperty("helper_reloading")
@@ -825,6 +840,34 @@ class StartRebuildDots(unittest.TestCase):
             self.check(written=False)
             self.assertEqual(self.seen, [("slide", "rebuild"), ("build", "rebuild")])
             self.assertEqual(self.reloading(), "rebuild")
+
+    def test_the_guard_names_every_full_screen_window(self):
+        for window in (
+            "fullscreenvideo",
+            "fullscreengame",
+            "visualisation",
+            "slideshow",
+        ):
+            self.assertIn(f"Window.IsActive({window})", monitor.FULL_SCREEN)
+
+    def test_a_film_started_during_the_build_drops_the_dots_for_its_reload(self):
+        def film(text: str) -> bool:
+            return ("build", "rebuild") in self.seen
+
+        with patch.object(monitor, "condition", film):
+            self.check(written=True)
+        self.assertEqual(
+            self.seen, [("slide", "rebuild"), ("build", "rebuild"), "ReloadSkin()"]
+        )
+        self.assertEqual(self.reloading(), "")
+        self.assertFalse(self.service.rebuilding)
+
+    def test_kodi_stopping_during_the_build_clears_the_dots(self):
+        with self.assertRaises(SystemExit):
+            self.check(error=SystemExit())
+        self.assertEqual(self.seen, [("slide", "rebuild"), ("build", "rebuild")])
+        self.assertEqual(self.reloading(), "")
+        self.assertFalse(self.service.rebuilding)
 
 
 class SettleWaitsForAnEditor(unittest.TestCase):

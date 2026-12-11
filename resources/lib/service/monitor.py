@@ -71,6 +71,12 @@ SETTLE_SECS = 60
 EDITOR_WAIT_SECS = 600
 # Time for the skin to draw helper_reloading's dots before ReloadSkin freezes the frame.
 RELOAD_COVER_SECS = 0.2
+# Windows the dots stay off, as custom_splash's do; a screensaver keeps them, for
+# the Home it wakes to.
+FULL_SCREEN = (
+    "Window.IsActive(fullscreenvideo) | Window.IsActive(fullscreengame) | "
+    "Window.IsActive(visualisation) | Window.IsActive(slideshow)"
+)
 # The id the helper's page asks a skin to give a plugin progress bar's container.
 PLUGIN_BAR = 9010
 # A video update's rebuilt listing rings in the same second, so re-serve this late.
@@ -256,7 +262,8 @@ class Monitor(xbmc.Monitor):
         Check the outputs; a failed build is logged, shown and skips the reload. Drops
         the check's rebuild dots if no reload took them on.
 
-        :param start: Entering the skin: a slide shows first, and a build raises dots.
+        :param start: Entering the skin: a slide shows before the build, which raises
+            dots.
         """
         try:
             self._check_outputs(start)
@@ -283,7 +290,7 @@ class Monitor(xbmc.Monitor):
             if (
                 start
                 and build
-                and not condition("Window.IsActive(fullscreenvideo)")
+                and not condition(FULL_SCREEN)
                 and not infolabel("Window(home).Property(helper_reloading)")
             ):
                 window_property("helper_reloading", value="rebuild")
@@ -356,7 +363,7 @@ class Monitor(xbmc.Monitor):
         # No cover without monitors (start, switch-in, restart) unless the check raised
         # its dots, nor over a film; dots need a frame.
         covered = (self.player_monitor or self.rebuilding) and not condition(
-            "Window.IsActive(fullscreenvideo)"
+            FULL_SCREEN
         )
         # Not over an editor's or delete_orphans' rebuild, whose dots stay theirs.
         raised = covered and not infolabel("Window(home).Property(helper_reloading)")
@@ -383,7 +390,13 @@ class Monitor(xbmc.Monitor):
             # The check's dots are up: hand on at once, as an editor does, since
             # reload_splash drops reload once its 1 s has passed.
             if self.rebuilding and reloading:
-                window_property("helper_reloading", value="reload")
+                # A film since: drop them, as rebuild left set holds reload_splash 60 s.
+                if condition(FULL_SCREEN):
+                    window_property("helper_reloading")
+                else:
+                    # Queued, so Kodi runs it and the reload in one pass of its
+                    # messages, before reload_splash's next check.
+                    xbmc.executebuiltin("SetProperty(helper_reloading,reload,home)")
             # Again, with its frame: reload_splash drops reload after 1 s, so a long
             # settle lets it lapse. Not over an editor's own rebuild or reload.
             elif covered and not reloading:
