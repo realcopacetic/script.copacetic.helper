@@ -7,18 +7,19 @@ info=speed_dial; each skin keeps its own runtime state; a script rebuild sets an
 clears helper_reloading, and the editor close and delete_orphans reload only when the
 build wrote (or for a host open once the session has closed), else clear it; an
 editor that fails to open leaves no editor named; the service's reload waits while a
-settings editor's window shows, ten minutes at most, and raises the dots again before
-a covered reload. Under the screensaver only lyrics follow, while audio plays; asleep
-or with the display off (helper_asleep set either way), only the slideshow rests.
-played_version moves only for a counted play. Subtitles match the preferred
-languages as codes on Omega and Kodi 22, never prefer a commentary, and step through
-several languages in turn. A trailer request that lands under a modal is dropped; its
-path reaches PlayMedia escaped, as a skin string's does; trailer_info and item_info
-are read whole, and read empty leave trailer and item. A clashing add-on's feature
-turned on or off queues the clashes check. Clear add-on cache's word has the server
-serve its lists again and the slideshow move on at once; a start publishes the kept
-count of Clears (cache_version), unset at 0. A skin switch, update or reload drops the
-loaded fonts. A template edited without a version bump rebuilds on the next start.
+settings editor's session runs, ten minutes at most, and raises the dots again, with
+a frame, before a covered reload unless an editor's rebuild holds them. Under the
+screensaver only lyrics follow, while audio plays; asleep or with the display off
+(helper_asleep set either way), only the slideshow rests. played_version moves only
+for a counted play. Subtitles match the preferred languages as codes on Omega and Kodi
+22, never prefer a commentary, and step through several languages in turn. A trailer
+request that lands under a modal is dropped; its path reaches PlayMedia escaped, as a
+skin string's does; trailer_info and item_info are read whole, and read empty leave
+trailer and item. A clashing add-on's feature turned on or off queues the clashes
+check. Clear add-on cache's word has the server serve its lists again and the
+slideshow move on at once; a start publishes the kept count of Clears
+(cache_version), unset at 0. A skin switch, update or reload drops the loaded fonts.
+A template edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
 
@@ -93,6 +94,12 @@ def built(written: bool) -> Mock:
     build.return_value.runtime_manager.initialize_runtime_state.return_value = True
     build.return_value.run.return_value = written
     return build
+
+
+def home_label(text: str) -> str:
+    """infolabel for ``Window(home).Property(name)``, read from the stub's Home."""
+    name = text.removeprefix("Window(home).Property(")[:-1]
+    return sys.modules["xbmcgui"].Window().getProperty(name)
 
 
 def as_skin(skin_id: str) -> AbstractContextManager:
@@ -532,6 +539,7 @@ class ServiceReload(unittest.TestCase):
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda path: "1"),
             patch.object(monitor.xbmc, "executebuiltin"),
+            patch.object(monitor, "infolabel", home_label),
         ):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -553,15 +561,28 @@ class ServiceReload(unittest.TestCase):
         self.assertEqual(self.reloading(), "reload")
         monitor.xbmc.executebuiltin.assert_called_once_with("ReloadSkin()")
 
-    def test_a_wait_the_splash_gave_up_on_raises_the_dots_again(self):
+    def reload_after(self, during_settle: str) -> list:
+        """Waits and builtins after a covered reload's settle left ``during_settle``."""
         self.service.player_monitor = Mock()
-        # reload_splash's 10 s cap cleared it while an editor was open.
-        self.service._settle.side_effect = (
-            lambda: window_property("helper_reloading") or True
+        steps = []
+        self.service._settle.side_effect = lambda: (
+            window_property("helper_reloading", value=during_settle) or True
         )
+        self.service.waitForAbort.side_effect = lambda secs: steps.append(secs)
+        monitor.xbmc.executebuiltin.side_effect = steps.append
         self.service._reload()
+        return steps[1:]  # the first wait is the cover's before the settle
+
+    def test_a_wait_the_splash_gave_up_on_raises_the_dots_with_a_frame(self):
+        # reload_splash's 10 s cap cleared it while an editor was open.
+        self.assertEqual(
+            self.reload_after(""), [monitor.RELOAD_COVER_SECS, "ReloadSkin()"]
+        )
         self.assertEqual(self.reloading(), "reload")
-        monitor.xbmc.executebuiltin.assert_called_once_with("ReloadSkin()")
+
+    def test_an_editors_rebuild_keeps_its_own_dots(self):
+        self.assertEqual(self.reload_after("rebuild"), ["ReloadSkin()"])
+        self.assertEqual(self.reloading(), "rebuild")
 
     def test_a_reload_drops_the_loaded_fonts(self):
         with patch.object(monitor, "load_font") as load_font:
@@ -643,11 +664,11 @@ class ServiceReload(unittest.TestCase):
 
 class SettleWaitsForAnEditor(unittest.TestCase):
     """
-    The service's reload waits while a settings editor's window shows (a reload would
-    close it), ten minutes at most; a name left set without its window holds nothing.
+    The service's reload waits while a settings editor's session runs (a reload would
+    close its window), through its close and rebuild, ten minutes at most.
     """
 
-    def waits(self, shown: bool = True, closes_after: int = 3) -> int:
+    def waits(self, closes_after: int = 3) -> int:
         """Settle with the widgets editor named; how many 0.2 s waits it took."""
         home = sys.modules["xbmcgui"].Window()
         self.addCleanup(window_property, "active_editor_name")
@@ -656,7 +677,7 @@ class SettleWaitsForAnEditor(unittest.TestCase):
 
         def wait(secs):
             waits.append(secs)
-            if len(waits) == closes_after:  # the user closes the editor
+            if len(waits) == closes_after:  # the editor's session ends
                 window_property("active_editor_name")
             return False
 
@@ -664,26 +685,17 @@ class SettleWaitsForAnEditor(unittest.TestCase):
             name, value, _ = text.removeprefix("SetProperty(")[:-1].split(",")
             home.setProperty(name, value)
 
-        def label(text):
-            return home.getProperty(text.removeprefix("Window(home).Property(")[:-1])
-
         service.waitForAbort = wait
         with (
             patch.object(monitor.xbmc, "executebuiltin", builtin),
-            patch.object(monitor, "infolabel", label),
-            patch.object(
-                monitor, "condition", lambda text: shown and "widgets.xml" in text
-            ),
+            patch.object(monitor, "infolabel", home_label),
         ):
             self.assertTrue(service._settle())
         self.assertEqual(home.getProperty(monitor.SETTLE_PROPERTY), "")
         return len(waits)
 
-    def test_settle_ends_only_once_the_editor_has_closed(self):
+    def test_settle_ends_only_once_the_editor_session_has_ended(self):
         self.assertEqual(self.waits(), 3)
-
-    def test_a_name_left_without_its_window_holds_nothing(self):
-        self.assertEqual(self.waits(shown=False), 0)
 
     def test_no_editor_holds_the_reload_past_the_backstop(self):
         with patch.object(monitor, "EDITOR_WAIT_SECS", 0):

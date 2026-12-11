@@ -96,8 +96,9 @@ python tests/multiart_offline.py
 # (action=rebuild reusing no template group), and the editor close and delete_orphans
 # reload only when the build wrote a file (or for a host open once the session has
 # closed), else clear it; an editor that fails to open leaves no editor named; the
-# service's reload waits while a settings editor's window shows, ten minutes at most,
-# and raises the dots again before a covered reload; a skin switch, update or reload
+# service's reload waits while a settings editor's session runs, ten minutes at most,
+# and raises the dots again, with a frame, before a covered reload unless an editor's
+# rebuild holds them; a skin switch, update or reload
 # drops the loaded fonts; a library video update (not a scan's, nor a file's)
 # serves the bar and details again, metadata first, as does a scan's or clean's end,
 # and drops the item's kept TMDb id; a closed song's play count bumps played_version;
