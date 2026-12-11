@@ -165,7 +165,8 @@ class ArtOpts:
     def enabled(self, process: str) -> bool:
         """
         Return True if the given process is enabled for this artwork. The darken
-        process measures for compose; a clearlogo (no darken opts) always is.
+        process measures for compose; a clearlogo's (no darken opts) is enabled, and
+        art_jobs keeps it only where it is read.
 
         :param process: Process name (crop, blur, darken, shape).
         :return: True if enabled.
@@ -233,7 +234,8 @@ def art_jobs(
 ) -> tuple[dict[str, ArtOpts], dict[str, list[str]]]:
     """
     Each art type's options, and the processes it runs: every type with a URL, each
-    process its options enable.
+    process its options enable; a logo is measured only for a darken naming it or a
+    palette.
 
     :param params: Plugin parameters, art URLs read whole.
     :return: The options by art type, and the jobs for ImageEditor.image_processor.
@@ -241,9 +243,23 @@ def art_jobs(
     art_opts = {
         art_type: ArtOpts.from_params(params, art_type) for art_type in ART_TYPES
     }
+    logo_read = any(
+        opts.palette
+        or opts.darken
+        and any(source.startswith("clearlogo") for source in opts.darken.sources)
+        for opts in art_opts.values()
+    )
     jobs = {
-        art_type: [p for p in processes if opts.enabled(p)]
+        art_type: run
         for art_type, processes in policy.ART_PROCESS_MAP.items()
-        if (opts := art_opts.get(art_type)) and opts.url
+        if (opts := art_opts.get(art_type))
+        and opts.url
+        and (
+            run := [
+                p
+                for p in processes
+                if opts.enabled(p) and (opts.darken or p != "darken" or logo_read)
+            ]
+        )
     }
     return art_opts, jobs
