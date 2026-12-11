@@ -155,7 +155,9 @@ The mark here is a cursor the skin writes at each arrival, as
 `<list>/<position>/<dbid>/<visit>` (see
 [artwork](../plugins/artwork.md#the-value-of-current)), so a serve stops once the cursor
 changes. A list already bound for this `is` from the same probe text is not served
-again (a layout rebuilt on the same item).
+again (a layout rebuilt on the same item), unless its artwork item says `unsized`: a
+logo left unsized because focus moved off as it was served is served again by the
+arrival's next ring (focus back, its visit kept), though not by the net.
 
 ### A selection changes with no arrival
 

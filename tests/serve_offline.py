@@ -10,7 +10,8 @@ wait is read again (5 s at most); under a dialog the request waits (a probe, lin
 slide read a new dialog answered too; a handler that stopped is read again once), and a
 newer ring, a window change or a moved mark drops it unbound; a list a dialog covered
 mid-run is owed again; a list bound for the arrival from the same probe text
-(Property(params)) is not served again, any other list is; the net's bare serve serves
+(Property(params)) is not served again, any other list is, as is a logo left unsized
+(Property(unsized)) at a ring, not the net's; the net's bare serve serves
 the window on top's last request, is let be while a request waits or runs, and lets be
 a list whose handler stopped twice on the same text, and a bind clears its quiet (an
 info dialog's swap back is served); a ring with no lists serves the
@@ -463,6 +464,18 @@ class ServeTest(unittest.TestCase):
         server.bound[9000]["current"] = "54/3/12/v0"  # another visit's bind
         self._run(server, settle._replace())
         self.assertEqual(server._handle.call_count, 4)
+
+    def test_a_logo_left_unsized_is_served_again_by_a_ring(self) -> None:
+        # focus moved off as it was served: its return, the same arrival, serves it
+        server = _server()
+        self._run(server, SETTLE)
+        server.bound[9010]["unsized"] = "true"
+        self._run(server, SETTLE._replace(), net=True)  # the net lets it be
+        server._handle.assert_called_once()
+        self._run(server, SETTLE._replace())
+        self.assertEqual(server._handle.call_count, 2)
+        self._run(server, SETTLE._replace())  # sized now: a repeat
+        self.assertEqual(server._handle.call_count, 2)
 
     def test_the_net_serves_the_last_request_on_top(self) -> None:
         server = _server()
@@ -1228,10 +1241,10 @@ class ServeTest(unittest.TestCase):
         server._handle.reset_mock()
         answers = server._answers
 
-        def answers_(request, window_id, list_id, params, line) -> bool:
+        def answers_(request, window_id, list_id, params, line, net) -> bool:
             if list_id == 9000:  # 9010's answer lands as the repeat reads 9000
                 server.again(9010, CURSOR, 10025)
-            return answers(request, window_id, list_id, params, line)
+            return answers(request, window_id, list_id, params, line, net)
 
         server._answers = answers_
         self._run(server, arrival._replace())  # the same arrival rung again

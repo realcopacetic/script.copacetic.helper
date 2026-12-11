@@ -355,7 +355,9 @@ class ArtworkHandlers:
         if art is None:
             return self._artwork_held(guard.lost_to)
         self._cover_size(art, snap.played, alive)
-        self._fit_clearlogo(art, window_id, focus, alive)
+        if not self._fit_clearlogo(art, window_id, focus, alive):
+            # The service serves it again at the arrival's next ring (focus back).
+            extra |= {"unsized": "true"}
 
         if not covered() and (not snap.cursor_key or snap.cursor_held()):
             for field, prop in self._bridge_props():
@@ -473,17 +475,18 @@ class ArtworkHandlers:
 
     def _fit_clearlogo(
         self, art: dict, window_id: int, focus: int, alive: Callable[[], bool]
-    ) -> None:
+    ) -> bool:
         """
         Size clearlogo_fit_ids to the cropped logo, only for the serve's own item and
-        window while topmost.
+        window while topmost, and focus still where the serve began.
+
+        :return: False when only focus, moved off meanwhile, left the logo unsized.
         """
-        if (
+        if not (
             (fit := self.params.get("clearlogo_fit"))
             and alive()
             and not self._visit_superseded()
             and topmost_window_id() == window_id
-            and (self.item or self.focus_ids or focused_control_id(window_id) == focus)
             and self.params.get("clearlogo_fit_key") in (None, self._item_key())
             and (
                 h := fit_height(
@@ -493,10 +496,14 @@ class ArtworkHandlers:
                 )
             )
         ):
-            for control_id in filter(
-                None, self.params.get("clearlogo_fit_ids", "").split(",")
-            ):
-                reposition_control(int(control_id), h=h)
+            return True
+        if not (self.item or self.focus_ids or focused_control_id(window_id) == focus):
+            return False
+        for control_id in filter(
+            None, self.params.get("clearlogo_fit_ids", "").split(",")
+        ):
+            reposition_control(int(control_id), h=h)
+        return True
 
     def _served_art(
         self,

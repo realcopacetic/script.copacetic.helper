@@ -742,7 +742,7 @@ class Server:
                 info = fields.get("info", "")
                 line = runs_on(info)
                 if (line or not request.again) and self._answers(
-                    request, window_id, list_id, params, line
+                    request, window_id, list_id, params, line, net
                 ):
                     held.append(list_id)
                     if fields.get("slides") and (
@@ -874,18 +874,25 @@ class Server:
             return again.list_id in self.asked.get(place, ())
 
     def _answers(
-        self, request: Request, window_id: int, list_id: int, params: str, line: bool
+        self,
+        request: Request,
+        window_id: int,
+        list_id: int,
+        params: str,
+        line: bool,
+        net: bool,
     ) -> bool:
         """
         Whether a list already holds its answer: bound for this arrival from the same
-        probe text (a layout rebuilt, the info tabs' return) and owed no late answer; a
-        line, the same text while it stands. Read with the window on top.
+        probe text (a layout rebuilt, the info tabs' return), owed no late answer and,
+        for a ring, sized; a line, the same text while it stands. Read on top.
 
         :param request: The resolved request.
         :param window_id: Window the request is for.
         :param list_id: The served list.
         :param params: Its probe's text now.
         :param line: Whether its handler is ongoing.
+        :param net: The net's ring, which lets an unsized logo be.
         :return: True when serving it again would bind what it holds.
         """
         # The first item, which the bind marks, as a list on screen may be scrolled.
@@ -894,8 +901,12 @@ class Server:
             return False
         if line:
             return not self._retired(params)
-        return self.owed.get((window_id, list_id)) != request.value and (
-            infolabel(f"{bound}(current)") == request.value
+        # A logo left unsized as focus moved off mid-serve: the arrival's next ring
+        # (focus back, its visit kept) sizes it.
+        return (
+            self.owed.get((window_id, list_id)) != request.value
+            and infolabel(f"{bound}(current)") == request.value
+            and (net or not infolabel(f"{bound}(unsized)"))
         )
 
     def _window(self, arrival: Request) -> int:
