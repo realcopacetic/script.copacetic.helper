@@ -47,7 +47,7 @@ PROCESS_SPEC = {
     },
     "blur": {
         "folder": BLURS,
-        "suffix": ".jpg",
+        "suffix": ".png",
         "match": policy.ART_FIELDS_INPUT["blur"],
         "require": policy.ART_FIELDS_RESULT["blur"],
     },
