@@ -60,6 +60,7 @@ from resources.lib.shared.utilities import (
     NO_DIALOG,
     PVR_CHANNEL_MANAGER,
     SKINXML,
+    build_pieces_path,
     clear_cache as _clear_cache_util,
     clear_label as _clear_label_util,
     clear_playlists,
@@ -2378,9 +2379,9 @@ def _waveform_look(look: dict[str, int | float]) -> None:
 @action
 def rebuild(**kwargs: str) -> None:
     """
-    Rebuild builder outputs and reload the skin. Regenerates output XML,
-    seeds missing runtime state mappings, and refreshes the resolver cache;
-    existing runtime state is preserved unless reset is requested.
+    Rebuild builder outputs and reload the skin. Regenerates all output XML (reusing
+    no template group from the last build), seeds missing runtime state mappings,
+    and refreshes the resolver cache; runtime state is kept unless reset is asked.
 
     :param reset: 'true' to delete runtime state and outputs, then rebuild fresh.
     """
@@ -2388,6 +2389,7 @@ def rebuild(**kwargs: str) -> None:
     if reset:
         reset_dev_state()
 
+    xbmcvfs.delete(build_pieces_path())
     _rebuild()
     _reload_skin()
     xbmcgui.Dialog().notification(

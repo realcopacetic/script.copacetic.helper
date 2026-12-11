@@ -90,7 +90,7 @@ Include each one once from your skin. The addon also keeps three files per skin 
 
 "Everything" means all three output files and the resolver cache. The start-up check runs each time your skin becomes active.
 
-A build of all three files reuses the last one's output for each group of templates (one file's templates for one mapping) whose inputs are unchanged: no template file, skin or helper version or helper file changed since, and for a `dynamic` mapping its entries read the same (stored values and config defaults alike). So closing a settings window rebuilds only the mappings it changed, and a file whose groups all come out as before isn't written out again. A group whose `filter` or rule asked Kodi (`xml()`, `focused()`) is built every time.
+A build of all three files reuses the last one's output for each group of templates (one file's templates for one mapping) whose inputs are unchanged: no template file, skin or helper version or helper file changed since, and for a `dynamic` mapping its entries read the same (stored values and config defaults alike). So closing a settings window rebuilds only the mappings it changed, and a file whose groups all come out as before isn't written out again. A group whose `filter` or rule asked Kodi (`xml()`, `focused()`) is built every time, and `action=rebuild` reuses nothing.
 
 If a build fails, no `ReloadSkin()` follows and a notification appears. See [Troubleshooting](11-troubleshooting.md#a-notification-says-the-skin-build-failed).
 

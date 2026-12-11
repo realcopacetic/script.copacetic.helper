@@ -723,6 +723,12 @@ class ReloadGate(unittest.TestCase):
     def test_rebuild_action_always_reloads(self):
         self.assertEqual(self.outcome(actions.rebuild, False), (True, True, False))
 
+    def test_rebuild_action_reuses_no_template_group(self):
+        pieces = Path(utilities.build_pieces_path())
+        pieces.write_text("{}")
+        self.outcome(actions.rebuild, False)
+        self.assertFalse(pieces.exists())
+
 
 class PlayedVersion(unittest.TestCase):
     """played_version moves only when a closed song's play count changed."""
