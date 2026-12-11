@@ -809,8 +809,9 @@ def json_call(
     request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
     start = time.perf_counter()
     result = json.loads(xbmc.executeJSONRPC(json.dumps(request, ensure_ascii=False)))
+    elapsed = time.perf_counter() - start
     JSON_RPC["calls"] += 1
-    JSON_RPC["seconds"] += time.perf_counter() - start
+    JSON_RPC["seconds"] += elapsed
     if ADDON.getSettingBool("json_logging"):
         log.debug(f"JSON call for function {parent} " + pretty_print(request))
         log.debug(

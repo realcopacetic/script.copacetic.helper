@@ -108,8 +108,8 @@ With the helper's debug logging on, each plugin call logs its steps:
   its `CPythonInvoker(<id>, …/plugin.py): start processing` line marks that start, so
   the gap to the helper's `initialized` line, less the imports, is the interpreter's.
 - **handler**: the handler's own run, JSON-RPC included. JSON-RPC is the time spent
-  waiting for Kodi's library answers, summed over the handler's threads, so a handler
-  that asks several at once (speed dial) can show more than its own time.
+  on Kodi's library answers, parsing included, summed over the handler's threads, so
+  a handler that asks several at once (speed dial) can show more than its own time.
 - **hand-back**: giving the items to Kodi.
 
 To see which modules the imports are, run [`import_timing`](../script/actions.md#import_timing).
