@@ -153,22 +153,25 @@ class Monitor(xbmc.Monitor):
         empty (Kodi unregisters a skin it is installing); while it opts in, poll at
         most 1 s apart (lyrics only under the screensaver), else every 2 s.
         """
-        while not self.abortRequested():
-            skin = skin_path()
-            version = skin_version(skin)
-            if skin != self.skin[0] or version and version != self.skin[1]:
-                self._follow(skin, version)
-            if self.player_monitor and not self.idle:
-                self.poller()
-            elif self.player_monitor and self.player_monitor.isPlayingAudio():
-                # A dim screensaver leaves the visualisation's lyrics in view.
-                self.waitForAbort(self.player_monitor.watch_lyrics())
-            else:
-                self.waitForAbort(2)
-        # A profile switch keeps Home's properties, so release the active state too.
-        if self.player_monitor:
-            self._deactivate()
-        log.info(f"{self.__class__.__name__} → Stopped")
+        try:
+            while not self.abortRequested():
+                skin = skin_path()
+                version = skin_version(skin)
+                if skin != self.skin[0] or version and version != self.skin[1]:
+                    self._follow(skin, version)
+                if self.player_monitor and not self.idle:
+                    self.poller()
+                elif self.player_monitor and self.player_monitor.isPlayingAudio():
+                    # A dim screensaver leaves the visualisation's lyrics in view.
+                    self.waitForAbort(self.player_monitor.watch_lyrics())
+                else:
+                    self.waitForAbort(2)
+        finally:
+            # A profile switch keeps Home's properties, and a raise leaves helper_active
+            # sending the skin's rings to no one: release the active state either way.
+            if self.player_monitor:
+                self._deactivate()
+            log.info(f"{self.__class__.__name__} → Stopped")
 
     def _follow(self, skin: str, version: str) -> None:
         """
