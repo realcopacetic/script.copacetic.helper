@@ -262,8 +262,7 @@ class Monitor(xbmc.Monitor):
         Check the outputs; a failed build is logged, shown and skips the reload. Drops
         the check's rebuild dots if no reload took them on.
 
-        :param start: Entering the skin: a slide shows before the build, which raises
-            dots.
+        :param start: Entering the skin: a planned build raises dots, then a slide shows.
         """
         try:
             self._check_outputs(start)
@@ -355,10 +354,9 @@ class Monitor(xbmc.Monitor):
 
     def _reload(self) -> None:
         """
-        Once Kodi has settled, ReloadSkin unless the skin switched since the check
-        began (dropped) or started updating (deferred: reloading an unregistered skin
-        resets Kodi to the default one). A skin update raises the splash's dots first; a
-        start-up build's dots move on to reload.
+        Once Kodi has settled, ReloadSkin unless the skin switched (dropped) or started
+        updating (deferred: an unregistered skin's reload resets Kodi to the default).
+        A skin update raises the splash's dots first; a start-up build's move on.
         """
         # No cover without monitors (start, switch-in, restart) unless the check raised
         # its dots, nor over a film; dots need a frame.
@@ -387,19 +385,21 @@ class Monitor(xbmc.Monitor):
             for name in SCAN_VERSIONS.values():
                 window_property(name)
             reloading = infolabel("Window(home).Property(helper_reloading)")
+            # Read again: a film may have started during the waits.
+            full_screen = condition(FULL_SCREEN)
             # The check's dots are up: hand on at once, as an editor does, since
             # reload_splash drops reload once its 1 s has passed.
             if self.rebuilding and reloading:
                 # A film since: drop them, as rebuild left set holds reload_splash 60 s.
-                if condition(FULL_SCREEN):
+                if full_screen:
                     window_property("helper_reloading")
                 else:
-                    # Queued, so Kodi runs it and the reload in one pass of its
-                    # messages, before reload_splash's next check.
+                    # Queued: Kodi runs it before the reload, almost always in one
+                    # pass of its messages, before reload_splash's next check.
                     xbmc.executebuiltin("SetProperty(helper_reloading,reload,home)")
             # Again, with its frame: reload_splash drops reload after 1 s, so a long
             # settle lets it lapse. Not over an editor's own rebuild or reload.
-            elif covered and not reloading:
+            elif covered and not reloading and not full_screen:
                 window_property("helper_reloading", value="reload")
                 if self.waitForAbort(RELOAD_COVER_SECS):
                     return

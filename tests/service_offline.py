@@ -686,6 +686,20 @@ class ServiceReload(unittest.TestCase):
             [call("SetProperty(helper_reloading,reload,home)"), call("ReloadSkin()")],
         )
 
+    def test_lapsed_dots_are_not_raised_again_over_a_film_started_since(self):
+        self.service.player_monitor = Mock()
+        steps = []
+        self.service._settle.side_effect = (
+            lambda: window_property("helper_reloading") or True
+        )
+        self.service.waitForAbort.side_effect = steps.append
+        monitor.xbmc.executebuiltin.side_effect = steps.append
+        # Not full screen when _reload starts, full screen by the send.
+        with patch.object(monitor, "condition", Mock(side_effect=[False, True])):
+            self.service._reload()
+        self.assertEqual(steps, [monitor.RELOAD_COVER_SECS, "ReloadSkin()"])
+        self.assertEqual(self.reloading(), "")
+
     def test_a_film_since_the_check_drops_its_dots_before_the_reload(self):
         window_property("helper_reloading", value="rebuild")
         self.service.rebuilding = True

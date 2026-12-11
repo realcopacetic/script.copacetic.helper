@@ -99,13 +99,12 @@ interrupted. In order:
      first slide included), and moves it on to `reload` just before the reload, so
      the skin can keep its start-up splash up through the build and the reload; it
      clears it if the build fails, writes nothing, or the reload is dropped or
-     postponed, or if a full-screen window opened during the build (the reload then
+     postponed, or if a full-screen window is active at the reload (the reload then
      goes uncovered). A check with nothing to build doesn't set it. It doesn't set it
      while a full-screen window is active (`fullscreenvideo`, `fullscreengame`,
      `visualisation`, `slideshow`; a screensaver doesn't count), nor over a settings
-     window's own rebuild: a skin that shows it should stay off those windows too.
-     If nothing was written,
-     the skin is not reloaded. The output files are generated, not for editing: a hand
+     window's own rebuild: a skin that shows it should stay off those windows too. If
+     nothing was written, the skin is not reloaded. The output files are generated, not for editing: a hand
      edit lasts until the next check or rebuild. Reinstalling the same version brings
      back the zip's factory files, and they stay until the next start, a switch back
      into the skin, `action=rebuild` or a settings change.
