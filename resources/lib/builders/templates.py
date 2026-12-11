@@ -157,7 +157,7 @@ def write_template_cache(
     :param configs_data: {mapping_name: {tpl_name: tpl_data}}.
     :param controls_data: {mapping_name: {tpl_name: tpl_data}}.
     :param stamp: The build's cache_stamp().
-    :param outputs: output_digests() after the build.
+    :param outputs: {builder: digest} of each output as this build left it.
     """
     path = resolver_cache_path()
     write_json(

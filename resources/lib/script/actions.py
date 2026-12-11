@@ -702,8 +702,8 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.ring = ring
     rebuilt = written = False
     try:
-        # In the try, so a raise can't leave them set (the host's onload gate, the
-        # service's reload wait).
+        # Once the window exists, so a constructor that raises leaves them unset (the
+        # host's onload gate, the service's reload wait).
         window_property("active_editor_name", value=name)
         window_property(mapping_slot, value=mapping)
         myWindow.doModal()
