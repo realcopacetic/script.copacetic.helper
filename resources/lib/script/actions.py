@@ -690,8 +690,6 @@ def dynamic_settings_window(**kwargs: str) -> None:
 
     previous_editor = infolabel("Window(home).Property(active_editor_name)")
     previous_label = infolabel("Window(home).Property(editor_label)")
-    window_property("active_editor_name", value=name)
-    window_property(mapping_slot, value=mapping)
 
     myWindow = DynamicEditor(f"{name}.xml", skin_path(SKINXML), "Default", "")
     myWindow.parent_filter = parent_filter
@@ -704,6 +702,10 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.ring = ring
     rebuilt = written = False
     try:
+        # In the try, so a raise can't leave them set (the host's onload gate, the
+        # service's reload wait).
+        window_property("active_editor_name", value=name)
+        window_property(mapping_slot, value=mapping)
         myWindow.doModal()
         # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
         aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)

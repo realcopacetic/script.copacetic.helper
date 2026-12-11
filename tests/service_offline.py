@@ -3,13 +3,14 @@ Offline checks for the service's build boundary (resources/lib/service/monitor.p
 a build that raises is logged, and the player monitor, slideshow and helper_active
 still start; a start shows a slide before its build, unless asleep, and builds even
 if that slide raises; helper_speed_dial follows the skin naming info=speed_dial; each
-skin keeps its own runtime state; a
-script rebuild sets and clears helper_reloading, and the editor close and
-delete_orphans reload only when the build wrote (or for a host open once the session
-has closed), else clear it; the service's reload waits while a settings editor is
-open. Under the screensaver only lyrics follow, while audio
-plays; asleep or with the display off (helper_asleep set either way), only the
-slideshow rests. played_version moves only for a counted play. Subtitles
+skin keeps its own runtime state; a script rebuild sets and clears helper_reloading,
+and the editor close and delete_orphans reload only when the build wrote (or for a
+host open once the session has closed), else clear it; an editor that fails to open
+leaves no editor named; the service's reload waits while a settings editor's window
+shows, ten minutes at most, and raises the dots again before a covered reload. Under
+the screensaver only lyrics follow, while audio plays; asleep or with the display
+off (helper_asleep set either way), only the slideshow rests. played_version moves
+only for a counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
@@ -554,6 +555,16 @@ class ServiceReload(unittest.TestCase):
         self.assertEqual(self.reloading(), "reload")
         monitor.xbmc.executebuiltin.assert_called_once_with("ReloadSkin()")
 
+    def test_a_wait_the_splash_gave_up_on_raises_the_dots_again(self):
+        self.service.player_monitor = Mock()
+        # reload_splash's 10 s cap cleared it while an editor was open.
+        self.service._settle.side_effect = (
+            lambda: window_property("helper_reloading") or True
+        )
+        self.service._reload()
+        self.assertEqual(self.reloading(), "reload")
+        monitor.xbmc.executebuiltin.assert_called_once_with("ReloadSkin()")
+
     def test_a_reload_drops_the_loaded_fonts(self):
         with patch.object(monitor, "load_font") as load_font:
             self.service._reload()
@@ -633,9 +644,13 @@ class ServiceReload(unittest.TestCase):
 
 
 class SettleWaitsForAnEditor(unittest.TestCase):
-    """The service's reload waits while a settings editor is open: it would close it."""
+    """
+    The service's reload waits while a settings editor's window shows (a reload would
+    close it), ten minutes at most; a name left set without its window holds nothing.
+    """
 
-    def test_settle_ends_only_once_the_editor_has_closed(self):
+    def waits(self, shown: bool = True, closes_after: int = 3) -> int:
+        """Settle with the widgets editor named; how many 0.2 s waits it took."""
         home = sys.modules["xbmcgui"].Window()
         self.addCleanup(window_property, "active_editor_name")
         window_property("active_editor_name", value="widgets")
@@ -643,7 +658,7 @@ class SettleWaitsForAnEditor(unittest.TestCase):
 
         def wait(secs):
             waits.append(secs)
-            if len(waits) == 3:  # the user closes the editor
+            if len(waits) == closes_after:  # the user closes the editor
                 window_property("active_editor_name")
             return False
 
@@ -658,10 +673,23 @@ class SettleWaitsForAnEditor(unittest.TestCase):
         with (
             patch.object(monitor.xbmc, "executebuiltin", builtin),
             patch.object(monitor, "infolabel", label),
+            patch.object(
+                monitor, "condition", lambda text: shown and "widgets.xml" in text
+            ),
         ):
             self.assertTrue(service._settle())
-        self.assertEqual(len(waits), 3)
         self.assertEqual(home.getProperty(monitor.SETTLE_PROPERTY), "")
+        return len(waits)
+
+    def test_settle_ends_only_once_the_editor_has_closed(self):
+        self.assertEqual(self.waits(), 3)
+
+    def test_a_name_left_without_its_window_holds_nothing(self):
+        self.assertEqual(self.waits(shown=False), 0)
+
+    def test_no_editor_holds_the_reload_past_the_backstop(self):
+        with patch.object(monitor, "EDITOR_WAIT_SECS", 0):
+            self.assertEqual(self.waits(closes_after=1000), 0)
 
 
 class RebuildSplash(unittest.TestCase):
@@ -758,6 +786,20 @@ class ReloadGate(unittest.TestCase):
         for name, (got, wanted) in cases.items():
             with self.subTest(name):
                 self.assertEqual(got, wanted)
+
+    def test_an_editor_that_fails_to_open_leaves_no_editor_named(self):
+        missing = Mock(side_effect=RuntimeError("XML File for Window is missing"))
+        with (
+            patch.object(
+                sys.modules["resources.lib.windows.dynamiceditor"],
+                "DynamicEditor",
+                missing,
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            actions.dynamic_settings_window(mapping="test")
+        home = sys.modules["xbmcgui"].Window()
+        self.assertEqual(home.getProperty("active_editor_name"), "")
 
     def test_delete_orphans(self):
         self.assertEqual(self.orphans(True), (True, True, False))

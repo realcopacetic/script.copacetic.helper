@@ -64,6 +64,10 @@ ACTIVE_PROPERTY = "helper_active"
 SPEED_DIAL_PROPERTY = "helper_speed_dial"
 # A token _settle posts through Kodi's builtin queue to see when the queue has run.
 SETTLE_PROPERTY = "helper_settle"
+# Seconds _settle waits at most for Kodi's queue to run with no yes/no dialog seen.
+SETTLE_SECS = 60
+# Seconds it waits at most for a settings editor to close, so none holds the service.
+EDITOR_WAIT_SECS = 600
 # Time for the skin to draw helper_reloading's dots before ReloadSkin freezes the frame.
 RELOAD_COVER_SECS = 0.2
 # The id the helper's page asks a skin to give a plugin progress bar's container.
@@ -90,6 +94,17 @@ ASLEEP_PROPERTY = "helper_asleep"
 # Set on Home from System.OnSleep to System.OnWake alone, so a restarted service
 # tells a sleep from the display being off.
 SLEEP_PROPERTY = "copacetic.asleep"
+
+
+def _editor_shown() -> bool:
+    """
+    True while a settings editor's window shows: active_editor_name names its XML
+    file, and only the editor's script clears it, which a crash could skip.
+
+    :return: True when that window is visible.
+    """
+    name = infolabel("Window(home).Property(active_editor_name)")
+    return bool(name) and condition(f"Window.IsVisible({name}.xml)")
 
 
 def _play_count(songid: int) -> int | None:
@@ -323,6 +338,9 @@ class Monitor(xbmc.Monitor):
             load_font.cache_clear()
             for name in SCAN_VERSIONS.values():
                 window_property(name)
+            if covered:
+                # Again: a wait for an editor outlasts reload_splash's 10 s cap.
+                window_property("helper_reloading", value="reload")
             xbmc.executebuiltin("ReloadSkin()")
             return
         if covered:
@@ -337,7 +355,8 @@ class Monitor(xbmc.Monitor):
         :return: False when Kodi is exiting.
         """
         # Backstop for a dropped Home property or a stuck dialog.
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + SETTLE_SECS
+        editor_deadline = time.monotonic() + EDITOR_WAIT_SECS
         while time.monotonic() < deadline:
             token = str(time.monotonic_ns())
             xbmc.executebuiltin(f"SetProperty({SETTLE_PROPERTY},{token},home)")
@@ -350,10 +369,9 @@ class Monitor(xbmc.Monitor):
                     return False
                 if time.monotonic() >= deadline:
                     return True
-            if infolabel("Window(home).Property(active_editor_name)"):
-                # ReloadSkin would close an open settings editor (every window goes):
-                # wait for as long as it stays open.
-                deadline = time.monotonic() + 60
+            if _editor_shown() and time.monotonic() < editor_deadline:
+                # ReloadSkin would close an open settings editor (every window goes).
+                deadline = time.monotonic() + SETTLE_SECS
             elif not seen:
                 break
             if self.waitForAbort(0.2):
