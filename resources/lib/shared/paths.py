@@ -2,7 +2,7 @@
 
 """
 Folder paths as Kodi shows them: a folder's path with its separator, a path without
-its user details, whether a file is in a listed folder and whether a folder's
+its user details, whether a listed folder shows a file and whether a folder's
 subfolders are named paths. Called by shared/art_details.py, plugin/areas/ (labels,
 metadata) and script/actions.py.
 """
@@ -28,10 +28,14 @@ def without_user(path: str) -> str:
     return _USER.sub(r"\1", path)
 
 
-def in_folder(path: str, listed: str) -> bool:
-    """Whether a file is in the folder a window lists, as Container.FolderPath reads."""
+def shown_by(path: str, listed: str) -> bool:
+    """
+    Whether the folder a window lists (Container.FolderPath; empty for its sources)
+    shows a file: the file is in it, or in a folder of its own, maybe newly made.
+    """
     parent = path[: max(path.rfind("/"), path.rfind("\\")) + 1]
-    return without_user(parent) == folder(listed)
+    cut = max(parent.rfind("/", 0, -1), parent.rfind("\\", 0, -1)) + 1
+    return bool(listed) and folder(listed) in map(without_user, (parent, parent[:cut]))
 
 
 def walkable(path: str) -> bool:

@@ -39,7 +39,7 @@ from resources.lib.shared.mix import (
     random_songs,
     recheck_similar,
 )
-from resources.lib.shared.paths import folder, in_folder, walkable, without_user
+from resources.lib.shared.paths import folder, shown_by, walkable, without_user
 from resources.lib.shared.speed_dial import (
     SpeedDial,
     entry as dial_entry,
@@ -361,9 +361,9 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
         return
     saved, written = saved
     dialog.notification(ADDON.getLocalizedString(32241 if written else 32246), title)
-    # Kodi lists a folder once: Pictures lists it again only if it is the saved file's,
-    # as a cancelled relist falls back to the root (GUIMediaWindow::Update).
-    if condition("Window.IsActive(pictures)") and in_folder(
+    # Kodi lists a folder once: Pictures lists it again only if it shows the save, as
+    # a cancelled relist falls back to the root (GUIMediaWindow::Update).
+    if condition("Window.IsActive(pictures)") and shown_by(
         saved, infolabel("Container.FolderPath")
     ):
         log.execute("Container.Refresh")

@@ -456,11 +456,12 @@ leaves no torn file: the one that finds the file there drops its part and says
 
 Kodi reads a folder's files once, when the folder opens, and doesn't watch it. So
 after a save, while the Pictures window is active (under any dialogs, such as the
-artist page) and lists the folder the work was saved in (`Container.FolderPath`,
-compared without user details), the action runs `Container.Refresh`, which lists that
-folder again and keeps its selection; the new picture shows without leaving the
-folder. A save to any other folder, or a work already there, refreshes nothing: a
-relist cancelled on a slow share sends Kodi back to the window's root.
+artist page) and lists the folder the work was saved in, or the folder that one is
+in (an artist's folder the save may have made; `Container.FolderPath`, compared
+without user details), the action runs `Container.Refresh`, which lists the window's
+folder again and keeps its selection; the new picture or folder shows without leaving
+it. A save anywhere else, or a work already there, refreshes nothing: a relist
+cancelled on a slow share sends Kodi back to the window's root.
 
 Once saved, while the `wikidata` setting is on, the file is looked up at once, as a
 serve would, and its verdict kept by its path (with no user name or password, as the
