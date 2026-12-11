@@ -220,7 +220,7 @@ python tests/song_version_offline.py
 # and the chips it holds;
 # album_format an album's most common codec, lossless by sample rate, lossy by bitrate;
 # most_played an album's or artist's most played song (two plays or more and no tie;
-# a compilation's names its artist)
+# a compilation's names its artist); one_track_album a song alone on its album
 python tests/infoscreen_chips_offline.py
 
 # A picture's bar on info=progressbar (shared/progress.py ProgressBarManager.calculate,

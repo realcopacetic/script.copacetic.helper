@@ -173,8 +173,8 @@ class MetadataHandlers:
         """
         Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
         genre_chips, genre_row, genre_paths, mood_chips, album_format, most_played,
-        wikidata, compilation_artists, name_counts, place_chips, story_*,
-        original_language, heading_*, set_suffix, years_present.
+        wikidata, compilation_artists, name_counts, one_track_album, place_chips,
+        story_*, original_language, heading_*, set_suffix, years_present.
 
         :return: List of directory items for Kodi, or None if aborted/failed.
         """
@@ -244,6 +244,7 @@ class MetadataHandlers:
             most_played=parse_bool(self.params.get("most_played")),
             compilation_artists=parse_bool(self.params.get("compilation_artists")),
             name_counts=counts,
+            one_track_album=parse_bool(self.params.get("one_track_album")),
         )
 
     def _genre_props(self, props: dict) -> None:

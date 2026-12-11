@@ -2,8 +2,9 @@
 
 """
 An item's metadata for info=metadata (DataHandler): its labels, chips, a set's years,
-an album's format, most played song and compilation artists; TMDb's merged into the
-library's (merge_metadata). Called by plugin/areas/metadata.py.
+an album's format, most played song and compilation artists, a one-track single's
+song; TMDb's merged into the library's (merge_metadata). Called by
+plugin/areas/metadata.py.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from resources.lib.shared.utilities import (
     infolabel,
     json_call,
     library_details,
+    lone_song,
     named,
     plugin_path,
     session_salt,
@@ -131,6 +133,7 @@ class DataHandler:
         most_played: bool = False,
         compilation_artists: bool = False,
         name_counts: bool = True,
+        one_track_album: bool = False,
     ) -> dict[str, object]:
         """
         Build a normalized metadata dictionary.
@@ -144,6 +147,7 @@ class DataHandler:
         :param most_played: An album's or artist's most played song (_most_played).
         :param compilation_artists: A compilation's main track artists (its own).
         :param name_counts: Whether compilation_artists counts the rest (+N).
+        :param one_track_album: Whether a song is its album's only one (a single).
         :return: Dictionary with art, resume, contributors, etc.
         """
         label = self.infolabels["Label"]
@@ -167,6 +171,8 @@ class DataHandler:
             properties |= self._most_played()
         if compilation_artists and self.dbtype == "album":
             properties |= self._compilation_artists(name_counts)
+        if one_track_album and self.dbtype == "song":
+            properties |= self._one_track_album()
         if pick_genre or pick_director:
             # Seeded per item and Kodi session, so a refire keeps the rails it fed;
             # drawing the genre first makes a genre-only pick match a full one's.
@@ -287,6 +293,19 @@ class DataHandler:
         ):
             found["most_played_artist"] = top["displayartist"]
         return found
+
+    def _one_track_album(self) -> dict[str, str]:
+        """
+        Whether the song is its album's only song: a one-track single.
+
+        :return: one_track_album "true"; {} for a song with others on its album.
+        """
+        song = library_details(
+            "song", to_int(self.dbid), ["albumid"], self.__class__.__name__
+        )
+        if not (song and lone_song(song["albumid"], self.__class__.__name__)):
+            return {}
+        return {"one_track_album": "true"}
 
     def _compilation_artists(self, counts: bool) -> dict[str, str]:
         """
