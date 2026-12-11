@@ -18,10 +18,14 @@ from resources.lib.shared.utilities import (
     condition,
     infolabel,
     json_call,
+    library_details,
+    lone_song,
     skin_path,
     window_property,
 )
 
+# speed_dial.json's format; one without it may list a single as album and song.
+FORMAT = 2
 RECENT_MAX = 30
 SOURCE_PROPERTY = "speed_dial_source"
 # Widgets put it in their URL so they refetch.
@@ -50,6 +54,48 @@ def entry(type: str, id: str = "", path: str = "") -> dict:
     if type in MUSIC_TYPES:
         return {"type": type, "ref": str(id)}
     return {"type": "playlist", "ref": path.replace(PLAYLISTS_ALIAS, PLAYLISTS, 1)}
+
+
+def kept(source: dict) -> dict:
+    """
+    An entry as speed dial keeps it: an album of one song as that song, so a
+    one-track single is one entry however it was pinned or played.
+
+    :param source: Speed dial entry.
+    :return: The song's entry for a one-song album, else the entry itself.
+    """
+    if source["type"] == "album" and (
+        songid := lone_song(int(source["ref"]), "speed_dial")
+    ):
+        return entry("song", songid)
+    return source
+
+
+def merged(entries: list[dict]) -> list[dict]:
+    """
+    Entries as kept, each once, where it first appears.
+
+    :param entries: Speed dial entries.
+    :return: The kept entries without repeats.
+    """
+    found = []
+    for e in map(kept, entries):
+        if e not in found:
+            found.append(e)
+    return found
+
+
+def single_album(songid: str) -> str:
+    """
+    The album a song is the only song of, so its album reads as pinned with it.
+
+    :param songid: Library ID of the song.
+    :return: The album's ID; "" for a song with others on its album.
+    """
+    song = library_details("song", int(songid), ["albumid"], "speed_dial")
+    if not (song and lone_song(song["albumid"], "speed_dial")):
+        return ""
+    return str(song["albumid"])
 
 
 def mark_source(source: dict | None) -> None:
@@ -172,7 +218,8 @@ def queue_source(songid: int) -> dict:
 class SpeedDial:
     """
     Pinned entries first, in pin order, then the sources played most recently.
-    Stored in speed_dial.json; writes that change the list call refresh.
+    Stored in speed_dial.json, a one-song album as its song (kept); writes that
+    change the list call refresh.
     """
 
     def __init__(self) -> None:
@@ -180,6 +227,9 @@ class SpeedDial:
         data = read_json(self._path, {})
         self.pinned = data.get("pinned", [])
         self.recent = data.get("recent", [])
+        if data and data.get("format") != FORMAT:
+            self.pinned, self.recent = merged(self.pinned), merged(self.recent)
+            self._write()
 
     def items(self) -> list[tuple[dict, tuple[int, ...] | None]]:
         """
@@ -204,7 +254,7 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
-        shown = self.items()
+        source, shown = kept(source), self.items()
         self.recent = [source, *(e for e in self.recent if e != source)][:RECENT_MAX]
         self._write()
         if self.items() != shown:
@@ -216,6 +266,7 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
+        source = kept(source)
         self.pinned = [source, *(e for e in self.pinned if e != source)]
         self._save()
 
@@ -225,6 +276,7 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
+        source = kept(source)
         self.pinned = [e for e in self.pinned if e != source]
         self._save()
 
@@ -235,7 +287,7 @@ class SpeedDial:
         :param source: Speed dial entry.
         :param offset: Positions to move.
         """
-        index = self.pinned.index(source)
+        index = self.pinned.index(kept(source))
         self.pinned.insert(
             max(0, min(index + offset, len(self.pinned) - 1)), self.pinned.pop(index)
         )
@@ -244,8 +296,9 @@ class SpeedDial:
     def publish(self) -> None:
         """
         Publishes the pinned keys addon.xml tests with String.Contains: IDs by type
-        and length, so an ID can only match a whole pinned ID, and playlist paths
-        in both spellings. Window(home).Property(speed_dial_<key>), "|"-joined.
+        and length, so an ID can only match a whole pinned ID (a one-song album's
+        beside its song: single_album), and playlist paths in both spellings.
+        Window(home).Property(speed_dial_<key>), "|"-joined.
         """
         keys = defaultdict(list)
         for e in self.pinned:
@@ -254,6 +307,8 @@ class SpeedDial:
                 keys["playlist"] += e["ref"], alias
             else:
                 keys[f"{e['type']}{len(e['ref'])}"].append(e["ref"])
+            if e["type"] == "song" and (album := single_album(e["ref"])):
+                keys[f"album{len(album)}"].append(album)
         for key in PIN_KEYS:
             window_property(f"speed_dial_{key}", value="|".join(keys[key]))
 
@@ -265,4 +320,7 @@ class SpeedDial:
 
     def _write(self) -> None:
         """Writes speed_dial.json."""
-        write_json(self._path, {"pinned": self.pinned, "recent": self.recent})
+        write_json(
+            self._path,
+            {"format": FORMAT, "pinned": self.pinned, "recent": self.recent},
+        )
