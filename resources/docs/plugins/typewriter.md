@@ -77,8 +77,11 @@ The textbox width is the rectangle's width.
    value.
 5. After `start_delay`, the textbox is cleared and placed one line tall. It is made
    visible once `Control.GetLabel(<target_id>)` reads empty, checked every 25 ms, so
-   the old text never shows: the clear is a thread message Kodi delivers at its next
-   main-loop pass, which can come later than any fixed wait.
+   the old text doesn't show: the clear is a thread message Kodi delivers at its next
+   main-loop pass, which can come later than any fixed wait. After eight checks it is
+   made visible anyway, as an older run's last text can land after the clear. Under a
+   modal dialog the read is empty at once (Kodi reads the topmost modal first), so
+   there the old line can still show for a frame.
 6. One character is added every 25 ms. After each one, once the textbox shows the new
    text, the helper reads `Container(<target_id>).NumPages`. When it is above 1, the
    textbox grows to fit the text, up to `max_lines`, in the direction `valign` sets.

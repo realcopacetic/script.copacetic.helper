@@ -24,6 +24,9 @@ from resources.lib.shared.utilities import home, infolabel, to_int, topmost_wind
 _TYPE_STEP = 0.025
 _TYPE_LINE_H = 30
 _TYPE_MAX_LINES = 3
+# Steps a run waits for its clear to land before it shows the box anyway, as an older
+# run's late text can refill it.
+_REVEAL_STEPS = 8
 # Control id to the token this process's last run took for it.
 LEASES = {}
 # A claim and a stopped run's hand-back take it one at a time.
@@ -206,7 +209,7 @@ def type_line(
     # setText is a thread message, setVisible is immediate: show the box once it reads
     # empty, as one main-loop pass can outlast any fixed wait.
     control.setText("")
-    while True:
+    for _ in range(_REVEAL_STEPS):
         if monitor.waitForAbort(_TYPE_STEP):
             return
         if reason := _stopped():
