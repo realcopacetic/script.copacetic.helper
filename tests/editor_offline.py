@@ -819,9 +819,19 @@ class CloseWait(unittest.TestCase):
     """The restores wait for the editor's own dialog to leave the top."""
 
     def run_editor(
-        self, tops, previous="", host=None, abort=False, target="", window_id="13002"
+        self,
+        tops,
+        previous="",
+        host=None,
+        abort=False,
+        target="",
+        window_id="13002",
+        host_active=True,
     ):
-        """Events after doModal: each top dialog read, property written and builtin."""
+        """
+        Events after doModal: each top dialog read, property written and builtin.
+        The host reads as active until doModal, with host_active, and never after.
+        """
         events = []
         tops = iter(tops)
 
@@ -844,7 +854,11 @@ class CloseWait(unittest.TestCase):
             patch.object(actions.xbmcgui, "getCurrentWindowDialogId", top, create=True),
             patch.object(actions, "infolabel", read),
             patch.object(actions, "window_property", write),
-            patch.object(actions, "condition", return_value=False),
+            patch.object(
+                actions,
+                "condition",
+                lambda text: host_active and not window.return_value.doModal.called,
+            ),
             patch.object(actions, "log") as log,
         ):
             log.execute.side_effect = lambda text: events.append(("execute", text))
@@ -875,6 +889,15 @@ class CloseWait(unittest.TestCase):
                 ("active_editor_name", ""),
             ],
         )
+
+    def test_an_editor_whose_host_has_closed_is_not_opened(self):
+        events, editor, _ = self.run_editor([], host="skinsettings", host_active=False)
+        editor.doModal.assert_not_called()
+        self.assertEqual(events, [])
+
+    def test_an_editor_with_no_host_opens_whatever_is_active(self):
+        _, editor, _ = self.run_editor([9999], host_active=False)
+        editor.doModal.assert_called_once()
 
     def test_an_editor_whose_oninit_never_ran_does_not_wait(self):
         window_id = DynamicEditor("", "", "", "")._window_id

@@ -144,7 +144,7 @@ python tests/serve_offline.py
 # a new rail page is flagged for the rail's Right only once its rows are up; a mouse
 # click acts as Select, and a click on a sliderex's slider keeps its value; an editor's
 # restores wait for its own dialog to leave the top, and a hosted exit for no modal
-# dialog to be left (script/actions.py)
+# dialog to be left; an editor whose host has closed isn't opened (script/actions.py)
 python tests/editor_offline.py
 
 # Add-ons that clash (service/clashes.py) with Kodi's reads stubbed: asked once Home
