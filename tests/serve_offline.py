@@ -568,6 +568,29 @@ class ServeTest(unittest.TestCase):
         self.assertIn((9301, "logo&late"), server.binds_seen)
         self.assertEqual(server.failed, {(10025, 9300): "a&stop"})
 
+    def test_a_net_serve_stops_at_a_list_whose_art_kodi_still_fetches(self) -> None:
+        from resources.lib.art.cache import FETCHES
+
+        server = _server()
+        settle = SETTLE._replace(lists=_lists(9300, 9020))
+        handle = lambda params, superseded, again, cursors, window: (
+            None if params.endswith("stop") else []
+        )
+        labels = self._net_world(server, handle)
+        labels |= {"Control.GetLabel(6930)": "a", "Control.GetLabel(6920)": "line"}
+        held = lambda: labels.update(  # 9300's web art is fetched aside
+            {"Control.GetLabel(6930)": "a&stop", "Control.GetLabel(6920)": "line&b"}
+        )
+        with patch.object(FETCHES, "waits", lambda again: again.list_id == 9300):
+            # The second net finds 9300's failed text, as a net after its ring does.
+            net, again = serve.Request(), server.quiet.clear
+            self._drive(server, labels, [settle, held, net, again, net])
+        self.assertEqual(server.failed, {(10025, 9300): "a&stop"})
+        # The line types only once 9300 holds the item it types for.
+        self.assertNotIn((9020, "line&b"), server.binds_seen)
+        server.asked = {WINDOW: {9300}}  # the fetch ended: its again is asked
+        self.assertTrue(server._fetching(WINDOW, serve.Again(server, 9300, "", 10025)))
+
     def test_a_bind_clears_the_net_quiet(self) -> None:
         server = _server()
         settle = SETTLE._replace(lists=_lists(9000))

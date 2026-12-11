@@ -350,7 +350,8 @@ during an artwork call's art reads, is waited out and the list read again.
   its own (two at most, one per URL); a newer ring no longer waits for the download.
   When the fetch ends, landed or failed, the list is served again for the same arrival
   as for a late answer: with the arrival's other lists, as the stop cut its serve
-  short.
+  short. Until then the net serves none of the lists after it, so a line never types
+  in the colour of the art it replaces.
 - **An album's play counts.** A song heard serves again the list the window on top
   last served with the [progress bar](../plugins/progressbar.md).
 - **A cleared cache.** Once [`clear_cache`](../script/actions.md#clear_cache) has

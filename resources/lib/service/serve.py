@@ -723,7 +723,14 @@ class Server:
                     ):
                         self._hand(kept._replace(request=request))
                     break
+                again = Again(
+                    self, list_id, request.value, window_id, fields.get("settled", "")
+                )
                 if net and self.failed.get((window_id, list_id)) == params:
+                    # Lists after one whose art Kodi still fetches wait for its again:
+                    # the line takes its colour from that art.
+                    if self._fetching(place, again):
+                        return
                     break
                 if line:
                     with self.lock:
@@ -735,9 +742,6 @@ class Server:
                     if late:
                         break
                 item = self._item(request)
-                again = Again(
-                    self, list_id, request.value, window_id, fields.get("settled", "")
-                )
                 # A line outlives its serve: only the service's stop ends it here.
                 superseded = (lambda: self.stopped) if line else stale
                 started = time.perf_counter()
@@ -763,7 +767,7 @@ class Server:
                     continue
                 if items is None:
                     self.failed[(window_id, list_id)] = params
-                    if not net:
+                    if not net or self._fetching(place, again):
                         return
                     break
                 # A started line binds under a dialog too, as its item holds no reads.
@@ -817,6 +821,23 @@ class Server:
         with self.lock:
             self.ahead = None
             self.finished[place] = self.last.get(place)
+
+    def _fetching(self, place: tuple[int, str], again: Again) -> bool:
+        """
+        Whether a list's handler stopped for its web art, which Kodi fetches aside
+        (art/cache.py FETCHES), and its again is yet to be served.
+
+        :param place: Where its arrival is kept (_key).
+        :param again: The list's re-serve for its arrival, as its handler was given.
+        :return: True until its again is served.
+        """
+        from resources.lib.art.cache import FETCHES
+
+        with self.lock:
+            # Asked once the fetch ends, before the worker is free to serve it.
+            if again.list_id in self.asked.get(place, ()):
+                return True
+        return FETCHES.waits(again)
 
     def _answers(
         self, request: Request, window_id: int, list_id: int, params: str, line: bool
