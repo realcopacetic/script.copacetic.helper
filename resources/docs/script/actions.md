@@ -96,7 +96,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`playlist_goto`](#playlist_goto) | Plays the music queue from one of its songs |
 | [`pvr_manager_back`](#pvr_manager_back) | Kodi's channel manager save question, for Back with unsaved edits |
 | [`pvr_smart_select`](#pvr_smart_select) | Kodi's guide "Smart select" for a later programme: record or switch |
-| [`rails_reset`](#rails_reset) | Puts an info dialog's rails back at their first item as their items land |
+| [`rails_reset`](#rails_reset) | Puts an info dialog's rails back at their first item, or one rail on a named item, as their items land |
 | [`rate_song`](#rate_song) | Sets a song's user rating |
 | [`rebuild`](#rebuild) | Rebuilds the builder output and reloads the skin |
 | [`refresh_cached`](#refresh_cached) | Makes one library item's web answers and cached images come again |
@@ -1555,7 +1555,10 @@ fetch, and one that shares items with the last dialog item opens part-way along.
 
 For 30 s with the dialog on top it selects item 0 (`ControlList.selectItem`, no focus
 change) of any rail that isn't fetching, hasn't focus and rests past it, five times a
-second; a rail once seen focused is left alone. A rail you leave again within one of
+second; a rail once seen focused is left alone. The `match` rail goes to its item
+whose `DBID` is `dbid` instead, found by reading `ListItemAbsolute` down the list, or
+to item 0 when no item has it; its items should all be one type, since database ids
+repeat across types. A rail you leave again within one of
 those polls may be snapped back. It reads its window once at the start (the topmost
 info dialog, else one a menu or busy dialog covers) and waits, without counting,
 while another dialog is on top, since a condition reads the topmost modal dialog
@@ -1565,11 +1568,16 @@ another item (its `info_key` window property changes), or after 5 minutes in all
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `ids` | container ids joined by `\|` | empty | The rails the dialog's item shows |
+| `match` | one of `ids` | empty | A rail that opens on the item with `dbid`, not its first |
+| `dbid` | database id | empty | The item `match` opens on |
 
 Example from Copacetic: each shown rail adds its id to the dialog's `rail_ids`, then
+an episode's season rail (3200) opens on the episode, and every other rail on its
+first item:
 
 ```xml
-<onload condition="!Window.Is(addoninformation)">RunScript(script.copacetic.helper,action=rails_reset,ids=$INFO[Window.Property(rail_ids)])</onload>
+<onload condition="!Window.Is(addoninformation) + !String.IsEqual(ListItem.DBType,episode)">RunScript(script.copacetic.helper,action=rails_reset,ids=$INFO[Window.Property(rail_ids)])</onload>
+<onload condition="String.IsEqual(ListItem.DBType,episode)">RunScript(script.copacetic.helper,action=rails_reset,ids=$INFO[Window.Property(rail_ids)],match=3200,dbid=$INFO[ListItem.DBID])</onload>
 ```
 
 ---
