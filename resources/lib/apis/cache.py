@@ -7,7 +7,7 @@ Used by every apis/ client and the plugin's served lists.
 """
 
 import time
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Hashable, Iterator
 from contextlib import AbstractContextManager, contextmanager
 from contextvars import ContextVar
@@ -266,6 +266,8 @@ class Asides:
         self.masked = {}
         # Askers whose news waits for another key they masked: one serve shows both.
         self.held = set()
+        # Askers of ended fetches, counted per fetch, until they are told.
+        self.telling = Counter()
         self.queue = deque()
         self.lock = Lock()
 
@@ -313,13 +315,16 @@ class Asides:
 
     def waits(self, asker: Asker) -> bool:
         """
-        Whether an asker waits on a fetch queued or running, so its re-serve is to come.
+        Whether an asker waits on a fetch queued, running or ended but not yet told, so
+        its re-serve is to come.
 
         :param asker: A served call's re-serve.
         :return: True while it does.
         """
         with self.lock:
-            return any(asker in askers for askers, _ in self.asked.values())
+            return asker in self.telling or any(
+                asker in askers for askers, _ in self.asked.values()
+            )
 
     def _drain(self) -> None:
         """A worker: fetch queued keys in turn; it ends, in one hold, with the queue."""
@@ -350,6 +355,7 @@ class Asides:
                     askers, stale = self.asked.pop(key)
                     followers = self.followers.pop(key, set())
                     masked = self.masked.pop(key, set())
+                    self.telling.update(askers)
             if not skipped:
                 live = self._open if self.open_only else self._wanted
                 with _scoped(_page, partial(self._open, key)):
@@ -364,6 +370,7 @@ class Asides:
                 askers, stale = self.asked.pop(key)
                 followers = self.followers.pop(key, set())
                 masked = self.masked.pop(key, set())
+                self.telling.update(askers)
         # A missing answer is news when no asker was current, so each asks again.
         news = (answer is not None and answer != stale) or (
             answer is None and (skipped or not any(asker.current() for asker in askers))
@@ -394,6 +401,8 @@ class Asides:
             except Exception:
                 # One asker's error must not stop the others being told.
                 log.exception(f"Asides → {key!r}: an asker")
+        with self.lock:
+            self.telling -= Counter(askers)
 
     def _wanted(self, key: Hashable) -> bool:
         """Whether any asker of a running key still wants it: a fetch's live test."""

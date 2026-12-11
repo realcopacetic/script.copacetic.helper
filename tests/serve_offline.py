@@ -572,24 +572,56 @@ class ServeTest(unittest.TestCase):
         from resources.lib.art.cache import FETCHES
 
         server = _server()
-        settle = SETTLE._replace(lists=_lists(9300, 9020))
+        settle = SETTLE._replace(lists=_lists(9300, 9301, 9020))
         handle = lambda params, superseded, again, cursors, window: (
             None if params.endswith("stop") else []
         )
         labels = self._net_world(server, handle)
-        labels |= {"Control.GetLabel(6930)": "a", "Control.GetLabel(6920)": "line"}
-        held = lambda: labels.update(  # 9300's web art is fetched aside
-            {"Control.GetLabel(6930)": "a&stop", "Control.GetLabel(6920)": "line&b"}
-        )
-        with patch.object(FETCHES, "waits", lambda again: again.list_id == 9300):
-            # The second net finds 9300's failed text, as a net after its ring does.
-            net, again = serve.Request(), server.quiet.clear
-            self._drive(server, labels, [settle, held, net, again, net])
-        self.assertEqual(server.failed, {(10025, 9300): "a&stop"})
-        # The line types only once 9300 holds the item it types for.
-        self.assertNotIn((9020, "line&b"), server.binds_seen)
+        typed = "info=typewriter&target_id=4020&label="
+        labels |= {
+            "Control.GetLabel(6930)": "a",
+            "Control.GetLabel(6931)": "logo",
+            "Control.GetLabel(6920)": f"{typed}A",
+        }
+        nets = []
+        for net in range(2):  # the second finds 9300's text failed, as after its ring
+            held = lambda net=net: labels.update(  # 9300's web art is fetched aside
+                {
+                    "Control.GetLabel(6930)": "b&stop",
+                    "Control.GetLabel(6931)": f"logo&{net}",
+                    "Control.GetLabel(6920)": f"{typed}B",
+                }
+            )
+            nets += [held, server.quiet.clear, serve.Request()]
+        with (
+            patch.object(FETCHES, "waits", lambda again: again.list_id == 9300),
+            # _drive stubs the handlers: the typewriter is a line as in Kodi.
+            patch.object(serve, "runs_on", lambda info: info == "typewriter"),
+        ):
+            self._drive(server, labels, [settle, *nets])
+        self.assertEqual(server.failed, {(10025, 9300): "b&stop"})
+        # Lists after it are served; the line types only once 9300 holds its item.
+        self.assertIn((9301, "logo&0"), server.binds_seen)
+        self.assertIn((9301, "logo&1"), server.binds_seen)
+        self.assertNotIn((9020, f"{typed}B"), server.binds_seen)
         server.asked = {WINDOW: {9300}}  # the fetch ended: its again is asked
         self.assertTrue(server._fetching(WINDOW, serve.Again(server, 9300, "", 10025)))
+
+    def test_a_net_serves_a_failed_list_owed_a_late_answer(self) -> None:
+        server = _server()
+        settle = SETTLE._replace(lists=_lists(9300, 9301))
+        stop = iter([True, True])  # the ring's run and its retry stop
+        labels = self._net_world(
+            server,
+            lambda params, superseded, again, cursors, window: (
+                None if next(stop, False) else []
+            ),
+        )
+        labels |= {"Control.GetLabel(6930)": "a", "Control.GetLabel(6931)": "logo"}
+        # Its again landed while a net served ahead of it: owed to this serve.
+        owe = lambda: server.owed.update({(10025, 9300): CURSOR})
+        self._drive(server, labels, [settle, owe, serve.Request()])
+        self.assertIn((9300, "a"), server.binds_seen)
 
     def test_a_bind_clears_the_net_quiet(self) -> None:
         server = _server()

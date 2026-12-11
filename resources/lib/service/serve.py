@@ -704,7 +704,7 @@ class Server:
             elif not request.again:
                 self._keep(place, request)
         stale = lambda: self.request is not arrival or not request.live()
-        held = []
+        held, fetching = [], False
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
             retried = False
@@ -726,13 +726,19 @@ class Server:
                 again = Again(
                     self, list_id, request.value, window_id, fields.get("settled", "")
                 )
-                if net and self.failed.get((window_id, list_id)) == params:
-                    # Lists after one whose art Kodi still fetches wait for its again:
-                    # the line takes its colour from that art.
-                    if self._fetching(place, again):
-                        return
+                # A late answer this serve reached is served, not let be.
+                if (
+                    net
+                    and self.failed.get((window_id, list_id)) == params
+                    and self.owed.get((window_id, list_id)) != request.value
+                ):
+                    fetching |= self._fetching(place, again)
                     break
                 if line:
+                    # A line after a list whose art Kodi still fetches waits for that
+                    # list's again: it takes its colour from that art.
+                    if fetching:
+                        return
                     with self.lock:
                         self.lines[window_id] = list_id
                         # A late answer came while the line
@@ -767,8 +773,9 @@ class Server:
                     continue
                 if items is None:
                     self.failed[(window_id, list_id)] = params
-                    if not net or self._fetching(place, again):
+                    if not net:
                         return
+                    fetching |= self._fetching(place, again)
                     break
                 # A started line binds under a dialog too, as its item holds no reads.
                 if line or topmost_window_id() == window_id:
@@ -833,11 +840,11 @@ class Server:
         """
         from resources.lib.art.cache import FETCHES
 
+        # FETCHES first: it holds an asker until told, and the telling asks it here.
+        if FETCHES.waits(again):
+            return True
         with self.lock:
-            # Asked once the fetch ends, before the worker is free to serve it.
-            if again.list_id in self.asked.get(place, ()):
-                return True
-        return FETCHES.waits(again)
+            return again.list_id in self.asked.get(place, ())
 
     def _answers(
         self, request: Request, window_id: int, list_id: int, params: str, line: bool
