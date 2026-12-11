@@ -2412,14 +2412,14 @@ class TypewriterTest(unittest.TestCase):
             line(start_delay=0, alive=took)  # another run took it
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
-    def test_a_line_shows_once_its_box_reads_empty(self) -> None:
+    def _typed(self, texts: list) -> tuple[list, Mock]:
+        """Type "A" as the box reads texts, then "A"; return reads and shows."""
         home = _Home()
         monitor = Mock(**{"abortRequested.return_value": False})
         monitor.waitForAbort.return_value = False
         box = Mock()
         windows = {10000: home, 10025: Mock(**{"getControl.return_value": box})}
-        # The clear lands a step late, then each character at once.
-        texts = iter(["Heat • 1995", "", "A"])
+        texts = iter(texts)
         events = []
 
         def reads(info: str) -> str:
@@ -2446,7 +2446,17 @@ class TypewriterTest(unittest.TestCase):
                 start_delay=0,
                 alive=lambda: True,
             )
+        return events, box
+
+    def test_a_line_shows_once_its_box_reads_empty(self) -> None:
+        events, box = self._typed(["Heat • 1995", ""])  # the clear lands a step late
         self.assertEqual(events[:3], ["Heat • 1995", "", True])
+        box.setText.assert_called_with("A")
+
+    def test_a_box_refilled_after_its_clear_shows_after_the_budget(self) -> None:
+        late = ["Heat • 1995"] * typewriter._REVEAL_STEPS  # an older run's last text
+        events, box = self._typed(late)
+        self.assertEqual(events[: len(late) + 1], [*late, True])
         box.setText.assert_called_with("A")
 
     def test_an_again_asks_the_line_too(self) -> None:
