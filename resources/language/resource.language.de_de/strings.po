@@ -316,6 +316,11 @@ msgctxt "#32050"
 msgid "Save artworks to"
 msgstr "Kunstwerke speichern in"
 
+#: /resources/settings.xml
+msgctxt "#32051"
+msgid "Log module import times"
+msgstr "Importzeiten der Module protokollieren"
+
 
 
 
@@ -474,6 +479,11 @@ msgstr "Vergisst jede gespeicherte Wikidata-Antwort (zugeordnete und nicht zugeo
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
 msgstr "In Bilder speichern speichert neben dem Bild, von dem aus die Künstlerseite geöffnet wurde, oder im Künstlerordner daneben; dieser Ordner gilt ohne ein solches Bild oder wenn dessen Ordner nicht beschreibbar ist. Der Ordner, in den In Bilder speichern ein Kunstwerk aus seinem Kontextmenü auf einer Künstlerseite speichert: die Werke jedes Künstlers in einem eigenen Ordner, benannt, wie die Kunstdetails sie lesen, Künstler - 'Titel' (Jahr) [Wikidata-ID]. Leer: wird beim ersten Speichern abgefragt. Markiere ihn oder einen Ordner darüber mit Kunstdetails nachschlagen, damit gespeicherte Werke ihre Details zeigen."
+
+#: /resources/settings.xml
+msgctxt "#32151"
+msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
+msgstr "Schreibt die zwanzig Module, die die Listen des Helfers am langsamsten importieren, mit ihren Zeiten ins Kodi-Protokoll, um ein Gerät mit einem anderen zu vergleichen."
 
 
 

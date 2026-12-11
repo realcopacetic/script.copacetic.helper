@@ -15,6 +15,7 @@ from resources.lib.plugin.listing import PluginListing
 from resources.lib.plugin.registry import LOG_TAG, info_handler
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.utilities import JSON_RPC
 
 
 class Main:
@@ -48,11 +49,20 @@ class Main:
             self._additems([])
             return
 
-        imports_ms = (time.perf_counter() - self._t0) * 1000 if self._t0 else -1
+        started = time.perf_counter()
+        imports_ms = (started - self._t0) * 1000 if self._t0 else -1
         log.debug(
             f"{LOG_TAG} initialized ({imports_ms:.0f}ms imports) with params: {self.params}"
         )
-        self._additems(fn() or [])
+        items = fn() or []
+        handled = time.perf_counter()
+        self._additems(items)
+        log.debug(
+            f"{LOG_TAG} {self.info} steps: {imports_ms:.0f}ms imports, "
+            f"{(handled - started) * 1000:.0f}ms handler (JSON-RPC "
+            f"{JSON_RPC['seconds'] * 1000:.0f}ms over {JSON_RPC['calls']} calls), "
+            f"{(time.perf_counter() - handled) * 1000:.0f}ms hand-back"
+        )
 
     def run_listing(self) -> None:
         """Emit the add-on's own directory: the root, or a group's folders."""

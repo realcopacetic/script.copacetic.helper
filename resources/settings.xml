@@ -138,6 +138,19 @@
 						<dependency type="visible" setting="debug_logging">true</dependency>
 					</dependencies>
 				</setting>
+				<setting id="import_timing" type="string" label="32051" help="32151">
+					<level>0</level>
+					<default />
+					<constraints>
+						<allowempty>true</allowempty>
+					</constraints>
+					<control type="button" format="action">
+						<data>RunScript(script.copacetic.helper,action=import_timing)</data>
+					</control>
+					<dependencies>
+						<dependency type="visible" setting="debug_logging">true</dependency>
+					</dependencies>
+				</setting>
 			</group>
 			<group id="2" label="32045">
 				<setting id="clashes_reset" type="string" label="32046" help="32146">

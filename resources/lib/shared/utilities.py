@@ -17,6 +17,7 @@ import shutil
 import string
 import sys
 import tempfile
+import time
 import unicodedata
 import urllib.parse as urllib
 import xml.etree.ElementTree as ET
@@ -102,6 +103,9 @@ URL_SAFE = frozenset(f"{string.ascii_letters}{string.digits}-._!()".encode())
 
 
 _JSON_RESPONSE_LIMIT = 5
+# json_call's calls and seconds, summed over threads; plugin/main.py logs them for its
+# one plugin call.
+JSON_RPC = {"calls": 0, "seconds": 0.0}
 
 
 """ADDON"""
@@ -803,7 +807,10 @@ def json_call(
         params["limits"] = {"start": 0, "end": int(limit)}
 
     request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+    start = time.perf_counter()
     result = json.loads(xbmc.executeJSONRPC(json.dumps(request, ensure_ascii=False)))
+    JSON_RPC["calls"] += 1
+    JSON_RPC["seconds"] += time.perf_counter() - start
     if ADDON.getSettingBool("json_logging"):
         log.debug(f"JSON call for function {parent} " + pretty_print(request))
         log.debug(
