@@ -95,7 +95,8 @@ python tests/multiart_offline.py
 # rebuild (script/actions.py) sets helper_reloading and clears it on failure
 # (action=rebuild reusing no template group), and the
 # editor close and delete_orphans reload only when the build wrote a file (or for a
-# host open once the session has closed), else clear it; a skin switch, update or
+# host open once the session has closed), else clear it; the service's reload waits
+# while a settings editor is open; a skin switch, update or
 # reload drops the loaded fonts; a library video update (not a scan's, nor a file's)
 # serves the bar and details again, metadata first, as does a scan's or clean's end,
 # and drops the item's kept TMDb id; a closed song's play count bumps played_version;
