@@ -8,8 +8,9 @@ item's library (ids kept an hour or to a scan's end, matched in any case); mood_
 an artist's moods as the genre chips are; an episode takes its show's genres;
 album_format gives an album's most common format, lossless by sample rate, lossy by
 bitrate, an .m4a by its bitrate; most_played an album's or artist's most played song,
-two plays or more and no tie, a compilation's with its artist. JSON-RPC rows are
-hand-written in Omega's shape. Run from the helper root:
+two plays or more and no tie, a compilation's with its artist; one_track_album a
+song that is its album's only one. JSON-RPC rows are hand-written in Omega's shape.
+Run from the helper root:
 python tests/infoscreen_chips_offline.py
 """
 
@@ -414,6 +415,23 @@ class DataHandlerChipsTest(unittest.TestCase):
         self.calls.clear()
         self.assertNotIn("most_played", self.fetch("album"))
         self.assertNotIn("most_played", self.fetch("song", most_played=True))
+        self.assertEqual(self.songs_calls(), [])
+
+    def test_one_track_album(self):
+        self.answers["AudioLibrary.GetSongDetails"] = {"songdetails": {"albumid": 3}}
+        self.answers["AudioLibrary.GetSongs"] = {"songs": [{"songid": 7}]}
+        properties = self.fetch("song", one_track_album=True)
+        self.assertEqual(properties["one_track_album"], "true")
+        (call,) = self.songs_calls()
+        self.assertEqual(call["params"]["filter"], {"albumid": 3})
+        self.assertEqual(call["params"]["limits"], {"start": 0, "end": 2})
+        # a single with a B-side keeps its track numbers
+        self.answers["AudioLibrary.GetSongs"]["songs"].append({"songid": 8})
+        self.assertNotIn("one_track_album", self.fetch("song", one_track_album=True))
+        # opt-in, and songs only
+        self.calls.clear()
+        self.assertNotIn("one_track_album", self.fetch("song"))
+        self.assertNotIn("one_track_album", self.fetch("album", one_track_album=True))
         self.assertEqual(self.songs_calls(), [])
 
 
