@@ -220,11 +220,16 @@ def main() -> None:
             f"{art['icon_element_color']} darken {art['icon_darken']:>3} "
             f"{cold:5.0f} ms uncached, {warm:3.0f} ms cached  {note}"
         )
-    narrow = {"icon_url": path, **STRIP, "icon_band_feather": "60"}  # last poster
-    image = Image.open(serve(narrow)[0]["icon_band"])
-    ok = solid(image, label[0]) and clear(image, label[0], core + 60)
-    failures += not ok
-    print(f"{'ok  ' if ok else 'FAIL'} feather 60: clear {core} + 60 px past the lines")
+    lx, ly, lw, _ = label[0]
+    for feather in (60, 180):  # the skin's rows pass 180; the last poster
+        params = {"icon_url": path, **STRIP, "icon_band_feather": str(feather)}
+        image = Image.open(serve(params)[0]["icon_band"])
+        reach = core + feather
+        # It still shows 10 px short of its reach over the label's middle.
+        shown = image.getchannel("A").getpixel((lx + lw // 2, ly - reach + 10)) > 0
+        ok = solid(image, label[0]) and clear(image, label[0], reach) and shown
+        failures += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} feather {feather}: clear {reach} px out")
     straddle = {"icon_url": str(tmp / "straddle.jpg"), **STRIP}  # pulled to its end
     one, two = (  # copied at once: a new band replaces the old file
         Image.open(serve({**straddle, **extra})[0]["icon_band"]).copy()
@@ -247,6 +252,11 @@ def main() -> None:
     ok = tops[1] + 15 < min(tops[0], tops[2])
     failures += not ok
     print(f"{'ok  ' if ok else 'FAIL'} sides bow: higher over the middle, tops {tops}")
+    mask = ramp((1500, 300), (20, 100, 1380, 220), 180, 60)  # a panorama's 3 lines
+    row = [mask.getpixel((x, 100)) for x in range(1314, 1326)]  # its top row
+    ok = max(abs(a - b) for a, b in zip(row, row[1:])) <= 3
+    failures += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} inset 60: no step past the top corner {row}")
     for name, size, mode, cut, want in SHAPES:
         img = Image.new(mode, size, "white")
         if cut:
