@@ -1562,8 +1562,10 @@ The `match` rail goes to its item whose `DBID` is `dbid` instead, found by readi
 `ListItemAbsolute` down the list, or to item 0 when no item has it; its items should
 all be one type, since database ids repeat across types. Kodi lets a list take focus
 while it is still fetching, and the new items keep the old index, so a `match` rail
-focused while fetching or empty is still moved once, on the first poll after its items
-land, and left alone from then on.
+focused while fetching or empty is still moved once on the first poll after its items
+land if still focused, and left alone from then on. That first poll can come after a
+quick local fetch has already landed, so a rail focused then is moved too; one focused
+after a poll has seen its items, a later re-list included, is the user's.
 
 It reads its window once at the start (the topmost info dialog, else one a menu or
 busy dialog covers) and waits, without counting, while another dialog is on top,
