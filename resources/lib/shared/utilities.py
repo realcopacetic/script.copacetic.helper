@@ -154,6 +154,7 @@ def reset_dev_state() -> None:
             xbmcvfs.delete(skin_path(write_path))
     xbmcvfs.delete(runtime_state_path())
     xbmcvfs.delete(resolver_cache_path())
+    xbmcvfs.delete(build_pieces_path())
     log.info("reset_dev_state → outputs and runtime_state cleared")
 
 
@@ -174,6 +175,16 @@ def resolver_cache_path() -> str:
     :return: Absolute path, ``resolver_cache_<skin id>.json`` in the add-on's profile.
     """
     return _skin_file("resolver_cache")
+
+
+def build_pieces_path() -> str:
+    """
+    The active skin's last build, kept by template group so the next build reuses
+    the groups whose inputs are unchanged.
+
+    :return: Absolute path, ``build_pieces_<skin id>.json`` in the add-on's profile.
+    """
+    return _skin_file("build_pieces")
 
 
 def _skin_file(name: str) -> str:

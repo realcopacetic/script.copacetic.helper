@@ -5,7 +5,10 @@ Runs the skin's template build: merges mappings, hands each template folder to i
 builder and writes the outputs. Called by service/monitor.py and the script actions.
 """
 
+import json
+from collections import Counter
 from pathlib import Path
+from time import monotonic, sleep
 
 import xbmcvfs
 
@@ -18,15 +21,35 @@ from resources.lib.builders.templates import (
     write_template_cache,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.hash import file_hash
-from resources.lib.shared.json import JSONMerger
+from resources.lib.shared.hash import file_hash, short_hash
+from resources.lib.shared.json import JSONMerger, read_json, write_json
 from resources.lib.shared.utilities import (
     TEMPLATES,
+    build_pieces_path,
     resolver_cache_path,
     runtime_state_path,
     skin_path,
 )
 from resources.lib.shared.xml import XMLDictConverter, XMLMerger, write_xml
+
+# Seconds between the build's 1 ms sleeps: on Python 3.11 a thread of another
+# interpreter (a new script's start) waits for the GIL until this one blocks.
+GIL_SHARE_SECS = 0.05
+
+
+def code_stamp() -> str:
+    """
+    Digest of the helper's Python files (paths, sizes, times), so a build reuses no
+    piece an edited builder made, though its version is unchanged.
+
+    :return: Short hex digest.
+    """
+    files = sorted(
+        (str(path), stat.st_size, stat.st_mtime_ns)
+        for path in Path(__file__).parents[2].rglob("*.py")
+        if (stat := path.stat())
+    )
+    return short_hash(repr(files), 12)
 
 
 def output_digests() -> dict[str, str]:
@@ -73,6 +96,10 @@ class BuildElements:
             controls_data=self.controls_data,
             state_path=runtime_state_path(),
         )
+        # This build's groups, those built afresh, and the builders whose output moved.
+        self.pieces, self.fresh, self.changed = {}, set(), set()
+        self.spent = Counter()
+        self.paused = monotonic()
 
     def _merged_inputs(self):
         """
@@ -98,35 +125,87 @@ class BuildElements:
         for mapping_name, xml_root in xml_merger.yield_merged_data():
             yield mapping_name, XMLDictConverter(xml_root, **read_kwargs).xml_to_dict()
 
-    def _process_builders(self):
+    def _process_builders(self, pieces: dict) -> dict:
         """
-        Run each selected builder against its inputs, partitioning template
-        elements by their effective mapping (``templates_from`` override).
+        Run each selected builder against its inputs, partitioning template elements
+        by their effective mapping (``templates_from`` override). A group whose
+        mapping state is unchanged takes its output from ``pieces``.
 
-        :return: Dict of {builder_name: {key: value}}.
+        :param pieces: {group: [state digest, output]} from the last build.
+        :return: Dict of {builder_name: {key: value}}; self.pieces holds the groups.
         """
-        values_to_write = {}
+        values_to_write, states = {}, {}
+        seen = Counter()
         for mapping_name, items_data in self._merged_inputs():
             for builder, builder_elements in (items_data or {}).items():
-                if not (builder_info := BUILDER_CONFIG.get(builder)):
+                if builder not in BUILDER_CONFIG:
                     continue
                 partitioned = self._partition_by_mapping(mapping_name, builder_elements)
                 target = values_to_write.setdefault(builder, {})
                 for effective, elements in partitioned.items():
-                    builder_instance = builder_info["module"](
-                        effective,
-                        self.all_mappings.get(effective, {}),
-                        self.runtime_manager,
-                        registry=self.all_mappings,
-                    )
-                    processed = {
-                        k: v
-                        for key, value in elements.items()
-                        for d in builder_instance.process_elements(key, value)
-                        for k, v in d.items()
-                    }
-                    self._merge_processed(target, processed, builder)
+                    group = f"{builder}/{mapping_name}/{effective}"
+                    seen[group] += 1
+                    group += f"/{seen[group]}"
+                    if effective not in states:
+                        states[effective] = self._state_digest(effective)
+                    state = states[effective]
+                    piece = pieces.get(group)
+                    if not piece or piece[0] != state:
+                        self.fresh.add(group)
+                        built = self._build_group(builder, effective, elements, state)
+                        if not piece or built[1] != piece[1]:
+                            self.changed.add(builder)
+                        piece = built
+                    self.pieces[group] = piece
+                    self._merge_processed(target, piece[1], builder)
         return values_to_write
+
+    def _build_group(
+        self, builder: str, mapping: str, elements: dict, state: str
+    ) -> list:
+        """
+        Run one builder over a group's templates, sleeping a moment whenever
+        GIL_SHARE_SECS have passed since the last sleep.
+
+        :param builder: A BUILDER_CONFIG key.
+        :param mapping: The group's effective mapping.
+        :param elements: {template_name: template_data}.
+        :param state: The mapping's _state_digest.
+        :return: [state, {key: value}]; state None if a filter asked Kodi.
+        """
+        started = monotonic()
+        instance = BUILDER_CONFIG[builder]["module"](
+            mapping,
+            self.all_mappings.get(mapping, {}),
+            self.runtime_manager,
+            registry=self.all_mappings,
+        )
+        processed = {}
+        for key, value in elements.items():
+            for d in instance.process_elements(key, value):
+                processed.update(d)
+            if monotonic() - self.paused > GIL_SHARE_SECS:
+                sleep(0.001)
+                self.paused = monotonic()
+        self.spent[builder] += monotonic() - started
+        return [None if instance.rules.asked_kodi else state, processed]
+
+    def _state_digest(self, mapping: str) -> str:
+        """
+        Digest of the runtime rows a dynamic mapping's templates read, each resolved
+        with its config defaults; empty for a static mapping, whose output never moves.
+
+        :param mapping: An effective mapping name.
+        :return: Short hex digest, or "".
+        """
+        if self.all_mappings.get(mapping, {}).get("mode") != "dynamic":
+            return ""
+        manager = self.runtime_manager
+        rows = [
+            (index, manager.resolved_entry(mapping, index))
+            for index, _ in manager.live_rows(mapping)
+        ]
+        return short_hash(json.dumps(rows, sort_keys=True), 16)
 
     @staticmethod
     def _partition_by_mapping(default_mapping: str, elements):
@@ -166,30 +245,47 @@ class BuildElements:
     def run(self) -> bool:
         """
         Execute the build pipeline. Drops the template cache, so a failed build
-        retries next start; seeds missing state mappings, runs the selected builders,
-        writes the outputs whose bytes changed, then the cache with their digests.
+        retries next start; seeds missing state mappings, runs the selected builders
+        (reusing the last build's unchanged groups), writes the outputs that changed.
 
         :return: True when any output file was written.
         """
         xbmcvfs.delete(resolver_cache_path())
         self.runtime_manager.initialize_runtime_state()
-        values_to_write = self._process_builders()
+        key = f"{self.stamp}/{code_stamp()}"
+        whole = len(self.selected) == len(BUILDER_CONFIG)
+        last = read_json(build_pieces_path(), {}) if whole else {}
+        if last.get("key") != key:
+            last = {}
+        values_to_write = self._process_builders(last.get("pieces", {}))
+        log.info(
+            f"{self.__class__.__name__} → built {len(self.fresh)} of "
+            f"{len(self.pieces)} template groups: "
+            + ", ".join(f"{name} {secs:.2f} s" for name, secs in self.spent.items())
+        )
 
+        kept = last.get("outputs", {})
+        on_disk = output_digests()
         written = False
         for builder, builder_data in values_to_write.items():
             log.debug(
                 f"{self.__class__.__name__} → {builder} → "
                 f"{len(builder_data)} entries generated"
             )
-            written |= self._write_file(builder_data, builder)
+            if builder in self.changed or kept.get(builder, "") != on_disk.get(builder):
+                written |= self._write_file(builder_data, builder)
 
+        outputs = output_digests()
         write_template_cache(
             self.all_mappings,
             self.configs_data,
             self.controls_data,
             self.stamp,
-            output_digests(),
+            outputs,
         )
+        if whole and (self.fresh or outputs != kept):
+            content = {"key": key, "outputs": outputs, "pieces": self.pieces}
+            write_json(build_pieces_path(), content, indent=None)
         return written
 
     def _write_file(self, processed_data, builder_name: str) -> bool:

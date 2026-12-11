@@ -73,7 +73,7 @@ The builder writes three files into your skin's `16x9/` folder:
 | `script-copacetic-helper_expressions.xml` | `$EXP[name]` |
 | `script-copacetic-helper_includes.xml` | `<include>name</include>` |
 
-Include each one once from your skin. The addon also keeps two files per skin in its own profile folder (`special://profile/addon_data/script.copacetic.helper/`), named after your skin's add-on id: `runtime_state_<skin id>.json` (the settings file) and `resolver_cache_<skin id>.json` (a copy of your mappings, configs and controls that the settings windows read).
+Include each one once from your skin. The addon also keeps three files per skin in its own profile folder (`special://profile/addon_data/script.copacetic.helper/`), named after your skin's add-on id: `runtime_state_<skin id>.json` (the settings file), `resolver_cache_<skin id>.json` (a copy of your mappings, configs and controls that the settings windows read) and `build_pieces_<skin id>.json` (the last build's output, kept by template group).
 
 ---
 
@@ -89,6 +89,8 @@ Include each one once from your skin. The addon also keeps two files per skin in
 | A settings window opens | Configs and controls are read from the resolver cache, which every successful build refreshes. A build drops the cache first, so a failed one leaves none and the next start rebuilds everything. If the cache is missing or was built for another skin, another version of the skin or helper, or template files since changed, they are read from your template files instead. Nothing is built. |
 
 "Everything" means all three output files and the resolver cache. The start-up check runs each time your skin becomes active.
+
+A build of all three files reuses the last one's output for each group of templates (one file's templates for one mapping) whose inputs are unchanged: no template file, skin or helper version or helper file changed since, and for a `dynamic` mapping its entries read the same (stored values and config defaults alike). So closing a settings window rebuilds only the mappings it changed, and a file whose groups all come out as before isn't written out again. A group whose `filter` or rule asked Kodi (`xml()`, `focused()`) is built every time.
 
 If a build fails, no `ReloadSkin()` follows and a notification appears. See [Troubleshooting](11-troubleshooting.md#a-notification-says-the-skin-build-failed).
 

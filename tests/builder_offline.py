@@ -6,7 +6,10 @@ expressions (append, assign, the inverted fallback) and variables; an item witho
 it keeps its one pass. And for a skin mirror (builders/runtime.py): a new mirrored
 field's config default reaches its skin setting when the runtime state is checked,
 on a fresh state and on a saved row that never held the field; a saved value wins.
-A rendered condition loses every identity true, a run of them closing it too.
+A rendered condition loses every identity true, a run of them closing it too. A
+build reuses the last build's template groups (builders/build_elements.py) whose
+mapping's rows are unchanged, writing what a cold build writes; a group whose filter
+asked Kodi is built every time.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -25,10 +28,15 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.builders import runtime  # noqa: E402
+from resources.lib.builders.build_elements import BuildElements  # noqa: E402
 from resources.lib.builders.modules import (  # noqa: E402
     ExpressionsBuilder,
     VariablesBuilder,
     elide_true,
+)
+from resources.lib.shared.utilities import (  # noqa: E402
+    build_pieces_path,
+    runtime_state_path,
 )
 
 AKL = "String.StartsWith(Container.FolderPath,plugin://plugin.program.akl)"
@@ -215,6 +223,67 @@ class ElideTrue(unittest.TestCase):
         self.assertEqual(elide_true("[true + b] | a + true + c"), "[b] | a + c")
         self.assertEqual(elide_true("true + true"), "")
         self.assertEqual(elide_true("!true + a"), "!true + a")  # not an identity
+
+
+class Pieces(unittest.TestCase):
+    """Two static groups (one with an xml() filter) and one dynamic group."""
+
+    TEMPLATES = {
+        "mappings/mappings_test.json": {
+            "colours": {"items": ["red", "blue"], "placeholders": {"key": "colour"}},
+            "rows": {"mode": "dynamic", "items": ["a"], "placeholders": {"key": "row"}},
+        },
+        "variables/variables_colours.json": {
+            "mapping": "colours",
+            "variables": {"label_{colour}": {"values": [{"value": "{colour}"}]}},
+        },
+        "variables/variables_kodi.json": {
+            "mapping": "colours",
+            "variables": {
+                "kodi_{colour}": {
+                    "filter": "xml(Skin.HasSetting(test))",
+                    "values": [{"value": "{colour}"}],
+                }
+            },
+        },
+        "expressions/expressions_rows.json": {
+            "mapping": "rows",
+            "expressions": {
+                "size_{row}": {"rules": [{"type": "assign", "value": "{size}"}]}
+            },
+        },
+    }
+
+    @classmethod
+    def setUpClass(cls):
+        for name, content in cls.TEMPLATES.items():
+            path = STAGE / "extras" / "templates" / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(content))
+        (STAGE / "16x9").mkdir(exist_ok=True)
+
+    def build(self) -> tuple[BuildElements, dict[str, bytes]]:
+        """One build, as each RunScript makes it, and the outputs' bytes after it."""
+        build = BuildElements()
+        build.run()
+        return build, {p.name: p.read_bytes() for p in (STAGE / "16x9").iterdir()}
+
+    def test_a_changed_row_rebuilds_its_group_alone(self):
+        self.build()
+        state = Path(runtime_state_path())
+        rows = json.loads(state.read_text())
+        rows["rows"][0]["size"] = "large"
+        state.write_text(json.dumps(rows))
+        build, outputs = self.build()
+        self.assertEqual(
+            build.fresh,
+            {"expressions/rows/rows/1", "variables/colours/colours/2"},
+        )
+        Path(build_pieces_path()).unlink()
+        cold, cold_outputs = self.build()
+        self.assertEqual(len(cold.fresh), 3)
+        self.assertEqual(outputs, cold_outputs)
+        self.assertIn(b">large<", outputs["script-copacetic-helper_expressions.xml"])
 
 
 if __name__ == "__main__":
