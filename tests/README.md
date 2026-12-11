@@ -91,7 +91,7 @@ python tests/multiart_offline.py
 # the old shared files only while it has none; a dev reset clears one skin), an
 # output another profile wrote is rebuilt, as is a template edited without a version
 # bump, and a deleted output is built alone; a start shows a slide before its build,
-# unless asleep; a script
+# unless asleep, and builds even if that slide raises; a script
 # rebuild (script/actions.py) sets helper_reloading and clears it on failure
 # (action=rebuild reusing no template group), and the
 # editor close and delete_orphans reload only when the build wrote a file (or for a

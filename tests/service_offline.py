@@ -1,8 +1,9 @@
 """
 Offline checks for the service's build boundary (resources/lib/service/monitor.py):
 a build that raises is logged, and the player monitor, slideshow and helper_active
-still start; a start shows a slide before its build, unless asleep; helper_speed_dial
-follows the skin naming info=speed_dial; each skin keeps its own runtime state; a
+still start; a start shows a slide before its build, unless asleep, and builds even
+if that slide raises; helper_speed_dial follows the skin naming info=speed_dial; each
+skin keeps its own runtime state; a
 script rebuild sets and clears helper_reloading, and the editor close and
 delete_orphans reload only when the build wrote (or for a host open once the session
 has closed), else clear it; the service's reload waits while a settings editor is
@@ -166,6 +167,16 @@ class BuildBoundary(unittest.TestCase):
 
                 self.follow(build)
                 self.assertEqual(ticked, [not asleep])
+
+    def test_a_first_slide_that_raises_still_lets_the_build_run(self):
+        build = built(written=False)
+        slideshow = Mock(**{"tick.side_effect": OSError("share gone")})
+        with (
+            patch.object(monitor, "Slideshow", return_value=slideshow),
+            self.assertRaises(OSError),
+        ):
+            self.follow(build)
+        build.return_value.run.assert_called_once()
 
     def test_pin_items_show_only_while_the_skin_names_speed_dial(self):
         window = sys.modules["xbmcgui"].Window()

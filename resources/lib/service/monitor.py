@@ -200,11 +200,14 @@ class Monitor(xbmc.Monitor):
         """
         path, version = self.skin
         log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
-        self.slideshow = Slideshow()
-        # First, so Home has its backdrop through a start-up build.
-        if not (self.asleep or self.display_off):
-            self.slideshow.tick()
-        self._builder_elements()
+        # First, so Home has its backdrop through a start-up build; a slide that raises
+        # still leaves the check to run.
+        try:
+            self.slideshow = Slideshow()
+            if not (self.asleep or self.display_off):
+                self.slideshow.tick()
+        finally:
+            self._builder_elements()
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
         Thread(target=bake_profiles, daemon=True).start()
