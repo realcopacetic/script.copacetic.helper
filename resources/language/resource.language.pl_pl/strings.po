@@ -352,10 +352,9 @@ msgctxt "#32110"
 msgid "Adds TV creators, trailers, missing plots and taglines, and extra art. Paste your own v3 API key or v4 read access token from themoviedb.org. Sends the item's TMDB ID to TMDB. Empty: nothing sent."
 msgstr "Dodaje twórców seriali, zwiastuny, brakujące opisy i hasła reklamowe oraz dodatkowe grafiki. Wklej własny klucz API v3 lub token dostępu do odczytu v4 z themoviedb.org. Wysyła do TMDB identyfikator TMDB elementu. Puste: nic nie jest wysyłane."
 
-#. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears runtime_state and all builder outputs of the skin you turn this on in, next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
+msgid "Clears the active skin's runtime state and all its builder outputs next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
 msgstr "Czyści runtime_state i wszystkie wyniki budowania skóry, w której to włączysz, przy następnym uruchomieniu tej skóry, a potem buduje je od nowa z ustawień domyślnych. Przełącznik wyłącza się sam po zastosowaniu. Aby przenieść go do innej skóry, wyłącz go i naciśnij OK, a następnie włącz ponownie."
 
 #. runtime_state is a file's name: keep it as it is.
