@@ -39,7 +39,7 @@ from resources.lib.shared.mix import (
     random_songs,
     recheck_similar,
 )
-from resources.lib.shared.paths import folder, without_user
+from resources.lib.shared.paths import folder, walkable, without_user
 from resources.lib.shared.speed_dial import (
     SpeedDial,
     entry as dial_entry,
@@ -187,6 +187,39 @@ def art_details_folder(path: str, mark: str = "", **kwargs: str) -> None:
             },
             parent="art_details_folder",
         )
+
+
+@action
+def art_details_file(path: str, **kwargs: str) -> None:
+    """
+    Make a starter details.json in a folder (art.starter), never over one there, and
+    toast how it went, the folder's name under it. Asks Wikidata nothing.
+
+    :param path: The folder's path; one no walk can list (walkable) is refused.
+    """
+    from resources.lib.shared import art_details as art
+    from resources.lib.shared import details
+
+    # As a walk lists it: no user details, Kodi's password manager signs in.
+    directory = folder(without_user(path))
+    if not walkable(directory):
+        return
+    name = directory.rstrip("/\\").replace("\\", "/").rpartition("/")[2]
+    try:
+        if xbmcvfs.exists(directory + details.NAME):
+            heading = 32248
+        elif not (found := art.starter(directory))["files"]:
+            heading = 32249
+        else:
+            details.make(directory, found)
+            heading = 32247
+    except Exception:
+        log.exception(f"art_details_file: none made in {directory}")
+        heading = 32250
+    # The serve offers the item by this, until the folder is served again.
+    if heading in (32247, 32248):
+        window_property("art_details_no_file")
+    xbmcgui.Dialog().notification(ADDON.getLocalizedString(heading), name)
 
 
 @action

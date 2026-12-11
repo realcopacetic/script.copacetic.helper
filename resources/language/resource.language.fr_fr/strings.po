@@ -744,6 +744,30 @@ msgctxt "#32246"
 msgid "Saved; details.json not written"
 msgstr "Enregistré ; details.json non écrit"
 
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) wrote a starter details.json, the file that holds a folder's picture details; keep "details.json" as it is. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32247"
+msgid "details.json made"
+msgstr "details.json créé"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) found one there already and left it as it is. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32248"
+msgid "Already has a details.json"
+msgstr "Contient déjà un details.json"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) found no pictures to list. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32249"
+msgid "No pictures in this folder"
+msgstr "Aucune image dans ce dossier"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) couldn't write the file (a read-only folder, a share offline). Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32250"
+msgid "Couldn't make details.json"
+msgstr "Impossible de créer details.json"
+
 
 
 
@@ -1207,6 +1231,12 @@ msgstr "Enregistrer dans Images"
 msgctxt "#32852"
 msgid "Save to…"
 msgstr "Enregistrer sous…"
+
+#. A context menu item: keep it short. For a folder of pictures: writes a starter details.json beside them, each picture listed ready to fill in with its title, year and so on.
+#: /addon.xml
+msgctxt "#32853"
+msgid "Make details file"
+msgstr "Créer le fichier de détails"
 
 
 
