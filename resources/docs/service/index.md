@@ -94,11 +94,12 @@ interrupted. In order:
      the next check. For a skin update it first sets `helper_reloading` to `reload`
      (again just before the reload if a long wait let it lapse), so the skin can cover
      the reload, and clears it if the reload is dropped or postponed. It doesn't set
-     it during fullscreen video, or on a start, a switch into the skin or a helper
-     restart. If nothing was written, the skin is not reloaded. The output files are
-     generated, not for editing: a hand edit lasts until the next check or rebuild. Reinstalling the same version brings back the zip's
-     factory files, and they stay until the next start, a switch back into the skin,
-     `action=rebuild` or a settings change.
+     it during fullscreen video, on a start, a switch into the skin or a helper
+     restart, or over a settings window's own rebuild. If nothing was written, the
+     skin is not reloaded. The output files are generated, not for editing: a hand
+     edit lasts until the next check or rebuild. Reinstalling the same version brings
+     back the zip's factory files, and they stay until the next start, a switch back
+     into the skin, `action=rebuild` or a settings change.
    - **Dev mode on:** the service rebuilds every output, then runs `ReloadSkin()`,
      waiting, dropped or postponed as above, with the same `helper_reloading`. If *Reset on next start* is also on for this skin, it
      first deletes the skin's outputs, runtime state and resolver cache, then turns
