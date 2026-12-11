@@ -119,7 +119,8 @@ class ArtworkServe(unittest.TestCase):
         handler.params = {k: v for k, v in handler.params.items() if v is not None}
         handler.__dict__["window_id"] = WINDOW
 
-        def images(jobs, art_opts, source, alive):
+        def images(jobs, art_opts, source, alive, aside):
+            seen["aside"] = aside
             seen["logo"] = art_opts["clearlogo"].url
             seen["icon"] = art_opts["icon"].url
             seen["background"] = art_opts["background"].url
@@ -322,6 +323,11 @@ class ArtworkServe(unittest.TestCase):
         self.assertEqual(out["seed_item"], "3/7/v0")
         self.assertNotIn("artwork_cursor_primary", out["props"])  # it stamps nothing
         self.assertIn("background_blur_9300", out["props"])
+
+    def test_a_served_call_fetches_web_art_aside_a_plain_one_in_place(self):
+        served = self.serve({}, **self.SERVED)
+        self.assertIs(served["aside"], self.SERVED["again"])
+        self.assertIsNone(self.serve({})["aside"])
 
     def test_a_served_settle_whose_cursor_moved_writes_no_bridge(self):
         cursor = {

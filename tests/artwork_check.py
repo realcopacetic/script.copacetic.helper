@@ -9,8 +9,10 @@ is measured again, that an RGB PNG with tRNS measures as its RGBA copy, that an
 image Kodi recached in the other format measures its newer copy and that a photo-sized
 JPEG decodes scaled down for a blur but whole for its size, that a blur is made per
 darken frame and edge trim and the sweep evicts one keyed by radius alone, that a
-local source opens in place where a share's is copied, and that the copy Kodi's
-texture database names is measured over the newer one; prints each serve's time.
+local source opens in place where a share's is copied, that the copy Kodi's
+texture database names is measured over the newer one, and that a web source is
+fetched through Kodi's texture cache (aside for a served call); prints each serve's
+time.
 Needs Pillow and the skin (its Font.xml and fonts measure the label); no network.
 
     python tests/artwork_check.py ../skin.copacetic2
@@ -286,8 +288,87 @@ def main() -> None:
     failures += check_blur_variants(tmp, serve, ImageEditor())
     failures += check_in_place(tmp, ImageEditor())
     failures += check_drawn(tmp, serve, ImageEditor())
+    failures += check_web(ImageEditor())
     shutil.rmtree(tmp)
     sys.exit(bool(failures))
+
+
+def check_web(editor: Any) -> bool:
+    """
+    A web source Kodi has no copy of is fetched through Kodi's texture cache: aside
+    for a served call (the serve stops, FETCHES asked), else in place, then read from
+    Kodi's copy, never copied; a failed fetch is not asked for again meanwhile.
+
+    :param editor: ImageEditor, for its cache manager and a served run.
+    :return: True when a check failed.
+    """
+    from threading import Event
+    from unittest import mock
+    from urllib.parse import quote, unquote
+
+    from resources.lib.art import cache
+    from resources.lib.art.opts import ArtOpts
+
+    vfs, manager = sys.modules["xbmcvfs"], editor.cache_manager
+    home = sys.modules["xbmcgui"].Window(10000)
+    opened, asked, copied, lands = [], [], [], [True]
+
+    def own(url: str) -> Path:
+        """The Thumbnails path Kodi gives url."""
+        name = manager.get_cached_thumb(url, ".png")
+        return Path(cache.THUMB_DB) / name[0] / name
+
+    class Kodi:
+        """xbmcvfs.File on an image:// wrapper: Kodi caches the picture, or fails."""
+
+        def __init__(self, path: str) -> None:
+            opened.append(path)
+            self.copy = own(unquote(path.removeprefix("image://").removesuffix("/")))
+            if lands[0]:
+                self.copy.parent.mkdir(parents=True, exist_ok=True)
+                Image.new("RGBA", (400, 155), "white").save(self.copy)
+
+        def size(self) -> int:
+            return self.copy.stat().st_size if self.copy.exists() else 0
+
+        def close(self) -> None:
+            pass
+
+    url, gone, aside = "https://x/logo.png", "https://x/gone.png", object()
+    logo = {"clearlogo_url": url, "clearlogo_crop": "true"}
+    with (
+        mock.patch.object(cache.xbmcvfs, "File", Kodi),
+        mock.patch.object(cache.xbmcvfs, "copy", lambda src, dst: copied.append(src)),
+        mock.patch.object(cache.FETCHES, "ask", lambda key, asker: asked.append(key)),
+        mock.patch.object(
+            cache,
+            "infolabel",
+            lambda label: home.getProperty(label.split("(")[-1].rstrip(")")),
+        ),
+    ):
+        ok = manager.prepare(url, aside) is None and asked == [url] and not opened
+        stopped = editor.image_processor(
+            jobs={"clearlogo": ["crop"]},
+            art_opts={"clearlogo": ArtOpts.from_params(logo, "clearlogo")},
+            aside=aside,
+        )
+        ok &= stopped is None and asked == [url, url]
+        ctx = manager.prepare(url)  # in place: Kodi fetches it here
+        ok &= opened == [f"image://{quote(url, safe='')}/"]
+        ok &= manager.source_path(ctx) == str(own(url)) and not copied
+        ok &= manager.prepare(url, aside) is not None and len(asked) == 2
+        lands[0] = False
+        ctx = manager.prepare(gone)  # Kodi fails: noted dead, never copied
+        ok &= manager.source_path(ctx) is None and not copied
+        ok &= manager.prepare(gone, aside) is not None and len(asked) == 2
+        ok &= len(opened) == 2
+        told = Event()
+        asker = mock.Mock(current=lambda: True, settled="", side_effect=told.set)
+        cache.Asides(cache.kodi_copy).ask("https://x/late.png", asker)
+        # A failed fetch is news too, so the serve goes on without the picture.
+        ok &= told.wait(2) and len(opened) == 3
+    print(f"{'ok  ' if ok else 'FAIL'} web: fetched by Kodi, aside when served")
+    return not ok
 
 
 def check_in_place(tmp: Path, editor: Any) -> bool:

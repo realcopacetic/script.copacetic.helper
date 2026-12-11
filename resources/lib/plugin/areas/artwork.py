@@ -321,6 +321,7 @@ class ArtworkHandlers:
             art_opts=art_opts,
             source=self.target_item,
             alive=alive,
+            aside=self.again,
         )
         if art is None or not alive():
             return self._artwork_held(guard.lost_to)
