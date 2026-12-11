@@ -837,27 +837,36 @@ def library_details(
     )
 
 
-def lone_song(albumid: int, parent: str) -> int | None:
+def album_songs(albumid: int, parent: str) -> list[int] | None:
     """
-    The song of an album that holds only one (a one-track single), in one library
-    call that returns two songs however many the album has.
+    Two of an album's songs at most, enough to tell a one-track single, in one
+    library call however many songs it has.
 
     :param albumid: Library id of the album.
     :param parent: Caller name for logging.
-    :return: The song's library id; None for an album of more songs or none, or
-        with the music database unreachable.
+    :return: Their library ids; None with the music database unreachable.
     """
-    songs = (
-        json_call(
-            "AudioLibrary.GetSongs",
-            query_filter={"albumid": albumid},
-            limit=2,
-            parent=parent,
-        )
-        .get("result", {})
-        .get("songs", [])
+    answer = json_call(
+        "AudioLibrary.GetSongs",
+        query_filter={"albumid": albumid},
+        limit=2,
+        parent=parent,
     )
-    return songs[0]["songid"] if len(songs) == 1 else None
+    if "result" not in answer:
+        return None
+    return [song["songid"] for song in answer["result"].get("songs", [])]
+
+
+def lone_song(albumid: int, parent: str) -> int | None:
+    """
+    The song of an album that holds only one (a one-track single).
+
+    :param albumid: Library id of the album.
+    :param parent: Caller name for logging.
+    :return: The song's library id; None for any other album, or no answer.
+    """
+    songs = album_songs(albumid, parent) or []
+    return songs[0] if len(songs) == 1 else None
 
 
 def pretty_print(obj: object) -> str:

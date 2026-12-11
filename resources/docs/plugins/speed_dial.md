@@ -40,12 +40,16 @@ Entries whose album, artist or song is no longer in the library are left out.
 
 An album with only one song (a one-track single, which Kodi stores as an album of one
 song) is kept as that song, whether it was pinned, played or unpinned as the album or
-as the song, so it never shows twice. An album of two songs or more (a single with a
-B-side) stays an album. A `speed_dial.json` written by an earlier helper version is
-merged the same way when it is read: an album of one song becomes its song, and an
-entry left in the list twice keeps its first place. The merged list is saved by the
-next pin, unpin, move or play. An album pinned while it had more songs stays pinned
-as the album if it later drops to one; its Unpin and Move rows still work.
+as the song, so it shows once. An album of two songs or more (a single with a B-side)
+stays an album. A `speed_dial.json` written by an earlier helper version is merged
+the same way, and saved, the first time it is read while the music library answers:
+an album of one song becomes its song, and an entry left in the list twice keeps its
+first place. Until then it is used as it was.
+
+An album pinned while it had more songs stays pinned as the album if it later drops to
+one song (a B-side deleted or retagged); its Unpin and Move rows still work, and
+playing or pinning it again keeps it as the album. Pinning or playing its song then
+shows the song beside the album, until the album is unpinned.
 
 ### How entries are added
 
