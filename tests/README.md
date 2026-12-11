@@ -328,8 +328,8 @@ python tests/trailer_land_offline.py
 # setting when the state is checked, fresh or saved without it; a saved value wins.
 # Build pieces (builders/build_elements.py): a build after a state change rebuilds
 # only that mapping's groups (and any whose filter asked Kodi), writing what a cold
-# build writes, and after a build another one's writes overtook, the next writes
-# its outputs again
+# build writes, and after a build another one's writes overtook, the resolver cache
+# reads stale and the next build writes its outputs again
 python tests/builder_offline.py
 
 # Games (service/games.py, service/player.py): the emulator from a game add-on's name

@@ -285,7 +285,7 @@ class BuildElements:
             self.configs_data,
             self.controls_data,
             self.stamp,
-            output_digests(),
+            {**on_disk, **made},
         )
         if whole and (self.fresh or made != kept):
             content = {"key": key, "outputs": made, "pieces": self.pieces}
