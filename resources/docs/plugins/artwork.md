@@ -88,7 +88,9 @@ An image is only processed when you pass its URL (`clearlogo_url`, `background_u
 `target=item` it returns one empty list item, so you can tell it has run). Processes are off unless
 you turn them on, and an image with none on is not looked up at all: a clearlogo passed
 with no crop, darken source or palette costs nothing, and a call none of whose images
-has a process on returns as one with no URL. Compose runs once every image is prepared, so the background and
+has a process on returns as one with no URL. The background is prepared first, then
+the clearlogo and the icon, so a served call a newer ring stops has cached its blur,
+the image every view shows. Compose runs once every image is prepared, so the background and
 icon can use the clearlogo's colour whatever order they come in.
 
 Kodi ends a plugin path's options at its first `|`, so an art URL carrying headers
