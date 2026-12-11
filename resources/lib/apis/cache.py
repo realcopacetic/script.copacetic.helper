@@ -311,6 +311,16 @@ class Asides:
                 self.followers.setdefault(key, set()).add(asker)
         return joined
 
+    def waits(self, asker: Asker) -> bool:
+        """
+        Whether an asker waits on a fetch queued or running, so its re-serve is to come.
+
+        :param asker: A served call's re-serve.
+        :return: True while it does.
+        """
+        with self.lock:
+            return any(asker in askers for askers, _ in self.asked.values())
+
     def _drain(self) -> None:
         """A worker: fetch queued keys in turn; it ends, in one hold, with the queue."""
         while True:
