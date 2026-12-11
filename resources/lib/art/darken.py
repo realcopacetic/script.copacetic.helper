@@ -6,7 +6,7 @@ lift tables an element's step 3 bakes into its blur. Used by processor.py.
 """
 
 from functools import reduce
-from math import ceil, hypot, sqrt
+from math import ceil, sqrt
 from operator import mul
 from typing import Any
 
@@ -24,6 +24,8 @@ LIN = [round(255 * linear(v / 255)) for v in range(256)]
 SHOWN = [0] + [255] * 255
 # The ramp's sampling step, in px.
 RAMP_STEP = 4
+# The band's superellipse: between an ellipse (2) and a rectangle (large).
+POWER = 2.5
 # Smoothstep of 1 - r, indexed by r squared in 1024 steps.
 EASE = bytes(
     round(255 * t * t * (3 - 2 * t)) for t in (1 - sqrt(i / 1023) for i in range(1024))
@@ -40,23 +42,47 @@ def luminance_image(image: Image.Image) -> Image.Image:
     return image.point(LIN * 3).convert("L", (*W, 0))
 
 
+def overshoot(box: Box) -> float:
+    """
+    How far past the middle of each side the superellipse through the box's corners
+    reaches, the same on all four sides: where the band's solid core ends.
+
+    :param box: Box (x0, y0, x1, y1).
+    :return: Distance, px.
+    """
+    hw, hh = (box[2] - box[0]) / 2, (box[3] - box[1]) / 2
+    lo, hi = 0.0, hw + hh
+    # Bisection works because the corner's term falls as the distance grows.
+    for _ in range(24):
+        e = (lo + hi) / 2
+        if (hw / (hw + e)) ** POWER + (hh / (hh + e)) ** POWER > 1:
+            lo = e
+        else:
+            hi = e
+    return hi
+
+
 def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.Image:
     """
-    Smoothstep mask: full inside the box, falling to 0 over `margin` px outside it.
-    Above the box the fade shortens along a quarter oval towards the right, to half at
-    most; `inset` starts the right-hand fade that far inside the box, so it is gentler.
+    Smoothstep mask: full inside the superellipse through the box's corners, falling to
+    0 on one `margin` px wider and taller, measured along rays from the box's centre;
+    `inset` brings the inner curve's right side inside the box, so that fade is gentler.
 
     :param size: Mask size (w, h).
     :param box: Box (x0, y0, x1, y1) at full strength.
-    :param margin: Fade length outside the box, px.
-    :param inset: How far inside the box the right-hand fade starts, px.
+    :param margin: Fade length past the inner curve at the middle of each side, px.
+    :param inset: How far inside the box's right side the right-hand fade starts, px.
     :return: Mode "L" mask.
     """
     w, h = size
     x0, y0, x1, y1 = box
-    end, tall, half = x1 + margin - x0, y1 - y0 + margin, margin / 2
+    # Pixel i spans i - 0.5 to i + 0.5.
+    cx, cy = (x0 + x1 - 1) / 2, (y0 + y1 - 1) / 2
+    e = overshoot(box)
+    a, b = (x1 - x0) / 2 + e, (y1 - y0) / 2 + e
     # The inset moves where the right-hand fade starts, not where it ends.
-    right = max(x0 + 1, x1 - inset)
+    right = max(1.0, a - e - inset) if inset else a
+    root = 1 / POWER
     # Sampled every RAMP_STEP px, as the fade is smooth.
     cols, rows = (ceil(v / RAMP_STEP) for v in size)
 
@@ -64,24 +90,28 @@ def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.
     def centres(v: int, k: int) -> list[float]:
         return [(i + 0.5) * v / k - 0.5 for i in range(k)]
 
-    ys = centres(h, rows)
+    ys = [abs(y - cy) for y in centres(h, rows)]
+    downs = [((d / b) ** POWER, (d / (b + margin)) ** POWER) for d in ys]
 
-    def column(x: float) -> bytes:
-        u = min(1.0, max(0.0, (x - x0) / end))
-        # The oval's height above the box at x.
-        f = tall * sqrt(1 - u * u) - y1 + y0
-        # A smooth max of f and half (a soft floor), capped at margin.
-        above = min(margin, (f + half + hypot(f - half, half / 2)) / 2)
-        a = (x0 - x) / margin if x < x0 else max(0, x - right + 1) / (end + x0 - right)
-        downs = (
-            (y0 - y) / above if y < y0 else max(0, y - y1 + 1) / margin for y in ys
-        )
-        return bytes(EASE[min(1023, int(1023 * (a * a + d * d)))] for d in downs)
+    def column(x: float) -> bytearray:
+        dx = abs(x - cx)
+        inner = (dx / (a if x < cx else right)) ** POWER
+        outer = (dx / (a + margin)) ** POWER
+        out = bytearray()
+        for di, do in downs:
+            if (r := (inner + di) ** root) <= 1:
+                out.append(255)
+                continue
+            s = (outer + do) ** root
+            # Where the sample lies on its ray: 0 on the inner curve, 1 on the outer.
+            u = s * (r - 1) / (r - s)
+            out.append(EASE[min(1023, int(1023 * u * u))])
+        return out
 
     small = Image.frombytes("L", (rows, cols), b"".join(map(column, centres(w, cols))))
     mask = small.transpose(Image.TRANSPOSE).resize(size, Image.BILINEAR)
     # Solid up to the fade's start, however it was sampled.
-    mask.paste(255, (x0, y0, right, y1))
+    mask.paste(255, (x0, y0, max(x0 + 1, x1 - inset), y1))
     return mask
 
 
@@ -222,11 +252,11 @@ class ColorDarken:
         # At least 1, as ramp divides by it.
         m = max(1, round(opts.band_feather / k))
         bands = self.boxes(blur.size, self._clamp_rects_to_labels(opts.darken), frame)
-        # The fade plus one clear sample, as ramp's edge rows are 0.
-        pad = m + RAMP_STEP
-        x0, y0 = (max(0, min(b[i] for b in bands) - pad) for i in (0, 1))
-        x1 = min(blur.width, max(b[2] for b in bands) + pad)
-        y1 = min(blur.height, max(b[3] for b in bands) + pad)
+        # The core past the box, the fade and one clear sample: ramp's edge rows are 0.
+        pads = [ceil(overshoot(b)) + m + RAMP_STEP for b in bands]
+        x0, y0 = (max(0, min(b[i] - p for b, p in zip(bands, pads))) for i in (0, 1))
+        x1 = min(blur.width, max(b[2] + p for b, p in zip(bands, pads)))
+        y1 = min(blur.height, max(b[3] + p for b, p in zip(bands, pads)))
         # The band and its fade: all the band touches.
         area = blur.crop((x0, y0, x1, y1))
 
