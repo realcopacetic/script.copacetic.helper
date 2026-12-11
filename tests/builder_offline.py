@@ -9,7 +9,8 @@ on a fresh state and on a saved row that never held the field; a saved value win
 A rendered condition loses every identity true, a run of them closing it too. A
 build reuses the last build's template groups (builders/build_elements.py) whose
 mapping's rows are unchanged, writing what a cold build writes; a group whose filter
-asked Kodi is built every time.
+asked Kodi is built every time; after a build another one's writes overtook, the
+next build writes its outputs again.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -27,7 +28,7 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 (STAGE / "addon.xml").write_text('<addon id="skin.test" />')
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.builders import runtime  # noqa: E402
+from resources.lib.builders import build_elements, runtime  # noqa: E402
 from resources.lib.builders.build_elements import BuildElements  # noqa: E402
 from resources.lib.builders.modules import (  # noqa: E402
     ExpressionsBuilder,
@@ -284,6 +285,34 @@ class Pieces(unittest.TestCase):
         self.assertEqual(len(cold.fresh), 3)
         self.assertEqual(outputs, cold_outputs)
         self.assertIn(b">large<", outputs["script-copacetic-helper_expressions.xml"])
+
+    def test_an_overtaken_build_leaves_its_outputs_to_the_next(self):
+        self.build()
+        state = Path(runtime_state_path())
+        rows = json.loads(state.read_text())
+        small, large = (
+            json.dumps({**rows, "rows": [{**rows["rows"][0], "size": size}]})
+            for size in ("small", "large")
+        )
+        state.write_text(small)
+        self.build()
+        real, calls = build_elements.output_digests, []
+
+        def overtaken():
+            # The second look comes after the writes: another build, of a changed
+            # row, writes its outputs first.
+            calls.append(1)
+            if len(calls) == 2:
+                state.write_text(large)
+                with patch.object(build_elements, "output_digests", real):
+                    self.build()
+            return real()
+
+        with patch.object(build_elements, "output_digests", overtaken):
+            BuildElements().run()
+        state.write_text(small)
+        _, outputs = self.build()
+        self.assertIn(b">small<", outputs["script-copacetic-helper_expressions.xml"])
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ expression files, files merged and read back. Used by builders/ and
 shared/keyboard.py.
 """
 
+import hashlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -31,24 +32,25 @@ def xml_files(folder: str | Path) -> dict[str, ET.ElementTree]:
     return trees
 
 
-def write_xml(path: str | Path, root: ET.Element) -> bool:
+def write_xml(path: str | Path, root: ET.Element) -> tuple[bool, str]:
     """
     Write an element indented, as UTF-8, atomically (replace_file); no write when
     the file already holds those bytes.
 
     :param path: The file.
     :param root: The document's root element.
-    :return: True when the file was written.
+    :return: True when the file was written, and the bytes' SHA-256 hex digest.
     """
     path = Path(path)
     ET.indent(root, space="  ")
     data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    digest = hashlib.sha256(data).hexdigest()
     if path.is_file() and path.read_bytes() == data:
         log.debug(f"write_xml → XML file '{path}' unchanged")
-        return False
+        return False, digest
     replace_file(path, data)
     log.debug(f"write_xml → XML file '{path}' updated successfully.")
-    return True
+    return True, digest
 
 
 def simple_dict_to_xml(
