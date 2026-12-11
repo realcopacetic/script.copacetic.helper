@@ -285,7 +285,9 @@ class ServeTest(unittest.TestCase):
             ran.append((action, wait))
             focused[0] = action[9:].partition(",")[0].rstrip(")")
 
-        has_focus = lambda c: c == f"Control.HasFocus({focused[0]})"
+        def has_focus(condition: str) -> bool:
+            return condition == f"Control.HasFocus({focused[0]})"
+
         selected = "Container(3299).ListItem.Property(runtime_id)"
         with (
             patch.object(actions, "container_position", return_value=4) as position,
