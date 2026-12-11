@@ -12,8 +12,8 @@ its id); a file already there not fetched again; a picture Commons serves whole 
 PNG converted to JPEG; a failure toasted and logged with its traceback, leaving no
 file; the saved file's art details kept at once, by its path and mtime, read by the
 serve in any folder, as given its id; an open Pictures window listed again only when
-it lists the saved file's folder (no user details, either separator); the context
-items on works only.
+it lists the saved file's folder or that folder's parent (no user details, either
+separator); the context items on works only.
 
 Wikidata answers come from art_details_offline's fixtures and stubs, with J. M. W.
 Turner's works added; Commons and Kodi's dialogs are stubbed. Run from the helper
@@ -40,7 +40,7 @@ from resources.lib.apis import http  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.shared import art_details as art  # noqa: E402
-from resources.lib.shared.paths import in_folder  # noqa: E402
+from resources.lib.shared.paths import shown_by  # noqa: E402
 from resources.lib.shared.utilities import fold  # noqa: E402
 
 TURNER, DIDO = base.TURNER, "Q910201"
@@ -620,13 +620,15 @@ class ArtSaveTest(unittest.TestCase):
 
     def test_pictures_listed_again(self):
         # a save lists an open Pictures window again when it lists the saved file's
-        # folder, read without its separator; another folder, or a work already
-        # there, isn't (a cancelled relist would fall back to the root)
+        # folder (read without its separator) or the one the artist's folder was made
+        # in; a folder further up, the sources, or a work already there, isn't (a
+        # cancelled relist would fall back to the root)
         saved_in = f"{self.root}/J. M. W. Turner"
         for active, fresh, listed, expected in (
             (False, True, saved_in, []),
             (True, True, saved_in, ["Container.Refresh"]),
-            (True, True, f"{self.root}/", []),
+            (True, True, f"{self.root}/", ["Container.Refresh"]),
+            (True, True, f"{self.root.parent}/", []),
             (True, True, "", []),
             (True, False, saved_in, []),
         ):
@@ -646,19 +648,26 @@ class ArtSaveTest(unittest.TestCase):
                 actions.art_save(path=RAIL_PATH)
                 self.assertEqual(executed, expected)
 
-    def test_in_the_listed_folder(self):
-        # Container.FolderPath has no user details, nor always its separator
+    def test_shown_by_the_listed_folder(self):
+        # Container.FolderPath has no user details, nor always its separator; a
+        # listing shows its folders too (a new artist's beside the picture's)
         for path, listed, expected in (
             ("smb://ash:pw@nas/Art/a.jpg", "smb://nas/Art/", True),
             ("smb://ash@nas/Art/a.jpg", "smb://nas/Art", True),
-            ("smb://nas/Art/Turner/a.jpg", "smb://nas/Art/", False),
+            ("smb://nas/Art/Renoir/a.jpg", "smb://nas/Art/", True),
+            ("smb://ash@nas/Art/Renoir/a.jpg", "smb://nas/Art", True),
+            ("smb://nas/Art/Renoir/Old/a.jpg", "smb://nas/Art/", False),
             ("smb://nas/Art/a.jpg", "smb://nas/Art/Turner/", False),
+            ("smb://nas/Art/a.jpg", "smb://nas/", True),
             ("smb://nas/Art/a.jpg", "", False),
+            ("/Art/a.jpg", "", False),
             ("C:\\Art\\a.jpg", "C:\\Art", True),
+            ("C:\\Art\\Renoir\\a.jpg", "C:\\Art", True),
             ("/home/ash/Art/a.jpg", "/home/ash/Art/", True),
+            ("/home/ash/Art/Renoir/a.jpg", "/home/ash/", False),
         ):
             with self.subTest(path=path, listed=listed):
-                self.assertIs(in_folder(path, listed), expected)
+                self.assertIs(shown_by(path, listed), expected)
 
     def test_saved_before_under_another_title(self):
         # its Q-id's file in the artist's folder, under an older label or the id
