@@ -42,7 +42,9 @@ def elide_true(condition: str) -> str:
     :param condition: The rendered condition.
     :return: It without them; empty if it was all true.
     """
-    while (stripped := _TRUE_TERM.sub("", condition)) != condition:
+    while ("true + " in condition or " + true" in condition) and (
+        stripped := _TRUE_TERM.sub("", condition)
+    ) != condition:
         condition = stripped
     return "" if condition == "true" else condition
 
@@ -81,6 +83,7 @@ class BaseBuilder:
         self.registry = registry
         self.rules = RuleEngine()
         self.group_map = {}
+        self._mapping_passes = {}
         self._prepare_xsp_urls()
 
     def process_elements(self, element_name: str, element_data):
@@ -91,50 +94,23 @@ class BaseBuilder:
         :param element_data: Data dict containing rules and item values.
         :return: Generator yielding {name: value} dicts.
         """
-        mode = self.mapping_values.get("mode", "static")
         template_items = element_data.get("items")
         template_index_data = element_data.get("index")
         template_range_data = element_data.get("range")
         index_list = expand_index(template_index_data)
         index_start = int(index_list[0]) if index_list else 1
 
-        if mode == "dynamic":
-            runtime_rows = self.runtime_manager.live_rows(self.mapping_name)
-            if not runtime_rows:
-                log.debug(
-                    f"{self.__class__.__name__} → No runtime state for "
-                    f"'{self.mapping_name}' — dynamic template '{element_name}' "
-                    f"expands with no per-entry substitutions."
-                )
-            substitutions = self.generate_runtimejson_substitutions(
-                runtime_rows, index_start
+        dynamic = self.mapping_values.get("mode", "static") == "dynamic"
+        key = index_start if dynamic or template_index_data else None
+        if key not in self._mapping_passes:
+            self._mapping_passes[key] = self._expand_mapping(dynamic, key)
+        substitutions = [dict(sub) for sub in self._mapping_passes[key]]
+        if dynamic and not substitutions:
+            log.debug(
+                f"{self.__class__.__name__} → No runtime state for "
+                f"'{self.mapping_name}' — dynamic template '{element_name}' "
+                f"expands with no per-entry substitutions."
             )
-        else:
-            substitutions = enumerate_mapping_subs(self.mapping_values)
-            if template_index_data:
-                substitutions = [
-                    {**sub, "index": str(index_start + i)}
-                    for i, sub in enumerate(substitutions)
-                ]
-        # An item's ``also`` metadata adds a pass per row, its fields over the item's.
-        substitutions = [
-            {**sub, **extra}
-            for sub in substitutions
-            for extra in ({}, *sub.get("also", ()))
-        ]
-        if mapping_tokens := self.mapping_values.get("tokens"):
-            substitutions = [
-                {
-                    **{
-                        key: self._delimit(
-                            self.substitute_loud(value, sub, f"token '{key}'")
-                        )
-                        for key, value in mapping_tokens.items()
-                    },
-                    **sub,
-                }
-                for sub in substitutions
-            ]
 
         if template_range_data:
             substitutions = [
@@ -168,6 +144,47 @@ class BaseBuilder:
                 element_name, element_data, substitutions
             ).items()
         )
+
+    def _expand_mapping(self, dynamic: bool, index_start: int | None) -> list[dict]:
+        """
+        The mapping's own passes, which every template of this builder shares: its
+        entries or items (indexed from ``index_start`` unless None), ``also``, tokens.
+
+        :param dynamic: True to read the runtime state's rows, else the items.
+        :param index_start: The first ``index``; None for a static template without.
+        :return: Substitution dicts, never to be changed in place.
+        """
+        if dynamic:
+            substitutions = self.generate_runtimejson_substitutions(
+                self.runtime_manager.live_rows(self.mapping_name), index_start
+            )
+        else:
+            substitutions = enumerate_mapping_subs(self.mapping_values)
+            if index_start is not None:
+                substitutions = [
+                    {**sub, "index": str(index_start + i)}
+                    for i, sub in enumerate(substitutions)
+                ]
+        # An item's ``also`` metadata adds a pass per row, its fields over the item's.
+        substitutions = [
+            {**sub, **extra}
+            for sub in substitutions
+            for extra in ({}, *sub.get("also", ()))
+        ]
+        if mapping_tokens := self.mapping_values.get("tokens"):
+            substitutions = [
+                {
+                    **{
+                        key: self._delimit(
+                            self.substitute_loud(value, sub, f"token '{key}'")
+                        )
+                        for key, value in mapping_tokens.items()
+                    },
+                    **sub,
+                }
+                for sub in substitutions
+            ]
+        return substitutions
 
     def _passes(self, filter_expr: str, sub: dict[str, str], what: str) -> bool:
         """
