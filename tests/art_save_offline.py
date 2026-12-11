@@ -682,6 +682,14 @@ class ArtSaveTest(unittest.TestCase):
         self.assertEqual(self.toasts, [self.toast(32245), self.toast(32243)])
         self.assertIn(DIDO, logged.call_args[0][0])
 
+    def test_an_existing_folder_is_not_made_again(self):
+        # Kodi's mkdirs can walk a share from its root, logging each parent it can't make
+        (self.root / "J. M. W. Turner").mkdir()
+        with mock.patch.object(art.xbmcvfs, "mkdirs") as mkdirs:
+            actions.art_save(path=RAIL_PATH)
+        mkdirs.assert_not_called()
+        self.assertEqual(self.saved(), [f"J. M. W. Turner/{NAME}.jpg"])
+
     def test_folder_asked_once(self):
         self.settings["art_save_folder"] = ""
         actions.art_save(path=RAIL_PATH)  # cancelled: Kodi gives back its start, ""

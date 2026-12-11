@@ -1208,10 +1208,12 @@ def save_path(directory: str, name: str, qid: str = "") -> str | None:
     :raises Unwritable: When the folder isn't there after making it.
     """
     directory = folder(directory)
-    xbmcvfs.mkdirs(directory)
-    # With its trailing separator, exists tests a folder.
+    # With its trailing separator, exists tests a folder, past Kodi's cached listings:
+    # mkdirs trusts them and, when they miss it, walks a share from its root.
     if not xbmcvfs.exists(directory):
-        raise Unwritable(f"no folder: {directory}")
+        xbmcvfs.mkdirs(directory)
+        if not xbmcvfs.exists(directory):
+            raise Unwritable(f"no folder: {directory}")
     if qid and any(
         file.lower().endswith(".jpg")
         and (
