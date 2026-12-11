@@ -1,25 +1,24 @@
 """
 Offline checks for the service's build boundary (resources/lib/service/monitor.py):
 a build that raises is logged, and the player monitor, slideshow and helper_active
-still start; a start shows a slide before its build, unless asleep, and builds even
-if that slide raises; helper_speed_dial follows the skin naming info=speed_dial; each
-skin keeps its own runtime state; a script rebuild sets and clears helper_reloading,
-and the editor close and delete_orphans reload only when the build wrote (or for a
-host open once the session has closed), else clear it; an editor that fails to open
-leaves no editor named; the service's reload waits while a settings editor's window
-shows, ten minutes at most, and raises the dots again before a covered reload. Under
-the screensaver only lyrics follow, while audio plays; asleep or with the display
-off (helper_asleep set either way), only the slideshow rests. played_version moves
-only for a counted play. Subtitles
-match the preferred languages as codes on Omega and Kodi 22, never prefer a
-commentary, and step through several languages in turn. A trailer
-request that lands under a modal is dropped; its path reaches PlayMedia escaped,
-as a skin string's does; trailer_info and item_info are read whole, and read empty
-leave trailer and item. A clashing add-on's feature turned on or off queues the
-clashes check. Clear add-on cache's word has the server serve its lists again and the
-slideshow move on at once; a start publishes the kept count of Clears (cache_version),
-unset at 0. A skin switch, update or reload drops the loaded fonts. A
-template edited without a version bump rebuilds on the next start.
+still start; a start shows a slide before its build, unless asleep, and a slide that
+raises is logged and the start goes on; helper_speed_dial follows the skin naming
+info=speed_dial; each skin keeps its own runtime state; a script rebuild sets and
+clears helper_reloading, and the editor close and delete_orphans reload only when the
+build wrote (or for a host open once the session has closed), else clear it; an
+editor that fails to open leaves no editor named; the service's reload waits while a
+settings editor's window shows, ten minutes at most, and raises the dots again before
+a covered reload. Under the screensaver only lyrics follow, while audio plays; asleep
+or with the display off (helper_asleep set either way), only the slideshow rests.
+played_version moves only for a counted play. Subtitles match the preferred
+languages as codes on Omega and Kodi 22, never prefer a commentary, and step through
+several languages in turn. A trailer request that lands under a modal is dropped; its
+path reaches PlayMedia escaped, as a skin string's does; trailer_info and item_info
+are read whole, and read empty leave trailer and item. A clashing add-on's feature
+turned on or off queues the clashes check. Clear add-on cache's word has the server
+serve its lists again and the slideshow move on at once; a start publishes the kept
+count of Clears (cache_version), unset at 0. A skin switch, update or reload drops the
+loaded fonts. A template edited without a version bump rebuilds on the next start.
 Run from the helper root: python tests/service_offline.py
 """
 
@@ -172,12 +171,11 @@ class BuildBoundary(unittest.TestCase):
     def test_a_first_slide_that_raises_still_lets_the_build_run(self):
         build = built(written=False)
         slideshow = Mock(**{"tick.side_effect": OSError("share gone")})
-        with (
-            patch.object(monitor, "Slideshow", return_value=slideshow),
-            self.assertRaises(OSError),
-        ):
+        with patch.object(monitor, "Slideshow", return_value=slideshow):
             self.follow(build)
         build.return_value.run.assert_called_once()
+        self.assertTrue(self.service.player_monitor)
+        self.assertEqual(COUNTS["ERROR"], self.errors + 1)
 
     def test_pin_items_show_only_while_the_skin_names_speed_dial(self):
         window = sys.modules["xbmcgui"].Window()

@@ -215,14 +215,15 @@ class Monitor(xbmc.Monitor):
         """
         path, version = self.skin
         log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
-        # First, so Home has its backdrop through a start-up build; a slide that raises
-        # still leaves the check to run.
-        try:
-            self.slideshow = Slideshow()
-            if not (self.asleep or self.display_off):
+        self.slideshow = Slideshow()
+        # First, so Home has its backdrop through a start-up build, which a slide that
+        # raises mustn't skip.
+        if not (self.asleep or self.display_off):
+            try:
                 self.slideshow.tick()
-        finally:
-            self._builder_elements()
+            except Exception:
+                log.exception(f"{self.__class__.__name__} → First slide failed")
+        self._builder_elements()
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
         Thread(target=bake_profiles, daemon=True).start()
