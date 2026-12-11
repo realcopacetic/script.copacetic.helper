@@ -126,6 +126,8 @@ class Monitor(xbmc.Monitor):
         self._publish_asleep()
         self.skin = None, None
         self.reload_due = False
+        # The start-up check raised helper_reloading's rebuild dots, not yet handed on.
+        self.rebuilding = False
         self.prune_due = 0.0
         self.player_monitor = None
         self.slideshow = None
@@ -206,21 +208,14 @@ class Monitor(xbmc.Monitor):
 
     def _activate(self) -> None:
         """
-        Entering an opted-in skin: show a slide, check the builder outputs (reloading
-        if any changed), start the player monitor and server, bake the login blurs,
-        show the context items, then check add-ons that clash, queued behind any reload.
+        Entering an opted-in skin: check the builder outputs (a slide before any build;
+        reload if any changed), start the player monitor and server, bake the login
+        blurs, show the context items, then check add-ons that clash, behind any reload.
         """
         path, version = self.skin
         log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
         self.slideshow = Slideshow()
-        # First, so Home has its backdrop through a start-up build, which a slide that
-        # raises mustn't skip.
-        if not (self.asleep or self.display_off):
-            try:
-                self.slideshow.tick()
-            except Exception:
-                log.exception(f"{self.__class__.__name__} → First slide failed")
-        self._builder_elements()
+        self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
         Thread(target=bake_profiles, daemon=True).start()
@@ -256,19 +251,58 @@ class Monitor(xbmc.Monitor):
         self.player_monitor = self.slideshow = self.server = None
         log.info(f"{self.__class__.__name__} → Inactive, skin left")
 
-    def _builder_elements(self) -> None:
-        """Check the outputs; a failed build is logged, shown and skips the reload."""
+    def _builder_elements(self, start: bool = False) -> None:
+        """
+        Check the outputs; a failed build is logged, shown and skips the reload. Drops
+        the check's rebuild dots if no reload took them on.
+
+        :param start: Entering the skin: a slide shows first, and a build raises dots.
+        """
         try:
-            self._check_outputs()
+            self._check_outputs(start)
         except Exception:
             log.exception(f"{self.__class__.__name__} → Build failed, no reload")
             notify_build_failed()
+        finally:
+            if self.rebuilding:
+                self.rebuilding = False
+                window_property("helper_reloading")
 
-    def _check_outputs(self) -> None:
+    def _check_outputs(self, start: bool) -> None:
         """
-        Build, then reload if an output changed. Dev: clear state if asked, rebuild.
-        Else the missing outputs, or all when ids are fresh or the resolver cache is
-        missing or stale (other skin or version, an edited template, a profile's write).
+        Plan the build, run it, then reload if an output changed (dev: always). At a
+        start, a planned build raises the rebuild dots, then the first slide shows
+        (also if planning raised), before the build.
+
+        :param start: Entering the skin.
+        """
+        try:
+            build, dev = self._planned_build()
+            # Before the slide ends the start-up splash, so reload_splash holds it
+            # (60 s cap); not over a film or another's dots.
+            if (
+                start
+                and build
+                and not condition("Window.IsActive(fullscreenvideo)")
+                and not infolabel("Window(home).Property(helper_reloading)")
+            ):
+                window_property("helper_reloading", value="rebuild")
+                self.rebuilding = True
+        finally:
+            if start:
+                self._first_slide()
+        written = build and build.run()
+        if written or dev or self.reload_due:
+            # The skin loaded before this build; reload so it reads the new outputs.
+            self._reload()
+
+    def _planned_build(self) -> tuple[BuildElements | None, bool]:
+        """
+        The check's build. Dev: clear state if asked, rebuild. Else the missing outputs,
+        or all when ids are fresh or the resolver cache is missing or stale (other skin
+        or version, an edited template, a profile's write).
+
+        :return: The build, None when nothing is due; whether dev mode is on.
         """
         # First, so a dev reset clears what it adopts.
         adopt_shared_state()
@@ -281,9 +315,7 @@ class Monitor(xbmc.Monitor):
                     f"{self.__class__.__name__} → Dev reset consumed — "
                     f"outputs and runtime_state cleared"
                 )
-            BuildElements().run()
-            self._reload()
-            return
+            return BuildElements(), True
 
         build = BuildElements()
         seeded = build.runtime_manager.initialize_runtime_state()
@@ -296,25 +328,34 @@ class Monitor(xbmc.Monitor):
         if seeded or not cache_is_current(build.stamp, output_digests()):
             # Fresh ids or a missing or stale resolver
             # cache: full rebuild, one state for all.
-            written = build.run()
-        elif builders:
+            return build, False
+        if builders:
             build.selected = builders
-            written = build.run()
-        else:
-            written = False
-        if written or self.reload_due:
-            # The skin loaded before this build; reload so it reads the new outputs.
-            self._reload()
+            return build, False
+        return None, False
+
+    def _first_slide(self) -> None:
+        """
+        Show a slide, unless asleep or the display is off, so Home has its backdrop
+        through a start-up build; one that raises is logged.
+        """
+        if self.asleep or self.display_off:
+            return
+        try:
+            self.slideshow.tick()
+        except Exception:
+            log.exception(f"{self.__class__.__name__} → First slide failed")
 
     def _reload(self) -> None:
         """
         Once Kodi has settled, ReloadSkin unless the skin switched since the check
         began (dropped) or started updating (deferred: reloading an unregistered skin
-        resets Kodi to the default one). A skin update raises the splash's dots first.
+        resets Kodi to the default one). A skin update raises the splash's dots first; a
+        start-up build's dots move on to reload.
         """
-        # No cover without monitors (start, switch-in,
-        # restart) or over a film; dots need a frame.
-        covered = self.player_monitor and not condition(
+        # No cover without monitors (start, switch-in, restart) unless the check raised
+        # its dots, nor over a film; dots need a frame.
+        covered = (self.player_monitor or self.rebuilding) and not condition(
             "Window.IsActive(fullscreenvideo)"
         )
         # Not over an editor's or delete_orphans' rebuild, whose dots stay theirs.
@@ -338,12 +379,18 @@ class Monitor(xbmc.Monitor):
             load_font.cache_clear()
             for name in SCAN_VERSIONS.values():
                 window_property(name)
+            reloading = infolabel("Window(home).Property(helper_reloading)")
+            # The check's dots are up: hand on at once, as an editor does, since
+            # reload_splash drops reload once its 1 s has passed.
+            if self.rebuilding and reloading:
+                window_property("helper_reloading", value="reload")
             # Again, with its frame: reload_splash drops reload after 1 s, so a long
             # settle lets it lapse. Not over an editor's own rebuild or reload.
-            if covered and not infolabel("Window(home).Property(helper_reloading)"):
+            elif covered and not reloading:
                 window_property("helper_reloading", value="reload")
                 if self.waitForAbort(RELOAD_COVER_SECS):
                     return
+            self.rebuilding = False
             xbmc.executebuiltin("ReloadSkin()")
             return
         if raised:
