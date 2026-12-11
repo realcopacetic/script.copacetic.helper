@@ -194,15 +194,18 @@ class Monitor(xbmc.Monitor):
 
     def _activate(self) -> None:
         """
-        Entering an opted-in skin: check the builder outputs (reloading if any
-        changed), start the player monitor and slideshow, bake the login blurs, show
-        the context items, then check add-ons that clash, queued behind any reload.
+        Entering an opted-in skin: show a slide, check the builder outputs (reloading
+        if any changed), start the player monitor and server, bake the login blurs,
+        show the context items, then check add-ons that clash, queued behind any reload.
         """
         path, version = self.skin
         log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
+        self.slideshow = Slideshow()
+        # First, so Home has its backdrop through a start-up build.
+        if not (self.asleep or self.display_off):
+            self.slideshow.tick()
         self._builder_elements()
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
-        self.slideshow = Slideshow()
         self.server = Server()
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")

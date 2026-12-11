@@ -1,12 +1,13 @@
 """
 Offline checks for the service's build boundary (resources/lib/service/monitor.py):
 a build that raises is logged, and the player monitor, slideshow and helper_active
-still start; helper_speed_dial follows the skin naming info=speed_dial; each skin
-keeps its own runtime state; a script rebuild sets and clears helper_reloading, and
-the editor close and delete_orphans reload only when the build wrote (or for a host
-open once the session has closed), else clear it. Under the screensaver only lyrics
-follow, while audio plays; asleep or with the display off (helper_asleep set either
-way), only the slideshow rests. played_version moves only for a counted play. Subtitles
+still start; a start shows a slide before its build, unless asleep; helper_speed_dial
+follows the skin naming info=speed_dial; each skin keeps its own runtime state; a
+script rebuild sets and clears helper_reloading, and the editor close and
+delete_orphans reload only when the build wrote (or for a host open once the session
+has closed), else clear it. Under the screensaver only lyrics follow, while audio
+plays; asleep or with the display off (helper_asleep set either way), only the
+slideshow rests. played_version moves only for a counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
 commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped,
@@ -150,6 +151,20 @@ class BuildBoundary(unittest.TestCase):
         )
         self.assertEqual(COUNTS["ERROR"], self.errors + 1)
         self.service._reload.assert_not_called()
+
+    def test_a_start_shows_a_slide_before_the_build_unless_asleep(self):
+        for asleep in (False, True):
+            with self.subTest(asleep=asleep):
+                self.start()
+                self.service.asleep = asleep
+                ticked = []
+
+                def build():
+                    ticked.append(self.service.slideshow.tick.called)
+                    return built(written=False)()
+
+                self.follow(build)
+                self.assertEqual(ticked, [not asleep])
 
     def test_pin_items_show_only_while_the_skin_names_speed_dial(self):
         window = sys.modules["xbmcgui"].Window()

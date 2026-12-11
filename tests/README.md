@@ -90,7 +90,8 @@ python tests/multiart_offline.py
 # is retried next start, each skin keeps its own runtime state (Copacetic 2 adopts
 # the old shared files only while it has none; a dev reset clears one skin), an
 # output another profile wrote is rebuilt, as is a template edited without a version
-# bump, and a deleted output is built alone; a script
+# bump, and a deleted output is built alone; a start shows a slide before its build,
+# unless asleep; a script
 # rebuild (script/actions.py) sets helper_reloading and clears it on failure, and the
 # editor close and delete_orphans reload only when the build wrote a file (or for a
 # host open once the session has closed), else clear it; a skin switch, update or
