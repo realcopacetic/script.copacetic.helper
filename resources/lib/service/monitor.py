@@ -205,14 +205,14 @@ class Monitor(xbmc.Monitor):
         """
         path, version = self.skin
         log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
+        self.slideshow = Slideshow()
         # First, so Home has its backdrop through a start-up build, which a slide that
         # raises mustn't skip.
-        try:
-            self.slideshow = Slideshow()
-            if not (self.asleep or self.display_off):
+        if not (self.asleep or self.display_off):
+            try:
                 self.slideshow.tick()
-        except Exception:
-            log.exception(f"{self.__class__.__name__} → First slide failed")
+            except Exception:
+                log.exception(f"{self.__class__.__name__} → First slide failed")
         self._builder_elements()
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
