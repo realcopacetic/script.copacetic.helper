@@ -166,12 +166,16 @@ class Monitor(xbmc.Monitor):
                     self.waitForAbort(self.player_monitor.watch_lyrics())
                 else:
                     self.waitForAbort(2)
-        finally:
-            # A profile switch keeps Home's properties, and a raise leaves helper_active
-            # sending the skin's rings to no one: release the active state either way.
+        except Exception:
+            # Else helper_active sends the skin's rings to no one. Not on Kodi's kill
+            # (SystemExit), which can land after a restarted service has set it again.
             if self.player_monitor:
                 self._deactivate()
-            log.info(f"{self.__class__.__name__} → Stopped")
+            raise
+        # A profile switch keeps Home's properties, so release the active state too.
+        if self.player_monitor:
+            self._deactivate()
+        log.info(f"{self.__class__.__name__} → Stopped")
 
     def _follow(self, skin: str, version: str) -> None:
         """
