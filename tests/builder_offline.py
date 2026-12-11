@@ -10,7 +10,7 @@ A rendered condition loses every identity true, a run of them closing it too. A
 build reuses the last build's template groups (builders/build_elements.py) whose
 mapping's rows are unchanged, writing what a cold build writes; a group whose filter
 asked Kodi is built every time; after a build another one's writes overtook, the
-next build writes its outputs again.
+resolver cache reads stale and the next build writes its outputs again.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -29,12 +29,16 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.builders import build_elements, runtime  # noqa: E402
-from resources.lib.builders.build_elements import BuildElements  # noqa: E402
+from resources.lib.builders.build_elements import (  # noqa: E402
+    BuildElements,
+    output_digests,
+)
 from resources.lib.builders.modules import (  # noqa: E402
     ExpressionsBuilder,
     VariablesBuilder,
     elide_true,
 )
+from resources.lib.builders.templates import cache_is_current  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     build_pieces_path,
     runtime_state_path,
@@ -294,22 +298,24 @@ class Pieces(unittest.TestCase):
             json.dumps({**rows, "rows": [{**rows["rows"][0], "size": size}]})
             for size in ("small", "large")
         )
-        state.write_text(small)
+        state.write_text(large)
         self.build()
-        real, calls = build_elements.output_digests, []
+        state.write_text(small)
+        real = build_elements.write_xml
 
-        def overtaken():
-            # The second look comes after the writes: another build, of a changed
-            # row, writes its outputs first.
-            calls.append(1)
-            if len(calls) == 2:
-                state.write_text(large)
-                with patch.object(build_elements, "output_digests", real):
-                    self.build()
-            return real()
+        def overtaken(*args):
+            # Right after this build's write, another build, of the row back as it
+            # was, writes its outputs before this one records its own.
+            made = real(*args)
+            state.write_text(large)
+            with patch.object(build_elements, "write_xml", real):
+                self.build()
+            return made
 
-        with patch.object(build_elements, "output_digests", overtaken):
-            BuildElements().run()
+        with patch.object(build_elements, "write_xml", overtaken):
+            build = BuildElements()
+            build.run()
+        self.assertFalse(cache_is_current(build.stamp, output_digests()))
         state.write_text(small)
         _, outputs = self.build()
         self.assertIn(b">small<", outputs["script-copacetic-helper_expressions.xml"])
