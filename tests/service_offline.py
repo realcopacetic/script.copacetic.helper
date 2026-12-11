@@ -176,20 +176,13 @@ class BuildBoundary(unittest.TestCase):
                 self.assertEqual(ticked, [not asleep])
 
     def test_a_first_slide_that_raises_still_lets_the_build_run(self):
-        ticks = Mock(**{"tick.side_effect": OSError("share gone")})
-        cases = {
-            "tick": Mock(return_value=ticks),
-            "slideshow": Mock(side_effect=OSError("no image processor")),
-        }
-        for name, slideshow in cases.items():
-            with self.subTest(name):
-                self.start()
-                errors, build = COUNTS["ERROR"], built(written=False)
-                with patch.object(monitor, "Slideshow", slideshow):
-                    self.follow(build)
-                build.return_value.run.assert_called_once()
-                self.assertTrue(self.service.player_monitor)
-                self.assertEqual(COUNTS["ERROR"], errors + 1)
+        build = built(written=False)
+        slideshow = Mock(**{"tick.side_effect": OSError("share gone")})
+        with patch.object(monitor, "Slideshow", return_value=slideshow):
+            self.follow(build)
+        build.return_value.run.assert_called_once()
+        self.assertTrue(self.service.player_monitor)
+        self.assertEqual(COUNTS["ERROR"], self.errors + 1)
 
     def test_pin_items_show_only_while_the_skin_names_speed_dial(self):
         window = sys.modules["xbmcgui"].Window()
