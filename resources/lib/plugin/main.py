@@ -57,10 +57,12 @@ class Main:
         items = fn() or []
         handled = time.perf_counter()
         self._additems(items)
+        calls = JSON_RPC["calls"]
         log.debug(
             f"{LOG_TAG} {self.info} steps: {imports_ms:.0f}ms imports, "
             f"{(handled - started) * 1000:.0f}ms handler (JSON-RPC "
-            f"{JSON_RPC['seconds'] * 1000:.0f}ms over {JSON_RPC['calls']} calls), "
+            f"{JSON_RPC['seconds'] * 1000:.0f}ms over {calls} "
+            f"{'call' if calls == 1 else 'calls'}), "
             f"{(time.perf_counter() - handled) * 1000:.0f}ms hand-back"
         )
 
