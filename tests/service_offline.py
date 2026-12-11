@@ -10,8 +10,8 @@ editor that fails to open leaves no editor named; the service's reload waits whi
 settings editor's session runs, ten minutes at most, and raises the dots again, with
 a frame, before a covered reload unless an editor's rebuild holds them. Under the
 screensaver only lyrics follow, while audio plays; the loop ending, or raising (the
-raise kept), releases the active state once; asleep or with the display off
-(helper_asleep set either way), only the slideshow rests. played_version moves only
+raise kept), releases the active state once, Kodi's kill (SystemExit) never; asleep or
+with the display off (helper_asleep set either way), only the slideshow rests. played_version moves only
 for a counted play. Subtitles match the preferred languages as codes on Omega and Kodi
 22, never prefer a commentary, and step through several languages in turn. A trailer
 request that lands under a modal is dropped; its path reaches PlayMedia escaped, as a
@@ -1089,21 +1089,29 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
 
 
 class LoopRaises(unittest.TestCase):
-    def test_a_raise_releases_the_active_state_and_still_raises(self):
+    def _raise(self, error: type[BaseException]) -> Mock:
+        """Run the loop with a poll that raises error; return its _deactivate."""
         service = object.__new__(monitor.Monitor)
         service.idle, service.skin = False, ("skin", "1")
         service.player_monitor = Mock()
         service.abortRequested = Mock(return_value=False)
-        service.poller = Mock(side_effect=ValueError)
+        service.poller = Mock(side_effect=error)
         service._deactivate = Mock()
         with (
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda skin: "1"),
-            self.assertRaises(ValueError),
+            self.assertRaises(error),
         ):
             service._run()
+        return service._deactivate
+
+    def test_a_raise_releases_the_active_state_and_still_raises(self):
         # helper_active goes, so the skin's Left falls back to the script.
-        service._deactivate.assert_called_once()
+        self._raise(ValueError).assert_called_once()
+
+    def test_kodis_kill_releases_nothing(self):
+        # SystemExit can land after a restarted service set helper_active again.
+        self._raise(SystemExit).assert_not_called()
 
 
 @contextmanager
