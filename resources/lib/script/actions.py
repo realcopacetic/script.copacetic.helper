@@ -594,13 +594,7 @@ def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -
     key = f"Window({window_id}).Property(info_key)"
     visit, pending = infolabel(key), set(filter(None, ids.split("|")))
     first = "Integer.IsGreater(Container({}).CurrentItem,1)"
-    away = {rail: first.format(rail) for rail in pending}
-    if match in away:
-        away[match] = (
-            f"Integer.IsGreater(Container({match}).NumItems,0) + "
-            f"!String.IsEqual(Container({match}).ListItem.DBID,{dbid})"
-        )
-    monitor, passes = xbmc.Monitor(), 150
+    monitor, passes, held = xbmc.Monitor(), 150, False
     # Five minutes at most, covered or not.
     for _ in range(1500):
         if not (passes and pending) or monitor.waitForAbort(0.2):
@@ -613,18 +607,54 @@ def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -
             continue
         passes -= 1
         for rail in [*pending]:
-            if condition(
+            if rail == match:
+                held = _match_rail(window, rail, dbid, held, pending)
+            elif condition(
                 f"!Control.HasFocus({rail}) + !Container({rail}).IsUpdating + "
-                f"{away[rail]}"
+                f"{first.format(rail)}"
             ):
-                item = container_position(rail, "DBID", dbid) if rail == match else 0
-                # Not listed (gone, or the last item's list still up): as any rail.
-                if item is None and condition(first.format(rail)):
-                    item = 0
-                if item is not None:
-                    window.getControl(int(rail)).selectItem(item)
+                window.getControl(int(rail)).selectItem(0)
             elif condition(f"Control.HasFocus({rail})"):
                 pending.discard(rail)
+
+
+def _match_rail(
+    window: xbmcgui.Window, rail: str, dbid: str, held: bool, pending: set[str]
+) -> bool:
+    """
+    One rails_reset poll of its match rail: select the item with dbid, else the first,
+    once listed; a rail focused while fetching or empty is selected once it lands.
+
+    :param window: The info dialog.
+    :param rail: The rail's container id.
+    :param dbid: The database id of the item it opens on.
+    :param held: It was focused at the last poll, still fetching or empty.
+    :param pending: The run's rails, which it leaves once it's the user's.
+    :return: Whether it's focused, still fetching or empty.
+    """
+    focused = condition(f"Control.HasFocus({rail})")
+    # Kodi focuses a fetching list, which then keeps its index: the user can't
+    # have moved in it yet.
+    if not condition(
+        f"!Container({rail}).IsUpdating + "
+        f"Integer.IsGreater(Container({rail}).NumItems,0)"
+    ):
+        return focused
+    if focused and not held:
+        pending.discard(rail)
+        return False
+    if infolabel(f"Container({rail}).ListItem.DBID") != dbid:
+        item = container_position(rail, "DBID", dbid)
+        # Not listed (gone, or the last item's list still up): as any rail.
+        if item is None and condition(
+            f"Integer.IsGreater(Container({rail}).CurrentItem,1)"
+        ):
+            item = 0
+        if item is not None:
+            window.getControl(int(rail)).selectItem(item)
+    if focused:
+        pending.discard(rail)
+    return False
 
 
 @action

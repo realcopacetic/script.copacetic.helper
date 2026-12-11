@@ -2,8 +2,9 @@
 Offline checks for the info dialog's rail reset (script/actions.py rails_reset) on
 fake rails: an unfocused rail resting past its first item goes back to it once its
 items land; the match rail goes to its item with dbid wherever it lands, to its first
-item when none has it; a focused rail is left from then on. Run from the helper root:
-python tests/rails_reset_offline.py
+item when none has it, also when focused while it fetched (once, as it lands); a
+focused rail is left from then on; no condition names the dbid. Run from the helper
+root: python tests/rails_reset_offline.py
 """
 
 import re
@@ -95,19 +96,18 @@ class RailsResetTest(unittest.TestCase):
             if found[2] == "CurrentItem":
                 value = rail.current + 1 if rail.items else 0
             return value > int(found[3])
-        if found := re.fullmatch(
-            r"String\.IsEqual\(Container\((\d+)\)\.ListItem\.DBID,(.*)\)", text
-        ):
-            rail = self.rails[found[1]]
-            return bool(rail.items) and rail.items[rail.current] == found[2]
         raise AssertionError(f"unknown condition {text}")
 
     def condition(self, text):
+        self.assertNotIn("115", text)  # Kodi keeps every condition until a reload
         return all(self.atom(part) for part in text.split(" + "))
 
     def infolabel(self, label):
         if label == f"Window({DIALOG}).Property(info_key)":
             return "episode:115"
+        if found := re.fullmatch(r"Container\((\d+)\)\.ListItem\.DBID", label):
+            rail = self.rails[found[1]]
+            return rail.items[rail.current] if rail.items else ""
         if found := re.fullmatch(r"Container\((\d+)\)\.NumItems", label):
             return str(len(self.rails[found[1]].items))
         if found := re.fullmatch(
@@ -190,6 +190,49 @@ class RailsResetTest(unittest.TestCase):
         self.ticks[5] = leave
         actions.rails_reset(ids="3200", match="3200", dbid="115")
         self.assertEqual(self.selects, [])
+
+    def test_match_focused_while_fetching(self):
+        # Down from the tabs lands on the fetching rail; the season lands at index 0
+        for current in (0, 6):  # a fresh dialog, a kept one's last index
+            with self.subTest(current=current):
+                self.selects.clear()
+                self.poll, self.rails["3200"] = 0, Rail(focused=True, updating=True)
+
+                def land(current=current):
+                    self.rails["3200"] = self.season(current, focused=True)
+
+                self.ticks[3] = land
+                actions.rails_reset(ids="3200", match="3200", dbid="115")
+                self.assertEqual(self.selects, [("3200", 14)])
+                self.assertEqual(self.poll, 3)  # then left: the run ends
+
+    def test_match_focused_while_fetching_then_left(self):
+        # focused while fetching, left before it lands: as an unfocused rail
+        self.rails["3200"] = Rail(focused=True, updating=True)
+
+        def leave():
+            self.rails["3200"].focused = False
+
+        def land():
+            self.rails["3200"] = self.season()
+
+        self.ticks.update({2: leave, 4: land})
+        actions.rails_reset(ids="3200", match="3200", dbid="115")
+        self.assertEqual(self.selects, [("3200", 14)])
+
+    def test_match_focused_on_its_item_left(self):
+        self.rails["3200"] = Rail(updating=True)
+
+        def land():  # the season lands unfocused and goes to 115
+            self.rails["3200"] = self.season()
+
+        def focus():  # then focused and moved: never snapped back
+            self.rails["3200"].focused, self.rails["3200"].current = True, 16
+
+        self.ticks.update({2: land, 4: focus})
+        actions.rails_reset(ids="3200", match="3200", dbid="115")
+        self.assertEqual(self.selects, [("3200", 14)])
+        self.assertEqual(self.rails["3200"].current, 16)
 
     def test_match_not_shown_ignored(self):
         self.rails["3201"] = Rail(["114", "115"], 1)
