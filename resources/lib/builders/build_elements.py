@@ -74,8 +74,9 @@ class BuildElements:
 
     def __init__(self, builders_to_run: list[str] | None = None):
         """
-        Load templates, read the cache stamp once for the whole check, and
-        prepare the runtime manager.
+        Load templates, read the cache stamp once for the whole check, and prepare
+        the runtime manager and this build's record: its groups, those built afresh,
+        the builders whose output changed and each builder's seconds.
 
         :param builders_to_run: Subset of builders to run; default is all.
         """
@@ -96,7 +97,6 @@ class BuildElements:
             controls_data=self.controls_data,
             state_path=runtime_state_path(),
         )
-        # This build's groups, those built afresh, and the builders whose output moved.
         self.pieces, self.fresh, self.changed = {}, set(), set()
         self.spent = Counter()
         self.paused = monotonic()
@@ -260,8 +260,8 @@ class BuildElements:
         values_to_write = self._process_builders(last.get("pieces", {}))
         log.info(
             f"{self.__class__.__name__} → built {len(self.fresh)} of "
-            f"{len(self.pieces)} template groups: "
-            + ", ".join(f"{name} {secs:.2f} s" for name, secs in self.spent.items())
+            f"{len(self.pieces)} template groups"
+            + "".join(f", {name} {secs:.2f} s" for name, secs in self.spent.items())
         )
 
         kept = last.get("outputs", {})
