@@ -87,13 +87,14 @@ interrupted. In order:
      commands already queued, and repeats that until no yes/no dialog showed
      meanwhile: a skin still loading, or a *Yes* to an install's switch prompt, would
      otherwise get the reload inside the next *Keep this skin?* dialog, which a reload
-     answers no. It also waits while a settings window of the builder is open, since a
-     reload closes every window. Otherwise the wait gives up after a minute. If the
-     user switched skin since the check began, the reload is dropped; if the skin started updating, it waits
-     for the next check. For a skin update it first sets `helper_reloading` to
-     `reload`, so the skin can cover the reload, and clears it if the reload is dropped
-     or postponed. It doesn't set it during fullscreen video, or on a start, a switch
-     into the skin or a helper restart. If nothing was written, the skin is not
+     answers no. It also waits while a settings window of the builder shows, since a
+     reload closes every window, for ten minutes at most. Otherwise the wait gives up
+     after a minute. If the user switched skin since the check began, the reload is
+     dropped; if the skin started updating, it waits for the next check. For a skin
+     update it first sets `helper_reloading` to `reload` (again just before the
+     reload, after a long wait), so the skin can cover the reload, and clears it if
+     the reload is dropped or postponed. It doesn't set it during fullscreen video, or
+     on a start, a switch into the skin or a helper restart. If nothing was written, the skin is not
      reloaded. The output files are generated, not for editing: a hand edit lasts until
      the next check or rebuild. Reinstalling the same version brings back the zip's
      factory files, and they stay until the next start, a switch back into the skin,
