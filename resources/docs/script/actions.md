@@ -148,7 +148,7 @@ the action named. In any other skin they are hidden.
 | Refresh cached data | Library films, sets, TV shows, seasons, episodes, music videos, artists, albums and songs | [`refresh_cached`](#refresh_cached) |
 | Look up art details | Folders in Pictures, not inside an archive nor a `multipath://` one (a source of several paths), that aren't marked, nor inside a marked one (`art_details_unmarked`, below), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) with `mark=true` |
 | Stop looking up art details | Folders in Pictures that are marked (`art_details_marked`), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) |
-| Make details file | Folders in Pictures that hold no `details.json` (`art_details_no_file`), whatever the `wikidata` setting | [`art_details_file`](#art_details_file) |
+| Make details file | Folders in Pictures that hold no `details.json` (`art_details_no_file`), while the `wikidata` setting is on | [`art_details_file`](#art_details_file) |
 | Save to Pictures | Works on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below), while the `wikidata` setting is on | [`art_save`](#art_save) |
 | Save to… | The same works | [`art_save`](#art_save) with `choose=true` |
 
@@ -179,7 +179,10 @@ type and its path to the action.
 **Look up art details** and **Stop looking up art details** need your skin to serve
 [`art_details`](../plugins/art_details.md) for the focused folder, which publishes its
 state (`art_details_marked`, `art_details_unmarked`); until it has, neither shows.
-**Make details file** needs the same serve, which publishes `art_details_no_file`.
+**Make details file** needs the same serve, which publishes `art_details_no_file`, and
+the `wikidata` setting on: the starter's artist comes from kept matches, which only
+look-ups make. The setting is read as the menu opens, so turning it off hides the item
+at once.
 
 **Save to Pictures** and **Save to…** show on the items of
 [`info=art_rail`](../plugins/art_details.md#infoart_rail) with `kind=gallery`, whose
@@ -228,8 +231,8 @@ picture in the folder (not in its subfolders, which keep files of their own) is 
 by its name with an empty entry, in name order; hidden files (a name starting with
 `.`, such as macOS's `._` files) are left out, and so is a name that isn't valid UTF-8
 (logged), which JSON can't hold. The artist comes from the pictures' kept matches, as
-the serve shows them (no request is sent, whatever the `wikidata` setting): when every
-match names the same artist, and no picture without a match is named
+the serve shows them (no request is sent): when every match names the same artist,
+and no picture without a match is named
 `Artist - Title` for another artist (one with a `[Q…]` id in its name must give the
 artist's whole name, as its id's check wants), its `artist` and `artist_qid` go in `defaults`,
 once for the folder; otherwise each matched picture's entry holds its own, so a

@@ -83,11 +83,11 @@
         <label>32848</label>
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + Window.IsActive(pictures) + ListItem.IsFolder + !String.StartsWith(ListItem.FolderPath,zip://) + !String.StartsWith(ListItem.FolderPath,rar://) + !String.StartsWith(ListItem.FolderPath,archive://) + String.IsEqual(Window(home).Property(art_details_marked),ListItem.FolderPath)</visible>
       </item>
-      <!-- Shown only while the art_details serve finds no details.json in the folder,
-           so it never offers to write over one -->
+      <!-- Only where the art_details serve finds no details.json, never over one, and
+           with wikidata on: its kept matches give the starter its artist -->
       <item library="context.py" args="action=art_details_file">
         <label>32853</label>
-        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Window.IsActive(pictures) + ListItem.IsFolder + String.IsEqual(Window(home).Property(art_details_no_file),ListItem.FolderPath)</visible>
+        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + Window.IsActive(pictures) + ListItem.IsFolder + String.IsEqual(Window(home).Property(art_details_no_file),ListItem.FolderPath)</visible>
       </item>
       <!-- A work on an artist's gallery rail (info=art_rail&kind=gallery), while the
            wikidata setting is on: creator holds its artist's Q-id; a work with no

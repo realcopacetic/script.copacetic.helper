@@ -277,7 +277,8 @@ python tests/art_details_offline.py
 # artist in defaults when they name one and no unmatched picture's name gives
 # another (one with an id giving the artist whole), else in each match's entry,
 # nothing asked, never written over a file; the
-# serve's art_details_no_file and the context item that tests it
+# serve's art_details_no_file and the context item that tests it with the wikidata
+# setting
 python tests/details_offline.py
 
 # Saving an artwork (the art_save action, shared/art_details.py's saving,
