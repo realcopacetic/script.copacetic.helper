@@ -698,23 +698,43 @@ def _listed(directory: str) -> tuple[list[str], list[str]]:
 def starter(path: str) -> dict[str, Any]:
     """
     A starter details file: each picture in a folder (not its subfolders') with an
-    empty entry, and the artist its kept matches name, in defaults where they all name
-    one, else in each match's own entry. Asks nothing.
+    empty entry and its kept match's artist; one artist in defaults instead where no
+    picture's match or name gives another. Asks nothing.
 
     :param path: The folder's path, ending in its separator.
     :return: The file's content; files empty for a folder with no pictures.
     :raises OSError: When the folder can't be listed.
     """
-    names = sorted(filter(is_picture, _listed(path)[1]), key=str.casefold)
-    artists = {}
+    names = sorted(filter(_listable, _listed(path)[1]), key=str.casefold)
+    artists, others = {}, []
     for name in names:
         found = verdict(path + name) or {}
         artists[name] = {k: found[k] for k in ("artist", "artist_qid") if found.get(k)}
+        if not artists[name] and (parsed := parse(name)) and fold(parsed.artist):
+            others.append(parsed.artist)
     named = {tuple(artist.items()) for artist in artists.values() if artist}
-    if len(named) != 1:
+    one = dict(named.pop()) if len(named) == 1 else {}
+    # Defaults reach every picture: one named for another artist would show this one,
+    # and its given id's creator check would test it (a kept miss).
+    if not one or not all(_named(other, one["artist"]) for other in others):
         return {"version": details.VERSION, "files": artists}
     files = {name: {} for name in names}
-    return {"version": details.VERSION, "defaults": dict(named.pop()), "files": files}
+    return {"version": details.VERSION, "defaults": one, "files": files}
+
+
+def _listable(name: str) -> bool:
+    """
+    Whether a starter lists a file: a picture, not hidden (macOS's ._ files), its name
+    UTF-8 (Kodi lists other bytes surrogate-escaped, which JSON can't write; logged).
+    """
+    if name.startswith(".") or not is_picture(name):
+        return False
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        log.warning(f"art_details → {name!r} left out of a starter file: not UTF-8")
+        return False
+    return True
 
 
 def look_up_folder(path: str) -> int | None:

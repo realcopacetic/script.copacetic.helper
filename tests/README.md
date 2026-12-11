@@ -265,8 +265,9 @@ python tests/art_details_offline.py
 # its end always served, an unanswered one not asked again that visit; the artwork
 # serve's art_details, the same properties for its background picture, never pending
 # from a plain plugin call; Make details file (art_details_file): a starter listing
-# the folder's own pictures, the kept matches' artist in defaults when they name one,
-# else in each match's entry, nothing asked, never written over a file there; the
+# the folder's own pictures (hidden and non-UTF-8 names left out), the kept matches'
+# artist in defaults when they name one and no unmatched picture's name gives
+# another, else in each match's entry, nothing asked, never written over a file; the
 # serve's art_details_no_file and the context item that tests it
 python tests/details_offline.py
 

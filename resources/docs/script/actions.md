@@ -225,12 +225,16 @@ Open the page by setting the property yourself, its history cleared:
 Makes a starter [`details.json`](../plugins/art_details.md#the-details-file) in a
 folder, ready to fill in: the context menu's **Make details file** runs it. Each
 picture in the folder (not in its subfolders, which keep files of their own) is listed
-by its name with an empty entry, in name order. The artist comes from the pictures'
-kept matches, as the serve shows them (no request is sent, whatever the `wikidata`
-setting): when every match names the same artist, its `artist` and `artist_qid` go in
-`defaults`, once for the folder; when they name more than one, each matched picture's
-entry holds its own. A picture with no match kept (none yet, a miss, or never looked
-up) has an empty entry.
+by its name with an empty entry, in name order; hidden files (a name starting with
+`.`, such as macOS's `._` files) are left out, and so is a name that isn't valid UTF-8
+(logged), which JSON can't hold. The artist comes from the pictures' kept matches, as
+the serve shows them (no request is sent, whatever the `wikidata` setting): when every
+match names the same artist, and no picture without a match is named
+`Artist - Title` for another artist, its `artist` and `artist_qid` go in `defaults`,
+once for the folder; otherwise each matched picture's entry holds its own, so a
+picture named for another artist never takes the folder's (its own id's creator check
+would test that artist too). A picture with no match kept (none yet, a miss, or never
+looked up) has an empty entry.
 
 ```json
 {

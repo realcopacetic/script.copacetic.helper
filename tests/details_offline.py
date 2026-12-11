@@ -18,8 +18,10 @@ only its field; a missing file never stat'ed; Refresh reading an unchanged time;
 entry served pending while its look-up runs, its end always served, an unanswered one
 not asked again; the artwork serve's art_details, the same properties for its
 background picture. Make details file (art_details_file): a starter listing the
-folder's own pictures with empty entries, the kept matches' artist in defaults when
-they name one, else in each match's entry, nothing asked; never written over a file
+folder's own pictures with empty entries (hidden and non-UTF-8 names left out), the
+kept matches' artist in defaults when they name one and no unmatched picture's name
+gives another (a miss misattributed, a given id's creator check failed), else in each
+match's entry, nothing asked; never written over a file
 there or one that appears meanwhile; a folder with no pictures, one that can't be
 listed or written, each toasted; the path without user details, a folder no walk can
 list refused; the serve's art_details_no_file and the context item that tests it.
@@ -767,6 +769,51 @@ class StarterTest(unittest.TestCase):
         written = self.make()
         self.assertEqual(written, {"version": 1, "files": {name: {}, TIGER_NAME: {}}})
         self.assertEqual(self.asked, [])
+
+    def test_a_miss_named_for_another_artist_keeps_defaults_out(self):
+        # defaults would lend the Goncharova Franz Marc: the file wins field by field
+        name = "Natalia Goncharova - Los Gatos (1913).jpg"
+        self.pictures(name, TIGER_NAME, matched=(TIGER_NAME,))
+        art.mark(self.folder, True)
+        self.assertEqual(art.look_up(f"{self.folder}{name}", base.ALIVE), {})
+        written = self.make()
+        self.assertEqual(written, {"version": 1, "files": {name: {}, TIGER_NAME: MARC}})
+        self.assertEqual(self.serve(f"{self.folder}{name}").get("art_artist", ""), "")
+
+    def test_a_given_id_named_for_another_artist_still_matches(self):
+        # unmarked, not looked up yet: defaults' Franz Marc would fail the id's
+        # creator check, a miss kept under an unchanged given id
+        starry = "Vincent van Gogh - 'The Starry Night' [Q45585].jpg"
+        self.pictures(starry, TIGER_NAME, matched=(TIGER_NAME,))
+        written = self.make()
+        self.assertEqual(written["files"], {starry: {}, TIGER_NAME: MARC})
+        self.assertNotIn("defaults", written)
+        details.visit()
+        found = art.look_up(f"{self.folder}{starry}", base.ALIVE)
+        self.assertEqual(
+            (found["qid"], found["artist"]), ("Q45585", "Vincent van Gogh")
+        )
+
+    def test_a_name_for_the_same_artist_keeps_defaults(self):
+        # unmatched, but named for the matches' artist (or for none): defaults stand
+        study = "Marc - 'Study of a Horse'.jpg"
+        self.pictures(study, "IMG_2041.jpg", TIGER_NAME, matched=(TIGER_NAME,))
+        written = self.make()
+        self.assertEqual(written["defaults"], MARC)
+        self.assertEqual(set(written["files"]), {study, "IMG_2041.jpg", TIGER_NAME})
+
+    def test_hidden_and_undecodable_names_left_out(self):
+        # macOS's ._ files (shown with hidden files on); a name that isn't UTF-8,
+        # listed surrogate-escaped, logged and left out so the rest is written
+        self.pictures("._" + TIGER_NAME, TIGER_NAME, matched=(TIGER_NAME,))
+        os.close(os.open(os.fsencode(self.folder) + b"Caf\xe9.jpg", os.O_CREAT))
+        with mock.patch.object(art.log, "warning") as warned:
+            written = self.make()
+        warned.assert_called_once()
+        self.assertEqual(
+            written, {"version": 1, "defaults": MARC, "files": {TIGER_NAME: {}}}
+        )
+        self.assertEqual(self.toasts, [self.toast(32247)])
 
     def test_never_over_a_file_there(self):
         self.pictures(TIGER_NAME, matched=(TIGER_NAME,))
