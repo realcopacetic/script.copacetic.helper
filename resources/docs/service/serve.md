@@ -344,6 +344,13 @@ during an artwork call's art reads, is waited out and the list read again.
   `tmdb_pending` meanwhile and is served again when that fetch ends, news or not, so
   the skin can hide its rows for the wait and fade them in once. It follows only a
   fetch already asked, so name the metadata list before the bar's in `lists=`.
+- **A web picture.** A served [artwork](../plugins/artwork.md) call whose web image
+  Kodi hasn't cached stops as a moved-on serve does (it binds nothing, so the list
+  keeps its last art) and asks Kodi's texture cache to fetch the image on a thread of
+  its own (two at most, one per URL); a newer ring no longer waits for the download.
+  When the fetch ends, landed or failed, the list is served again for the same arrival
+  as for a late answer: with the arrival's other lists, as the stop cut its serve
+  short.
 - **An album's play counts.** A song heard serves again the list the window on top
   last served with the [progress bar](../plugins/progressbar.md).
 - **A cleared cache.** Once [`clear_cache`](../script/actions.md#clear_cache) has

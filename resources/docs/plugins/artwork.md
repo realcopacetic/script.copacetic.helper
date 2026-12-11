@@ -126,8 +126,15 @@ the item's own fanart, when that is a different image. That is its `fanart`, els
 whose `fanart` is missing or is the same as its `tvshow.fanart` (most episodes) uses
 its `thumb`. The icon has no such second try.
 
-A web image (`http://`, `https://`) that Kodi hasn't cached and that fails to download
-is not asked for again for 15 minutes, so a dead logo costs one request per quarter
+A web image (`http://`, `https://`) that Kodi hasn't cached is never downloaded by the
+helper: it asks Kodi's own texture cache to fetch it (by opening its `image://` form),
+so a draw of the same URL meanwhile waits for that one fetch instead of making its own,
+and the helper reads Kodi's copy (scaled to at most 1920×1080). A served call (a list
+the [service serves](../service/serve.md#the-services-own-news)) has it fetched aside:
+the call stops, binding nothing, and is served again once the fetch ends. Any other
+call waits for the fetch.
+
+A web image that fails to download is not asked for again for 15 minutes, so a dead logo costs one request per quarter
 hour rather than holding up every call. Changed art has a new URL, so it is fetched as
 usual. An outage counts the same way (the network still waking, a 429 or 503, a
 sleeping server): on a device waking from sleep before its network is back, web

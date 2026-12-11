@@ -36,6 +36,7 @@ from resources.lib.shared.utilities import (
 if TYPE_CHECKING:
     from PIL import Image
 
+    from resources.lib.apis.cache import Asker
     from resources.lib.art.processor import ImageProcessor
 
 # The suffix is the format a process writes, whatever the source's.
@@ -127,6 +128,7 @@ class ImageEditor:
         art_opts: Mapping[str, ArtOpts],
         source: str | None = None,
         alive: Callable[[], bool] = lambda: True,
+        aside: Asker | None = None,
     ) -> dict[str, Any] | None:
         """
         Prepare each art (cache-first, per process), then compose across them;
@@ -136,6 +138,7 @@ class ImageEditor:
         :param art_opts: Mapping of art_type to parsed ArtOpts.
         :param source: Kodi infolabel source prefix for Art() lookups.
         :param alive: Asked before each uncached process; False drops the rest.
+        :param aside: A served call's re-serve: a web source Kodi lacks stops the run.
         :return: Flattened ListItem.Art keys and metadata values; None if stopped.
         """
         art_types = tuple(jobs)
@@ -147,6 +150,7 @@ class ImageEditor:
                 "results": {k: {} for k in art_types},
                 "contexts": {},
                 "alive": alive,
+                "aside": aside,
             }
             records = {
                 art_type: merged
@@ -236,10 +240,14 @@ class ImageEditor:
         resolved_url = next(iter(art.values()))
 
         # One context, and so one hash, per source per serve.
-        base_ctx = shared["contexts"][art_type] = next(
+        base_ctx = next(
             (c for c in shared["contexts"].values() if c.source_url == resolved_url),
             None,
-        ) or self.cache_manager.prepare(resolved_url)
+        ) or self.cache_manager.prepare(resolved_url, shared["aside"])
+        # Kodi fetches the web source aside; the serve is asked again once it lands.
+        if base_ctx is None:
+            raise _Stopped
+        shared["contexts"][art_type] = base_ctx
         attrs = shared["results"][art_type] = {
             "cached_file_hash": base_ctx.cached_file_hash
         }

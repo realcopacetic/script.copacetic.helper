@@ -2,8 +2,8 @@
 
 """
 Texture-cache paths and processed-art lookups for one artwork URL: Kodi's cached
-thumb (as its texture database names it), unique output names and the artwork
-database rows. Used by editor.py and multiart.py.
+thumb (as its texture database names it, a web source fetched into it first), unique
+output names and the artwork database rows. Used by editor.py and multiart.py.
 """
 
 import sqlite3
@@ -12,12 +12,14 @@ from contextlib import closing, suppress
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
+from urllib.parse import quote
 from uuid import uuid4
 
 import xbmc
 import xbmcvfs
 
+from resources.lib.apis.cache import Asides, Asker
 from resources.lib.art import policy
 from resources.lib.shared import logger as log
 from resources.lib.shared.hash import kept_hash, short_hash
@@ -36,6 +38,7 @@ from resources.lib.shared.utilities import (
 
 # Seconds a failed web source is not asked for again.
 DEAD_SOURCE_TTL = 900
+WEB = ("http://", "https://")
 # A process's rows with all of these unset are keyed without them: no read matches
 # them, and no write makes one (a blur always sets edge_trim).
 UNKEYED = {"blur": ("edge_trim", "darken_frame")}
@@ -69,30 +72,28 @@ class ArtworkCacheManager:
         self.sqlite = sqlite_handler
         self.temp_folder = TEMPS
 
-    def prepare(self, url: str) -> CacheContext:
+    def prepare(self, url: str, aside: Asker | None = None) -> CacheContext | None:
         """
-        Resolve the copy Kodi draws for a URL and hash it: the file its texture database
-        names (TextureCache.cpp GetCachedImage), else the newer of the URL's .jpg and
-        .png copies, as Kodi keeps the old one when a recache changes format.
+        Resolve the copy Kodi draws for a URL and hash it (kodi_copy_path); a web source
+        Kodi has none of is fetched into its texture cache first, in place, or aside.
 
         :param url: Original artwork URL.
-        :return: CacheContext for the resolved source.
+        :param aside: A served call's re-serve: the fetch runs aside and calls it.
+        :return: CacheContext for the resolved source; None while fetched aside.
         """
         decoded_url = url_decode_path(url)
         suffix = ".png" if decoded_url.lower().endswith(".png") else ".jpg"
         cached_thumb = self.get_cached_thumb(decoded_url, suffix)
-        cached_image_path = Path(THUMB_DB) / cached_thumb[0] / cached_thumb
-        if drawn := kodi_cached_file(decoded_url):
-            cached_image_path = Path(THUMB_DB, drawn)
-        else:
-            other = ".jpg" if suffix == ".png" else ".png"
-            # The URL's own suffix goes first, so it wins when both have equal times.
-            mtimes = {}
-            for path in (cached_image_path, cached_image_path.with_suffix(other)):
-                with suppress(FileNotFoundError):
-                    mtimes[path] = path.stat().st_mtime
-            if mtimes:
-                cached_image_path = max(mtimes, key=mtimes.get)
+        own_path = Path(THUMB_DB) / cached_thumb[0] / cached_thumb
+        cached_image_path = kodi_copy_path(decoded_url, own_path)
+        if not cached_image_path and decoded_url.startswith(WEB):
+            if not _dead(decoded_url):
+                if aside:
+                    FETCHES.ask(decoded_url, aside)
+                    return None
+                if kodi_copy(decoded_url):
+                    cached_image_path = kodi_copy_path(decoded_url, own_path)
+        cached_image_path = cached_image_path or own_path
         suffix, cached_thumb = cached_image_path.suffix, cached_image_path.name
         return CacheContext(
             source_url=url,
@@ -188,15 +189,13 @@ class ArtworkCacheManager:
         copy would replace it mid-read); return its path. A web source that fails to
         copy is not asked for again for DEAD_SOURCE_TTL.
         """
-        dead = f"artwork_dead_{Path(ctx.cached_thumb).stem}"
-        failed = to_float(infolabel(f"Window(home).Property({dead})"))
-        if 0 <= time.time() - failed < DEAD_SOURCE_TTL:
+        if _dead(ctx.decoded_url):
             return None
         temp_path = str(Path(self.temp_folder) / f"{uuid4().hex}_{ctx.cached_thumb}")
         if xbmcvfs.copy(ctx.decoded_url, temp_path):
             return temp_path
-        if ctx.decoded_url.startswith(("http://", "https://")):
-            window_property(dead, str(time.time()))
+        if ctx.decoded_url.startswith(WEB):
+            _mark_dead(ctx.decoded_url)
         return None
 
     def read_lookup(
@@ -334,6 +333,69 @@ def kodi_cached_file(url: str) -> str | None:
     except sqlite3.DatabaseError:
         return None
     return row and row[0] or None
+
+
+def kodi_copy_path(url: str, own_path: Path) -> Path | None:
+    """
+    The copy Kodi draws url from: the file its texture database names (TextureCache.cpp
+    GetCachedImage), else the newer of own_path's .jpg and .png, as Kodi keeps the old
+    one when a recache changes format.
+
+    :param url: Decoded artwork URL, as Kodi keys it.
+    :param own_path: The Thumbnails path Kodi would give url, with url's suffix.
+    :return: The copy's path; None when Kodi has none.
+    """
+    if drawn := kodi_cached_file(url):
+        return Path(THUMB_DB, drawn)
+    other = ".jpg" if own_path.suffix == ".png" else ".png"
+    # The URL's own suffix goes first, so it wins when both have equal times.
+    mtimes = {}
+    for path in (own_path, own_path.with_suffix(other)):
+        with suppress(FileNotFoundError):
+            mtimes[path] = path.stat().st_mtime
+    return max(mtimes, key=mtimes.get) if mtimes else None
+
+
+def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
+    """
+    Have Kodi's texture cache fetch a web picture (ImageFile.cpp Open caches it), so a
+    draw of the same URL waits for this fetch rather than making its own. One that
+    fails is not asked for again for DEAD_SOURCE_TTL.
+
+    :param url: Decoded artwork URL, as Kodi keys it.
+    :param live: Whether the fetch is still wanted.
+    :return: Whether Kodi has its copy now; None when no longer wanted.
+    """
+    if not live():
+        return None
+    image = xbmcvfs.File(f"image://{quote(url, safe='')}/")
+    # Kodi opens its cached copy, so a size means the fetch landed.
+    fetched = image.size() > 0
+    image.close()
+    log.debug(f"artwork cache → Kodi fetched {url}: {fetched}")
+    if not fetched:
+        _mark_dead(url)
+    return fetched
+
+
+def _dead(url: str) -> bool:
+    """Whether a web source failed within DEAD_SOURCE_TTL."""
+    failed = to_float(infolabel(f"Window(home).Property({_dead_key(url)})"))
+    return 0 <= time.time() - failed < DEAD_SOURCE_TTL
+
+
+def _mark_dead(url: str) -> None:
+    """Note a web source's failure, for _dead."""
+    window_property(_dead_key(url), str(time.time()))
+
+
+def _dead_key(url: str) -> str:
+    """The Home property a web source's failure is noted in, by Kodi's name for it."""
+    return f"artwork_dead_{Path(xbmc.getCacheThumbName(url)).stem}"
+
+
+# Web sources of served calls, fetched aside: each asker is served again when it lands.
+FETCHES = Asides(kodi_copy, workers=2)
 
 
 def sweep() -> None:

@@ -25,7 +25,7 @@ python tests/comment_lint.py
 # each; the skin's includes, variables and expressions no build reaches (about an hour)
 python tests/skin_reach.py ../skin.copacetic2 [--json reach.json] [--list]
 
-# Artwork prepare + compose on synthetic posters: label rects, element step, colour, band alpha and ratio, palette PNG transparency, measure version, RGB PNG tRNS resize, a blur per darken frame and edge trim (and the sweep of a radius-only blur), timings (needs Pillow; reads the skin's fonts)
+# Artwork prepare + compose on synthetic posters: label rects, element step, colour, band alpha and ratio, palette PNG transparency, measure version, RGB PNG tRNS resize, a blur per darken frame and edge trim (and the sweep of a radius-only blur), a web source fetched through Kodi's texture cache (aside when served, a failure news too), timings (needs Pillow; reads the skin's fonts)
 python tests/artwork_check.py ../skin.copacetic2
 
 # Web API layer (http, api_cache, ListenBrainz, Deezer, TheIntroDB, LRCLIB, the top_songs/discography blend, music info's popularity words, TMDB (a show's entry stale past its airing, once a day, a fetch that dies not counted as the day's ask) and creator_credits, metadata's tagline_quotes) against recorded answers, no network; and info=progressbar's context values with JSON-RPC stubbed: a show's or season's next episode, a special next, new_kind, the airing and aired rows, a rewatch's pass and its end after rewatch_days
@@ -46,7 +46,8 @@ python tests/api_offline.py
 # menu opening during its art reads a stop; art_details' picture the background read;
 # the TV guide's time left (epg_time_left) from the programme's start and runtime,
 # across midnight too, only while the URL's channel is on air and before its end;
-# art_jobs measuring a logo only where a darken names it or a palette reads it
+# art_jobs measuring a logo only where a darken names it or a palette reads it; a
+# served call handing its re-serve to the image work, a plain one none
 python tests/artwork_serve_offline.py
 
 # The palette and its darken (art/compose.py, ImageEditor._compose) on synthetic
