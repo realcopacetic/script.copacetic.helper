@@ -227,9 +227,10 @@ class SpeedDial:
         data = read_json(self._path, {})
         self.pinned = data.get("pinned", [])
         self.recent = data.get("recent", [])
-        if data and data.get("format") != FORMAT:
+        # Saved merged by the next change, not on read: a read at boot can find the
+        # music database down, and the merge would be marked done with nothing found.
+        if data.get("format") != FORMAT:
             self.pinned, self.recent = merged(self.pinned), merged(self.recent)
-            self._write()
 
     def items(self) -> list[tuple[dict, tuple[int, ...] | None]]:
         """
@@ -254,7 +255,7 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
-        source, shown = kept(source), self.items()
+        source, shown = self._stored(source), self.items()
         self.recent = [source, *(e for e in self.recent if e != source)][:RECENT_MAX]
         self._write()
         if self.items() != shown:
@@ -266,18 +267,19 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
-        source = kept(source)
+        source = self._stored(source)
         self.pinned = [source, *(e for e in self.pinned if e != source)]
         self._save()
 
     def unpin(self, source: dict) -> None:
         """
-        Unpins an entry; it stays in the recent list if it was played.
+        Unpins an entry, as given or as kept; it stays in the recent list if it was
+        played.
 
         :param source: Speed dial entry.
         """
-        source = kept(source)
-        self.pinned = [e for e in self.pinned if e != source]
+        gone = (source, kept(source))
+        self.pinned = [e for e in self.pinned if e not in gone]
         self._save()
 
     def move(self, source: dict, offset: int) -> None:
@@ -287,7 +289,7 @@ class SpeedDial:
         :param source: Speed dial entry.
         :param offset: Positions to move.
         """
-        index = self.pinned.index(kept(source))
+        index = self.pinned.index(self._stored(source))
         self.pinned.insert(
             max(0, min(index + offset, len(self.pinned) - 1)), self.pinned.pop(index)
         )
@@ -295,10 +297,9 @@ class SpeedDial:
 
     def publish(self) -> None:
         """
-        Publishes the pinned keys addon.xml tests with String.Contains: IDs by type
-        and length, so an ID can only match a whole pinned ID (a one-song album's
-        beside its song: single_album), and playlist paths in both spellings.
-        Window(home).Property(speed_dial_<key>), "|"-joined.
+        Publishes the pinned keys addon.xml tests with String.Contains, "|"-joined:
+        IDs by type and length, so only a whole ID matches (a lone song's album
+        beside it: single_album), and playlist paths in both spellings.
         """
         keys = defaultdict(list)
         for e in self.pinned:
@@ -311,6 +312,16 @@ class SpeedDial:
                 keys[f"album{len(album)}"].append(album)
         for key in PIN_KEYS:
             window_property(f"speed_dial_{key}", value="|".join(keys[key]))
+
+    def _stored(self, source: dict) -> dict:
+        """
+        An entry as the pins hold it: itself if pinned (an album stored before it
+        dropped to one song), else as kept.
+
+        :param source: Speed dial entry.
+        :return: The entry to store or find.
+        """
+        return source if source in self.pinned else kept(source)
 
     def _save(self) -> None:
         """Writes the file and the pinned keys, then refreshes widgets at once."""

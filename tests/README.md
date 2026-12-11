@@ -69,8 +69,9 @@ python tests/mix_offline.py
 
 # Speed dial's one-track singles (shared/speed_dial.py) with the library faked: an
 # album of one song kept as its song on pin, play, move and unpin (one call, two songs
-# at most); an A/B single stays an album; an older file merged once on read; the
-# album's pinned key published beside its lone song
+# at most); an A/B single stays an album; an older file merged on read, saved by the
+# next change; an album pinned before it dropped to one song still unpinned and moved;
+# the music database down; the album's pinned key published beside its lone song
 python tests/speed_dial_offline.py
 
 # Genre buckets (shared/genres.py): any case, a whole ListItem.Genre of several genres
