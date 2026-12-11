@@ -837,6 +837,26 @@ def library_details(
     )
 
 
+def lone_song(albumid: int, parent: str) -> int | None:
+    """
+    The song of an album that holds only one (a one-track single), in one library
+    call that returns two songs however many the album has.
+
+    :param albumid: Library id of the album.
+    :param parent: Caller name for logging.
+    :return: The song's library id; None for an album of more songs, or none.
+    """
+    songs = json_call(
+        "AudioLibrary.GetSongs",
+        query_filter={"albumid": albumid},
+        limit=2,
+        # Kodi leaves out an untitled album's songs unless asked.
+        params={"includesingles": True},
+        parent=parent,
+    )["result"].get("songs", [])
+    return songs[0]["songid"] if len(songs) == 1 else None
+
+
 def pretty_print(obj: object) -> str:
     """
     Converts a Python object into a formatted JSON string.

@@ -67,6 +67,12 @@ python tests/soundtracks_offline.py
 # the queue growing below ten songs left, kept to a mix's genres, the same queue
 python tests/mix_offline.py
 
+# Speed dial's one-track singles (shared/speed_dial.py) with the library faked: an
+# album of one song kept as its song on pin, play, move and unpin (one call, two songs
+# at most); an A/B single stays an album; an older file merged once on read; the
+# album's pinned key published beside its lone song
+python tests/speed_dial_offline.py
+
 # Genre buckets (shared/genres.py): any case, a whole ListItem.Genre of several genres
 # (the first row found), exceptions before the keywords they'd fall to, MusicBrainz
 # subgenres by their parent's bucket, unknown genres; every MusicBrainz genre as the

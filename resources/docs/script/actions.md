@@ -1060,7 +1060,9 @@ Nothing happens if the entry is not pinned (an error goes to the Kodi log).
 
 Pins an album, artist, song or music playlist to the front of
 [speed dial](../plugins/speed_dial.md). Pinning an entry that is already pinned moves
-it to the front. The context menu's **Pin to speed dial** item runs this action.
+it to the front. An album with only one song is pinned as that song (see
+[What is in the list](../plugins/speed_dial.md#what-is-in-the-list)), and unpinning
+either unpins it. The context menu's **Pin to speed dial** item runs this action.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|

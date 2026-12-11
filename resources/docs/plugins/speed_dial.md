@@ -38,6 +38,13 @@ An entry is an album, an artist, a song or a music playlist (`.xsp` or `.m3u`).
 
 Entries whose album, artist or song is no longer in the library are left out.
 
+An album with only one song (a one-track single, which Kodi stores as an album of one
+song) is kept as that song, whether it was pinned, played or unpinned as the album or
+as the song, so it never shows twice. An album of two songs or more (a single with a
+B-side) stays an album. A `speed_dial.json` written by an earlier helper version is
+merged the same way the first time it is read: an album of one song becomes its song,
+and an entry left in the list twice keeps its first place.
+
 ### How entries are added
 
 - **Pinned:** with [`pin`](../script/actions.md#pin), or the **Pin to speed dial**
@@ -111,7 +118,7 @@ All on the Home window: read them with `Window(home).Property(name)`.
 |---|---|---|
 | `speed_dial_version` | A new number each time | A pin, an unpin or a move, at once. A recorded play, only when it changes what speed dial shows (see below). |
 | `speed_dial_held` | The next `speed_dial_version` | A recorded play changes speed dial while focus is on a speed dial item. Cleared when it is moved to `speed_dial_version`. |
-| `speed_dial_album1` … `speed_dial_album7` | Pinned album ids with that many digits, joined with `\|` | Your skin becomes active, and on every pin, unpin or move. Empty when there are none. |
+| `speed_dial_album1` … `speed_dial_album7` | Pinned album ids with that many digits, joined with `\|`, with the album of each pinned song that is its album's only song (so the album reads as pinned too) | Your skin becomes active, and on every pin, unpin or move. Empty when there are none. |
 | `speed_dial_artist1` … `speed_dial_artist7` | The same, for artists | As above |
 | `speed_dial_song1` … `speed_dial_song7` | The same, for songs | As above |
 | `speed_dial_playlist` | Pinned playlist paths, each in both spellings (`special://profile/playlists/music/…` and `special://musicplaylists/…`), joined with `\|` | As above |
