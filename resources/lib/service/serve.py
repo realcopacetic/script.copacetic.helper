@@ -303,7 +303,9 @@ class _Listener(xbmc.Monitor):
     """Hears the skin's rings; only records them (it can run inside a serve's wait)."""
 
     def __init__(
-        self, ring: Callable[[Request], None], focus: Callable[[dict], None]
+        self,
+        ring: Callable[[Request], None],
+        focus: Callable[[dict[str, str]], None],
     ) -> None:
         super().__init__()
         self.ring, self.focus = ring, focus
