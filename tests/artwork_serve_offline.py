@@ -120,7 +120,7 @@ class ArtworkServe(unittest.TestCase):
         handler.__dict__["window_id"] = WINDOW
 
         def images(jobs, art_opts, source, alive, aside):
-            seen["aside"] = aside
+            seen["aside"], seen["jobs"] = aside, jobs
             seen["logo"] = art_opts["clearlogo"].url
             seen["icon"] = art_opts["icon"].url
             seen["background"] = art_opts["background"].url
@@ -377,6 +377,13 @@ class ArtworkServe(unittest.TestCase):
     def test_no_art_answers_none_either_way(self):
         self.assertEqual(self.serve({"background_url": ""})["items"], [])
         self.assertEqual(self.serve({"background_url": ""}, **self.SERVED)["items"], [])
+
+    def test_a_logo_with_no_job_still_lands_its_identity(self):
+        # A view drawing no logo asks no crop: art_jobs drops it, the item still lands.
+        params = {"background_url": None, "clearlogo_source": SOURCE}
+        out = self.serve(params, **self.SERVED)
+        self.assertEqual(out["jobs"], {})
+        self.assertEqual(self.identity(out), "50/3/7/v1")
 
     def held(self, out: dict) -> bool:
         """Whether the serve returned a hold."""
