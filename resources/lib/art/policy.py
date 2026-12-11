@@ -84,9 +84,10 @@ ART_SOURCE_KEYS = {
     "clearlogo": ("clearlogo", "clearlogo-alt", "clearlogo-billboard"),
 }
 
+# Jobs run in this order, so a serve a newer ring stops has made the blur first.
 ART_PROCESS_MAP = {
-    "clearlogo": ("crop", "darken"),
     "background": ("blur", "darken"),
+    "clearlogo": ("crop", "darken"),
     "icon": ("blur", "darken", "shape"),
 }
 
