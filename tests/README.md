@@ -45,7 +45,8 @@ python tests/api_offline.py
 # cursor stamp and no held item, every serve naming its identity, no art a blank, a
 # menu opening during its art reads a stop; art_details' picture the background read;
 # the TV guide's time left (epg_time_left) from the programme's start and runtime,
-# across midnight too, only while the URL's channel is on air and before its end
+# across midnight too, only while the URL's channel is on air and before its end;
+# art_jobs measuring a logo only where a darken names it or a palette reads it
 python tests/artwork_serve_offline.py
 
 # The palette and its darken (art/compose.py, ImageEditor._compose) on synthetic

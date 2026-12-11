@@ -13,7 +13,8 @@ serve names its identity, and a menu opening during the reads stops it; a family
 lands only with two images or more; under Kodi's slideshow a run stops once its
 picture has moved on;
 the TV guide's time left (epg_time_left) from the programme's start and runtime,
-across midnight too, only while the URL's channel is on air and before its end.
+across midnight too, only while the URL's channel is on air and before its end;
+art_jobs measures a logo only where a darken names it or a palette reads it.
 Run from the helper root:
 python tests/artwork_serve_offline.py
 """
@@ -109,6 +110,8 @@ class ArtworkServe(unittest.TestCase):
                 "focus_guard": "3",
                 "prop_key": "9300",
                 "background_url": "fanart.jpg",
+                # Every skin serve blurs; art_jobs drops an art with no job.
+                "background_blur": "true",
             }
             | params,
             **served,
@@ -788,6 +791,42 @@ class CoverSize(unittest.TestCase):
     def test_not_the_player(self):
         params = {"target": "50", "prop_key": "9300"}
         self.assertEqual(self.publish({}, params), [])
+
+
+class ArtJobs(unittest.TestCase):
+    """opts.art_jobs: a logo is measured only where a darken or a palette reads it."""
+
+    BASE = {
+        "background_url": "fanart.jpg",
+        "background_blur": "true",
+        "background_darken": "true",
+        "clearlogo_url": "logo.png",
+    }
+
+    def jobs(self, **params: str) -> dict[str, list[str]]:
+        """The jobs art_jobs gives for BASE plus params."""
+        return opts.art_jobs(self.BASE | params)[1]
+
+    def test_an_unread_logo_is_not_looked_up(self):
+        self.assertNotIn("clearlogo", self.jobs())
+
+    def test_a_crop_alone_is_not_measured(self):
+        self.assertEqual(self.jobs(clearlogo_crop="true")["clearlogo"], ["crop"])
+
+    def test_a_darken_naming_the_logo_measures_it(self):
+        jobs = self.jobs(background_darken_source="clearlogo:1.5,fff0efef")
+        self.assertEqual(jobs["clearlogo"], ["darken"])
+
+    def test_a_slide_darken_naming_the_logo_measures_it(self):
+        jobs = self.jobs(icon_url="slide.jpg", icon_darken_source="clearlogo:1.5")
+        self.assertEqual(jobs["clearlogo"], ["darken"])
+
+    def test_a_palette_measures_the_logo(self):
+        jobs = self.jobs(clearlogo_crop="true", background_palette="true")
+        self.assertEqual(jobs["clearlogo"], ["crop", "darken"])
+
+    def test_other_arts_keep_their_measure(self):
+        self.assertEqual(self.jobs()["background"], ["blur", "darken"])
 
 
 if __name__ == "__main__":

@@ -292,7 +292,7 @@ class SlideArt(unittest.TestCase):
     def test_slide_is_both_sources_and_lands_in_the_art(self):
         editor = mock.Mock()
         editor.return_value.image_processor.return_value = {"background": "b.png"}
-        params = {"background_blur": "true", "icon_darken": "false", "icon_url": "x"}
+        params = {"background_blur": "true", "icon_blur": "true", "icon_url": "x"}
         with mock.patch("resources.lib.art.editor.ImageEditor", editor):
             art = multiart.slide_art(params, "s.jpg")
         self.assertEqual(art, {"background": "b.png", "slide": "s.jpg"})
