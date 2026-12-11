@@ -714,8 +714,8 @@ msgstr "Pas maintenant"
 
 #: /resources/lib/script/actions.py
 msgctxt "#32240"
-msgid "Delete all processed artwork and forget every saved web service answer? Each is made or fetched again when next needed."
-msgstr "Supprimer toutes les illustrations traitées et oublier toutes les réponses enregistrées des services web ? Chacune est recréée ou récupérée à nouveau au prochain besoin."
+msgid "Delete all processed artwork and the pictures fetched from Wikimedia Commons, and forget every saved web service answer? Each is made or fetched again when next needed."
+msgstr "Supprimer toutes les illustrations traitées et les images récupérées sur Wikimedia Commons, et oublier toutes les réponses enregistrées des services web ? Chacune est recréée ou récupérée à nouveau au prochain besoin."
 
 #. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
 #: /resources/lib/script/actions.py

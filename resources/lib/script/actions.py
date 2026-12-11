@@ -114,7 +114,7 @@ WAVEFORM_LOOK = {
 }
 
 
-def action(fn):
+def action(fn: Callable[..., None]) -> Callable[..., None]:
     """Decorator to auto-register actions to whitelist"""
     REGISTRY[fn.__name__] = fn
     return fn
@@ -228,9 +228,8 @@ def art_details_refresh(
 ) -> None:
     """
     Read details.json files again at their next serve, and look one picture up on
-    Wikidata again, its kept verdict and the answers it came from asked afresh;
-    then the skin's ring, if it passes one, serves it again. No look-up while any of
-    Wikidata's queues is busy.
+    Wikidata afresh (its kept verdict and answers asked again), then send the skin's
+    ring, if passed; nothing more while any of Wikidata's queues is busy.
 
     :param path: The picture's path, as the art_details serve was passed it.
     :param prop: A Home property holding the path, read as written (no decode).
@@ -303,10 +302,9 @@ def _save_folders(name: str, dialog: xbmcgui.Dialog) -> Iterator[str]:
 @action
 def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     """
-    Save a work on an artist's gallery rail to Pictures, from Commons: where
-    _save_folders says, the next one when a folder can't be written; with choose to a
-    folder and name the user picks. Its Q-id goes in the folder's details.json (else
-    its name); then its art details are kept for the file.
+    Save a gallery rail's work from Commons to Pictures: where _save_folders says (the
+    next if one can't be written), or with choose to a folder and name the user picks.
+    Its Q-id goes in the folder's details.json (else in its name), its art details kept.
 
     :param path: The rail item's path, as art_rail gives it: …/<artist>/<work>.
     :param choose: "true" asks for the folder and the name.
@@ -543,9 +541,9 @@ def _remove_art(
 @action
 def clear_cache(**kwargs: str) -> None:
     """
-    After a yes/no, delete processed artwork and reset the artwork lookup database;
-    also forget saved web service answers, the daily mix cards' kept mixes and saved
-    text truncations.
+    After a yes/no, delete processed artwork and the pictures fetched from Wikimedia
+    Commons, and reset the artwork lookup database; also forget saved web service
+    answers, the daily mix cards' kept mixes and saved text truncations.
     """
     heading = ADDON.getLocalizedString(32019)
     if xbmcgui.Dialog().yesno(heading, ADDON.getLocalizedString(32240)):
@@ -582,9 +580,8 @@ def container_reset(id: str, item: str = "1", **kwargs: str) -> None:
 def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -> None:
     """
     For 30 s on top after an info dialog opens, select each rail's first item (match's
-    dbid item, if listed) when it rests elsewhere and isn't fetching: Kodi keeps a
-    list's place and follows its item into new lists. A rail focused after its items
-    land is left.
+    dbid item, if listed) where it rests elsewhere and isn't fetching, until it takes
+    focus: Kodi keeps a list's place and follows its item into new lists.
 
     :param ids: The dialog's shown rails' container ids, "|" separated.
     :param match: A rail of one item type that opens on the item with dbid instead.
