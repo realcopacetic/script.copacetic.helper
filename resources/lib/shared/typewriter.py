@@ -203,12 +203,16 @@ def type_line(
         # Resend: LABEL_SET resets the layout, so it re-wraps at the new height.
         control.setText(text)
 
-    # setText is a thread message, setVisible is immediate: let the clear land.
+    # setText is a thread message, setVisible is immediate: show the box once it reads
+    # empty, as one main-loop pass can outlast any fixed wait.
     control.setText("")
-    if monitor.waitForAbort(_TYPE_STEP):
-        return
-    if reason := _stopped():
-        return _abort(reason)
+    while True:
+        if monitor.waitForAbort(_TYPE_STEP):
+            return
+        if reason := _stopped():
+            return _abort(reason)
+        if not infolabel(f"Control.GetLabel({control_id})"):
+            break
     control.setVisible(True)
     # setVisible waits for a frame: a reset that landed in that wait hid the box
     # first, and it shows again now, so nothing more may go into it.

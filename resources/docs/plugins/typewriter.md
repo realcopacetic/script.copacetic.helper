@@ -76,7 +76,9 @@ The textbox width is the rectangle's width.
 4. The run claims `Window(home).Property(typewriter_current_<target_id>)` with a unique
    value.
 5. After `start_delay`, the textbox is cleared and placed one line tall. It is made
-   visible 25 ms later, once the clear has landed, so the old text never shows.
+   visible once `Control.GetLabel(<target_id>)` reads empty, checked every 25 ms, so
+   the old text never shows: the clear is a thread message Kodi delivers at its next
+   main-loop pass, which can come later than any fixed wait.
 6. One character is added every 25 ms. After each one, once the textbox shows the new
    text, the helper reads `Container(<target_id>).NumPages`. When it is above 1, the
    textbox grows to fit the text, up to `max_lines`, in the direction `valign` sets.
