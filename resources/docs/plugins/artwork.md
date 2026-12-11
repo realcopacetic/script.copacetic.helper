@@ -208,7 +208,7 @@ values mean.
 |---|---|---|---|
 | `<prefix>_element_colors` | ARGB or RGB hex, comma-separated, e.g. `fff0efef,ff312124` | none | Candidate colours for an element drawn on the image (a label). Turns on [Element on art](#element-on-art). |
 | `<prefix>_band_feather` | whole number | `120` | How far the band fades out past its solid core, in frame pixels (see [the band's shape](#element-on-art)). |
-| `<prefix>_band_inset` | whole number | `0` | How far inside the label's end the tinted band's change starts to fade, in frame pixels. The fade still ends where the feather does, so it is gentler, not longer; the last characters read a little under the ratio. |
+| `<prefix>_band_inset` | whole number | `0` | How far inside the label's end, at its top and bottom edges, the tinted band's change starts to fade, in frame pixels (a little later between them, on the band's curve). The fade still ends where the feather does, so it is gentler, not longer; the last characters read a little under the ratio. |
 | `<prefix>_palette` | `true`, `false` | `false` | Return the image's [palette](#palette). |
 | `<prefix>_palette_ratio` | decimal | none | The palette's own contrast target, e.g. `3` for an accent in large text or graphics. With it, `_palette_darken` is the accent's floor: see [Palette](#palette). |
 
@@ -382,10 +382,12 @@ step 1 and returns the candidate that reads best, even if it falls short of the 
 alpha is solid over each rectangle as the label shrinks it (its widest line, at its
 lines), and on out to a superellipse (power 2.5, between an ellipse and a rectangle)
 drawn through the rectangle's corners; from there it falls smoothly to 0 on a second
-superellipse `_band_feather` frame pixels wider and taller, and is clear everywhere
+superellipse reaching `_band_feather` further on each side, and is clear everywhere
 else. So the band's corners are round and its sides bow: the fade reaches furthest
 over the middle of each side, and the solid core reaches a little past it there (in
-frame pixels, about 12 for one short line, 36 for three lines). Draw it in a
+frame pixels, about 12 for one short line on a poster, 36 for three lines, more on
+wider labels: 59 for a full-width panorama). With `_band_inset`, the change's inner
+curve runs its right half through the rectangle's corners that far in. Draw it in a
 control with the art's own size, position and `<aspectratio>`, through the art's own
 diffuse: it then lines up with the art at any screen shape and takes the art's corners,
 and needs no mask of its own.

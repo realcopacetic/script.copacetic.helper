@@ -65,13 +65,14 @@ def overshoot(box: Box) -> float:
 def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.Image:
     """
     Smoothstep mask: full inside the superellipse through the box's corners, falling to
-    0 on one `margin` px wider and taller, measured along rays from the box's centre;
-    `inset` brings the inner curve's right side inside the box, so that fade is gentler.
+    0 on one reaching `margin` px further each side, along rays from the box's centre;
+    `inset` runs the inner curve's right half through corners that far inside the box,
+    so that fade is gentler.
 
     :param size: Mask size (w, h).
     :param box: Box (x0, y0, x1, y1) at full strength.
     :param margin: Fade length past the inner curve at the middle of each side, px.
-    :param inset: How far inside the box's right side the right-hand fade starts, px.
+    :param inset: How far inside the box's right corners the right-hand fade starts, px.
     :return: Mode "L" mask.
     """
     w, h = size
@@ -80,9 +81,11 @@ def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.
     cx, cy = (x0 + x1 - 1) / 2, (y0 + y1 - 1) / 2
     e = overshoot(box)
     a, b = (x1 - x0) / 2 + e, (y1 - y0) / 2 + e
-    # The inset moves where the right-hand fade starts, not where it ends.
-    right = max(1.0, a - e - inset) if inset else a
     root = 1 / POWER
+    # The right half runs through the inset corners, where the solid paste ends (at no
+    # inset that is a), so the fade starts there and still ends with the alpha's.
+    corner = (1 - ((y1 - y0) / 2 / b) ** POWER) ** root
+    right = max(1.0, ((x1 - x0) / 2 - inset) / corner)
     # Sampled every RAMP_STEP px, as the fade is smooth.
     cols, rows = (ceil(v / RAMP_STEP) for v in size)
 
