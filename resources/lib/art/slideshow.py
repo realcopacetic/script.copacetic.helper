@@ -271,7 +271,9 @@ class Slideshow:
 
         :param path: Custom source path from skin settings.
         """
-        library = path.startswith(self.LIBRARY_PATHS) or path.lower().endswith(".xsp")
+        # Kodi reads a protocol in any case (CURL::SetProtocol lower-cases it).
+        lowered = path.lower()
+        library = lowered.startswith(self.LIBRARY_PATHS) or lowered.endswith(".xsp")
         query = json_call(
             "Files.GetDirectory",
             params={"directory": path, "properties": ["art"]},
