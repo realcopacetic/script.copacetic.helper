@@ -185,8 +185,9 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 
 ### Mark state
 
-The serve also sets Home window properties, which the context menu's two items and
-your skin compare with paths (the last two while the setting is on):
+The serve also sets Home window properties, which the context menu's items and
+your skin compare with paths (`art_details_marked` and `_unmarked` while the setting
+is on):
 
 | Property | Value |
 |---|---|
@@ -194,9 +195,12 @@ your skin compare with paths (the last two while the setting is on):
 | `art_details_folder` | The `folder` param while an answer may come: it is marked or under a marked folder (the setting on), or it holds a `details.json`; else cleared |
 | `art_details_marked` | The served folder's path while it is marked itself |
 | `art_details_unmarked` | The served folder's path while neither it nor a folder above it is marked |
+| `art_details_no_file` | The served folder's path while it holds no `details.json` (one that doesn't parse counts as one) and its subfolders are its path and names (not a `multipath://` source, an archive, a UPnP server or a plugin's folder) |
 
 So **Look up art details** shows on a folder only once your skin has served it, and
-neither item shows on a folder inside a marked one: it follows its parent.
+neither item shows on a folder inside a marked one: it follows its parent. **Make
+details file** ([`art_details_file`](../script/actions.md#art_details_file)) shows
+only on a served folder with no `details.json`, so it never writes over yours.
 
 A skin can hold a picture's text until the serve answers where it may match, so its
 own labels never show first and change: while `art_details_checked` isn't the
@@ -299,7 +303,10 @@ the file each time. Shares are read through Kodi's file system.
 folder's file, keeping everything else as you wrote it. It writes only a file it has
 read and parsed, or makes one where the folder lists without it; if one appears
 meanwhile it is kept. Two saves into one folder at the same moment (two devices) can
-lose one id: that work then saves again under its `[Q…]` name.
+lose one id: that work then saves again under its `[Q…]` name. To start a file, the
+context menu's **Make details file**
+([`art_details_file`](../script/actions.md#art_details_file)) lists a folder's
+pictures with empty entries and their matches' artist.
 
 ## Tagging pictures for any skin
 

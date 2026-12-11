@@ -231,6 +231,17 @@ def entry(path: str) -> dict[str, Any]:
     return defaults | own
 
 
+def present(folder: str) -> bool:
+    """
+    Whether a folder holds a details file, one that doesn't parse included; checked
+    once a visit, as read.
+
+    :param folder: The folder's path, ending in its separator.
+    """
+    read(folder)
+    return bool(_kept[folder].mtime)
+
+
 def folder_entry(path: str) -> dict[str, Any]:
     """
     A folder's own entry, from the details file inside it (not its defaults).
@@ -270,6 +281,23 @@ def write_qid(path: str, qid: str) -> bool:
     _kept.pop(folder, None)
     visit()
     return True
+
+
+def make(folder: str, found: dict[str, Any]) -> None:
+    """
+    Make a folder's details file, only where it is surely absent: one there, or one
+    that appears meanwhile, is never written over. Then a visit, so it is read.
+
+    :param folder: The folder's path, ending in its separator.
+    :param found: The file's content.
+    :raises OSError: When one is there or may be, or it can't be written whole.
+    """
+    if not _absent(folder):
+        raise FileExistsError(folder + NAME)
+    data = json.dumps(found, ensure_ascii=False, indent=2).encode()
+    _write(folder + NAME, data, True)
+    _kept.pop(folder, None)
+    visit()
 
 
 def _absent(folder: str) -> bool:

@@ -3,7 +3,8 @@
 """
 Art details: a picture named "Artist - 'Title' (Year)" in a marked folder, or given a
 Q-id, matched to its painting on Wikidata, the verdict kept by path and mtime, its
-details.json entry laid over it; its artist's page; a gallery work saved to Pictures.
+details.json entry laid over it, a folder's starter details.json; its artist's page;
+a gallery work saved to Pictures.
 Called by plugin/areas/metadata.py, script/actions.py and service/monitor.py.
 """
 
@@ -675,13 +676,45 @@ def pictures(path: str) -> Iterator[str]:
     :raises OSError: When a folder can't be listed (a share offline or asleep).
     """
     directory = folder(path)
+    subfolders, files = _listed(directory)
+    yield from (directory + file for file in files if is_picture(file))
+    for subfolder in subfolders:
+        yield from pictures(directory + subfolder)
+
+
+def _listed(directory: str) -> tuple[list[str], list[str]]:
+    """
+    A folder's subfolders' and files' names.
+
+    :raises OSError: When it can't be listed (a share offline or asleep).
+    """
     subfolders, files = xbmcvfs.listdir(directory)
     # Kodi lists a folder it can't reach as empty: only an empty one that is there is.
     if not (subfolders or files) and not xbmcvfs.exists(directory):
         raise OSError(f"not listed: {directory}")
-    yield from (directory + file for file in files if is_picture(file))
-    for subfolder in subfolders:
-        yield from pictures(directory + subfolder)
+    return subfolders, files
+
+
+def starter(path: str) -> dict[str, Any]:
+    """
+    A starter details file: each picture in a folder (not its subfolders') with an
+    empty entry, and the artist its kept matches name, in defaults where they all name
+    one, else in each match's own entry. Asks nothing.
+
+    :param path: The folder's path, ending in its separator.
+    :return: The file's content; files empty for a folder with no pictures.
+    :raises OSError: When the folder can't be listed.
+    """
+    names = sorted(filter(is_picture, _listed(path)[1]), key=str.casefold)
+    artists = {}
+    for name in names:
+        found = verdict(path + name) or {}
+        artists[name] = {k: found[k] for k in ("artist", "artist_qid") if found.get(k)}
+    named = {tuple(artist.items()) for artist in artists.values() if artist}
+    if len(named) != 1:
+        return {"version": details.VERSION, "files": artists}
+    files = {name: {} for name in names}
+    return {"version": details.VERSION, "defaults": dict(named.pop()), "files": files}
 
 
 def look_up_folder(path: str) -> int | None:

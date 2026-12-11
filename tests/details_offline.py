@@ -17,7 +17,12 @@ given id changes; only Q and digits an id, none in defaults; a wrong value dropp
 only its field; a missing file never stat'ed; Refresh reading an unchanged time; an
 entry served pending while its look-up runs, its end always served, an unanswered one
 not asked again; the artwork serve's art_details, the same properties for its
-background picture.
+background picture. Make details file (art_details_file): a starter listing the
+folder's own pictures with empty entries, the kept matches' artist in defaults when
+they name one, else in each match's entry, nothing asked; never written over a file
+there or one that appears meanwhile; a folder with no pictures, one that can't be
+listed or written, each toasted; the path without user details, a folder no walk can
+list refused; the serve's art_details_no_file and the context item that tests it.
 
 Wikidata answers come from art_details_offline's fixtures and stubs. Run from the
 helper root:
@@ -28,6 +33,7 @@ import json
 import os
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -667,6 +673,216 @@ class DetailsTest(unittest.TestCase):
     def test_a_stated_id_with_no_item_is_a_miss(self):
         self.write({"files": {"x.jpg": {"qid": "Q999999999"}}})
         self.assertEqual(art.look_up(f"{self.folder}x.jpg", base.ALIVE), {})
+
+
+FOXES_NAME = "Franz Marc - 'Foxes' (1913).jpg"
+STARRY_NAME = "Vincent Van Gogh - 'Starry Night' (1890).jpg"
+MARC = {"artist": "Franz Marc", "artist_qid": "Q44054"}
+
+
+class StarterTest(unittest.TestCase):
+    """Make details file (art_details_file): a starter details.json in a real folder."""
+
+    answer, exists = DetailsTest.answer, DetailsTest.exists
+    picture, serve, write = DetailsTest.picture, DetailsTest.serve, DetailsTest.write
+
+    def setUp(self):
+        DetailsTest.setUp(self)
+        self.toasts = []
+        dialog = SimpleNamespace(
+            notification=lambda heading, message: self.toasts.append((heading, message))
+        )
+        patcher = mock.patch.object(base.actions.xbmcgui, "Dialog", lambda: dialog)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def pictures(self, *names, matched=()):
+        """Files in the test's folder; those matched looked up, as a walk keeps them."""
+        art.mark(self.folder, True)
+        for name in names:
+            Path(self.folder, name).write_bytes(b"")
+        for name in matched:
+            self.assertTrue(art.look_up(f"{self.folder}{name}", base.ALIVE))
+        art.mark(self.folder, False)
+        self.asked.clear()
+
+    def make(self, path=None):
+        """Run the action on the test's folder: the file written, or None."""
+        base.actions.art_details_file(path=path or self.folder)
+        written = Path(self.folder, details.NAME)
+        return json.loads(written.read_text("utf-8")) if written.exists() else None
+
+    def toast(self, string_id):
+        """A toast of the string's, the folder's name under it."""
+        name = Path(self.folder).name
+        return base.actions.ADDON.getLocalizedString(string_id), name
+
+    def test_one_artist_goes_in_defaults(self):
+        os.mkdir(f"{self.folder}Sketches")  # a subfolder's pictures aren't listed
+        Path(self.folder, "Sketches", "a.jpg").write_bytes(b"")
+        others = "IMG_2041.jpg", "notes.txt", "comic.cbz"
+        self.pictures(*others, TIGER_NAME, FOXES_NAME, matched=(TIGER_NAME, FOXES_NAME))
+        base.HOME.setProperty("art_details_no_file", self.folder)
+        written = self.make()
+        self.assertEqual(
+            written,
+            {
+                "version": 1,
+                "defaults": MARC,
+                "files": {FOXES_NAME: {}, TIGER_NAME: {}, "IMG_2041.jpg": {}},
+            },
+        )
+        self.assertEqual([*written["files"]], [FOXES_NAME, TIGER_NAME, "IMG_2041.jpg"])
+        self.assertEqual(self.asked, [])  # nothing asked of Wikidata
+        self.assertEqual(self.toasts, [self.toast(32247)])
+        self.assertEqual(base.HOME.getProperty("art_details_no_file"), "")
+        # the kept matches still stand (no qid written), and the next visit reads the
+        # file: the unmatched picture shows the folder's artist
+        self.assertEqual(art.verdict(f"{self.folder}{TIGER_NAME}")["qid"], TIGER)
+        props = self.serve(f"{self.folder}IMG_2041.jpg")
+        self.assertEqual((props["art_artist"], props["art_title"]), ("Franz Marc", ""))
+        self.assertEqual(self.asked, [])
+
+    def test_two_artists_go_in_their_own_entries(self):
+        self.pictures(
+            "IMG_2041.jpg", TIGER_NAME, STARRY_NAME, matched=(TIGER_NAME, STARRY_NAME)
+        )
+        starry = {"artist": "Vincent van Gogh", "artist_qid": "Q5582"}
+        self.assertEqual(
+            self.make(),
+            {
+                "version": 1,
+                "files": {TIGER_NAME: MARC, "IMG_2041.jpg": {}, STARRY_NAME: starry},
+            },
+        )
+
+    def test_no_match_kept(self):
+        # never looked up, or a miss: empty entries, no defaults, nothing asked
+        name = "Natalia Goncharova - Los Gatos (1913).jpg"
+        self.pictures(name, TIGER_NAME)
+        art.mark(self.folder, True)
+        self.assertEqual(art.look_up(f"{self.folder}{name}", base.ALIVE), {})
+        art.mark(self.folder, False)
+        self.asked.clear()
+        written = self.make()
+        self.assertEqual(written, {"version": 1, "files": {name: {}, TIGER_NAME: {}}})
+        self.assertEqual(self.asked, [])
+
+    def test_never_over_a_file_there(self):
+        self.pictures(TIGER_NAME, matched=(TIGER_NAME,))
+        for mine in (
+            '{"version": 1, "folder": {"artist_qid": "Q44054"}, "files": {}}',
+            '{"files": {"a.jpg": {"title": "A",}}}',  # one that doesn't parse
+        ):
+            with self.subTest(mine=mine):
+                self.toasts = []
+                base.HOME.setProperty("art_details_no_file", self.folder)
+                path = self.write(mine)
+                base.actions.art_details_file(path=self.folder)
+                self.assertEqual(path.read_text("utf-8"), mine)
+                self.assertEqual(self.toasts, [self.toast(32248)])
+                self.assertEqual(base.HOME.getProperty("art_details_no_file"), "")
+
+    def test_one_that_appears_meanwhile_is_kept(self):
+        self.pictures(TIGER_NAME)
+        theirs = '{"files": {"b.jpg": {"title": "Theirs"}}}'
+        starter = art.starter
+
+        def appearing(path):
+            found = starter(path)
+            self.write(theirs)  # another device, as the folder lists
+            return found
+
+        with mock.patch.object(art, "starter", appearing), mock.patch.object(
+            base.actions.log, "exception"
+        ) as logged:
+            self.make()
+        logged.assert_called()
+        self.assertEqual(Path(self.folder, details.NAME).read_text("utf-8"), theirs)
+        self.assertEqual(self.toasts, [self.toast(32250)])
+
+    def test_no_pictures(self):
+        os.mkdir(f"{self.folder}Sketches")
+        Path(self.folder, "Sketches", "a.jpg").write_bytes(b"")
+        base.HOME.setProperty("art_details_no_file", self.folder)
+        self.assertIsNone(self.make())
+        self.assertEqual(self.toasts, [self.toast(32249)])
+        # the item stays: the folder still holds no file
+        self.assertEqual(base.HOME.getProperty("art_details_no_file"), self.folder)
+
+    def test_cant_be_written_or_listed(self):
+        self.pictures(TIGER_NAME)
+
+        def refused(path, data):
+            raise PermissionError(path)
+
+        with mock.patch.object(details, "replace_file", refused), mock.patch.object(
+            base.actions.log, "exception"
+        ) as logged:
+            self.assertIsNone(self.make())
+        logged.assert_called()
+        self.assertEqual(self.toasts, [self.toast(32250)])
+        # a share asleep: Kodi lists it as empty, and it isn't there
+        gone = f"{self.folder}gone/"
+        self.toasts = []
+        with mock.patch.object(base.actions.log, "exception"):
+            base.actions.art_details_file(path=gone)
+        self.assertEqual(self.toasts, [(self.toast(32250)[0], "gone")])
+        self.assertFalse(os.path.exists(gone))
+
+    def test_a_path_as_kodi_shows_it(self):
+        # no user details, as a walk lists it; a folder no walk can list is refused
+        with mock.patch.object(
+            art, "starter", return_value={"files": {"a.jpg": {}}}
+        ) as starter, mock.patch.object(details, "make") as make, mock.patch.object(
+            base.actions.xbmcvfs, "exists", return_value=False
+        ):
+            base.actions.art_details_file(path="smb://ash:pw@nas/Art/Marc")
+            for path in ("multipath://a/", "zip://x.zip/", "plugin://p/", "upnp://u/"):
+                base.actions.art_details_file(path=path)
+        starter.assert_called_once_with("smb://nas/Art/Marc/")
+        self.assertEqual(make.call_args[0][0], "smb://nas/Art/Marc/")
+        self.assertEqual(
+            self.toasts, [(base.actions.ADDON.getLocalizedString(32247), "Marc")]
+        )
+
+    def test_the_serve_offers_the_item(self):
+        # on a folder with no details.json, whatever the wikidata setting
+        painter = f"{self.folder}Franz Marc/"
+        os.mkdir(painter)
+        off = mock.patch.object(
+            base.utilities.ADDON, "getSettingBool", lambda key: False
+        )
+        with off:
+            self.serve(painter)
+        self.assertEqual(base.HOME.getProperty("art_details_no_file"), painter)
+        self.write("{not json", folder=painter)  # one there, read or not
+        details.visit()
+        with mock.patch.object(details.log, "exception"):
+            self.serve(painter)
+        self.assertEqual(base.HOME.getProperty("art_details_no_file"), "")
+        # nor where a walk couldn't list it
+        for path in ("multipath://abc/", "zip://x.zip/"):
+            base.HOME.setProperty("art_details_no_file", path)
+            self.serve(path)
+            self.assertEqual(base.HOME.getProperty("art_details_no_file"), "")
+
+    def test_the_context_item(self):
+        addon = ET.parse(base.HELPER / "addon.xml").getroot()
+        (item,) = [
+            i for i in addon.iter("item") if i.get("args") == "action=art_details_file"
+        ]
+        self.assertEqual(item.findtext("label"), "32853")
+        visible = item.findtext("visible")
+        for test in (
+            "!String.IsEmpty(Window(home).Property(helper_active))",
+            "Window.IsActive(pictures)",
+            "ListItem.IsFolder",
+            "String.IsEqual(Window(home).Property(art_details_no_file),"
+            "ListItem.FolderPath)",
+        ):
+            self.assertIn(test, visible)
+        self.assertNotIn("wikidata", visible)  # the file is local
 
 
 if __name__ == "__main__":

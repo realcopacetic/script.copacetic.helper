@@ -27,7 +27,7 @@ from resources.lib.shared.chips import chip_shifts, fit_chips, genre_paths
 from resources.lib.shared.metadata import DataHandler, merge_metadata
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
-from resources.lib.shared.paths import folder
+from resources.lib.shared.paths import folder, walkable
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import (
     clamp_text,
@@ -724,6 +724,9 @@ class MetadataHandlers:
         if path.endswith(("/", "\\")):
             if on:
                 art.publish(folders, path)
+            # Make details file shows by it: it never writes over a folder's file.
+            unfiled = walkable(path) and not details.present(path)
+            window_property("art_details_no_file", value=unfiled and path)
             fields = art.overlay({}, details.folder_entry(path))
         elif art.is_picture(path):
             fields, pending = self._art_picture(path, on, folders)

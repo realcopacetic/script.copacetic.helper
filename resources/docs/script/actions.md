@@ -58,6 +58,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | Action | What it does |
 |---|---|
 | [`art_artist`](#art_artist) | Moves the skin's artist page to another artist, or back to the one before |
+| [`art_details_file`](#art_details_file) | Makes a starter `details.json` in a folder of pictures |
 | [`art_details_folder`](#art_details_folder) | Marks a folder for art details look-ups on Wikidata, or unmarks it |
 | [`art_details_refresh`](#art_details_refresh) | Looks one picture up on Wikidata again |
 | [`art_save`](#art_save) | Saves a work on an artist page's gallery rail to Pictures, from Wikimedia Commons |
@@ -147,6 +148,7 @@ the action named. In any other skin they are hidden.
 | Refresh cached data | Library films, sets, TV shows, seasons, episodes, music videos, artists, albums and songs | [`refresh_cached`](#refresh_cached) |
 | Look up art details | Folders in Pictures, not inside an archive nor a `multipath://` one (a source of several paths), that aren't marked, nor inside a marked one (`art_details_unmarked`, below), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) with `mark=true` |
 | Stop looking up art details | Folders in Pictures that are marked (`art_details_marked`), while the `wikidata` setting is on | [`art_details_folder`](#art_details_folder) |
+| Make details file | Folders in Pictures that hold no `details.json` (`art_details_no_file`), whatever the `wikidata` setting | [`art_details_file`](#art_details_file) |
 | Save to Pictures | Works on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below), while the `wikidata` setting is on | [`art_save`](#art_save) |
 | Save to… | The same works | [`art_save`](#art_save) with `choose=true` |
 
@@ -177,6 +179,7 @@ type and its path to the action.
 **Look up art details** and **Stop looking up art details** need your skin to serve
 [`art_details`](../plugins/art_details.md) for the focused folder, which publishes its
 state (`art_details_marked`, `art_details_unmarked`); until it has, neither shows.
+**Make details file** needs the same serve, which publishes `art_details_no_file`.
 
 **Save to Pictures** and **Save to…** show on the items of
 [`info=art_rail`](../plugins/art_details.md#infoart_rail) with `kind=gallery`, whose
@@ -214,6 +217,51 @@ Open the page by setting the property yourself, its history cleared:
 ```
 
 **Sets:** `Window(home).Property(<prop>)` and `<prop>_back`.
+
+---
+
+## art_details_file
+
+Makes a starter [`details.json`](../plugins/art_details.md#the-details-file) in a
+folder, ready to fill in: the context menu's **Make details file** runs it. Each
+picture in the folder (not in its subfolders, which keep files of their own) is listed
+by its name with an empty entry, in name order. The artist comes from the pictures'
+kept matches, as the serve shows them (no request is sent, whatever the `wikidata`
+setting): when every match names the same artist, its `artist` and `artist_qid` go in
+`defaults`, once for the folder; when they name more than one, each matched picture's
+entry holds its own. A picture with no match kept (none yet, a miss, or never looked
+up) has an empty entry.
+
+```json
+{
+  "version": 1,
+  "defaults": {"artist": "Vincent van Gogh", "artist_qid": "Q5582"},
+  "files": {
+    "Vincent van Gogh - 'Starry Night' (1889).jpg": {},
+    "Vincent van Gogh - 'The Olive Trees' (1889).jpg": {}
+  }
+}
+```
+
+A `details.json` already in the folder is never written over, nor read: the toast says
+**Already has a details.json**. The file is made only where the folder lists without
+one and is there, and one that appears meanwhile (another device) is kept; it is
+written whole, as [Save to Pictures](#art_save) writes its id (locally through a
+temporary file renamed in; on a share, a part file renamed in). A folder with no
+pictures gets no file (**No pictures in this folder**), and one that can't be listed or
+written (a share asleep, a read-only source) gets **Couldn't make details.json**,
+logged with its traceback. The folder's name is the toast's line. A folder a
+[walk](#art_details_folder) can't list (a `multipath://` source, an archive, a UPnP
+server or a plugin's folder) is refused, and the path is used without its user name
+and password, as Kodi shows it; Kodi's password manager signs in. The new file is read
+at the folder's next serve.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `path` | a folder's path | required | The folder |
+
+**Sets:** clears `Window(home).Property(art_details_no_file)` once the folder holds a
+file, so the item hides until the folder is served again.
 
 ---
 

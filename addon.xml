@@ -83,6 +83,13 @@
         <label>32848</label>
         <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Addon.SettingBool(script.copacetic.helper,wikidata) + Window.IsActive(pictures) + ListItem.IsFolder + !String.StartsWith(ListItem.FolderPath,zip://) + !String.StartsWith(ListItem.FolderPath,rar://) + !String.StartsWith(ListItem.FolderPath,archive://) + String.IsEqual(Window(home).Property(art_details_marked),ListItem.FolderPath)</visible>
       </item>
+      <!-- art_details_no_file holds the focused Pictures folder's path while it holds no
+           details.json and a walk could list it, published by the art_details serve, so
+           the item never offers to write over a file; any wikidata setting (it's local) -->
+      <item library="context.py" args="action=art_details_file">
+        <label>32853</label>
+        <visible>!String.IsEmpty(Window(home).Property(helper_active)) + Window.IsActive(pictures) + ListItem.IsFolder + String.IsEqual(Window(home).Property(art_details_no_file),ListItem.FolderPath)</visible>
+      </item>
       <!-- A work on an artist's gallery rail (info=art_rail&kind=gallery), while the
            wikidata setting is on: creator holds its artist's Q-id; a work with no
            English label saves as Untitled (art_details.gallery_work) -->
