@@ -2,10 +2,11 @@
 Offline checks for speed dial's one-track singles (shared/speed_dial.py): an album of
 one song is kept as its song wherever an entry is made (pin, played, move, unpin),
 one library call each (two songs at most); an album of two songs stays an album; a
-file without the format is merged on read, an album of one song becoming its song and
-a repeat keeping its first place, and saved merged by the next change; an album
-pinned before it dropped to one song is still unpinned, moved and played as itself;
-with the music database down nothing raises and nothing is marked merged; publish
+file without the format is merged and saved on read, an album of one song becoming
+its song and a repeat keeping its first place; an album pinned before it dropped to
+one song is still unpinned, moved and played as itself, and one left in the recent
+list gives way to its song when played; with the music database down nothing raises
+and nothing, not even a change, marks the file merged; publish
 lists a pinned lone song's album beside it, so the album reads as pinned. Kodi's
 library is faked in Omega's JSON-RPC shape. Run from the helper root:
 python tests/speed_dial_offline.py
@@ -142,21 +143,14 @@ class SpeedDialSinglesTest(unittest.TestCase):
         "recent": [song(100), album(20), album(10), album(30)],
     }
 
-    def test_merged_on_read_saved_by_a_change(self):
+    def test_merged_and_saved_on_read(self):
         self.file.write_text(json.dumps(self.OLD))
         dial = speed_dial.SpeedDial()
         self.assertEqual(dial.pinned, [song(100), song(200)])
         self.assertEqual(dial.recent, [song(100), album(20), album(30)])
-        # a read writes nothing; the next change saves the merge
-        self.assertEqual(self.stored(), self.OLD)
-        dial.played(song(200))
         self.assertEqual(
             self.stored(),
-            {
-                "format": 2,
-                "pinned": [song(100), song(200)],
-                "recent": [song(200), song(100), album(20), album(30)],
-            },
+            {"format": 2, "pinned": dial.pinned, "recent": dial.recent},
         )
         # the merged file is read as it is
         self.calls.clear()
@@ -182,6 +176,13 @@ class SpeedDialSinglesTest(unittest.TestCase):
         dial.unpin(album(10))
         self.assertEqual(dial.pinned, [album(30)])
 
+    def test_stale_album_in_recent_played(self):
+        stored = {"format": 2, "pinned": [], "recent": [album(10), album(30)]}
+        self.file.write_text(json.dumps(stored))
+        dial = speed_dial.SpeedDial()
+        dial.played(album(10))
+        self.assertEqual(dial.recent, [song(100), album(30)])
+
     def test_database_down(self):
         self.file.write_text(json.dumps(self.OLD))
         self.down = True
@@ -189,10 +190,15 @@ class SpeedDialSinglesTest(unittest.TestCase):
         self.assertEqual(dial.pinned, [album(10), song(200), song(100)])
         dial.publish()
         self.assertEqual(self.pinned_key("album2"), "10")
-        # nothing is marked merged: the next read with the library back merges
         self.assertEqual(self.stored(), self.OLD)
+        # a change while down keeps the old format: nothing is marked merged
+        dial.played({"type": "artist", "ref": "5"})
+        self.assertEqual(self.stored()["format"], 1)
         self.down = False
-        self.assertEqual(speed_dial.SpeedDial().pinned, [song(100), song(200)])
+        again = speed_dial.SpeedDial()
+        self.assertEqual(again.pinned, [song(100), song(200)])
+        self.assertEqual(again.recent[:2], [{"type": "artist", "ref": "5"}, song(100)])
+        self.assertEqual(self.stored()["format"], 2)
 
     def test_no_file_writes_nothing(self):
         dial = speed_dial.SpeedDial()

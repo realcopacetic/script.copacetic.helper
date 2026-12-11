@@ -15,6 +15,7 @@ from resources.lib.shared.utilities import (
     ADDONDATA,
     SKINXML,
     TEMPLATES,
+    album_songs,
     condition,
     infolabel,
     json_call,
@@ -24,7 +25,7 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# speed_dial.json's format; one without it may list a single as album and song.
+# speed_dial.json's format: 1 (or none) may list a single as album and song.
 FORMAT = 2
 RECENT_MAX = 30
 SOURCE_PROPERTY = "speed_dial_source"
@@ -56,30 +57,42 @@ def entry(type: str, id: str = "", path: str = "") -> dict:
     return {"type": "playlist", "ref": path.replace(PLAYLISTS_ALIAS, PLAYLISTS, 1)}
 
 
-def kept(source: dict) -> dict:
+def looked_up(source: dict) -> dict | None:
     """
     An entry as speed dial keeps it: an album of one song as that song, so a
     one-track single is one entry however it was pinned or played.
 
     :param source: Speed dial entry.
-    :return: The song's entry for a one-song album, else the entry itself.
+    :return: The kept entry; None for an album with the music database unreachable.
     """
-    if source["type"] == "album" and (
-        songid := lone_song(int(source["ref"]), "speed_dial")
-    ):
-        return entry("song", songid)
-    return source
+    if source["type"] != "album":
+        return source
+    if (songs := album_songs(int(source["ref"]), "speed_dial")) is None:
+        return None
+    return entry("song", songs[0]) if len(songs) == 1 else source
 
 
-def merged(entries: list[dict]) -> list[dict]:
+def kept(source: dict) -> dict:
+    """
+    An entry as speed dial keeps it (looked_up); as it is with no answer.
+
+    :param source: Speed dial entry.
+    :return: The kept entry.
+    """
+    return looked_up(source) or source
+
+
+def merged(entries: list[dict]) -> list[dict] | None:
     """
     Entries as kept, each once, where it first appears.
 
     :param entries: Speed dial entries.
-    :return: The kept entries without repeats.
+    :return: The kept entries without repeats; None with the database unreachable.
     """
     found = []
-    for e in map(kept, entries):
+    for e in entries:
+        if (e := looked_up(e)) is None:
+            return None
         if e not in found:
             found.append(e)
     return found
@@ -227,10 +240,10 @@ class SpeedDial:
         data = read_json(self._path, {})
         self.pinned = data.get("pinned", [])
         self.recent = data.get("recent", [])
-        # Saved merged by the next change, not on read: a read at boot can find the
-        # music database down, and the merge would be marked done with nothing found.
-        if data.get("format") != FORMAT:
-            self.pinned, self.recent = merged(self.pinned), merged(self.recent)
+        # A missing file is new; an old one is 1. Writes keep the format they read.
+        self._format = data.get("format", 1) if data else FORMAT
+        if self._format != FORMAT:
+            self._merge()
 
     def items(self) -> list[tuple[dict, tuple[int, ...] | None]]:
         """
@@ -255,8 +268,9 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
-        source, shown = self._stored(source), self.items()
-        self.recent = [source, *(e for e in self.recent if e != source)][:RECENT_MAX]
+        stored, shown = self._stored(source), self.items()
+        gone = (source, stored)
+        self.recent = [stored, *(e for e in self.recent if e not in gone)][:RECENT_MAX]
         self._write()
         if self.items() != shown:
             refresh(hold=focused())
@@ -267,8 +281,9 @@ class SpeedDial:
 
         :param source: Speed dial entry.
         """
-        source = self._stored(source)
-        self.pinned = [source, *(e for e in self.pinned if e != source)]
+        stored = self._stored(source)
+        gone = (source, stored)
+        self.pinned = [stored, *(e for e in self.pinned if e not in gone)]
         self._save()
 
     def unpin(self, source: dict) -> None:
@@ -323,6 +338,18 @@ class SpeedDial:
         """
         return source if source in self.pinned else kept(source)
 
+    def _merge(self) -> None:
+        """
+        Merges an old file's lists (merged) and saves them in the current format;
+        with the music database unreachable they stay as read, format and all.
+        """
+        if (pinned := merged(self.pinned)) is None or (
+            recent := merged(self.recent)
+        ) is None:
+            return
+        self.pinned, self.recent, self._format = pinned, recent, FORMAT
+        self._write()
+
     def _save(self) -> None:
         """Writes the file and the pinned keys, then refreshes widgets at once."""
         self._write()
@@ -333,5 +360,5 @@ class SpeedDial:
         """Writes speed_dial.json."""
         write_json(
             self._path,
-            {"format": FORMAT, "pinned": self.pinned, "recent": self.recent},
+            {"format": self._format, "pinned": self.pinned, "recent": self.recent},
         )
