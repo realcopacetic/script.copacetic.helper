@@ -76,6 +76,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`dialog_yesno`](#dialog_yesno) | Asks a yes/no question and runs builtins for the answer |
 | [`dynamic_settings_window`](#dynamic_settings_window) | Opens a builder settings window |
 | [`focus`](#focus) | Sets focus reliably, optionally selecting an item first |
+| [`import_timing`](#import_timing) | Logs the twenty modules a plugin call is slowest to import |
 | [`info`](#info) | Replaces the open info dialog with a library item's info |
 | [`info_back`](#info_back) | Steps back along the infoscreen trail |
 | [`info_swap`](#info_swap) | Reopens the info dialog on an item Kodi swapped into it |
@@ -938,6 +939,38 @@ variable can choose, as Kodi resolves `$VAR` in an action when it runs:
 ```
 
 Commas split a builtin's params, so a ring's values can't hold one.
+
+---
+
+## import_timing
+
+A tool for comparing devices. Times every module a plugin call imports before its
+handler runs (`plugin.py`'s imports, then the handlers the lookup loads), as a new
+plugin interpreter loads them, and writes the twenty slowest to the Kodi log at info
+level. Each line gives the module's own time (self), its time with what it imports
+(cumulative, as `python -X importtime` counts them), its name and the module that
+imported it, under a line with the count, the total and the Python version:
+
+```
+Import timing: 140 modules in 390ms (Python 3.11.9); the 20 slowest by self time (self, cumulative, module, imported by):
+    41.2ms     88.0ms  resources.lib.plugin.areas.artwork  < resources.lib.plugin.handlers
+```
+
+The modules this script loaded for itself are dropped first and loaded again, so they
+are timed as a plugin call pays for them; modules Kodi loads in every interpreter
+before the add-on's code stay loaded, as they are in a plugin call. Imports inside a
+handler's own code are not included: they count in the handler time of the plugin's
+[step line](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes). A C
+extension the service has already loaded into Kodi's process (`_sqlite3`) costs less
+here than the first time Kodi loaded it, as it does in a plugin call. Times vary from
+run to run: run it two or three times.
+
+Also in the helper's settings, under *Troubleshooting → Logs*, shown while *Enable
+extra debug logs* is on. No parameters.
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=import_timing)</onclick>
+```
 
 ---
 

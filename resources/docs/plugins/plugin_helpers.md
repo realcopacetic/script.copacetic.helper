@@ -98,6 +98,22 @@ harm. The other side of this: a `&` at the very end of a value is dropped, so
 
 **Important:** infolabels and variables in parameters are **resolved at dispatch time**. The helper receives plain values (`focus_guard=5`), never live references. Anything the helper must re-check *during* its run has to be reconstructible plugin-side — this is what the guard parameters below are for.
 
+### Where a plugin call's time goes
+
+With the helper's debug logging on, each plugin call logs its steps:
+`plugin random_genre steps: 412ms imports, 1830ms handler (JSON-RPC 1210ms over 14 calls), 95ms hand-back`.
+
+- **imports**: from `plugin.py`'s first line to the handler's start. Kodi starts a new
+  Python interpreter for every plugin call before that; with Kodi's own debug log on,
+  its `CPythonInvoker(<id>, …/plugin.py): start processing` line marks that start, so
+  the gap to the helper's `initialized` line, less the imports, is the interpreter's.
+- **handler**: the handler's own run, JSON-RPC included. JSON-RPC is the time spent
+  waiting for Kodi's library answers, summed over the handler's threads, so a handler
+  that asks several at once (speed dial) can show more than its own time.
+- **hand-back**: giving the items to Kodi.
+
+To see which modules the imports are, run [`import_timing`](../script/actions.md#import_timing).
+
 ---
 
 ## 3) Guarding against fast scrolls and container moves

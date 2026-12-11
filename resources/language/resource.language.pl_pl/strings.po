@@ -316,6 +316,11 @@ msgctxt "#32050"
 msgid "Save artworks to"
 msgstr "Zapisuj dzieła w"
 
+#: /resources/settings.xml
+msgctxt "#32051"
+msgid "Log module import times"
+msgstr "Zapisz czasy importu modułów"
+
 
 
 
@@ -474,6 +479,11 @@ msgstr "Zapomnij wszystkie zapisane odpowiedzi Wikidata (obrazy rozpoznane lub n
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
 msgstr "Zapisz w Zdjęciach zapisuje obok zdjęcia, z którego otwarto stronę artysty, lub w folderze artysty obok niego; ten folder służy, gdy takiego zdjęcia nie ma lub gdy do jego folderu nie można zapisywać. Folder, do którego Zapisz w Zdjęciach zapisuje dzieło z jego menu kontekstowego na stronie artysty: dzieła każdego artysty we własnym folderze, nazwane tak, jak czytają je szczegóły dzieła, Artysta - 'Tytuł' (Rok) [id Wikidata]. Pusty: pytanie przy pierwszym zapisie. Oznacz go, lub folder nad nim, przez Wyszukaj szczegóły dzieła, aby zapisane dzieła pokazywały swoje szczegóły."
+
+#: /resources/settings.xml
+msgctxt "#32151"
+msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
+msgstr "Zapisuje w dzienniku Kodi dwadzieścia modułów, których import zajmuje listom dodatku pomocniczego najwięcej czasu, wraz z czasami, aby porównać jedno urządzenie z innym."
 
 
 

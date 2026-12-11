@@ -316,6 +316,11 @@ msgctxt "#32050"
 msgid "Save artworks to"
 msgstr "Spara konstverk i"
 
+#: /resources/settings.xml
+msgctxt "#32051"
+msgid "Log module import times"
+msgstr "Logga modulernas importtider"
+
 
 
 
@@ -474,6 +479,11 @@ msgstr "Glöm alla sparade Wikidata-svar (målningar som hittats eller inte), s�
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
 msgstr "Spara i Bilder sparar bredvid bilden som konstnärssidan öppnades från, eller i konstnärens mapp bredvid den; den här mappen används utan en sådan bild eller när dess mapp inte går att skriva till. Mappen som Spara i Bilder sparar ett konstverk i, från dess snabbmeny på en konstnärssida: varje konstnärs verk i en egen mapp, namngivna så som konstdetaljerna läser dem, Konstnär - 'Titel' (År) [Wikidata-id]. Tom: frågas första gången du sparar. Markera den, eller en mapp ovanför, med Slå upp konstdetaljer så att sparade verk visar sina detaljer."
+
+#: /resources/settings.xml
+msgctxt "#32151"
+msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
+msgstr "Skriver de tjugo moduler som hjälptilläggets listor är långsammast att importera, med deras tider, till Kodis logg för att jämföra en enhet med en annan."
 
 
 

@@ -2315,6 +2315,17 @@ def reset_clashes(**kwargs: str) -> None:
 
 
 @action
+def import_timing(**kwargs: str) -> None:
+    """
+    Log how long each module a plugin call imports takes to load, the twenty slowest,
+    timed as a fresh plugin interpreter loads them.
+    """
+    from resources.lib.script.import_timing import time_plugin_imports
+
+    time_plugin_imports()
+
+
+@action
 def toggle_addon(id: str, **kwargs: str) -> None:
     """
     Enables or disables an addon and shows a notification.
