@@ -909,6 +909,33 @@ moved to another control meanwhile:
 <onleft>RunScript(script.copacetic.helper,action=focus,target=3299,select_container=3299,select_property=runtime_id,select_value=e5694a4a-f591-5dd8-8a1e-65b6c4909091,from=$INFO[System.CurrentControlId])</onleft>
 ```
 
+### Through the service
+
+A skin that opts in to the builder can ring the running service instead, with the
+same params joined by `&`. It skips the interpreter start, so focus moves within about
+a tenth of a second of the press (Kodi hands the service its notifications every
+100 ms at most). The service runs one ring at a time, so a repeated key's ring finds
+focus already moved and, with `from`, moves nothing.
+
+```
+NotifyAll(script.copacetic.helper,focus?target=<id>&select_container=<id>&…)
+```
+
+Only a service that is running hears it, and Kodi drops a ring nobody hears. So
+send it only while `Window(home).Property(helper_active)` is set, which the service
+sets as it starts listening and clears before it stops, and the `RunScript` otherwise. A
+variable can choose, as Kodi resolves `$VAR` in an action when it runs:
+
+```xml
+<variable name="action_switcher_left">
+  <value condition="!String.IsEmpty(Window(home).Property(helper_active))">NotifyAll(script.copacetic.helper,focus?target=3299&amp;select_container=3299&amp;select_property=runtime_id&amp;select_value=e5694a4a-f591-5dd8-8a1e-65b6c4909091&amp;from=$INFO[System.CurrentControlId])</value>
+  <value>RunScript(script.copacetic.helper,action=focus,target=3299,select_container=3299,select_property=runtime_id,select_value=e5694a4a-f591-5dd8-8a1e-65b6c4909091,from=$INFO[System.CurrentControlId])</value>
+</variable>
+<onleft>$VAR[action_switcher_left]</onleft>
+```
+
+Commas split a builtin's params, so a ring's values can't hold one.
+
 ---
 
 ## info

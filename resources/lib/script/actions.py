@@ -2,7 +2,7 @@
 
 """
 Every RunScript action the skin and context menu call, registered in REGISTRY by
-@action. Run by script/main.py and context.py.
+@action. Run by script/main.py and context.py; focus by service/serve.py too.
 """
 
 import json
@@ -1102,7 +1102,7 @@ def focus(target: str, **kwargs: str) -> None:
         if position is None:
             log.debug(f"focus → no item with {prop}={value} in {container}")
             return
-    # The interpreter start can outlast a key press: a late call moves nothing.
+    # A script starts, or a ring queues, after the press: a late call moves nothing.
     source = kwargs.get("from")
     if source and not condition(f"Control.HasFocus({source})"):
         log.debug(f"focus → {source} no longer has focus")

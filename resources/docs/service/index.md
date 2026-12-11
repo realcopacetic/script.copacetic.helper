@@ -126,7 +126,8 @@ interrupted. In order:
    [Player properties](player.md) and [Play next](playnext.md)). It sets the
    [speed dial](../plugins/speed_dial.md#window-properties) pinned-item properties and,
    if something is already playing, that file's player properties. It starts
-   listening for the skin's [served list](serve.md) rings, and serves the load ring
+   listening for the skin's [served list](serve.md) and
+   [focus](../script/actions.md#through-the-service) rings, and serves the load ring
    left in `serve_load` (or `serve_load_dialog`) once it can hear them. It then blurs each
    profile's picture for a login screen, in the background (see
    [`bake_profiles`](../script/actions.md#bake_profiles)).
@@ -470,6 +471,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `slideshow_artwork_params` | Window property | Before each slide | [Slideshow](slideshow.md) |
 | `serve_load`, `serve_load_dialog` | Window property | When the service starts listening for rings | [Served lists](serve.md#the-service-starting) |
 | `serve?…` rings | `NotifyAll` message | When the skin sends one; the lists and probes it names are read then | [Served lists](serve.md) |
+| `focus?…` rings | `NotifyAll` message | When the skin sends one, in turn; the controls it names are read then | [`focus`](../script/actions.md#through-the-service) |
 
 The service expects no control ids of its own but the lyric lists' (`3510`, `3511`,
 see [Lyrics](player.md#lyrics)) and a plugin progress bar's container (`9010`, read

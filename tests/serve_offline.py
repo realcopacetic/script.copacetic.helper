@@ -1,7 +1,9 @@
 """
 Offline checks for the served focus calls (resources/lib/service/serve.py): a ring
 names its lists and their probes, the mark and its value (is), its wait, dialogs, item
-and echo; other senders and verbs are ignored, and a bare serve is the net's; a probe's
+and echo; other senders and verbs are ignored, and a bare serve is the net's; a focus
+ring runs the focus action, one at a time (a second Left's from moves nothing), one
+that raises is logged and the next runs; a probe's
 params are handled (a plugin prefix dropped) and bound with the ring's is, the item
 before its visit and the probe text, none binds one blank item, an empty probe nothing,
 wait is read again (5 s at most); under a dialog the request waits (a probe, line or
@@ -75,6 +77,7 @@ import time
 import unittest
 from functools import partial
 from pathlib import Path
+from queue import SimpleQueue
 from threading import Event, RLock, Thread
 from typing import Callable
 from unittest.mock import MagicMock, Mock, call, patch
@@ -157,6 +160,7 @@ def _server(*probes: str) -> serve.Server:
     server.owed, server.lines, server.infos = {}, {}, {}
     server.binds, server.quiet = 0, {}
     server.turn, server.handed, server.kept = None, Event(), {}
+    server.focuses = SimpleQueue()
     blank = Mock(**{"getArt.return_value": ""})  # no family
     server._handle = Mock(return_value=[("plugin://x/1", blank, False)])
     server._bind = Mock()
@@ -228,7 +232,7 @@ class ServeTest(unittest.TestCase):
 
     def test_a_ring_parses_its_fields(self) -> None:
         heard = []
-        listener = serve._Listener(heard.append)
+        listener = serve._Listener(heard.append, heard.append)
         sender = "script.copacetic.helper"
         rang = (
             f"serve?lists=9010:6910.9300:6930&mark=artwork_cursor_primary&is={CURSOR}",
@@ -258,6 +262,49 @@ class ServeTest(unittest.TestCase):
                 serve.Request(),  # the net's
             ],
         )
+
+    def test_a_focus_ring_runs_the_focus_action_in_turn(self) -> None:
+        from resources.lib.script import actions
+
+        server, rings = _server(), Mock()
+        listener = serve._Listener(rings, server.focuses.put)
+        sender = "script.copacetic.helper"
+        left = (
+            "focus?target=3299&select_container=3299&select_property=runtime_id"
+            "&select_value=e5694a4a-f591-5dd8&from=3201"
+        )
+        listener.onNotification(sender, f"Other.{left}", "null")
+        listener.onNotification(sender, f"Other.{left}", "null")  # a second tap
+        listener.onNotification("other.addon", "Other.focus?target=3600", "null")
+        listener.onNotification(sender, "Other.focus?from=3201", "null")  # no target
+        listener.onNotification(sender, "Other.focus?target=3600", "null")
+        rings.assert_not_called()
+        focused, ran = ["3201"], []
+
+        def execute(action: str, wait: bool = False) -> None:
+            ran.append((action, wait))
+            focused[0] = action[9:].partition(",")[0].rstrip(")")
+
+        has_focus = lambda c: c == f"Control.HasFocus({focused[0]})"
+        selected = "Container(3299).ListItem.Property(runtime_id)"
+        with (
+            patch.object(actions, "container_position", return_value=4) as position,
+            patch.object(actions, "condition", side_effect=has_focus),
+            patch.object(actions, "infolabel", {selected: "e5694a4a-f591-5dd8"}.get),
+            patch.object(actions.log, "execute", side_effect=execute),
+            patch.object(actions.xbmc, "Monitor", create=True) as monitor,
+            patch.object(serve.log, "exception") as failed,
+        ):
+            monitor.return_value.waitForAbort.return_value = False
+            server.focuses.put(None)  # as stop() does
+            server._focus()  # returns at stop
+        position.assert_called_with("3299", "runtime_id", "e5694a4a-f591-5dd8")
+        # The second tap finds focus gone from 3201: one select, focus actions once.
+        self.assertEqual(
+            ran, [("SetFocus(3299,4,absolute)", True), ("SetFocus(3600)", False)]
+        )
+        failed.assert_called_once()  # the ring with no target; the thread runs on
+        self.assertEqual(focused, ["3600"])
 
     def test_a_bind_names_the_arrival_and_its_item(self) -> None:
         self.assertEqual(serve.Server._item(SETTLE), "54/3/12/")  # a kept item's
@@ -1466,12 +1513,12 @@ class ServeTest(unittest.TestCase):
             patch.object(serve, "Thread"),
             patch.object(serve, "_token", return_value="m9") as token,
             patch.object(
-                serve, "_Listener", side_effect=lambda ring: order.append("hears")
+                serve, "_Listener", side_effect=lambda *_: order.append("hears")
             ),
         ):
             server = serve.Server()
             self.assertEqual(server.request, serve.Request())  # not before it hears
-            serve._Listener.side_effect = lambda ring: order.append("hears") or listener
+            serve._Listener.side_effect = lambda *_: order.append("hears") or listener
             server._ring = Mock(side_effect=lambda r: order.append(r))
             server._listen()
             token.assert_called_once_with("moved_primary")
