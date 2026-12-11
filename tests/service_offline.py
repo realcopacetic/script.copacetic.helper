@@ -580,6 +580,16 @@ class ServiceReload(unittest.TestCase):
         )
         self.assertEqual(self.reloading(), "reload")
 
+    def test_a_reload_over_an_editors_rebuild_leaves_its_dots_alone(self):
+        self.service.player_monitor = Mock()
+        for skin in ("skin", "other"):  # sent, then dropped
+            with self.subTest(skin):
+                window_property("helper_reloading", value="rebuild")
+                self.service.skin = skin, "1"
+                self.service._reload()
+                self.assertEqual(self.reloading(), "rebuild")
+                self.service.waitForAbort.assert_not_called()
+
     def test_an_editors_rebuild_keeps_its_own_dots(self):
         self.assertEqual(self.reload_after("rebuild"), ["ReloadSkin()"])
         self.assertEqual(self.reloading(), "rebuild")

@@ -310,7 +310,9 @@ class Monitor(xbmc.Monitor):
         covered = self.player_monitor and not condition(
             "Window.IsActive(fullscreenvideo)"
         )
-        if covered:
+        # Not over an editor's or delete_orphans' rebuild, whose dots stay theirs.
+        raised = covered and not infolabel("Window(home).Property(helper_reloading)")
+        if raised:
             window_property("helper_reloading", value="reload")
             if self.waitForAbort(RELOAD_COVER_SECS):
                 return
@@ -329,15 +331,15 @@ class Monitor(xbmc.Monitor):
             load_font.cache_clear()
             for name in SCAN_VERSIONS.values():
                 window_property(name)
-            # Again, with its frame: a wait for an editor outlasts reload_splash's 10 s
-            # cap. Not over an editor's own rebuild or reload.
+            # Again, with its frame: reload_splash drops reload after 1 s, so a long
+            # settle lets it lapse. Not over an editor's own rebuild or reload.
             if covered and not infolabel("Window(home).Property(helper_reloading)"):
                 window_property("helper_reloading", value="reload")
                 if self.waitForAbort(RELOAD_COVER_SECS):
                     return
             xbmc.executebuiltin("ReloadSkin()")
             return
-        if covered:
+        if raised:
             window_property("helper_reloading")
 
     def _settle(self) -> bool:
