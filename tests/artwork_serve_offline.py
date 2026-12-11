@@ -73,6 +73,7 @@ class ArtworkServe(unittest.TestCase):
         visit_ends: str = "",
         own: dict | None = None,
         tops: tuple[int, ...] = (),
+        focus: tuple[int, ...] = (),
         **served,
     ) -> dict:
         """
@@ -85,10 +86,12 @@ class ArtworkServe(unittest.TestCase):
         :param visit_ends: Where visit v1 gives way to v2: "images" or "seed".
         :param own: The family read from the serve's own item; none by default.
         :param tops: The topmost window the first on-top tests see, then on_top's.
+        :param focus: The focused control each read sees, then view 50.
         :param served: A served run's superseded, again and cursors.
-        :return: What it saw, by logo, icon, label, family, seeded, register and items.
+        :return: What it saw, by logo, icon, label, family, seeded, register, sized
+            (each clearlogo_fit_ids control's height) and items.
         """
-        seen = {"props": {}}
+        seen = {"props": {}, "sized": {}}
         visit = "Window(home).Property(artwork_visit)"
         labels = {
             visit: "v1",
@@ -127,7 +130,9 @@ class ArtworkServe(unittest.TestCase):
             seen["label"] = art_opts["icon"].darken.label
             if visit_ends == "images":
                 labels[visit] = "v2"
-            return {"background": "blur.png"}
+            # A cropped logo's measure, 4:1, where the URL sizes one.
+            logo = {"clearlogo_width": "400", "clearlogo_height": "100"}
+            return {"background": "blur.png"} | (logo if fit else {})
 
         def family(self, item, multiart_type):
             seen["family"] = item
@@ -141,12 +146,16 @@ class ArtworkServe(unittest.TestCase):
                 labels[visit] = "v2"
             return kwargs["art"] if kwargs["alive"]() else None
 
-        tops = iter(tops)
+        tops, focus = iter(tops), iter(focus)
+        fit = "clearlogo_fit" in params
         with (
             patch_areas(
                 infolabel=lambda label: labels.get(label, ""),
                 topmost_window_id=lambda: next(tops, WINDOW if on_top else MENU),
-                focused_control_id=lambda window_id: 50,
+                focused_control_id=lambda window_id: next(focus, 50),
+                reposition_control=lambda control_id, h: seen["sized"].update(
+                    {control_id: h}
+                ),
                 window_property=lambda key, value="": seen["props"].update(
                     {key: value}
                 ),
@@ -365,6 +374,24 @@ class ArtworkServe(unittest.TestCase):
         out = self.serve({"cursor_key": "primary"}, superseded=lambda: True)
         self.assertIsNone(out["items"])  # no held item: the list keeps its own
         self.assertNotIn("artwork_holds", out["props"])
+
+    def test_a_logo_left_unsized_as_focus_moved_off_says_so(self):
+        # the view menu took focus mid-serve: bound unsized, marked for the service
+        fit = {"clearlogo_fit": "840,240", "clearlogo_fit_ids": "4043,4044"}
+        out = self.serve(fit, **self.SERVED)
+        self.assertEqual(out["sized"], {4043: 210, 4044: 210})
+        self.assertNotIn("unsized", out["items"][0]["properties"])
+        out = self.serve(fit, focus=(50, 3020), **self.SERVED)
+        self.assertEqual(out["sized"], {})
+        self.assertEqual(out["items"][0]["properties"]["unsized"], "true")
+        # with focus_ids the guard watches focus: sized whatever has it at the end
+        out = self.serve(fit | {"focus_ids": "50"}, focus=(50, 3020), **self.SERVED)
+        self.assertEqual(out["sized"], {4043: 210, 4044: 210})
+        # not sized for another reason (a menu on top): nothing to serve again for
+        tops = (WINDOW,) * 3  # the reads on top, then a menu
+        out = self.serve(fit, False, focus=(50, 3020), tops=tops, **self.SERVED)
+        self.assertEqual(out["sized"], {})
+        self.assertNotIn("unsized", out["items"][0]["properties"])
 
     def test_a_family_lands_whole(self):
         out = self.serve({"multiart": "fanart"}, own=FAMILY, **self.SERVED)
