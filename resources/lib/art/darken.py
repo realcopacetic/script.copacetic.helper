@@ -82,10 +82,10 @@ def ramp(size: tuple[int, int], box: Box, margin: int, inset: int = 0) -> Image.
     e = overshoot(box)
     a, b = (x1 - x0) / 2 + e, (y1 - y0) / 2 + e
     root = 1 / POWER
-    # The right half runs through the inset corners, where the solid paste ends (at no
-    # inset that is a), so the fade starts there and still ends with the alpha's.
+    # The right half runs through the inset corners, where the solid paste ends, so the
+    # fade starts there; no inset keeps a exactly, which the formula meets only roughly.
     corner = (1 - ((y1 - y0) / 2 / b) ** POWER) ** root
-    right = max(1.0, ((x1 - x0) / 2 - inset) / corner)
+    right = max(1.0, ((x1 - x0) / 2 - inset) / corner) if inset else a
     # Sampled every RAMP_STEP px, as the fade is smooth.
     cols, rows = (ceil(v / RAMP_STEP) for v in size)
 
