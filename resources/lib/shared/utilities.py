@@ -844,16 +844,19 @@ def lone_song(albumid: int, parent: str) -> int | None:
 
     :param albumid: Library id of the album.
     :param parent: Caller name for logging.
-    :return: The song's library id; None for an album of more songs, or none.
+    :return: The song's library id; None for an album of more songs or none, or
+        with the music database unreachable.
     """
-    songs = json_call(
-        "AudioLibrary.GetSongs",
-        query_filter={"albumid": albumid},
-        limit=2,
-        # Kodi leaves out an untitled album's songs unless asked.
-        params={"includesingles": True},
-        parent=parent,
-    )["result"].get("songs", [])
+    songs = (
+        json_call(
+            "AudioLibrary.GetSongs",
+            query_filter={"albumid": albumid},
+            limit=2,
+            parent=parent,
+        )
+        .get("result", {})
+        .get("songs", [])
+    )
     return songs[0]["songid"] if len(songs) == 1 else None
 
 
