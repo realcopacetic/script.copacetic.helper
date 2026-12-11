@@ -93,10 +93,15 @@ interrupted. In order:
      check began, the reload is dropped; if the skin started updating, it waits for
      the next check. For a skin update it first sets `helper_reloading` to `reload`
      (again just before the reload if a long wait let it lapse), so the skin can cover
-     the reload, and clears it if the reload is dropped or postponed. It doesn't set
-     it during fullscreen video, on a start, a switch into the skin or a helper
-     restart, or over a settings window's own rebuild. If nothing was written, the
-     skin is not reloaded. The output files are generated, not for editing: a hand
+     the reload, and clears it if the reload is dropped or postponed. On a start, a
+     switch into the skin or a helper restart, it instead sets `helper_reloading` to
+     `rebuild` as soon as the check knows it will build, before anything else (the
+     first slide included), and moves it on to `reload` just before the reload, so
+     the skin can keep its start-up splash up through the build and the reload; it
+     clears it if the build fails, writes nothing, or the reload is dropped or
+     postponed. A check with nothing to build doesn't set it. It doesn't set it during
+     fullscreen video or over a settings window's own rebuild. If nothing was written,
+     the skin is not reloaded. The output files are generated, not for editing: a hand
      edit lasts until the next check or rebuild. Reinstalling the same version brings
      back the zip's factory files, and they stay until the next start, a switch back
      into the skin, `action=rebuild` or a settings change.
@@ -117,6 +122,11 @@ interrupted. In order:
    Other skins leave it on and keep their files; turning it off deletes the file.
    The settings are saved once, on OK, so to move a reset to another skin, turn it
    off and press OK, then turn it on again in that skin.
+
+   Unless the device sleeps or the display is off, the first
+   [slide](slideshow.md) shows once the check knows what it will build and before
+   it builds, so the skin has a backdrop through the build; a slide that fails is
+   logged and the check goes on, and so does the slide if the check fails.
 
    If the build raises an exception, the service logs the traceback at error level,
    shows a notification, doesn't reload, and carries on with the steps below on
@@ -377,7 +387,7 @@ back with the next play, speed dial change or slide.
 |---|---|---|---|---|
 | `helper_active` | A skin that opts in becomes active | `true` | The active skin changes, or the service stops | [Opting in](#opting-in) |
 | `helper_speed_dial` | As `helper_active`, when the skin's templates or `16x9/` XML name `info=speed_dial`; checked again on a skin update | `true` | As `helper_active`; a skin update that drops `info=speed_dial` | [Context menu items](../script/actions.md#items-the-helper-adds-to-the-context-menu) |
-| `helper_reloading` | Just before the service reloads the skin after an in-place update, except during fullscreen video. Not on a start, a switch into the skin or a helper restart | `reload` | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed | [Script actions](../script/actions.md#dynamic_settings_window) |
+| `helper_reloading` | Just before the service reloads the skin after an in-place update; on a start, a switch into the skin or a helper restart, as soon as the check knows it will build (before the first slide), if it's empty. Never during fullscreen video | `reload` after an update; `rebuild` through a start's build, then `reload` just before its reload | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed, or a start's build fails or writes nothing | [Script actions](../script/actions.md#dynamic_settings_window) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |

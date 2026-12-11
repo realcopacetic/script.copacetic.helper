@@ -2,7 +2,9 @@
 Offline checks for the service's build boundary (resources/lib/service/monitor.py):
 a build that raises is logged, and the player monitor, slideshow and helper_active
 still start; a start shows a slide before its build, unless asleep, and a slide that
-raises is logged and the start goes on; helper_speed_dial follows the skin naming
+raises is logged and the start goes on; a start whose check builds raises
+helper_reloading=rebuild before that slide, moves it on to reload with the
+ReloadSkin and clears it if no reload follows; helper_speed_dial follows the skin naming
 info=speed_dial; each skin keeps its own runtime state; a script rebuild sets and
 clears helper_reloading, and the editor close and delete_orphans reload only when the
 build wrote (or for a host open once the session has closed), else clear it; an
@@ -168,11 +170,10 @@ class BuildBoundary(unittest.TestCase):
                 self.start()
                 self.service.asleep = asleep
                 ticked = []
-
-                def build():
-                    ticked.append(self.service.slideshow.tick.called)
-                    return built(written=False)()
-
+                build = built(written=False)
+                build.return_value.run.side_effect = lambda: ticked.append(
+                    self.service.slideshow.tick.called
+                )
                 self.follow(build)
                 self.assertEqual(ticked, [not asleep])
 
@@ -650,7 +651,8 @@ class ServiceReload(unittest.TestCase):
         self.assertEqual(self.reloading(), "")
         monitor.xbmc.executebuiltin.assert_not_called()
 
-    def test_start_leaves_the_property_to_the_start_splash(self):
+    def test_a_start_without_its_own_rebuild_dots_raises_none(self):
+        # Over a film, or another's dots: the check raised none.
         self.service._reload()
         self.assertEqual(self.reloading(), "")
         self.service.waitForAbort.assert_not_called()
@@ -671,6 +673,158 @@ class ServiceReload(unittest.TestCase):
         self.service._reload()
         self.service._settle.assert_not_called()
         monitor.xbmc.executebuiltin.assert_not_called()
+
+    def test_a_start_builds_dots_move_on_to_reload_with_no_wait(self):
+        window_property("helper_reloading", value="rebuild")
+        self.service.rebuilding = True
+        self.service._reload()
+        self.assertEqual(self.reloading(), "reload")
+        self.assertFalse(self.service.rebuilding)
+        self.service.waitForAbort.assert_not_called()
+        monitor.xbmc.executebuiltin.assert_called_once_with("ReloadSkin()")
+
+    def test_a_start_builds_dots_that_lapsed_come_back_with_a_frame(self):
+        # reload_splash's 60 s cap cleared them while an editor was open.
+        window_property("helper_reloading", value="rebuild")
+        self.service.rebuilding = True
+        steps = []
+        self.service._settle.side_effect = (
+            lambda: window_property("helper_reloading") or True
+        )
+        self.service.waitForAbort.side_effect = steps.append
+        monitor.xbmc.executebuiltin.side_effect = steps.append
+        self.service._reload()
+        self.assertEqual(steps, [monitor.RELOAD_COVER_SECS, "ReloadSkin()"])
+        self.assertEqual(self.reloading(), "reload")
+
+
+class StartRebuildDots(unittest.TestCase):
+    """
+    A start whose check builds raises helper_reloading=rebuild before its first slide
+    and the build, moves it on to reload with the ReloadSkin and clears it when no
+    reload follows; nothing to build, a skin update, a film or another's dots: none.
+    """
+
+    def setUp(self):
+        self.addCleanup(window_property, "helper_reloading")
+        DIALOG.reset_mock()
+        self.seen, self.version = [], "1"
+        slideshow = Mock(**{"tick.side_effect": lambda: self.note("slide")})
+        for patcher in (
+            patch.object(monitor, "Slideshow", return_value=slideshow),
+            patch.object(monitor, "skin_uses_builder", lambda: True),
+            patch.object(monitor, "validate_path", lambda path: True),
+            patch.object(monitor, "skin_path", lambda *args: "skin"),
+            patch.object(monitor, "skin_version", lambda path: self.version),
+            patch.object(monitor, "infolabel", home_label),
+            patch.object(monitor.xbmc, "executebuiltin", self.builtin),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.fresh()
+
+    def fresh(self):
+        """A fresh service, as after a Kodi restart."""
+        self.seen.clear()
+        self.service = monitor.Monitor()
+        self.service._settle = Mock(return_value=True)
+        self.service.waitForAbort = Mock(return_value=False)
+
+    def note(self, step: str) -> None:
+        self.seen.append((step, self.reloading()))
+
+    def builtin(self, text: str, wait: bool = False) -> None:
+        if text == "ReloadSkin()":
+            self.seen.append(text)
+
+    def reloading(self) -> str:
+        return sys.modules["xbmcgui"].Window().getProperty("helper_reloading")
+
+    def check(self, written=False, due=True, error=None, version="1"):
+        """Follow the skin at ``version`` with a build due or not."""
+        build = built(written)
+        build.return_value.runtime_manager.initialize_runtime_state.return_value = due
+
+        def run():
+            self.note("build")
+            if error:
+                raise error
+            return written
+
+        build.return_value.run.side_effect = run
+        self.version = version
+        with (
+            patch.object(monitor, "BuildElements", build),
+            patch.object(monitor, "cache_is_current", lambda *args: not due),
+        ):
+            self.service._follow("skin", version)
+
+    def test_a_start_that_builds_raises_the_dots_before_the_slide(self):
+        self.check(written=True)
+        self.assertEqual(
+            self.seen, [("slide", "rebuild"), ("build", "rebuild"), "ReloadSkin()"]
+        )
+        self.assertEqual(self.reloading(), "reload")
+        self.assertFalse(self.service.rebuilding)
+        self.service.waitForAbort.assert_not_called()
+
+    def test_a_start_with_nothing_to_build_leaves_the_property_alone(self):
+        self.check(due=False)
+        self.assertEqual(self.seen, [("slide", "")])
+        self.assertEqual(self.reloading(), "")
+
+    def test_a_start_build_that_writes_nothing_clears_the_dots(self):
+        self.check(written=False)
+        self.assertEqual(self.seen, [("slide", "rebuild"), ("build", "rebuild")])
+        self.assertEqual(self.reloading(), "")
+        self.assertFalse(self.service.rebuilding)
+
+    def test_a_failed_start_build_clears_the_dots_with_a_toast(self):
+        self.check(error=OSError("disk full"))
+        self.assertEqual(self.seen, [("slide", "rebuild"), ("build", "rebuild")])
+        self.assertEqual(self.reloading(), "")
+        self.assertEqual(DIALOG.mock_calls, [call(), TOAST])
+        self.assertTrue(self.service.player_monitor)
+
+    def test_a_check_that_raises_still_shows_the_slide(self):
+        with patch.object(monitor, "adopt_shared_state", side_effect=OSError):
+            self.check(written=True)
+        self.assertEqual(self.seen, [("slide", "")])
+        self.assertEqual(self.reloading(), "")
+
+    def test_a_postponed_start_reload_clears_the_dots(self):
+        with patch.object(monitor, "skin_version", lambda path: "2"):  # updating
+            self.check(written=True)
+        self.assertNotIn("ReloadSkin()", self.seen)
+        self.assertTrue(self.service.reload_due)
+        self.assertEqual(self.reloading(), "")
+
+    def test_dev_mode_raises_the_dots_and_always_reloads(self):
+        with patch.object(monitor.ADDON, "getSettingBool", "dev_mode".__eq__):
+            self.check(written=False, due=False)
+        self.assertEqual(
+            self.seen, [("slide", "rebuild"), ("build", "rebuild"), "ReloadSkin()"]
+        )
+        self.assertEqual(self.reloading(), "reload")
+
+    def test_a_skin_update_build_raises_no_rebuild_dots(self):
+        self.check(due=False)
+        self.seen.clear()
+        self.check(written=True, version="2")
+        # The update's covered reload raises reload before its settle, as before.
+        self.assertEqual(self.seen, [("build", ""), "ReloadSkin()"])
+
+    def test_no_rebuild_dots_over_a_film_or_anothers_dots(self):
+        with self.subTest("film"):
+            with patch.object(monitor, "condition", lambda text: True):
+                self.check(written=False)
+            self.assertEqual(self.seen, [("slide", ""), ("build", "")])
+        with self.subTest("another's"):
+            self.fresh()
+            window_property("helper_reloading", value="rebuild")  # an editor's
+            self.check(written=False)
+            self.assertEqual(self.seen, [("slide", "rebuild"), ("build", "rebuild")])
+            self.assertEqual(self.reloading(), "rebuild")
 
 
 class SettleWaitsForAnEditor(unittest.TestCase):
