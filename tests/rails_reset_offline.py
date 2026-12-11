@@ -2,9 +2,10 @@
 Offline checks for the info dialog's rail reset (script/actions.py rails_reset) on
 fake rails: an unfocused rail resting past its first item goes back to it once its
 items land; the match rail goes to its item with dbid wherever it lands, to its first
-item when none has it, also when focused while it fetched (once, as it lands); a
-focused rail is left from then on; no condition names the dbid. Run from the helper
-root: python tests/rails_reset_offline.py
+item when none has it, also when focused while it fetched or before the first poll
+saw it (once); a rail focused after that, a re-list included, is left from then on;
+no condition names the dbid. Run from the helper root:
+python tests/rails_reset_offline.py
 """
 
 import re
@@ -182,14 +183,41 @@ class RailsResetTest(unittest.TestCase):
         self.assertEqual(self.selects, [])
 
     def test_focused_rail_left_from_then_on(self):
-        self.rails["3200"] = self.season(focused=True)
+        self.rails["3201"] = Rail(["7", "8", "9"], 2, focused=True)
 
         def leave():  # the user moves along, then away
-            self.rails["3200"].current, self.rails["3200"].focused = 3, False
+            self.rails["3201"].current, self.rails["3201"].focused = 1, False
 
         self.ticks[5] = leave
-        actions.rails_reset(ids="3200", match="3200", dbid="115")
+        actions.rails_reset(ids="3201")
         self.assertEqual(self.selects, [])
+
+    def test_match_landed_and_focused_before_the_first_poll(self):
+        # a local season lands before the script's first poll, focused meanwhile
+        # (the dialog opens on the tabs, so the user moved there): moved once, left
+        self.rails["3200"] = self.season(6, focused=True)
+        actions.rails_reset(ids="3200", match="3200", dbid="115")
+        self.assertEqual(self.selects, [("3200", 14)])
+        self.assertEqual(self.poll, 1)
+
+    def test_match_relist_keeps_the_users_moves(self):
+        # landed unfocused; a library update re-lists it, the user focuses and moves
+        # meanwhile, and Kodi follows item 18 by path: never snapped back
+        self.rails["3200"] = self.season()
+
+        def relist():
+            self.rails["3200"].updating = True
+
+        def focus_move():
+            self.rails["3200"].focused, self.rails["3200"].current = True, 18
+
+        def land():
+            self.rails["3200"].updating = False
+
+        self.ticks.update({5: relist, 6: focus_move, 8: land})
+        actions.rails_reset(ids="3200", match="3200", dbid="115")
+        self.assertEqual(self.selects, [("3200", 14)])
+        self.assertEqual(self.rails["3200"].current, 18)
 
     def test_match_focused_while_fetching(self):
         # Down from the tabs lands on the fetching rail; the season lands at index 0

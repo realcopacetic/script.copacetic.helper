@@ -580,7 +580,8 @@ def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -
     """
     For 30 s on top after an info dialog opens, select each rail's first item (match's
     dbid item, if listed) when it rests elsewhere and isn't fetching: Kodi keeps a
-    list's place and follows its item into new lists. A focused rail is left.
+    list's place and follows its item into new lists. A rail focused after its items
+    land is left.
 
     :param ids: The dialog's shown rails' container ids, "|" separated.
     :param match: A rail of one item type that opens on the item with dbid instead.
@@ -594,7 +595,7 @@ def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -
     key = f"Window({window_id}).Property(info_key)"
     visit, pending = infolabel(key), set(filter(None, ids.split("|")))
     first = "Integer.IsGreater(Container({}).CurrentItem,1)"
-    monitor, passes, held = xbmc.Monitor(), 150, False
+    monitor, passes, landed = xbmc.Monitor(), 150, False
     # Five minutes at most, covered or not.
     for _ in range(1500):
         if not (passes and pending) or monitor.waitForAbort(0.2):
@@ -608,7 +609,7 @@ def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -
         passes -= 1
         for rail in [*pending]:
             if rail == match:
-                held = _match_rail(window, rail, dbid, held, pending)
+                landed = _match_rail(window, rail, dbid, landed, pending)
             elif condition(
                 f"!Control.HasFocus({rail}) + !Container({rail}).IsUpdating + "
                 f"{first.format(rail)}"
@@ -619,30 +620,30 @@ def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -
 
 
 def _match_rail(
-    window: xbmcgui.Window, rail: str, dbid: str, held: bool, pending: set[str]
+    window: xbmcgui.Window, rail: str, dbid: str, landed: bool, pending: set[str]
 ) -> bool:
     """
     One rails_reset poll of its match rail: select the item with dbid, else the first,
-    once listed; a rail focused while fetching or empty is selected once it lands.
+    once listed; focused at the first poll that sees its items, selected all the same.
 
     :param window: The info dialog.
     :param rail: The rail's container id.
     :param dbid: The database id of the item it opens on.
-    :param held: It was focused at the last poll, still fetching or empty.
+    :param landed: An earlier poll saw its items.
     :param pending: The run's rails, which it leaves once it's the user's.
-    :return: Whether it's focused, still fetching or empty.
+    :return: Whether this or an earlier poll saw its items.
     """
-    focused = condition(f"Control.HasFocus({rail})")
-    # Kodi focuses a fetching list, which then keeps its index: the user can't
-    # have moved in it yet.
     if not condition(
         f"!Container({rail}).IsUpdating + "
         f"Integer.IsGreater(Container({rail}).NumItems,0)"
     ):
-        return focused
-    if focused and not held:
+        return landed
+    focused = condition(f"Control.HasFocus({rail})")
+    # Kodi focuses a fetching list; whatever the user does in it before it lands is
+    # lost to the kept index, so only a focus after the first landing is theirs.
+    if focused and landed:
         pending.discard(rail)
-        return False
+        return True
     if infolabel(f"Container({rail}).ListItem.DBID") != dbid:
         item = container_position(rail, "DBID", dbid)
         # Not listed (gone, or the last item's list still up): as any rail.
@@ -654,7 +655,7 @@ def _match_rail(
             window.getControl(int(rail)).selectItem(item)
     if focused:
         pending.discard(rail)
-    return False
+    return True
 
 
 @action

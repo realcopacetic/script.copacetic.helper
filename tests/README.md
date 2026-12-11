@@ -337,8 +337,9 @@ python tests/search_keys_offline.py
 
 # The info dialog's rail reset (script/actions.py rails_reset) on fake rails: a rail
 # back on its first item once its items land; the match rail on its dbid item, far
-# along or after a re-list, else on its first, also when focused while it fetched;
-# a focused rail left from then on; no condition naming the dbid
+# along or after a re-list, else on its first, also when focused while it fetched or
+# before the first poll saw it; a rail focused after that (a re-list included) left
+# from then on; no condition naming the dbid
 python tests/rails_reset_offline.py
 
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
