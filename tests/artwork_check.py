@@ -3,10 +3,11 @@ Run the artwork pipeline (prepare, then compose) on synthetic posters outside Ko
 
 Checks the label's measured rect (lines, widest line), the element-on-art step, its
 winning colour, the band's PNG and alpha (solid over the label's lines, 0 a feather
-away) and, at step 3, that the tinted band reads at the ratio, then that a palette
-PNG's transparent colour is no colour, that a row measured before the measure version
-is measured again, that an RGB PNG with tRNS measures as its RGBA copy, that an
-image Kodi recached in the other format measures its newer copy and that a photo-sized
+past its core, its sides bowed) and, at step 3, that the tinted band reads at the
+ratio, then that a palette PNG's transparent colour is no colour, that a row measured
+before the measure version is measured again, that an RGB PNG with tRNS measures as
+its RGBA copy, that an image Kodi recached in the other format measures its newer
+copy and that a photo-sized
 JPEG decodes scaled down for a blur but whole for its size, that a blur is made per
 darken frame and edge trim and the sweep evicts one keyed by radius alone, that a
 local source opens in place where a share's is copied, that the copy Kodi's
@@ -157,7 +158,7 @@ def main() -> None:
     install(tmp, Path(sys.argv[1]).resolve())
     from resources.lib.art.analyzer import ColorAnalyzer
     from resources.lib.art.color import contrast, from_hex, luminance
-    from resources.lib.art.darken import ColorDarken, ramp
+    from resources.lib.art.darken import ColorDarken, overshoot, ramp
     from resources.lib.art.editor import ImageEditor
     from resources.lib.art.policy import ART_PROCESS_MAP, ColorConfig
     from resources.lib.art.opts import ArtOpts
@@ -176,6 +177,9 @@ def main() -> None:
     cfg = ColorConfig()
     engine = ColorDarken(ColorAnalyzer(cfg))
     label = engine._clamp_rects_to_labels(ArtOpts.from_params(STRIP, "icon").darken)
+    # The band's solid core past the label's lines, rounded up, plus the ramp's
+    # sampling, which spreads the last alpha up to a pixel further.
+    core = int(overshoot(engine.boxes((480, 720), label, "480,720")[0])) + 2
     failures = 0
     for text, want in LABELS.items():
         opts = ArtOpts.from_params({**STRIP, "icon_darken_label": text}, "icon")
@@ -192,7 +196,8 @@ def main() -> None:
         if band := art.get("icon_band"):  # a PNG with alpha; step 3 changed the blur
             image = Image.open(band)
             ok &= (image.format, image.mode) == ("PNG", "RGBA")
-            ok &= solid(image, label[0]) and clear(image, label[0], cfg.band_feather)
+            reach = core + cfg.band_feather
+            ok &= solid(image, label[0]) and clear(image, label[0], reach)
             shown = Image.new("RGB", image.size)
             seen = image.getchannel("A").point(lambda a: 255 * (a > 0))
             shown.paste(Image.open(art["icon"]), mask=seen)  # the blur, under alpha
@@ -217,9 +222,9 @@ def main() -> None:
         )
     narrow = {"icon_url": path, **STRIP, "icon_band_feather": "60"}  # last poster
     image = Image.open(serve(narrow)[0]["icon_band"])
-    ok = solid(image, label[0]) and clear(image, label[0], 60)
+    ok = solid(image, label[0]) and clear(image, label[0], core + 60)
     failures += not ok
-    print(f"{'ok  ' if ok else 'FAIL'} feather 60: clear 60 px past the label's lines")
+    print(f"{'ok  ' if ok else 'FAIL'} feather 60: clear {core} + 60 px past the lines")
     straddle = {"icon_url": str(tmp / "straddle.jpg"), **STRIP}  # pulled to its end
     one, two = (  # copied at once: a new band replaces the old file
         Image.open(serve({**straddle, **extra})[0]["icon_band"]).copy()
@@ -233,10 +238,15 @@ def main() -> None:
     failures += not ok
     print(f"{'ok  ' if ok else 'FAIL'} inset 60: a new band, same alpha, change moved")
     mask = ramp((200, 100), (40, 40, 60, 60), 40, 60)  # an inset wider than the label
-    row = [mask.getpixel((x, 50)) for x in range(38, 43)]
-    ok = max(abs(a - b) for a, b in zip(row, row[1:])) <= 3
+    row = [mask.getpixel((x, 50)) for x in range(38, 62)]  # left edge to right
+    ok = max(abs(a - b) for a, b in zip(row, row[1:])) <= 6
     failures += not ok
     print(f"{'ok  ' if ok else 'FAIL'} inset wider than the label: no step {row}")
+    mask = ramp((600, 300), (100, 200, 500, 260), 80)  # a wide label
+    tops = [mask.crop((x, 0, x + 1, 300)).getbbox()[1] for x in (100, 300, 499)]
+    ok = tops[1] + 15 < min(tops[0], tops[2])
+    failures += not ok
+    print(f"{'ok  ' if ok else 'FAIL'} sides bow: higher over the middle, tops {tops}")
     for name, size, mode, cut, want in SHAPES:
         img = Image.new(mode, size, "white")
         if cut:
@@ -692,20 +702,20 @@ def solid(band: Image.Image, rect: tuple[int, int, int, int]) -> bool:
     return band.getchannel("A").crop((x, y, x + w, y + h)).getextrema() == (255, 255)
 
 
-def clear(band: Image.Image, rect: tuple[int, int, int, int], feather: int) -> bool:
+def clear(band: Image.Image, rect: tuple[int, int, int, int], reach: int) -> bool:
     """
-    The band's alpha is 0 a feather above the label's lines and a feather past its
+    The band's alpha is 0 its reach above the label's lines and its reach past its
     end, and so beyond: the band is the label's width, not the text box's.
 
     :param band: The band, RGBA.
     :param rect: The label's measured rect.
-    :param feather: The band's feather, frame px.
+    :param reach: The band's solid core past the lines plus its feather, frame px.
     :return: True when the rows from there up and the columns from there on are clear.
     """
     x, y, w, _ = rect
     alpha = band.getchannel("A")
-    above = alpha.crop((0, 0, 480, y - feather + 1))
-    past = alpha.crop((min(480, x + w + feather - 1), 0, 480, 720))
+    above = alpha.crop((0, 0, 480, y - reach + 1))
+    past = alpha.crop((min(480, x + w + reach - 1), 0, 480, 720))
     return above.getbbox() is None and past.getbbox() is None
 
 
