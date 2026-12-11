@@ -87,8 +87,9 @@ interrupted. In order:
      commands already queued, and repeats that until no yes/no dialog showed
      meanwhile: a skin still loading, or a *Yes* to an install's switch prompt, would
      otherwise get the reload inside the next *Keep this skin?* dialog, which a reload
-     answers no. The wait gives up after a minute. If the user switched skin since
-     the check began, the reload is dropped; if the skin started updating, it waits
+     answers no. It also waits while a settings window of the builder is open, since a
+     reload closes every window. Otherwise the wait gives up after a minute. If the
+     user switched skin since the check began, the reload is dropped; if the skin started updating, it waits
      for the next check. For a skin update it first sets `helper_reloading` to
      `reload`, so the skin can cover the reload, and clears it if the reload is dropped
      or postponed. It doesn't set it during fullscreen video, or on a start, a switch

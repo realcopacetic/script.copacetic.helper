@@ -327,9 +327,9 @@ class Monitor(xbmc.Monitor):
 
     def _settle(self) -> bool:
         """
-        Post tokens through Kodi's builtin queue until one lands with no yes/no dialog
-        seen (a YES queues "Keep this skin?", which runs queued builtins; a reload there
-        answers no). Polled: executebuiltin(wait=True) holds the GIL a stop needs.
+        Post tokens through Kodi's builtin queue until one lands with no settings editor
+        open nor yes/no dialog seen (a YES queues "Keep this skin?", which runs queued
+        builtins; a reload answers no). Polled: wait=True holds the GIL a stop needs.
 
         :return: False when Kodi is exiting.
         """
@@ -347,7 +347,11 @@ class Monitor(xbmc.Monitor):
                     return False
                 if time.monotonic() >= deadline:
                     return True
-            if not seen:
+            if infolabel("Window(home).Property(active_editor_name)"):
+                # ReloadSkin would close an open settings editor (every window goes):
+                # wait for as long as it stays open.
+                deadline = time.monotonic() + 60
+            elif not seen:
                 break
             if self.waitForAbort(0.2):
                 return False

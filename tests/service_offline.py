@@ -5,7 +5,8 @@ still start; a start shows a slide before its build, unless asleep; helper_speed
 follows the skin naming info=speed_dial; each skin keeps its own runtime state; a
 script rebuild sets and clears helper_reloading, and the editor close and
 delete_orphans reload only when the build wrote (or for a host open once the session
-has closed), else clear it. Under the screensaver only lyrics follow, while audio
+has closed), else clear it; the service's reload waits while a settings editor is
+open. Under the screensaver only lyrics follow, while audio
 plays; asleep or with the display off (helper_asleep set either way), only the
 slideshow rests. played_version moves only for a counted play. Subtitles
 match the preferred languages as codes on Omega and Kodi 22, never prefer a
@@ -618,6 +619,38 @@ class ServiceReload(unittest.TestCase):
         self.service._reload()
         self.service._settle.assert_not_called()
         monitor.xbmc.executebuiltin.assert_not_called()
+
+
+class SettleWaitsForAnEditor(unittest.TestCase):
+    """The service's reload waits while a settings editor is open: it would close it."""
+
+    def test_settle_ends_only_once_the_editor_has_closed(self):
+        home = sys.modules["xbmcgui"].Window()
+        self.addCleanup(window_property, "active_editor_name")
+        window_property("active_editor_name", value="widgets")
+        service, waits = monitor.Monitor(), []
+
+        def wait(secs):
+            waits.append(secs)
+            if len(waits) == 3:  # the user closes the editor
+                window_property("active_editor_name")
+            return False
+
+        def builtin(text):
+            name, value, _ = text.removeprefix("SetProperty(")[:-1].split(",")
+            home.setProperty(name, value)
+
+        def label(text):
+            return home.getProperty(text.removeprefix("Window(home).Property(")[:-1])
+
+        service.waitForAbort = wait
+        with (
+            patch.object(monitor.xbmc, "executebuiltin", builtin),
+            patch.object(monitor, "infolabel", label),
+        ):
+            self.assertTrue(service._settle())
+        self.assertEqual(len(waits), 3)
+        self.assertEqual(home.getProperty(monitor.SETTLE_PROPERTY), "")
 
 
 class RebuildSplash(unittest.TestCase):
