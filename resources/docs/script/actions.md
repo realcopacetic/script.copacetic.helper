@@ -1555,15 +1555,21 @@ fetch, and one that shares items with the last dialog item opens part-way along.
 
 For 30 s with the dialog on top it selects item 0 (`ControlList.selectItem`, no focus
 change) of any rail that isn't fetching, hasn't focus and rests past it, five times a
-second; a rail once seen focused is left alone. The `match` rail goes to its item
-whose `DBID` is `dbid` instead, found by reading `ListItemAbsolute` down the list, or
-to item 0 when no item has it; its items should all be one type, since database ids
-repeat across types. A rail you leave again within one of
-those polls may be snapped back. It reads its window once at the start (the topmost
-info dialog, else one a menu or busy dialog covers) and waits, without counting,
-while another dialog is on top, since a condition reads the topmost modal dialog
-(`ModuleXbmc.cpp`, `getCondVisibility`). It ends when that dialog closes or reopens on
-another item (its `info_key` window property changes), or after 5 minutes in all.
+second; a rail once seen focused is left alone. A rail you leave again within one of
+those polls may be snapped back.
+
+The `match` rail goes to its item whose `DBID` is `dbid` instead, found by reading
+`ListItemAbsolute` down the list, or to item 0 when no item has it; its items should
+all be one type, since database ids repeat across types. Kodi lets a list take focus
+while it is still fetching, and the new items keep the old index, so a `match` rail
+focused while fetching or empty is still moved once, on the first poll after its items
+land, and left alone from then on.
+
+It reads its window once at the start (the topmost info dialog, else one a menu or
+busy dialog covers) and waits, without counting, while another dialog is on top,
+since a condition reads the topmost modal dialog (`ModuleXbmc.cpp`,
+`getCondVisibility`). It ends when that dialog closes or reopens on another item (its
+`info_key` window property changes), or after 5 minutes in all.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
