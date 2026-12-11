@@ -657,8 +657,8 @@ class ReloadGate(unittest.TestCase):
         """Run ``action``; return (rebuilt, reloaded, helper_reloading cleared)."""
         rebuild, reload = Mock(return_value=written), Mock()
         prop = Mock(wraps=window_property)
-        # The host reads as active only once the gate has reopened, so a host check
-        # made before that (inside the session) misses it.
+        # The host reads as active at the open, then only once the gate has reopened,
+        # so a host check made before that (inside the session) misses it.
         reopened = call("active_editor_name", value="")
         with (
             patch.object(actions, "_rebuild", rebuild),
@@ -666,7 +666,9 @@ class ReloadGate(unittest.TestCase):
             patch.object(
                 actions,
                 "condition",
-                lambda text: host_active and reopened in prop.call_args_list,
+                lambda text: not prop.called
+                or host_active
+                and reopened in prop.call_args_list,
             ),
             patch.object(actions, "window_property", prop),
         ):
