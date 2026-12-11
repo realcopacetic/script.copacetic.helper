@@ -288,17 +288,18 @@ def main() -> None:
     failures += check_blur_variants(tmp, serve, ImageEditor())
     failures += check_in_place(tmp, ImageEditor())
     failures += check_drawn(tmp, serve, ImageEditor())
-    failures += check_web(ImageEditor())
+    failures += check_web(tmp, ImageEditor())
     shutil.rmtree(tmp)
     sys.exit(bool(failures))
 
 
-def check_web(editor: Any) -> bool:
+def check_web(tmp: Path, editor: Any) -> bool:
     """
     A web source Kodi has no copy of is fetched through Kodi's texture cache: aside
-    for a served call (the serve stops, FETCHES asked), else in place, then read from
-    Kodi's copy, never copied; a failed fetch is not asked for again meanwhile.
+    for a served call (each missing one asked at once, the serve stops at the first),
+    else in place, then read from Kodi's copy; a failed fetch is not asked again.
 
+    :param tmp: Scratch root, for a local fanart.
     :param editor: ImageEditor, for its cache manager and a served run.
     :return: True when a check failed.
     """
@@ -352,28 +353,39 @@ def check_web(editor: Any) -> bool:
             art_opts={"clearlogo": ArtOpts.from_params(logo, "clearlogo")},
             aside=aside,
         )
-        ok &= stopped is None and asked == [url, url]
+        ok &= stopped is None and asked[1:] == [url, url]  # up front, then its job
+
+        def served(fanart: str) -> dict | None:
+            """A served run of a blurred fanart and the web logo."""
+            return editor.image_processor(
+                jobs={"background": ["blur"], "clearlogo": ["crop"]},
+                art_opts={
+                    "background": ArtOpts.from_params(
+                        {"background_url": fanart, "background_blur": "true"},
+                        "background",
+                    ),
+                    "clearlogo": ArtOpts.from_params(logo, "clearlogo"),
+                },
+                aside=aside,
+            )
+
+        del asked[:]
         fanart = "https://x/fanart.jpg"  # a second missing source: both asked at once
-        stopped = editor.image_processor(
-            jobs={"background": ["blur"], "clearlogo": ["crop"]},
-            art_opts={
-                "background": ArtOpts.from_params(
-                    {"background_url": fanart, "background_blur": "true"}, "background"
-                ),
-                "clearlogo": ArtOpts.from_params(logo, "clearlogo"),
-            },
-            aside=aside,
-        )
-        ok &= stopped is None and asked[2:] == [fanart, url]
-        del asked[2:]
+        ok &= served(fanart) is None and asked[:2] == [fanart, url]
+        del asked[:]
+        # A local fanart is blurred while Kodi fetches the logo.
+        Image.new("RGB", (640, 360), "white").save(local := str(tmp / "local.jpg"))
+        ok &= served(local) is None and asked == [url, url]
+        ok &= bool(editor.sqlite.find_variants(local, "blur"))
+        del asked[:]
         ctx = manager.prepare(url)  # in place: Kodi fetches it here
         ok &= opened == [f"image://{quote(url, safe='')}/"]
         ok &= manager.source_path(ctx) == str(own(url)) and not copied
-        ok &= manager.prepare(url, aside) is not None and len(asked) == 2
+        ok &= manager.prepare(url, aside) is not None and not asked
         lands[0] = False
         ctx = manager.prepare(gone)  # Kodi fails: noted dead, never copied
         ok &= manager.source_path(ctx) is None and not copied
-        ok &= manager.prepare(gone, aside) is not None and len(asked) == 2
+        ok &= manager.prepare(gone, aside) is not None and not asked
         ok &= len(opened) == 2
         told = Event()
         asker = mock.Mock(current=lambda: True, settled="", side_effect=told.set)

@@ -133,8 +133,9 @@ helper: it asks Kodi's own texture cache to fetch it (by opening its `image://` 
 so a draw of the same URL meanwhile waits for that one fetch instead of making its own,
 and the helper reads Kodi's copy (scaled to at most 1920×1080). A served call (a list
 the [service serves](../service/serve.md#the-services-own-news)) has it fetched aside:
-the call stops, binding nothing, and is served again once the fetch ends. Any other
-call waits for the fetch.
+it asks for every such image at once, prepares its images up to the first of them,
+then stops, binding nothing, and is served again once the fetch ends. Any other call
+waits for the fetch.
 
 A web image that fails to download is not asked for again for 15 minutes, so a dead logo costs one request per quarter
 hour rather than holding up every call. Changed art has a new URL, so it is fetched as

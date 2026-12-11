@@ -454,10 +454,10 @@ class ArtworkHandlers:
         self, played: str, alive: Callable[[], bool], extra: dict[str, str]
     ) -> list[DirectoryItem]:
         """
-        A serve with no art jobs: the playing song's art cleared, a dialog's item
+        A call with no art URL: the playing song's art cleared, a dialog's item
         landed bare.
         """
-        log.debug(f"{self.__class__.__name__} → artwork: no jobs created")
+        log.debug(f"{self.__class__.__name__} → artwork: no art URL")
         # A song with no art (a stream) must not keep the last song's.
         if self.player and alive():
             clear_label(self.params.get("multiart_fadelabel", ""))
