@@ -300,7 +300,9 @@ class ServeTest(unittest.TestCase):
             monitor.return_value.waitForAbort.return_value = False
             server.focuses.put(None)  # as stop() does
             server._focus()  # returns at stop
-        position.assert_called_with("3299", "runtime_id", "e5694a4a-f591-5dd8")
+        position.assert_called_with(
+            "3299", "Property(runtime_id)", "e5694a4a-f591-5dd8"
+        )
         # The second tap finds focus gone from 3201: one select, focus actions once.
         self.assertEqual(
             ran, [("SetFocus(3299,4,absolute)", True), ("SetFocus(3600)", False)]
