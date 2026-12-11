@@ -2412,6 +2412,43 @@ class TypewriterTest(unittest.TestCase):
             line(start_delay=0, alive=took)  # another run took it
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
+    def test_a_line_shows_once_its_box_reads_empty(self) -> None:
+        home = _Home()
+        monitor = Mock(**{"abortRequested.return_value": False})
+        monitor.waitForAbort.return_value = False
+        box = Mock()
+        windows = {10000: home, 10025: Mock(**{"getControl.return_value": box})}
+        # The clear lands a step late, then each character at once.
+        texts = iter(["Heat • 1995", "", "A"])
+        events = []
+
+        def reads(info: str) -> str:
+            if info != "Control.GetLabel(4020)":
+                return "1"  # NumPages
+            events.append(shown := next(texts, "A"))
+            return shown
+
+        box.setVisible.side_effect = lambda shown: events.append(shown)
+        with (
+            patch.object(typewriter, "Window", side_effect=lambda i: windows[i]),
+            patch.object(typewriter, "home", return_value=home),
+            patch.object(typewriter, "Monitor", return_value=monitor),
+            patch.object(typewriter, "infolabel", side_effect=reads),
+            patch.object(typewriter, "compute_rect", return_value=(0, 0, 600, 30)),
+            patch.object(typewriter, "topmost_window_id", return_value=10025),
+        ):
+            typewriter.type_line(
+                10025,
+                4020,
+                "A",
+                Mock(track_h=30, valign="top"),
+                max_lines=None,
+                start_delay=0,
+                alive=lambda: True,
+            )
+        self.assertEqual(events[:3], ["Heat • 1995", "", True])
+        box.setText.assert_called_with("A")
+
     def test_an_again_asks_the_line_too(self) -> None:
         server = _server()
         server._ring = Mock()
