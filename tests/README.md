@@ -335,6 +335,11 @@ python tests/image_files_offline.py
 # hold_while's condition holds
 python tests/search_keys_offline.py
 
+# The info dialog's rail reset (script/actions.py rails_reset) on fake rails: a rail
+# back on its first item once its items land; the match rail on its dbid item, far
+# along or after a re-list, else on its first; a focused rail left from then on
+python tests/rails_reset_offline.py
+
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
 # faked: stopped when nobody waits, parked when stale, paused while a newer request
 # starts; full screen only for a true trailer_fullscreen, else played and zoomed

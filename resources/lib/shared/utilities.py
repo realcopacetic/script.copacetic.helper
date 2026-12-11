@@ -317,20 +317,18 @@ def condition(condition: str) -> bool:
     return xbmc.getCondVisibility(condition)
 
 
-def container_position(container: str, prop: str, value: str) -> int | None:
+def container_position(container: str, label: str, value: str) -> int | None:
     """
-    Live position of the container item whose property matches a value.
+    Live position of the container item whose infolabel matches a value.
 
     :param container: Container ID to probe.
-    :param prop: Property name to compare.
+    :param label: Item infolabel to compare, as DBID or Property(name).
     :param value: Value identifying the item.
     :return: Zero-based container index, or None when absent.
     """
     count = to_int(infolabel(f"Container({container}).NumItems"), 0)
     for index in range(count):
-        found = infolabel(
-            f"Container({container}).ListItemAbsolute({index}).Property({prop})"
-        )
+        found = infolabel(f"Container({container}).ListItemAbsolute({index}).{label}")
         if found == value:
             return index
     return None

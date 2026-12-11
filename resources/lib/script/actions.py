@@ -576,13 +576,15 @@ def container_reset(id: str, item: str = "1", **kwargs: str) -> None:
 
 
 @action
-def rails_reset(ids: str = "", **kwargs: str) -> None:
+def rails_reset(ids: str = "", match: str = "", dbid: str = "", **kwargs: str) -> None:
     """
-    For 30 s on top after an info dialog opens, select each rail's first item when
-    it rests elsewhere and isn't fetching: Kodi keeps a list's place through an
-    empty list and follows its selected item into new ones. A focused rail is left.
+    For 30 s on top after an info dialog opens, select each rail's first item (match's
+    dbid item, if listed) when it rests elsewhere and isn't fetching: Kodi keeps a
+    list's place and follows its item into new lists. A focused rail is left.
 
     :param ids: The dialog's shown rails' container ids, "|" separated.
+    :param match: A rail of one item type that opens on the item with dbid instead.
+    :param dbid: The database id of match's item.
     """
     top = topmost_window_id()
     active = (wid for wid in INFO_DIALOGS if condition(f"Window.IsActive({wid})"))
@@ -591,6 +593,13 @@ def rails_reset(ids: str = "", **kwargs: str) -> None:
     window = xbmcgui.Window(window_id)
     key = f"Window({window_id}).Property(info_key)"
     visit, pending = infolabel(key), set(filter(None, ids.split("|")))
+    first = "Integer.IsGreater(Container({}).CurrentItem,1)"
+    away = {rail: first.format(rail) for rail in pending}
+    if match in away:
+        away[match] = (
+            f"Integer.IsGreater(Container({match}).NumItems,0) + "
+            f"!String.IsEqual(Container({match}).ListItem.DBID,{dbid})"
+        )
     monitor, passes = xbmc.Monitor(), 150
     # Five minutes at most, covered or not.
     for _ in range(1500):
@@ -606,9 +615,14 @@ def rails_reset(ids: str = "", **kwargs: str) -> None:
         for rail in [*pending]:
             if condition(
                 f"!Control.HasFocus({rail}) + !Container({rail}).IsUpdating + "
-                f"Integer.IsGreater(Container({rail}).CurrentItem,1)"
+                f"{away[rail]}"
             ):
-                window.getControl(int(rail)).selectItem(0)
+                item = container_position(rail, "DBID", dbid) if rail == match else 0
+                # Not listed (gone, or the last item's list still up): as any rail.
+                if item is None and condition(first.format(rail)):
+                    item = 0
+                if item is not None:
+                    window.getControl(int(rail)).selectItem(item)
             elif condition(f"Control.HasFocus({rail})"):
                 pending.discard(rail)
 
@@ -1098,7 +1112,7 @@ def focus(target: str, **kwargs: str) -> None:
     value = kwargs.get("select_value")
     position = None
     if container and prop and value:
-        position = container_position(container, prop, value)
+        position = container_position(container, f"Property({prop})", value)
         if position is None:
             log.debug(f"focus → no item with {prop}={value} in {container}")
             return
@@ -1124,7 +1138,7 @@ def focus(target: str, **kwargs: str) -> None:
         return
     if infolabel(f"Container({container}).ListItem.Property({prop})") == value:
         return
-    moved = container_position(container, prop, value)
+    moved = container_position(container, f"Property({prop})", value)
     # Moved elsewhere: a key moved the selection.
     if moved not in (None, position):
         window = xbmcgui.Window(topmost_window_id())
