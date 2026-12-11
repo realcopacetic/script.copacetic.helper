@@ -266,40 +266,45 @@ class BuildElements:
 
         kept = last.get("outputs", {})
         on_disk = output_digests()
-        written = False
+        # Digests of the bytes this build made, not the folder's: another build (a
+        # second profile, an overlapping script) may write there after this one.
+        made, written = {}, False
         for builder, builder_data in values_to_write.items():
             log.debug(
                 f"{self.__class__.__name__} → {builder} → "
                 f"{len(builder_data)} entries generated"
             )
             if builder in self.changed or kept.get(builder, "") != on_disk.get(builder):
-                written |= self._write_file(builder_data, builder)
+                wrote, made[builder] = self._write_file(builder_data, builder)
+                written |= wrote
+            else:
+                made[builder] = kept[builder]
 
-        outputs = output_digests()
         write_template_cache(
             self.all_mappings,
             self.configs_data,
             self.controls_data,
             self.stamp,
-            outputs,
+            output_digests(),
         )
-        if whole and (self.fresh or outputs != kept):
-            content = {"key": key, "outputs": outputs, "pieces": self.pieces}
+        if whole and (self.fresh or made != kept):
+            content = {"key": key, "outputs": made, "pieces": self.pieces}
             write_json(build_pieces_path(), content, indent=None)
         return written
 
-    def _write_file(self, processed_data, builder_name: str) -> bool:
+    def _write_file(self, processed_data, builder_name: str) -> tuple[bool, str]:
         """
         Write builder output to disk, its names in case-blind order, through its
         BUILDER_CONFIG entry's to_xml.
 
         :param processed_data: Dictionary containing processed builder output.
         :param builder_name: A BUILDER_CONFIG key, as _process_builders gives it.
-        :return: True when the file was written.
+        :return: True when the file was written, and the bytes' SHA-256 hex digest.
         """
         builder_info = BUILDER_CONFIG[builder_name]
         write_path = skin_path(builder_info["write_path"])
         ordered = dict(sorted(processed_data.items(), key=lambda kv: kv[0].casefold()))
-        if written := write_xml(write_path, builder_info["to_xml"](ordered)):
+        written, digest = write_xml(write_path, builder_info["to_xml"](ordered))
+        if written:
             log.info(f"{builder_name.capitalize()} saved to XML file: {write_path}")
-        return written
+        return written, digest
