@@ -19,6 +19,8 @@ ADDON = xbmcaddon.Addon("script.copacetic.helper")
 ICON = ADDON.getAddonInfo("icon")
 FANART = os.path.join(ADDON.getAddonInfo("path"), "resources", "fanart.jpg")
 LONG_TEXT = " ".join(["Long text scrolls by itself after a pause."] * 40)
+# A case returns it to end the menu.
+END = object()
 
 
 def listitems(count: int) -> list[xbmcgui.ListItem]:
@@ -112,6 +114,18 @@ def shutdown_menu() -> None:
     wait_closed("shutdownmenu")
 
 
+def setup_first_run() -> object:
+    """
+    Copacetic 2's Set up page as after install: forget it was seen, then reload the skin
+    so Home's own onload runs the first-run trigger. Run it from Home.
+
+    :return: END, as the page waits until nothing is over Home, this menu included.
+    """
+    xbmc.executebuiltin("Skin.Reset(setup_revision)")
+    xbmc.executebuiltin("ReloadSkin()")
+    return END
+
+
 CASES = (
     (
         "Select · detailed rows with art (thumbnail berth)",
@@ -158,6 +172,7 @@ CASES = (
     ("Video info · non-library item", video_info),
     ("Add-on settings (this helper)", ADDON.openSettings),
     ("Shutdown menu", shutdown_menu),
+    ("Setup page · first run (ends this menu; run it from Home)", setup_first_run),
     ("Notifications", notifications),
     ("Background progress", background_progress),
     ("Busy spinner", busy),
@@ -172,11 +187,12 @@ CASES = (
 
 
 def main() -> None:
-    """Show the menu until Back, running the chosen case each time."""
+    """Show the menu until Back or a case that ends it, running the chosen case."""
     labels = [label for label, _ in CASES]
     choice = 0
     while (choice := DIALOG.select("Dialog tests", labels, preselect=choice)) >= 0:
-        CASES[choice][1]()
+        if CASES[choice][1]() is END:
+            return
 
 
 main()
