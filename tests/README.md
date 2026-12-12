@@ -175,6 +175,12 @@ python tests/runtime_field_offline.py
 # add-ons back in any other
 python tests/clashes_offline.py
 
+# when_settled (script/actions.py, shared/settle.py, the clash check's wait) with Kodi
+# stubbed: builtins run in order after four quiet polls; a build, reload, clash check,
+# inactive helper or dialog restarts the count; a later call takes over; leaving the
+# skin or Kodi exiting runs nothing; the guard is cleared
+python tests/settle_offline.py
+
 # Skip segments (service/segments.py): chapter starts from Player.Chapters, TheIntroDB's
 # times snapped to chapter marks (another cut only on marks), the tick pattern, named
 # chapters taking over on entry, and what is published as the playhead moves
