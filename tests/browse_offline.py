@@ -5,7 +5,8 @@ by their media's types, hide_playlists' paths left out);
 menu mode's Media sources (Videos, Music, Pictures, each source's folders opening in
 that media's window, ".." back to the media), a widget's Pictures opt-in (now its
 own window's target), and Custom path: an action or a typed path with a type of its own kept, a menu's
-typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
+typeless folder (local, Windows or a URL) asking which window opens it, and every menu
+pick carrying an empty visible (a widget's none); and Favourites,
 read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs;
 and db_paths: a library node that only groups saved as the database list it reads;
 and item_type: mixed when the rows hold more than one type;
@@ -232,6 +233,13 @@ class CustomPath(Browser):
         result, calls = self.run_browser(self.MENU, [self.CUSTOM], typed)
         self.assertEqual((result["type"], result["action"]), ("command", typed))
         self.assertEqual(len(calls), 1)  # no window asked
+
+    def test_a_menu_pick_carries_an_empty_visible(self):
+        for typed in ("ActivateWindow(TVGuide)", "videodb://movies/titles/"):
+            result, _ = self.run_browser(self.MENU, [self.CUSTOM], typed)
+            self.assertEqual(result["visible"], "")
+        result, _ = self.run_browser({}, [5], "videodb://movies/titles/")
+        self.assertNotIn("visible", result)
 
     def test_a_typed_library_path_keeps_its_own_window(self):
         result, calls = self.run_browser(

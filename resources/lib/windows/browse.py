@@ -793,7 +793,7 @@ def _build_result(
     """
     Build the final return dict for a selected path.
     Widget mode returns ``{path, label, icon, target}``; menu mode adds
-    ``{type, window, action, update}``, and a command has no target.
+    ``{type, window, action, update, visible}``, and a command has no target.
 
     :param path: Selected path or action string.
     :param label: Display label for the result.
@@ -818,6 +818,8 @@ def _build_result(
             "window": "",
             "action": action,
             "update": "",
+            # Stored over a built-in entry, it drops the condition its old target set
+            "visible": "",
         }
 
     content_type, icons = _derive_type(path), _TYPE_ICON
@@ -841,6 +843,7 @@ def _build_result(
                 "window": window,
                 "action": "ActivateWindow(%s,%s,return)" % (window, quoted),
                 "update": "Container.Update(%s)" % quoted,
+                "visible": "",
             }
         )
 
@@ -1294,9 +1297,9 @@ def _custom_path(
 
 def browse_content(cfg) -> dict[str, str] | str | None:
     """
-    Entry point for content path browsing. Called from onclick_actions.
-    Widget mode returns ``{path, label, icon, target}``; menu mode adds
-    ``{type, window, action, update}``; ``item_type`` when ``sibling_fields`` maps it.
+    Entry point for content path browsing, called from onclick_actions. Widget mode
+    returns ``{path, label, icon, target}``; menu mode adds ``{type, window, action,
+    update, visible}``; ``item_type`` when ``sibling_fields`` maps it.
 
     :param cfg: heading, mode, clearable, pictures, depth, db_paths, hide_playlists.
     :return: Result dict, ``""`` for None (``clearable``), or None if cancelled.

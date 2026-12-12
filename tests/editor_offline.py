@@ -3,6 +3,8 @@ Offline checks for the settings editor's runtime edges, with Kodi stubbed: a par
 entry added or switched to an item with default children in a seed_with_parent
 mapping gets them once (a group widget's first tab), a reset restores them, and
 removing a parent removes its children's children too (a menu item's widgets' tabs);
+a browse result's empty visible, where the control maps it, clears a built-in entry's
+own condition when the entry is pointed elsewhere;
 a new rail page is flagged for the rail's Right only once its rows are up, and
 cleared at a row, and a page with no row to focus is locked for it; a mouse click
 acts as Select, and a click on a sliderex's slider keeps the value it moved to
@@ -45,7 +47,11 @@ MAPPINGS.mkdir(parents=True)
 (MAPPINGS / "mappings_test.json").write_text(
     json.dumps(
         {
-            "menu": {"mode": "dynamic", "items": ["films", "music"]},
+            "menu": {
+                "mode": "dynamic",
+                "items": ["films", "music"],
+                "metadata": {"films": {"visible": "Library.HasContent(Movies)"}},
+            },
             "widgets": {
                 "mode": "dynamic",
                 "parent_mapping": "menu",
@@ -90,6 +96,7 @@ from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.windows.controls import (  # noqa: E402
     BaseControlHandler,
+    ButtonHandler,
     EditHandler,
     LockedCalls,
     RadioButtonHandler,
@@ -180,6 +187,33 @@ class SeededChildren(unittest.TestCase):
         self.assertEqual(self.manager.delete_orphans("widgets"), 3)
         self.assertEqual(rows(self.manager, "tabs", group), [])
         self.assertEqual(rows(self.manager, "tabs", kept), ["recent", "random"])
+
+
+class Repointed(unittest.TestCase):
+    """A built-in entry pointed elsewhere by the content browser in menu mode."""
+
+    setUp, tearDown = SeededChildren.setUp, SeededChildren.tearDown
+    TV_GUIDE = "ActivateWindow(TVGuide)"
+
+    def visible(self, sibling_fields: dict) -> str:
+        """The films entry's visible once the browse result is applied."""
+        handler = ButtonHandler.__new__(ButtonHandler)
+        handler.runtime_manager, handler.mapping_key = self.manager, "menu"
+        handler.parent = Mock(_source_index=0, dynamic_controls={})
+        handler._set_setting_value = Mock()
+        result = {"path": self.TV_GUIDE, "action": self.TV_GUIDE, "visible": ""}
+        cfg = {"result_field": "action", "sibling_fields": sibling_fields}
+        handler.apply_result(result, cfg)
+        handler._set_setting_value.assert_called_once_with(self.TV_GUIDE)
+        return self.manager.resolved_entry("menu", 0)["visible"]
+
+    def test_a_mapped_visible_clears_the_old_condition(self):
+        entry = self.manager.resolved_entry("menu", 0)
+        self.assertEqual(entry["visible"], "Library.HasContent(Movies)")
+        self.assertEqual(self.visible({"visible": "visible"}), "")
+
+    def test_an_unmapped_visible_keeps_it(self):
+        self.assertEqual(self.visible({}), "Library.HasContent(Movies)")
 
 
 def drawn(*content_ids: str) -> dict:
