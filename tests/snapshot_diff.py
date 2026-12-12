@@ -8,6 +8,7 @@ The golden is the base ref's build; nothing is committed.
 import argparse
 import difflib
 import io
+import json
 import subprocess
 import sys
 import tarfile
@@ -40,6 +41,23 @@ def export(repo: Path, ref: str, paths: tuple[str, ...], dest: Path) -> Path:
     return dest
 
 
+def read_lines(path: Path) -> list[str]:
+    """
+    Lines of an output file, none when it's missing; the resolver cache without its
+    stamp, which digests the build's temporary template paths and times.
+
+    :param path: Output file.
+    :return: Its lines.
+    """
+    if not path.exists():
+        return []
+    if path.name != "resolver_cache.json":
+        return path.read_text("utf-8").splitlines()
+    cache = json.loads(path.read_text("utf-8"))
+    del cache["stamp"]
+    return json.dumps(cache, indent=4).splitlines()
+
+
 def diff_trees(base: Path, head: Path, context: int) -> list[str]:
     """
     Unified diff of every file under two output directories.
@@ -57,14 +75,7 @@ def diff_trees(base: Path, head: Path, context: int) -> list[str]:
     }
     lines = []
     for rel in sorted(files):
-        a, b = (
-            (
-                (root / rel).read_text("utf-8").splitlines()
-                if (root / rel).exists()
-                else []
-            )
-            for root in (base, head)
-        )
+        a, b = (read_lines(root / rel) for root in (base, head))
         lines += difflib.unified_diff(
             a, b, f"base/{rel}", f"head/{rel}", n=context, lineterm=""
         )
