@@ -75,6 +75,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`dialog_textviewer`](#dialog_textviewer) | Shows an infolabel's text in Kodi's text viewer |
 | [`dialog_yesno`](#dialog_yesno) | Asks a yes/no question and runs builtins for the answer |
 | [`dynamic_settings_window`](#dynamic_settings_window) | Opens a builder settings window |
+| [`ensure_addon`](#ensure_addon) | Installs an add-on if it is missing or switches it on, or opens the settings of one that is on |
 | [`focus`](#focus) | Sets focus reliably, optionally selecting an item first |
 | [`import_timing`](#import_timing) | Logs the twenty modules a plugin call is slowest to import |
 | [`info`](#info) | Replaces the open info dialog with a library item's info |
@@ -84,6 +85,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`lyrics_seek`](#lyrics_seek) | Seeks the playing song to a lyric line |
 | [`mark_album`](#mark_album) | Marks every song on an album played or unplayed |
 | [`move_pin`](#move_pin) | Moves a pinned speed dial entry up or down |
+| [`open_settings`](#open_settings) | Opens an add-on's settings and waits until they close |
 | [`pin`](#pin) | Pins a music item to the front of speed dial |
 | [`play_album`](#play_album) | Plays an album |
 | [`play_album_from_track`](#play_album_from_track) | Plays a song's album, starting at that song |
@@ -107,6 +109,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
+| [`set_runtime_field`](#set_runtime_field) | Writes one field of a builder mapping's entry, and waits for its skin setting |
 | [`set_search_query`](#set_search_query) | Copies an edit control's text into a window property |
 | [`shuffle`](#shuffle) | Plays an artist, album, genre, year or music playlist, shuffled |
 | [`shuffle_artist`](#shuffle_artist) | Plays all of an artist's songs, shuffled |
@@ -123,6 +126,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`trailer_return`](#trailer_return) | Reopens the info dialog a full-screen trailer came from |
 | [`unpin`](#unpin) | Unpins a speed dial entry |
 | [`waveform_background`](#waveform_background) | Makes Waveform the music visualiser, styled for a blurred background, or switches back |
+| [`when_settled`](#when_settled) | Runs builtins once Home has settled after a start, a build or a reload, and any clash question |
 
 All window properties below are set on the Home window (`Window(home)`), unless the
 action lets you choose another window.
@@ -807,6 +811,7 @@ editable lists and hosting — is in
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
 | `host` | window name | none | The real window this editor stands in for. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
+| `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. Copacetic passes the list (100) while its Set up page is due, so its rows show at once. |
 | `optional_buttons` | `reset`, `close` (lower case, comma separated) or `none` | `reset,close` | The optional buttons your window has: Reset (414) and Close (415). Only these are looked up, as Kodi logs an `EXCEPTION: Non-Existent Control` line for each one it can't find. A button left out does nothing when pressed, even if the window has it. Any other name is ignored. |
 
 ### What your window XML must have
@@ -867,6 +872,37 @@ Examples from Copacetic:
 
 From a builder control, use `"type": "custom"` for this action, never
 `runtime_script`.
+
+---
+
+## ensure_addon
+
+Makes sure an add-on the skin relies on is there and switched on:
+
+- **Not installed:** Kodi's own install runs (`InstallAddon`): it asks first (after the
+  master lock's code if one is set) and installs from any repository that offers it,
+  with what it needs. The action waits until the add-on is on, or until Kodi's
+  dialogs have been gone for 2 seconds.
+- **Installed but switched off:** it is switched on, without asking.
+- **Still not on** (the user said no, no repository offers it, or an install failed,
+  for example on something the add-on needs): a notification names it.
+- **Already on, with `settings=true`:** its settings open instead, as
+  [`open_settings`](#open_settings) does, and the action returns once they close.
+  Without `settings`, nothing happens.
+
+Run from a [settings window](../builders/06-controls.md#onclick) row as a
+`runtime_script` onclick, the row redraws once the action returns, so a `label2` that
+reads `System.HasAddon(<id>)` or `System.AddonIsEnabled(<id>)` shows the new state.
+[`waveform_background`](#waveform_background) uses the same install.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | add-on id | required | The add-on |
+| `settings` | `true` | off | Open the settings of one already on. `1`, `yes` and `on` (any case) count as `true` too |
+
+```json
+"onclick": { "type": "runtime_script", "action": "ensure_addon", "kwargs": { "id": "plugin.video.youtube", "settings": "true" } }
+```
 
 ---
 
@@ -1171,6 +1207,25 @@ Nothing happens if the entry is not pinned (an error goes to the Kodi log).
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=move_pin,type=album,id=$INFO[ListItem.DBID],offset=-1)</onclick>
+```
+
+---
+
+## open_settings
+
+Opens an add-on's settings dialog and returns only once it closes (Kodi's
+`Addon.OpenSettings` builtin returns at once). Run from a
+[settings window](../builders/06-controls.md#onclick) row as a `runtime_script`
+onclick, the row then redraws after the dialog closes, so a `label2` or description
+that reads one of those settings (`Addon.SettingStr(<id>,<setting>)`) shows the new
+value straight away. The add-on must be installed and enabled.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | add-on id | required | The add-on whose settings open |
+
+```json
+"onclick": { "type": "runtime_script", "action": "open_settings", "kwargs": { "id": "script.copacetic.helper" } }
 ```
 
 ---
@@ -1961,6 +2016,40 @@ Example from Copacetic, the view menu's clear button, which empties the filter b
 
 ---
 
+## set_runtime_field
+
+Writes one field of a builder mapping's entry in the skin's runtime state, as a
+settings window row does, so a skin can switch a field from anywhere: a row in
+another category of the same window, or a button outside any window. The entry is the
+first one of `item`. If the mapping mirrors the field to a skin setting
+([`skin_mirrors`](../builders/02-mappings.md#skin_mirrors--let-skin-xml-read-a-runtime-value)), the mirror is written with it,
+and the action waits (up to a second) until Kodi has done that, so a row's `label2`
+that reads the skin setting redraws with the new value. Nothing is rebuilt: use it
+for fields only skin settings read, or let a settings window's close rebuild.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `mapping` | mapping name | required | The mapping, e.g. `copacetic` |
+| `item` | a mapping item name | required | The entry, e.g. `player` |
+| `field` | a field the entry carries | required | The field, e.g. `endless_queue` |
+| `value` | text | empty | The value to store. Empty turns a true/false field over: `true` becomes `false`, anything else `true`. |
+
+In a settings window, run it as a `runtime_script` onclick, so the window reads the
+new state before it redraws:
+
+```json
+"onclick": { "type": "runtime_script", "action": "set_runtime_field", "kwargs": { "mapping": "copacetic", "item": "player", "field": "endless_queue" } }
+```
+
+Elsewhere, write the value, as a bare `Skin.SetBool` would be undone by the next start
+(mirrors are written again from runtime state each time the skin becomes active):
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=set_runtime_field,mapping=copacetic,item=player,field=lyrics,value=true)</onclick>
+```
+
+---
+
 ## set_search_query
 
 Copies an edit control's text into a window property, ready to use in a search
@@ -2282,15 +2371,17 @@ but waits until Kodi has done it. Read it back with `Skin.HasSetting(<id>)`. A
 [settings window](../builders/06-controls.md#onclick) row's `custom` onclick runs its
 builtin without waiting, so a `label2` that reads the setting keeps the old value until
 focus moves; run this as a `runtime_script` onclick instead
-(`"action": "toggle_skin_bool"`, `"kwargs": {"id": "lyrics"}`) and the row redraws with
-the new value at once.
+(`"action": "toggle_skin_bool"`, `"kwargs": {"id": "show_weather"}`) and the row redraws
+with the new value at once. For a bool a mapping mirrors from runtime state
+(`skin_mirrors`), use [`set_runtime_field`](#set_runtime_field) instead: the next start
+writes the mirror again, undoing a toggle made here.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `id` | a skin bool's name, e.g. `lyrics` | required | The setting to turn over |
+| `id` | a skin bool's name, e.g. `show_weather` | required | The setting to turn over |
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=toggle_skin_bool,id=lyrics)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=toggle_skin_bool,id=show_weather)</onclick>
 ```
 
 ---
@@ -2396,4 +2487,53 @@ From a builder radiobutton, `{waveform_background}` is the field's new value:
 
 ```json
 "onclick": { "type": "custom", "action": "RunScript(script.copacetic.helper,action=waveform_background,enabled={waveform_background})" }
+```
+
+---
+
+## when_settled
+
+Runs builtins once the skin has settled, for something to open by itself, such as a
+first-run page, without landing over the helper's start-up build or the skin reload
+after it, or under one of its questions. It waits until all of these have held for 2
+seconds, checked every half second:
+
+- Home is the active window, with no modal dialog over it and no screensaver;
+- the helper is active in the skin (`helper_active` set);
+- no build or reload is under way: `helper_reloading` empty (an editor's rebuild,
+  `rebuild`, a start's build) and `helper_building` empty (any build the service runs,
+  a skin update's included, until the reload after it is sent; see
+  [the service's properties](../service/index.md#window-properties-the-service-sets));
+- no [clash check](#check_clashes) is waiting or asking (`helper_clashes_asking` empty);
+- `quiet`, if given: a condition of the skin's own, such as its splash being gone.
+
+Then, if `when` is given, it reads it once more: false runs nothing (the call has
+become unwanted while it waited). Otherwise it runs `then`'s builtins in order. It
+waits as long as it takes, and stops without running anything if Kodi exits or the
+skin is left first.
+
+One call waits at a time: a new call takes over, and the one waiting stops. So it can
+sit in Home's `<onload>`, which runs again on every return to Home and after every
+skin reload (a running script survives the reload), and still runs once. While a call
+waits, `Window(home).Property(helper_when_settled)` holds its token; it is cleared
+when that call ends.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `then` | builtins separated by `\|` | required | Run in order once settled |
+| `when` | a Kodi condition | none | Read just before `then` runs; false runs nothing |
+| `quiet` | a Kodi condition | none | Must hold for the 2 seconds too, with the rest |
+
+Kodi doesn't split a parameter on commas inside brackets, so builtins and conditions
+with arguments need no quotes. Don't quote the value alone (`then="…"`): Kodi cuts a
+`key="value"` parameter to `key=` (`SplitParams`); quote the whole pair if you must.
+
+Copacetic opens its Set up page once after install. Home's onload, while the page is
+due, publishes the revision in `setup_due` and calls this; any open of the skin
+settings writes the skin string and clears `setup_due`, so `when` stops a call whose
+page the user has opened meanwhile, and the splash is waited out with `quiet`:
+
+```xml
+<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">SetProperty(setup_due,1,home)</onload>
+<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEmpty(Window(home).Property(setup_due)),quiet=String.IsEmpty(Window(home).Property(splash)),then=ActivateWindow(skinsettings))</onload>
 ```

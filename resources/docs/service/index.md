@@ -339,7 +339,12 @@ feature it clashes with is on:
 
 - **Not asked about yet:** once Home has been on top for 2 seconds with no dialog over
   it or the screensaver, a yes/no names the add-on and the skin. *Switch off* switches
-  it off (Kodi stops its service with it); *Keep both* leaves it. *Not now*, Back, or
+  it off (Kodi stops its service with it); *Keep both* leaves it. For Up Next,
+  *Use Up Next instead* takes *Keep both*'s place: it turns Play next off and leaves
+  Up Next on, recording no answer, so turning Play next on again asks again. It writes
+  the skin's runtime state where a mapping mirrors `playnext_enabled` (see
+  [`set_runtime_field`](../script/actions.md#set_runtime_field)), so the next start
+  keeps it off, and else resets the skin setting. *Not now*, Back, or
   the question closing without a click (Kodi quitting, a skin reload) asks again the
   next time, as does an answer clicked after the skin is left. If the skin is left
   first, nothing is asked; if it is left during a question (a switch from outside,
@@ -391,6 +396,7 @@ back with the next play, speed dial change or slide.
 | `helper_active` | A skin that opts in becomes active | `true` | The active skin changes, or the service stops | [Opting in](#opting-in) |
 | `helper_speed_dial` | As `helper_active`, when the skin's templates or `16x9/` XML name `info=speed_dial`; checked again on a skin update | `true` | As `helper_active`; a skin update that drops `info=speed_dial` | [Context menu items](../script/actions.md#items-the-helper-adds-to-the-context-menu) |
 | `helper_reloading` | Just before the service reloads the skin after an in-place update; on a start, a switch into the skin or a helper restart, as soon as the check knows it will build (before the first slide), if it's empty. Never while `fullscreenvideo`, `fullscreengame`, `visualisation` or `slideshow` is active | `reload` after an update; `rebuild` through a start's build, then `reload` just before its reload | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed, or a start's build fails or writes nothing | [Script actions](../script/actions.md#dynamic_settings_window) |
+| `helper_building` | Each time the service runs a build: on a start, a switch into the skin, a helper restart or a skin update, from just before the build until the reload after it has been sent (or no reload follows), in any window | `true` | When that build and its reload are done or the build fails; every check clears one left set | [`when_settled`](../script/actions.md#when_settled) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |

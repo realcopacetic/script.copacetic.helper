@@ -49,6 +49,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.mapping = None
         self.host = None
         self.host_focus = None
+        self.first_focus = None
         self.focus_item = None
         self.controls_from = []
         self.ring = None
@@ -203,10 +204,10 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             return
 
         if self.listitems:
-            if self.host_focus:
-                log.execute(f"SetFocus({self.host_focus})")
+            if focus := self.first_focus or self.host_focus:
+                log.execute(f"SetFocus({focus})")
                 # onAction runs after Kodi moves focus, so seed the focus it leaves.
-                self._prev_focus_id = int(self.host_focus)
+                self._prev_focus_id = int(focus)
             else:
                 log.execute(f"SetFocus({self._list_container.getId()})")
             self._update_mgmt_buttons()

@@ -10,7 +10,8 @@ from xbmc import PlayList
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import condition, infolabel, json_call
 
-ENABLED = "Skin.HasSetting(playnext_enabled)"
+SETTING = "playnext_enabled"
+ENABLED = f"Skin.HasSetting({SETTING})"
 PLAYLIST_VIDEO = 1
 WALK_PROPERTIES = ["file"]
 

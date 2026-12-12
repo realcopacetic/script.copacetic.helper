@@ -9,8 +9,9 @@ import json
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
-from functools import cache, reduce
+from functools import cache, partial, reduce
 from urllib.parse import quote, urlsplit
+from uuid import uuid4
 
 import xbmc
 import xbmcaddon
@@ -101,6 +102,7 @@ API_SOURCES = {
     "wikidata": ("Wikidata", 32049),
 }
 WAVEFORM = "visualization.waveform"
+WHEN_SETTLED = "helper_when_settled"
 # 250 points a line is calmest unresampled; Waveform can't blend: lines ghost, no fill.
 WAVEFORM_LOOK = {
     "points-per-line": 250,
@@ -764,6 +766,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
         log.debug(f"dynamic_settings_window: {host} closed, {name} not opened")
         return
     host_focus = kwargs.get("host_focus")
+    first_focus = kwargs.get("first_focus")
     focus_item = kwargs.get("focus_item")
     parent_filter = kwargs.get("parent")
     ring = kwargs.get("ring")
@@ -778,6 +781,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.mapping = mapping
     myWindow.host = host
     myWindow.host_focus = host_focus
+    myWindow.first_focus = first_focus
     myWindow.focus_item = focus_item
     myWindow.controls_from = controls_from
     myWindow.optional_buttons = optional_buttons
@@ -2267,6 +2271,110 @@ def listenbrainz_test(**kwargs: str) -> None:
 
 
 @action
+def ensure_addon(id: str, settings: str = "", **kwargs: str) -> None:
+    """
+    Install an add-on if it is missing (Kodi asks first) or switch it on if it is off,
+    with a notification when it still isn't on; one already on can open its settings.
+
+    :param id: Add-on id.
+    :param settings: 'true' to open the settings of one already on, until they close.
+    """
+    if parse_bool(settings) and condition(f"System.AddonIsEnabled({id})"):
+        open_settings(id)
+    elif not _ensure_addon(id):
+        name = infolabel(f"System.AddonTitle({id})") or id
+        xbmcgui.Dialog().notification(
+            ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32251) % name
+        )
+
+
+def _ensure_addon(addon_id: str) -> bool:
+    """
+    Install an add-on if it is missing (Kodi asks first) or switch it on if it is off.
+
+    :param addon_id: Add-on id.
+    :return: True once it is on; False if declined, not offered, refused or Kodi exits.
+    """
+    enabled = f"System.AddonIsEnabled({addon_id})"
+    if not condition(f"System.HasAddon({addon_id})"):
+        log.execute(f"InstallAddon({addon_id})")
+        # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
+        # or its dialogs are gone for 2 s.
+        asking = (
+            "Window.IsActive(yesnodialog) | Window.IsActive(okdialog)"
+            " | Window.IsActive(progressdialog) | Window.IsActive(numericinput)"
+            " | Window.IsActive(virtualkeyboard) | Window.IsActive(gamepadinput)"
+        )
+        monitor, quiet = xbmc.Monitor(), 0
+        while quiet < 10 and not condition(enabled):
+            if monitor.waitForAbort(0.2):
+                return False
+            quiet = 0 if condition(asking) else quiet + 1
+    elif not condition(enabled):
+        json_call(
+            "Addons.SetAddonEnabled",
+            params={"addonid": addon_id, "enabled": True},
+            parent="ensure_addon",
+        )
+        # An info bool holds its value for the frame: give the switch a few to show.
+        monitor = xbmc.Monitor()
+        for _ in range(10):
+            if condition(enabled) or monitor.waitForAbort(0.02):
+                break
+    return condition(enabled)
+
+
+@action
+def open_settings(id: str, **kwargs: str) -> None:
+    """
+    Open an add-on's settings and return once they close, so a settings window row
+    run as a runtime_script redraws with what was changed there.
+
+    :param id: Add-on id, installed and enabled.
+    """
+    xbmcaddon.Addon(id).openSettings()
+
+
+@action
+def set_runtime_field(
+    mapping: str, item: str, field: str, value: str = "", **kwargs: str
+) -> None:
+    """
+    Write one field of a mapping item's row in the skin's runtime state, then wait for
+    its skin mirror, so a row reading the mirrored setting redraws with the new value.
+
+    :param mapping: Mapping name, e.g. copacetic.
+    :param item: The row's mapping item, e.g. player.
+    :param field: The field, e.g. endless_queue.
+    :param value: The value to store; empty turns a true/false field over.
+    """
+    from resources.lib.builders.runtime import RuntimeStateManager
+
+    manager = RuntimeStateManager.from_templates()
+    value = manager.set_field(mapping, item, field, value)
+    if name := manager.mappings[mapping].get("skin_mirrors", {}).get(field):
+        _await_skin_setting(name, value)
+
+
+def _await_skin_setting(name: str, value: str) -> None:
+    """
+    Wait up to a second until a skin setting reads a value: runtime state posts its
+    mirror writes, and Kodi makes them on its own thread.
+
+    :param name: Skin setting name.
+    :param value: The value written: "true" or "false" for a bool, else a string.
+    """
+    monitor = xbmc.Monitor()
+    for _ in range(50):
+        if value in ("true", "false"):
+            done = condition(f"Skin.HasSetting({name})") == (value == "true")
+        else:
+            done = infolabel(f"Skin.String({name})") == value
+        if done or monitor.waitForAbort(0.02):
+            return
+
+
+@action
 def tmdb_test(**kwargs: str) -> None:
     """
     Verify the configured TMDb token by making a test request.
@@ -2315,6 +2423,42 @@ def reset_clashes(**kwargs: str) -> None:
 
 
 @action
+def when_settled(then: str, when: str = "", quiet: str = "", **kwargs: str) -> None:
+    """
+    Run builtins once Home has been on top for 2 s with nothing over it, the helper
+    active and no build, reload or clash question under way. A later call replaces one
+    still waiting, so Home's onload, which runs again after a reload, can call it.
+
+    :param then: Builtins to run in order, separated by |.
+    :param when: A condition read just before they run; false runs nothing.
+    :param quiet: A condition of the skin's own to wait for as well, e.g. no splash.
+    """
+    from resources.lib.service.clashes import ACTIVE, ASKING
+    from resources.lib.shared.settle import BUILDING, SETTLED, holds, settled
+
+    waits = [
+        SETTLED,
+        ACTIVE,
+        "String.IsEmpty(Window(home).Property(helper_reloading))",
+        f"String.IsEmpty(Window(home).Property({BUILDING}))",
+        f"String.IsEmpty(Window(home).Property({ASKING}))",
+        *([f"[{quiet}]"] if quiet else []),
+    ]
+    token, skin, window = uuid4().hex, xbmc.getSkinDir(), home()
+    window.setProperty(WHEN_SETTLED, token)
+    try:
+        if settled(
+            partial(holds, WHEN_SETTLED, token, skin),
+            partial(condition, " + ".join(waits)),
+        ) and (not when or condition(when)):
+            for builtin in then.split("|"):
+                log.execute(builtin)
+    finally:
+        if window.getProperty(WHEN_SETTLED) == token:
+            window.clearProperty(WHEN_SETTLED)
+
+
+@action
 def import_timing(**kwargs: str) -> None:
     """
     Log how long each module a plugin call imports takes to load, the twenty slowest,
@@ -2359,7 +2503,7 @@ def toggle_skin_bool(id: str, **kwargs: str) -> None:
     Turn a skin bool over and wait until Kodi has, so a settings window row reading
     Skin.HasSetting(<id>) redraws with the new value.
 
-    :param id: The skin bool's name, e.g. lyrics.
+    :param id: The skin bool's name, one no skin_mirrors writes, e.g. show_weather.
     """
     log.execute(f"Skin.ToggleSetting({id})", wait=True)
 
@@ -2411,28 +2555,7 @@ def waveform_background(enabled: str, **kwargs: str) -> None:
             )
         skin_string("waveform_look")
         return
-    if not condition(f"System.HasAddon({WAVEFORM})"):
-        # Kodi asks the user first.
-        log.execute(f"InstallAddon({WAVEFORM})")
-        # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
-        # or its dialogs are gone for 2 s.
-        asking = (
-            "Window.IsActive(yesnodialog) | Window.IsActive(progressdialog)"
-            " | Window.IsActive(numericinput) | Window.IsActive(virtualkeyboard)"
-            " | Window.IsActive(gamepadinput)"
-        )
-        monitor, quiet = xbmc.Monitor(), 0
-        while quiet < 10 and not condition(f"System.AddonIsEnabled({WAVEFORM})"):
-            if monitor.waitForAbort(0.2):
-                return
-            quiet = 0 if condition(asking) else quiet + 1
-    elif not condition(f"System.AddonIsEnabled({WAVEFORM})"):
-        json_call(
-            "Addons.SetAddonEnabled",
-            params={"addonid": WAVEFORM, "enabled": True},
-            parent="waveform_background",
-        )
-    if not condition(f"System.AddonIsEnabled({WAVEFORM})"):
+    if not _ensure_addon(WAVEFORM):
         # Declined or not offered: the skin keeps its usual layers.
         xbmcgui.Dialog().notification(
             ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32233)

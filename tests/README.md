@@ -159,8 +159,15 @@ python tests/serve_offline.py
 # dialog to be left; an editor whose host has closed isn't opened (script/actions.py)
 python tests/editor_offline.py
 
+# set_runtime_field (script/actions.py, builders/runtime.py) with Kodi stubbed: an empty
+# value turns a true/false field over, a given one is stored as it is, only the item's
+# first row changes; the skin mirror is posted and waited for, up to a second; a saved
+# state is written over in place
+python tests/runtime_field_offline.py
+
 # Add-ons that clash (service/clashes.py) with Kodi's reads stubbed: asked once Home
-# settles; Switch off, Keep both, and Not now, Back or a close asking again; answers
+# settles; Switch off, Keep both, and Not now, Back or a close asking again; Up Next's
+# Use instead turning Play next off and recording nothing; answers
 # applied at each entry without asking, one switched back on elsewhere kept but one an
 # update switched back on switched off again; a feature turned off, a skin left or a
 # reset gives the add-on back, at once while a check waits; questions stop when the
@@ -168,6 +175,12 @@ python tests/editor_offline.py
 # refuses isn't recorded; the service queues the check on entering a skin and gives
 # add-ons back in any other
 python tests/clashes_offline.py
+
+# when_settled (script/actions.py, shared/settle.py, the clash check's wait) with Kodi
+# stubbed: builtins run in order after four quiet polls; a build, reload, clash check,
+# inactive helper or dialog restarts the count; a later call takes over; leaving the
+# skin or Kodi exiting runs nothing; the guard is cleared
+python tests/settle_offline.py
 
 # Skip segments (service/segments.py): chapter starts from Player.Chapters, TheIntroDB's
 # times snapped to chapter marks (another cut only on marks), the tick pattern, named
@@ -408,7 +421,7 @@ python tests/browse_offline.py
 
 Two scripts that run inside Kodi, not from the shell. Bind one to a key with its path, e.g. `<f8>RunScript(special://home/addons/script.copacetic.helper/tests/dialogs_test.py)</f8>`. Each title names what to check.
 
-- `dialogs_test.py`: a Select menu of every dialog, window and notification Python can open: Select detailed and multi-select, context menu, FileBrowser (folder, image thumbs, several files), keyboard, numeric, text viewer, colour picker, video info for a non-library item, this add-on's settings, the shutdown menu, notifications, background progress, the busy spinner and the volume bar. Back closes it.
+- `dialogs_test.py`: a Select menu of every dialog, window and notification Python can open: Select detailed and multi-select, context menu, FileBrowser (folder, image thumbs, several files), keyboard, numeric, text viewer, colour picker, video info for a non-library item, this add-on's settings, the shutdown menu, notifications, background progress, the busy spinner and the volume bar. Back closes it. *Setup page · first run* (Copacetic 2) forgets the skin string `setup_revision` and reloads the skin, so Home's own onload runs the first-run trigger; it ends the menu, as the page waits until nothing is over Home, so run it from Home.
 - `confirm_test.py`: every DialogConfirm variant in turn: stock yes/no, the Settings custom button, known and unknown labels, long text, progress, and a yes/no over a progress dialog. Also a `dialogs_test.py` entry.
 
 Not reachable from Python: MediaSource, DialogSettings dialogs, the disc Play/Eject prompt and the gamepad lock dialog. Open those from Kodi itself.
