@@ -35,6 +35,7 @@ from resources.lib.shared.notices import (
     REWATCH_STOPPED,
     SCAN_VERSIONS,
 )
+from resources.lib.shared.settle import BUILDING
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.text import load_font
@@ -297,10 +298,17 @@ class Monitor(xbmc.Monitor):
         finally:
             if start:
                 self._first_slide()
-        written = build and build.run()
-        if written or dev or self.reload_due:
-            # The skin loaded before this build; reload so it reads the new outputs.
-            self._reload()
+        # Held through the reload, as helper_reloading misses a skin update's build;
+        # cleared by every check, so one a killed service left goes too.
+        if build:
+            window_property(BUILDING, value="true")
+        try:
+            written = build and build.run()
+            if written or dev or self.reload_due:
+                # The skin loaded before this build; reload so it reads the new outputs.
+                self._reload()
+        finally:
+            window_property(BUILDING)
 
     def _planned_build(self) -> tuple[BuildElements | None, bool]:
         """

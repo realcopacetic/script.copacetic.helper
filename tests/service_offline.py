@@ -735,7 +735,8 @@ class StartRebuildDots(unittest.TestCase):
     def setUp(self):
         self.addCleanup(window_property, "helper_reloading")
         DIALOG.reset_mock()
-        self.seen, self.version = [], "1"
+        self.addCleanup(window_property, "helper_building")
+        self.seen, self.version, self.at_reload = [], "1", []
         slideshow = Mock(**{"tick.side_effect": lambda: self.note("slide")})
         for patcher in (
             patch.object(monitor, "Slideshow", return_value=slideshow),
@@ -763,6 +764,7 @@ class StartRebuildDots(unittest.TestCase):
     def builtin(self, text: str, wait: bool = False) -> None:
         if text == "ReloadSkin()":
             self.seen.append(text)
+            self.at_reload.append(self.building())
         elif text.startswith("SetProperty(helper_reloading,"):
             window_property("helper_reloading", value=text.split(",")[1])
 
@@ -842,6 +844,31 @@ class StartRebuildDots(unittest.TestCase):
         self.check(written=True, version="2")
         # The update's covered reload raises reload before its settle, as before.
         self.assertEqual(self.seen, [("build", ""), "ReloadSkin()"])
+
+    def building(self) -> str:
+        return sys.modules["xbmcgui"].Window().getProperty("helper_building")
+
+    def test_every_planned_build_holds_helper_building_through_its_reload(self):
+        held = []
+        for case in ({}, {"version": "2"}):  # a start, then a skin update
+            with self.subTest(case):
+                self.at_reload.clear()
+                with patch.object(
+                    self, "note", lambda step: held.append(self.building())
+                ):
+                    self.check(written=True, **case)
+                self.assertEqual(held[-1], "true")  # during the build
+                self.assertEqual(self.at_reload, ["true"])  # as the reload is sent
+                self.assertEqual(self.building(), "")
+
+    def test_a_failed_build_still_clears_helper_building(self):
+        self.check(error=OSError("disk full"))
+        self.assertEqual(self.building(), "")
+
+    def test_a_check_with_nothing_to_build_clears_one_left_set(self):
+        window_property("helper_building", value="true")  # a killed service's
+        self.check(due=False)
+        self.assertEqual(self.building(), "")
 
     def test_no_rebuild_dots_over_a_film_or_anothers_dots(self):
         with self.subTest("film"):
