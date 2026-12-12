@@ -811,7 +811,7 @@ editable lists and hosting — is in
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
 | `host` | window name | none | The real window this editor stands in for. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
-| `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. Copacetic passes the list (100) when its Set up page opens by itself, so its rows show at once. |
+| `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. Copacetic passes the list (100) while its Set up page is due, so its rows show at once. |
 | `optional_buttons` | `reset`, `close` (lower case, comma separated) or `none` | `reset,close` | The optional buttons your window has: Reset (414) and Close (415). Only these are looked up, as Kodi logs an `EXCEPTION: Non-Existent Control` line for each one it can't find. A button left out does nothing when pressed, even if the window has it. Any other name is ignored. |
 
 ### What your window XML must have
@@ -2371,15 +2371,17 @@ but waits until Kodi has done it. Read it back with `Skin.HasSetting(<id>)`. A
 [settings window](../builders/06-controls.md#onclick) row's `custom` onclick runs its
 builtin without waiting, so a `label2` that reads the setting keeps the old value until
 focus moves; run this as a `runtime_script` onclick instead
-(`"action": "toggle_skin_bool"`, `"kwargs": {"id": "lyrics"}`) and the row redraws with
-the new value at once.
+(`"action": "toggle_skin_bool"`, `"kwargs": {"id": "show_weather"}`) and the row redraws
+with the new value at once. For a bool a mapping mirrors from runtime state
+(`skin_mirrors`), use [`set_runtime_field`](#set_runtime_field) instead: the next start
+writes the mirror again, undoing a toggle made here.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `id` | a skin bool's name, e.g. `lyrics` | required | The setting to turn over |
+| `id` | a skin bool's name, e.g. `show_weather` | required | The setting to turn over |
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=toggle_skin_bool,id=lyrics)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=toggle_skin_bool,id=show_weather)</onclick>
 ```
 
 ---
@@ -2498,11 +2500,17 @@ seconds, checked every half second:
 
 - Home is the active window, with no modal dialog over it and no screensaver;
 - the helper is active in the skin (`helper_active` set);
-- no build or reload is under way (`helper_reloading` empty);
-- no [clash check](#check_clashes) is waiting or asking (`helper_clashes_asking` empty).
+- no build or reload is under way: `helper_reloading` empty (an editor's rebuild,
+  `rebuild`, a start's build) and `helper_building` empty (any build the service runs,
+  a skin update's included, until the reload after it is sent; see
+  [the service's properties](../service/index.md#window-properties-the-service-sets));
+- no [clash check](#check_clashes) is waiting or asking (`helper_clashes_asking` empty);
+- `quiet`, if given: a condition of the skin's own, such as its splash being gone.
 
-Then it runs `then`'s builtins in order. It waits as long as it takes, and stops
-without running anything if Kodi exits or the skin is left first.
+Then, if `when` is given, it reads it once more: false runs nothing (the call has
+become unwanted while it waited). Otherwise it runs `then`'s builtins in order. It
+waits as long as it takes, and stops without running anything if Kodi exits or the
+skin is left first.
 
 One call waits at a time: a new call takes over, and the one waiting stops. So it can
 sit in Home's `<onload>`, which runs again on every return to Home and after every
@@ -2513,14 +2521,19 @@ when that call ends.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `then` | builtins separated by `\|` | required | Run in order once settled |
+| `when` | a Kodi condition | none | Read just before `then` runs; false runs nothing |
+| `quiet` | a Kodi condition | none | Must hold for the 2 seconds too, with the rest |
 
-Kodi doesn't split a parameter on commas inside brackets, so builtins with arguments
-need no quotes. Don't quote the value alone (`then="…"`): Kodi cuts a `key="value"`
-parameter to `key=` (`SplitParams`); quote the whole pair if you must.
+Kodi doesn't split a parameter on commas inside brackets, so builtins and conditions
+with arguments need no quotes. Don't quote the value alone (`then="…"`): Kodi cuts a
+`key="value"` parameter to `key=` (`SplitParams`); quote the whole pair if you must.
 
-Copacetic opens its Set up page once after install, gated on a skin string it
-writes as the page opens:
+Copacetic opens its Set up page once after install. Home's onload, while the page is
+due, publishes the revision in `setup_due` and calls this; any open of the skin
+settings writes the skin string and clears `setup_due`, so `when` stops a call whose
+page the user has opened meanwhile, and the splash is waited out with `quiet`:
 
 ```xml
-<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,then=Skin.SetString(setup_revision,1)|SetProperty(settings_first_focus,100,home)|ActivateWindow(skinsettings))</onload>
+<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">SetProperty(setup_due,1,home)</onload>
+<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEmpty(Window(home).Property(setup_due)),quiet=String.IsEmpty(Window(home).Property(splash)),then=ActivateWindow(skinsettings))</onload>
 ```

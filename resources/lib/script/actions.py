@@ -2301,9 +2301,9 @@ def _ensure_addon(addon_id: str) -> bool:
         # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
         # or its dialogs are gone for 2 s.
         asking = (
-            "Window.IsActive(yesnodialog) | Window.IsActive(progressdialog)"
-            " | Window.IsActive(numericinput) | Window.IsActive(virtualkeyboard)"
-            " | Window.IsActive(gamepadinput)"
+            "Window.IsActive(yesnodialog) | Window.IsActive(okdialog)"
+            " | Window.IsActive(progressdialog) | Window.IsActive(numericinput)"
+            " | Window.IsActive(virtualkeyboard) | Window.IsActive(gamepadinput)"
         )
         monitor, quiet = xbmc.Monitor(), 0
         while quiet < 10 and not condition(enabled):
@@ -2316,6 +2316,11 @@ def _ensure_addon(addon_id: str) -> bool:
             params={"addonid": addon_id, "enabled": True},
             parent="ensure_addon",
         )
+        # An info bool holds its value for the frame: give the switch a few to show.
+        monitor = xbmc.Monitor()
+        for _ in range(10):
+            if condition(enabled) or monitor.waitForAbort(0.02):
+                break
     return condition(enabled)
 
 
@@ -2418,28 +2423,34 @@ def reset_clashes(**kwargs: str) -> None:
 
 
 @action
-def when_settled(then: str, **kwargs: str) -> None:
+def when_settled(then: str, when: str = "", quiet: str = "", **kwargs: str) -> None:
     """
     Run builtins once Home has been on top for 2 s with nothing over it, the helper
     active and no build, reload or clash question under way. A later call replaces one
     still waiting, so Home's onload, which runs again after a reload, can call it.
 
     :param then: Builtins to run in order, separated by |.
+    :param when: A condition read just before they run; false runs nothing.
+    :param quiet: A condition of the skin's own to wait for as well, e.g. no splash.
     """
     from resources.lib.service.clashes import ACTIVE, ASKING
-    from resources.lib.shared.settle import SETTLED, holds, settled
+    from resources.lib.shared.settle import BUILDING, SETTLED, holds, settled
 
-    quiet = (
-        f"{SETTLED} + {ACTIVE}"
-        " + String.IsEmpty(Window(home).Property(helper_reloading))"
-        f" + String.IsEmpty(Window(home).Property({ASKING}))"
-    )
+    waits = [
+        SETTLED,
+        ACTIVE,
+        "String.IsEmpty(Window(home).Property(helper_reloading))",
+        f"String.IsEmpty(Window(home).Property({BUILDING}))",
+        f"String.IsEmpty(Window(home).Property({ASKING}))",
+        *([f"[{quiet}]"] if quiet else []),
+    ]
     token, skin, window = uuid4().hex, xbmc.getSkinDir(), home()
     window.setProperty(WHEN_SETTLED, token)
     try:
         if settled(
-            partial(holds, WHEN_SETTLED, token, skin), partial(condition, quiet)
-        ):
+            partial(holds, WHEN_SETTLED, token, skin),
+            partial(condition, " + ".join(waits)),
+        ) and (not when or condition(when)):
             for builtin in then.split("|"):
                 log.execute(builtin)
     finally:
@@ -2492,7 +2503,7 @@ def toggle_skin_bool(id: str, **kwargs: str) -> None:
     Turn a skin bool over and wait until Kodi has, so a settings window row reading
     Skin.HasSetting(<id>) redraws with the new value.
 
-    :param id: The skin bool's name, e.g. lyrics.
+    :param id: The skin bool's name, one no skin_mirrors writes, e.g. show_weather.
     """
     log.execute(f"Skin.ToggleSetting({id})", wait=True)
 

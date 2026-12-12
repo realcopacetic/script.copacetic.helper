@@ -1,10 +1,11 @@
 """
 Offline checks for when_settled (script/actions.py, shared/settle.py), with Kodi
 stubbed: the builtins run in order once every condition has held for four polls (2 s),
-and not before; a build or reload, a clash check, the helper not yet active or a
-dialog over Home restarts the count; a later call takes over and the earlier one stops
-without running; leaving the skin or Kodi exiting runs nothing; the guard is cleared
-when the call ends, unless another call holds it.
+and not before; a build (helper_building, the service's) or reload, a clash check, the
+helper not yet active, a dialog over Home or the skin's own quiet condition restarts
+the count; when, read once settled, runs nothing if false; a later call takes over and
+the earlier one stops without running; leaving the skin or Kodi exiting runs nothing;
+the guard is cleared when the call ends, unless another call holds it.
 Run from the helper root: python tests/settle_offline.py
 """
 
@@ -25,13 +26,16 @@ from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import clashes  # noqa: E402
 from resources.lib.shared import settle  # noqa: E402
 
-THEN = "Skin.SetString(setup_revision,1)|ActivateWindow(skinsettings)"
+THEN = "SetProperty(x,1,home)|ActivateWindow(skinsettings)"
+SPLASH = "String.IsEmpty(Window(home).Property(splash))"
+DUE = "!String.IsEmpty(Window(home).Property(setup_due))"
 QUIET = [
     "Window.IsActive(home)",
     "!System.HasActiveModalDialog",
     "!System.ScreenSaverActive",
     clashes.ACTIVE,
     "String.IsEmpty(Window(home).Property(helper_reloading))",
+    "String.IsEmpty(Window(home).Property(helper_building))",
     f"String.IsEmpty(Window(home).Property({clashes.ASKING}))",
 ]
 
@@ -87,6 +91,20 @@ class WhenSettled(unittest.TestCase):
                 actions.when_settled(then=THEN)
                 # Poll 2 isn't quiet: polls 3 to 6 are.
                 self.assertEqual((self.polls, len(self.ran)), (6, 2))
+
+    def test_the_skins_quiet_condition_restarts_the_count_too(self):
+        self.true |= {f"[{SPLASH}]", DUE}
+        self.on_poll = {
+            2: lambda: self.true.discard(f"[{SPLASH}]"),
+            3: lambda: self.true.add(f"[{SPLASH}]"),
+        }
+        actions.when_settled(then=THEN, when=DUE, quiet=SPLASH)
+        self.assertEqual((self.polls, self.ran), (6, THEN.split("|")))
+
+    def test_when_false_once_settled_runs_nothing(self):
+        actions.when_settled(then=THEN, when=DUE)
+        self.assertEqual((self.polls, self.ran), (4, []))
+        self.assertEqual(self.home.getProperty(actions.WHEN_SETTLED), "")
 
     def test_a_later_call_takes_over_and_the_earlier_runs_nothing(self):
         self.on_poll = {2: lambda: self.home.setProperty(actions.WHEN_SETTLED, "new")}

@@ -15,6 +15,8 @@ from resources.lib.shared.utilities import home
 SETTLED = (
     "Window.IsActive(home) + !System.HasActiveModalDialog + !System.ScreenSaverActive"
 )
+# Set by the service through each build it runs and the reload that may follow.
+BUILDING = "helper_building"
 
 
 def holds(guard: str, token: str, skin: str) -> bool:
