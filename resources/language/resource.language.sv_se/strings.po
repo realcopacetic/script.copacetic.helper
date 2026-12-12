@@ -696,8 +696,8 @@ msgstr "%(addon)s visar sina egna låttexter över %(skin)ss. Vill du slå av de
 #. the bracket. "Play next" is the skin's own label.
 #: /resources/lib/service/clashes.py
 msgctxt "#32237"
-msgid "%(addon)s shows its own next episode prompt as well as %(skin)s's Play next. It also covers episodes from other add-ons, which Play next doesn't. Switch it off while you use %(skin)s? It comes back on if you change skin."
-msgstr "%(addon)s visar sin egen fråga om nästa avsnitt utöver %(skin)ss Spela nästa. Det täcker även avsnitt från andra tillägg, vilket Spela nästa inte gör. Vill du slå av det medan du använder %(skin)s? Det slås på igen om du byter skal."
+msgid "%(addon)s shows its own next episode prompt as well as %(skin)s's Play next, and also covers episodes from other add-ons, which Play next doesn't. Switch it off while you use %(skin)s (it comes back on if you change skin), or turn Play next off and use %(addon)s instead?"
+msgstr "%(addon)s visar sin egen fråga om nästa avsnitt utöver %(skin)ss Spela nästa och täcker även avsnitt från andra tillägg, vilket Spela nästa inte gör. Vill du slå av det medan du använder %(skin)s (det slås på igen om du byter skal), eller slå av Spela nästa och använda %(addon)s i stället?"
 
 #. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
 #. the bracket.
@@ -782,6 +782,12 @@ msgstr "Kunde inte skapa details.json"
 msgctxt "#32251"
 msgid "%s couldn't be installed or switched on"
 msgstr "%s kunde inte installeras eller slås på"
+
+#. %(addon)s is the other add-on's name: keep it exactly, with the s after the bracket. A dialog button: keep it short. Turns the skin's Play next off and leaves the other add-on on (see #32237).
+#: /resources/lib/service/clashes.py
+msgctxt "#32252"
+msgid "Use %(addon)s instead"
+msgstr "Använd %(addon)s i stället"
 
 
 

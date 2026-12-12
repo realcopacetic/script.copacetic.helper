@@ -31,6 +31,9 @@ CLASHES = {
     "service.upnext": (playnext.ENABLED, 32237),
     "plugin.video.tidb": (f"{segments.ENABLED} | {playnext.ENABLED}", 32238),
 }
+# Asked with a third answer in place of Keep both: the feature's skin bool to turn off
+# instead, and the button's label.
+INSTEAD = {"service.upnext": (playnext.SETTING, 32252)}
 STATE = Path(ADDONDATA) / "clashes.json"
 ACTIVE = "!String.IsEmpty(Window(home).Property(helper_active))"
 ASKING = "helper_clashes_asking"
@@ -185,9 +188,9 @@ def _settled(token: str, skin: str) -> bool:
 
 def _ask(unasked: list[str], token: str, skin: str) -> None:
     """
-    Ask about each add-on in turn, until the skin is left or the guard changes hands,
-    handing each answer to the service as it's clicked. Only Switch off or Keep both
-    count: Not now, Back or a close by Kodi asks again next time.
+    Ask about each add-on in turn till the skin is left or the guard changes hands,
+    handing the service each Switch off or Keep both as it's clicked; Use instead
+    (INSTEAD) turns the feature off. Anything else asks again next time.
 
     :param unasked: Add-on ids to ask about.
     :param token: The guard's value this check set.
@@ -198,19 +201,40 @@ def _ask(unasked: list[str], token: str, skin: str) -> None:
         if not _current(token, skin):
             break
         names = {"addon": infolabel(f"System.AddonTitle({addon_id})"), "skin": title}
+        setting, custom = INSTEAD.get(addon_id, (None, 32235))
         answer = xbmcgui.Dialog().yesnocustom(
             names["addon"],
             ADDON.getLocalizedString(CLASHES[addon_id][1]) % names,
             # Custom button: returns 2.
-            ADDON.getLocalizedString(32235),
+            ADDON.getLocalizedString(custom) % names,
             # No button: returns 0.
             ADDON.getLocalizedString(32239),
             # Yes button: returns 1.
             ADDON.getLocalizedString(32234),
         )
-        # Closing with no button (quit, skin reload, Dialog.Close) counts as no.
-        if answer > 0:
+        # Closing with no button (quit, skin reload, Dialog.Close) counts as no, so
+        # only Custom may turn a feature off.
+        if answer == 2 and setting:
+            _use_instead(setting)
+        elif answer > 0:
             notify(ANSWERS, {addon_id: answer == 1})
+
+
+def _use_instead(setting: str) -> None:
+    """
+    Turn a feature off, through the skin's runtime state when that mirrors its skin
+    bool, as the next start writes the mirror again.
+
+    :param setting: The feature's skin bool, e.g. playnext_enabled.
+    """
+    from resources.lib.builders.runtime import RuntimeStateManager
+
+    manager = RuntimeStateManager.from_templates()
+    if owner := manager.mirror_owner(setting):
+        manager.set_field(*owner, "false")
+    else:
+        log.execute(f"Skin.Reset({setting})")
+    log.info(f"clashes → {setting} turned off, the add-on used instead")
 
 
 def check() -> None:

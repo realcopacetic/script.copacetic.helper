@@ -2,7 +2,9 @@
 Offline checks for add-ons that clash (resources/lib/service/clashes.py), Kodi's reads
 stubbed: an add-on doing a feature's job is asked about once Home settles; Switch off
 switches it off, Keep both leaves it, Not now, Back or a close without a click asks
-again next time; an answer applies at each entry without asking, but one switched back
+again next time; Up Next's Use instead, in place of Keep both, turns Play next off
+through runtime state (a bare skin bool reset without a mirror) and records nothing;
+an answer applies at each entry without asking, but one switched back
 on elsewhere is kept, unless an update did it; a feature turned off, a skin left or a
 reset gives it back, at once while a check waits; questions stop when the skin is
 left; two checks at once ask once and only the service writes; a switch Kodi refuses
@@ -34,9 +36,11 @@ _module("resources.lib.art.slideshow", Slideshow=Mock)
 _module("resources.lib.service.player", PlayerMonitor=Mock)
 sys.path.insert(0, str(HELPER))
 
+from resources.lib.builders import runtime  # noqa: E402
 from resources.lib.service import clashes, monitor  # noqa: E402
 
 LRC, UPNEXT, TIDB = clashes.CLASHES
+OWNER = ("copacetic", "player", "playnext_enabled")  # the mapping mirroring it
 LYRICS, PLAYNEXT, SKIP = (
     "Skin.HasSetting(lyrics)",
     "Skin.HasSetting(playnext_enabled)",
@@ -269,14 +273,75 @@ class Clashes(unittest.TestCase):
         self.assertEqual(self.asked(), [f"System.AddonTitle({TIDB})"])
 
     def test_each_addon_asked_in_turn(self):
-        self.enabled = {LRC, UPNEXT}
+        self.enabled = {LRC, TIDB}
         self.true |= {PLAYNEXT}
         self.dialog.return_value.yesnocustom.side_effect = [1, 2]
         self.enter()
-        self.assertEqual(self.enabled, {UPNEXT})
+        self.assertEqual(self.enabled, {TIDB})
         self.assertEqual(
             clashes._load(),
-            {"answers": {LRC: True, UPNEXT: False}, "off": {LRC: "1.0"}},
+            {"answers": {LRC: True, TIDB: False}, "off": {LRC: "1.0"}},
+        )
+
+    def up_next(self, answer: int, owner: tuple | None = OWNER) -> Mock:
+        """Ask about Up Next alone with Play next on; the runtime state it writes."""
+        self.enabled, self.true = {UPNEXT}, self.true | {PLAYNEXT}
+        self.dialog.return_value.yesnocustom.return_value = answer
+        manager = Mock()
+        manager.mirror_owner.return_value = owner
+        patcher = patch.object(
+            runtime.RuntimeStateManager, "from_templates", return_value=manager
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.enter()
+        return manager
+
+    def test_up_next_offers_use_it_instead_in_place_of_keep_both(self):
+        self.up_next(0)
+        self.assertEqual(
+            self.dialog.return_value.yesnocustom.call_args.args[2:],
+            ("32252", "32239", "32234"),  # custom Use instead, no Not now, yes
+        )
+
+    def test_use_up_next_instead_turns_play_next_off_and_records_nothing(self):
+        manager = self.up_next(2)
+        manager.mirror_owner.assert_called_once_with("playnext_enabled")
+        manager.set_field.assert_called_once_with(*OWNER, "false")
+        self.assertIn(UPNEXT, self.enabled)
+        self.assertFalse(clashes.STATE.exists())
+        self.true.discard(PLAYNEXT)  # the mirror lands
+        self.enter()
+        self.assertEqual(len(self.asked()), 1)
+        self.true.add(PLAYNEXT)  # turned on again later: asked again
+        self.dialog.return_value.yesnocustom.return_value = 0
+        self.enter()
+        self.assertEqual(len(self.asked()), 2)
+
+    def test_with_no_mirror_the_skin_bool_is_reset(self):
+        executed = []
+
+        def execute(builtin: str) -> None:
+            """RunScript run at once, as in setUp; other builtins kept."""
+            if builtin.startswith("RunScript"):
+                return clashes.check()
+            executed.append(builtin)
+
+        with patch.object(clashes.log, "execute", execute):
+            self.up_next(2, owner=None)
+        self.assertEqual(executed, ["Skin.Reset(playnext_enabled)"])
+
+    def test_a_close_without_a_click_leaves_play_next_on(self):
+        manager = self.up_next(0)
+        manager.set_field.assert_not_called()
+        self.assertFalse(clashes.STATE.exists())
+
+    def test_keep_both_is_still_offered_for_the_others(self):
+        self.enabled = {TIDB}
+        self.true |= {PLAYNEXT}
+        self.enter()
+        self.assertEqual(
+            self.dialog.return_value.yesnocustom.call_args.args[2], "32235"
         )
 
     def test_questions_stop_when_the_skin_is_left_or_the_guard_changes_hands(self):
@@ -401,23 +466,23 @@ class Clashes(unittest.TestCase):
 
     def test_the_answer_is_merged_into_the_state_as_it_is_after_the_question(self):
         self.enter()  # CU LRC switched off
-        self.enabled.add(UPNEXT)
+        self.enabled.add(TIDB)
         self.true.add(PLAYNEXT)
-        # Ask again pressed under the question about Up Next: CU LRC back, forgotten
+        # Ask again pressed under the question about TheIntroDB: CU LRC back, forgotten
         self.dialog.return_value.yesnocustom.side_effect = lambda *args: (
             clashes.restore(forget=True) or 2
         )
         self.enter()
         self.assertIn(LRC, self.enabled)
-        self.assertEqual(clashes._load(), {"answers": {UPNEXT: False}, "off": {}})
+        self.assertEqual(clashes._load(), {"answers": {TIDB: False}, "off": {}})
 
     def test_two_checks_at_once_and_a_feature_off_and_on_keep_switch_off(self):
         self.enter()  # CU LRC switched off
-        self.enabled.add(UPNEXT)
+        self.enabled.add(TIDB)
         self.true |= {PLAYNEXT}
         self.true.discard(clashes.SETTLED)
         self.dialog.return_value.yesnocustom.return_value = 2
-        waiting = Thread(target=clashes.check)  # waits for Home to ask about Up Next
+        waiting = Thread(target=clashes.check)  # waits for Home to ask about TheIntroDB
         waiting.start()
         self.addCleanup(waiting.join, 5)
         self.addCleanup(self.true.add, clashes.SETTLED)
@@ -435,7 +500,7 @@ class Clashes(unittest.TestCase):
         self.assertEqual(len(self.asked()), 2)
         self.assertEqual(
             clashes._load(),
-            {"answers": {LRC: True, UPNEXT: False}, "off": {LRC: "1.0"}},
+            {"answers": {LRC: True, TIDB: False}, "off": {LRC: "1.0"}},
         )
 
     def test_a_check_only_asks_the_service_writes(self):

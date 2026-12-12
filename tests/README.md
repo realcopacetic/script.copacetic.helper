@@ -166,7 +166,8 @@ python tests/editor_offline.py
 python tests/runtime_field_offline.py
 
 # Add-ons that clash (service/clashes.py) with Kodi's reads stubbed: asked once Home
-# settles; Switch off, Keep both, and Not now, Back or a close asking again; answers
+# settles; Switch off, Keep both, and Not now, Back or a close asking again; Up Next's
+# Use instead turning Play next off and recording nothing; answers
 # applied at each entry without asking, one switched back on elsewhere kept but one an
 # update switched back on switched off again; a feature turned off, a skin left or a
 # reset gives the add-on back, at once while a check waits; questions stop when the
