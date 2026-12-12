@@ -569,10 +569,13 @@ def _is_endpoint(path: str) -> bool:
     Return True if path is a content endpoint, returned directly without fetching or
     drilling into: videodb:// / musicdb:// database paths and *.xsp / *.m3u playlists.
     """
+    # Kodi reads a protocol and an extension in any case (CURL::SetProtocol and
+    # URIUtils::HasExtension lower-case them).
+    lowered = path.lower()
     return (
-        any(path.startswith(p) for p in _ENDPOINT_PREFIXES)
-        or path.endswith(".xsp")
-        or path.endswith(".m3u")
+        any(lowered.startswith(p) for p in _ENDPOINT_PREFIXES)
+        or lowered.endswith(".xsp")
+        or lowered.endswith(".m3u")
     )
 
 
@@ -723,7 +726,7 @@ def _walk_playlists(path: str):
     items = []
     for item in _fetch_raw(path) or []:
         f = item["file"]
-        if f.endswith((".xsp", ".m3u")):
+        if f.lower().endswith((".xsp", ".m3u")):
             items.append(item)
         elif item["filetype"] == "directory" and not f.endswith((".xml/", ".xml")):
             items.extend(_walk_playlists(f))
@@ -753,7 +756,7 @@ def _read_xsp_type(path: str) -> str:
 
 def _derive_type(path: str) -> str:
     """Derive the content type string for a path."""
-    if path.endswith(".xsp"):
+    if path.lower().endswith(".xsp"):
         return _read_xsp_type(path)
     for prefix, content_type in _PATH_TYPE_PREFIXES:
         if path.startswith(prefix):
@@ -1111,7 +1114,10 @@ def _browse_playlist_list(playlist_items, heading: str):
 
 def _suits_media(path: str, media: str) -> bool:
     """Return True if a playlist suits media: an .m3u, or an .xsp of its types."""
-    return not path.endswith(".xsp") or _read_xsp_type(path) in _PLAYLIST_TYPES[media]
+    return (
+        not path.lower().endswith(".xsp")
+        or _read_xsp_type(path) in _PLAYLIST_TYPES[media]
+    )
 
 
 def _browse_playlists(

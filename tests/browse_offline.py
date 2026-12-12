@@ -8,7 +8,8 @@ own window's target), and Custom path: an action or a typed path with a type of 
 typeless folder (local, Windows or a URL) asking which window opens it; and Favourites,
 read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs;
 and db_paths: a library node that only groups saved as the database list it reads;
-and item_type: mixed when the rows hold more than one type.
+and item_type: mixed when the rows hold more than one type;
+and a protocol or playlist extension tested in any case, the path kept as it is.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -417,6 +418,45 @@ class XspTypes(unittest.TestCase):
                 self.assertEqual(browse._read_xsp_type(path), kind, name)
                 listed = {m for m in ("video", "music") if browse._suits_media(path, m)}
                 self.assertEqual(listed, media, name)
+
+
+class PathCase(unittest.TestCase):
+    """
+    A protocol or extension tests in any case, as Kodi reads it (CURL::SetProtocol,
+    URIUtils::HasExtension); the path itself is passed on unchanged.
+    """
+
+    FOLDER = "special://videoplaylists/"
+    XSP, M3U = FOLDER + "Kids.XSP", FOLDER + "Radio.M3U"
+
+    def test_endpoints_in_any_case(self):
+        for path in (
+            "VideoDB://movies/titles/",
+            "MUSICDB://albums/",
+            self.XSP,
+            self.M3U,
+        ):
+            self.assertTrue(browse._is_endpoint(path), path)
+
+    def test_an_upper_case_xsp_is_read_by_its_own_path(self):
+        read = []
+        with patch.object(
+            browse, "_read_xsp_type", lambda path: read.append(path) or "movies"
+        ):
+            self.assertEqual(browse._derive_type(self.XSP), "movies")
+            self.assertTrue(browse._suits_media(self.XSP, "video"))
+            self.assertFalse(browse._suits_media(self.XSP, "music"))
+        self.assertEqual(read, [self.XSP] * 3)
+
+    def test_upper_case_playlists_are_collected(self):
+        rows = [
+            {"file": self.XSP, "filetype": "directory"},
+            {"file": self.M3U, "filetype": "file"},
+        ]
+        with patch.object(
+            browse, "_fetch_raw", lambda path: rows if path == self.FOLDER else []
+        ):
+            self.assertEqual(browse._walk_playlists(self.FOLDER), rows)
 
 
 class Favourites(Browser):
