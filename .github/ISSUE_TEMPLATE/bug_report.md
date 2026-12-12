@@ -13,12 +13,13 @@ title: ""
 
 
 **Your set-up**
-<!-- Settings > System information shows the Kodi version and the screen resolution.
-     The add-on versions are on each add-on's page: Add-ons > My add-ons > Look and feel > Skin,
-     and Add-ons > My add-ons > Program add-ons > Copacetic Helper. -->
+<!-- Your skin's System info screen (Kodi's System information) shows the Kodi version and the
+     screen resolution. The add-on versions are on each add-on's page: Add-ons > My add-ons >
+     Look and feel > Skin, and Add-ons > My add-ons > Program add-ons > Copacetic Helper. -->
 - Device:
 - Kodi version:
-- GUI resolution: <!-- On Android, also Settings > System > Display > Set GUI resolution limit. -->
+- GUI resolution: <!-- Android only: also Set GUI resolution limit in Settings > System > Display,
+     shown when the settings level is Advanced or Expert. -->
 - Skin and its version:
 - Copacetic Helper version:
 
