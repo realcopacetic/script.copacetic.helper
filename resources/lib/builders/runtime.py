@@ -727,6 +727,23 @@ class RuntimeStateManager:
         self.update_runtime_setting(mapping_key, index, field, value)
         return value
 
+    def mirror_owner(self, skin_name: str) -> tuple[str, str, str] | None:
+        """
+        The entry and field a skin setting mirrors: the first entry carrying the field,
+        the one the mirror is written from.
+
+        :param skin_name: A skin setting named in a mapping's skin_mirrors.
+        :return: (mapping_key, mapping_item, field), or None when no mapping mirrors it.
+        """
+        for mapping_key, mapping in self.mappings.items():
+            for field, name in mapping.get("skin_mirrors", {}).items():
+                if name != skin_name:
+                    continue
+                for entry in self.runtime_state.get(mapping_key, []):
+                    if field in self._fill_defaults(mapping_key, entry):
+                        return mapping_key, entry["mapping_item"], field
+        return None
+
     def update_runtime_settings(
         self, mapping_key: str, index: int, fields: dict[str, object]
     ) -> None:

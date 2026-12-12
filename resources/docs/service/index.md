@@ -339,7 +339,12 @@ feature it clashes with is on:
 
 - **Not asked about yet:** once Home has been on top for 2 seconds with no dialog over
   it or the screensaver, a yes/no names the add-on and the skin. *Switch off* switches
-  it off (Kodi stops its service with it); *Keep both* leaves it. *Not now*, Back, or
+  it off (Kodi stops its service with it); *Keep both* leaves it. For Up Next,
+  *Use Up Next instead* takes *Keep both*'s place: it turns Play next off and leaves
+  Up Next on, recording no answer, so turning Play next on again asks again. It writes
+  the skin's runtime state where a mapping mirrors `playnext_enabled` (see
+  [`set_runtime_field`](../script/actions.md#set_runtime_field)), so the next start
+  keeps it off, and else resets the skin setting. *Not now*, Back, or
   the question closing without a click (Kodi quitting, a skin reload) asks again the
   next time, as does an answer clicked after the skin is left. If the skin is left
   first, nothing is asked; if it is left during a question (a switch from outside,

@@ -4,7 +4,8 @@ Kodi stubbed: an empty value turns a true/false field over from its default, the
 back; a given value is stored as it is; only the named item's first row changes; the
 field's skin mirror is posted and the action waits until Kodi reads it, up to a
 second; a field without a mirror waits for nothing; a saved state is written over in
-place, its other rows and fields kept.
+place, its other rows and fields kept; a skin setting's mirror owner is the first
+entry carrying the field, none when nothing mirrors it.
 Run from the helper root: python tests/runtime_field_offline.py
 """
 
@@ -155,6 +156,14 @@ class SetRuntimeField(unittest.TestCase):
         state = json.loads(self.manager.state_path.read_text())
         saved["settings"][1]["flag"] = "true"
         self.assertEqual(state, saved)
+
+    def test_a_mirror_owner_is_the_first_entry_carrying_the_field(self):
+        self.assertEqual(
+            self.manager.mirror_owner("pick_mirror"), ("settings", "player", "pick")
+        )
+
+    def test_nothing_mirrors_an_unknown_setting(self):
+        self.assertIsNone(self.manager.mirror_owner("other"))
 
 
 if __name__ == "__main__":
