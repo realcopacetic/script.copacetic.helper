@@ -745,14 +745,20 @@ class RuntimeStateManager:
         return None
 
     def update_runtime_settings(
-        self, mapping_key: str, index: int, fields: dict[str, object]
+        self,
+        mapping_key: str,
+        index: int,
+        fields: dict[str, object],
+        unset: tuple[str, ...] = (),
     ) -> None:
         """
-        Update multiple fields in a runtime state entry with a single write.
+        Update multiple fields in a runtime state entry with a single write; an
+        unset field is removed, so the entry takes its metadata or default again.
 
         :param mapping_key: Mapping group key.
         :param index: Position in the state list.
         :param fields: Field → value pairs to set.
+        :param unset: Fields to remove.
         """
         self.reload_state()
         state = self.runtime_state
@@ -763,6 +769,8 @@ class RuntimeStateManager:
                 f"for mapping '{mapping_key}'."
             )
         mapping_list[index].update(fields)
+        for field in unset:
+            mapping_list[index].pop(field, None)
         self._write_and_invalidate(state)
 
     def insert_mapping_item(
