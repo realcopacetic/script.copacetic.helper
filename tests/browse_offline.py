@@ -438,6 +438,17 @@ class PathCase(unittest.TestCase):
         ):
             self.assertTrue(browse._is_endpoint(path), path)
 
+    def test_a_protocol_types_in_any_case_but_a_node_name_does_not(self):
+        # CDirectoryNodeOverview::GetChildType matches a node name by exact case
+        for path, kind in (
+            ("VideoDB://movies/titles/", "movies"),
+            ("MUSICDB://albums/", "music"),
+            ("Library://video/tvshows/", "tvshows"),
+            ("videodb://Movies/titles/", "unknown"),
+            ("/storage/Movies/", "unknown"),
+        ):
+            self.assertEqual(browse._derive_type(path), kind, path)
+
     def test_an_upper_case_xsp_is_read_by_its_own_path(self):
         read = []
         with patch.object(
