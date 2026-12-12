@@ -703,6 +703,30 @@ class RuntimeStateManager:
         """
         self.update_runtime_settings(mapping_key, index, {setting_name: value})
 
+    def set_field(
+        self, mapping_key: str, item: str, field: str, value: str = ""
+    ) -> str:
+        """
+        Write one field on an item's first row, mirroring it as any write does; an
+        empty value turns a true/false field over.
+
+        :param mapping_key: Mapping group key.
+        :param item: The row's mapping_item.
+        :param field: Runtime field name.
+        :param value: Value to store; empty turns "true" into "false" and else "true".
+        :return: The value stored.
+        """
+        index = next(
+            i
+            for i, entry in self.live_rows(mapping_key)
+            if entry["mapping_item"] == item
+        )
+        if not value:
+            current = self.resolved_entry(mapping_key, index).get(field)
+            value = "false" if current == "true" else "true"
+        self.update_runtime_setting(mapping_key, index, field, value)
+        return value
+
     def update_runtime_settings(
         self, mapping_key: str, index: int, fields: dict[str, object]
     ) -> None:
