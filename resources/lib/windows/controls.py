@@ -23,6 +23,7 @@ from xbmcgui import (
 
 from resources.lib.builders.logic import RuleEngine
 from resources.lib.builders.runtime import allowed_value
+from resources.lib.library.favourites import split_exec
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import infolabel
 from resources.lib.windows import onclick_actions
@@ -661,20 +662,33 @@ class ButtonHandler(BaseControlHandler):
         :return: The resolved value that was written, or None.
         """
         if isinstance(result, dict) and "path" in result:
-            sibling_updates = {}
+            picked = result.get(cfg.get("result_field", "path"), result["path"])
+            meta = (
+                self.runtime_manager.mappings[self.mapping_key]
+                .get("metadata", {})
+                .get(self._preset_key(), {})
+            )
+            own = meta.get(self.field)
+            # Re-picking the entry's own target keeps what its metadata gives
+            # where the pick has nothing (a built-in's visible condition).
+            repick = own is not None and split_exec(own) == split_exec(picked)
+            sibling_updates, unset = {}, []
             for result_key, control_name in cfg.get("sibling_fields", {}).items():
                 if result_key not in result:
                     continue
                 sibling_cfg = self.parent.dynamic_controls.get(control_name, {})
                 runtime_field = sibling_cfg.get("field", control_name)
-                sibling_updates[runtime_field] = result[result_key]
+                if repick and not result[result_key] and meta.get(runtime_field):
+                    unset.append(runtime_field)
+                else:
+                    sibling_updates[runtime_field] = result[result_key]
 
-            if sibling_updates:
+            if sibling_updates or unset:
                 self.runtime_manager.update_runtime_settings(
-                    self.mapping_key, self.source_index, sibling_updates
+                    self.mapping_key, self.source_index, sibling_updates, tuple(unset)
                 )
 
-            result = result.get(cfg.get("result_field", "path"), result["path"])
+            result = picked
 
         if result is not None:
             self._set_setting_value(result)

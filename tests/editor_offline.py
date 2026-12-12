@@ -4,7 +4,8 @@ entry added or switched to an item with default children in a seed_with_parent
 mapping gets them once (a group widget's first tab), a reset restores them, and
 removing a parent removes its children's children too (a menu item's widgets' tabs);
 a browse result's empty visible, where the control maps it, clears a built-in entry's
-own condition when the entry is pointed elsewhere;
+own condition when the entry is pointed elsewhere, and a pick of its own target
+(Quit for Quit()) keeps it, as the include builder writes the item;
 a new rail page is flagged for the rail's Right only once its rows are up, and
 cleared at a row, and a page with no row to focus is locked for it; a mouse click
 acts as Select, and a click on a sliderex's slider keeps the value it moved to
@@ -50,7 +51,15 @@ MAPPINGS.mkdir(parents=True)
             "menu": {
                 "mode": "dynamic",
                 "items": ["films", "music"],
-                "metadata": {"films": {"visible": "Library.HasContent(Movies)"}},
+                "metadata": {
+                    "films": {
+                        "action": 'ActivateWindow(Videos,"videodb://movies/titles/",'
+                        "return)",
+                        "window": "Videos",
+                        "visible": "Library.HasContent(Movies)",
+                    },
+                    "music": {"action": "Quit()", "visible": "System.ShowExitButton"},
+                },
             },
             "widgets": {
                 "mode": "dynamic",
@@ -92,6 +101,7 @@ for name in ("Button", "Edit", "Label", "RadioButton", "Slider"):
     setattr(xbmcgui, f"Control{name}", type(f"Control{name}", (), {}))
 sys.path.insert(0, str(HELPER))
 
+from resources.lib.builders.modules import IncludesBuilder  # noqa: E402
 from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.windows.controls import (  # noqa: E402
@@ -103,7 +113,7 @@ from resources.lib.windows.controls import (  # noqa: E402
     SliderExHandler,
     SliderHandler,
 )
-from resources.lib.windows import dynamiceditor  # noqa: E402
+from resources.lib.windows import browse, dynamiceditor  # noqa: E402
 from resources.lib.windows.dynamiceditor import DynamicEditor  # noqa: E402
 
 
@@ -190,30 +200,52 @@ class SeededChildren(unittest.TestCase):
 
 
 class Repointed(unittest.TestCase):
-    """A built-in entry pointed elsewhere by the content browser in menu mode."""
+    """A built-in entry pointed elsewhere, or at its own target, in menu mode."""
 
     setUp, tearDown = SeededChildren.setUp, SeededChildren.tearDown
-    TV_GUIDE = "ActivateWindow(TVGuide)"
+    MAPPED = {"label": "label", "window": "window", "visible": "visible"}
+    ITEM = {"@id": "{index}", "label": "{label}", "visible": "{visible}"}
 
-    def visible(self, sibling_fields: dict) -> str:
-        """The films entry's visible once the browse result is applied."""
-        handler = ButtonHandler.__new__(ButtonHandler)
-        handler.runtime_manager, handler.mapping_key = self.manager, "menu"
-        handler.parent = Mock(_source_index=0, dynamic_controls={})
-        handler._set_setting_value = Mock()
-        result = {"path": self.TV_GUIDE, "action": self.TV_GUIDE, "visible": ""}
+    def pick(self, index: int, path: str, sibling_fields: dict = MAPPED) -> dict:
+        """Apply the browser's menu result for ``path`` to entry ``index``."""
+        handler = ButtonHandler(
+            {"mapping": "menu", "field": "action"}, Mock(), self.manager
+        )
+        handler.parent = Mock(_source_index=index, dynamic_controls={})
+        result = browse._build_result(path, "Picked", "menu")
         cfg = {"result_field": "action", "sibling_fields": sibling_fields}
         handler.apply_result(result, cfg)
-        handler._set_setting_value.assert_called_once_with(self.TV_GUIDE)
-        return self.manager.resolved_entry("menu", 0)["visible"]
+        return self.manager.runtime_state["menu"][index]
 
-    def test_a_mapped_visible_clears_the_old_condition(self):
-        entry = self.manager.resolved_entry("menu", 0)
-        self.assertEqual(entry["visible"], "Library.HasContent(Movies)")
-        self.assertEqual(self.visible({"visible": "visible"}), "")
+    def built(self, index: int) -> dict:
+        """Entry ``index``'s item as the include builder writes it."""
+        tpl = {"index": {"@start": "1"}, "include": {"@name": "m", "item": [self.ITEM]}}
+        builder = IncludesBuilder("menu", self.manager.mappings["menu"], self.manager)
+        items = next(builder.process_elements("m", tpl))["m"]["include"]["item"]
+        return items[index]
+
+    def test_a_repointed_entry_drops_the_old_condition(self):
+        self.assertEqual(self.built(0)["visible"], "Library.HasContent(Movies)")
+        stored = self.pick(0, "ActivateWindow(TVGuide)")
+        self.assertEqual(stored["visible"], "")
+        self.assertNotIn("visible", self.built(0))
+
+    def test_its_own_target_keeps_the_condition(self):
+        self.pick(0, "ActivateWindow(TVGuide)")
+        stored = self.pick(0, "videodb://movies/titles/")
+        self.assertNotIn("visible", stored)
+        self.assertEqual(stored["window"], "Videos")
+        self.assertEqual(self.built(0)["visible"], "Library.HasContent(Movies)")
+
+    def test_an_action_matches_as_kodi_reads_it(self):
+        # Kodi reads Quit and Quit() alike (ExecString.cpp:159-189)
+        stored = self.pick(1, "Quit")
+        self.assertNotIn("visible", stored)
+        self.assertEqual(self.built(1)["visible"], "System.ShowExitButton")
 
     def test_an_unmapped_visible_keeps_it(self):
-        self.assertEqual(self.visible({}), "Library.HasContent(Movies)")
+        self.pick(0, "ActivateWindow(TVGuide)", {"label": "label"})
+        self.assertEqual(self.built(0)["visible"], "Library.HasContent(Movies)")
 
 
 def drawn(*content_ids: str) -> dict:
