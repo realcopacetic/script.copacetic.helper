@@ -159,6 +159,12 @@ python tests/serve_offline.py
 # dialog to be left; an editor whose host has closed isn't opened (script/actions.py)
 python tests/editor_offline.py
 
+# set_runtime_field (script/actions.py, builders/runtime.py) with Kodi stubbed: an empty
+# value turns a true/false field over, a given one is stored as it is, only the item's
+# first row changes; the skin mirror is posted and waited for, up to a second; a saved
+# state is written over in place
+python tests/runtime_field_offline.py
+
 # Add-ons that clash (service/clashes.py) with Kodi's reads stubbed: asked once Home
 # settles; Switch off, Keep both, and Not now, Back or a close asking again; answers
 # applied at each entry without asking, one switched back on elsewhere kept but one an

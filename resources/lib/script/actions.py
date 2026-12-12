@@ -2267,6 +2267,56 @@ def listenbrainz_test(**kwargs: str) -> None:
 
 
 @action
+def open_settings(id: str, **kwargs: str) -> None:
+    """
+    Open an add-on's settings and return once they close, so a settings window row
+    run as a runtime_script redraws with what was changed there.
+
+    :param id: Add-on id, installed and enabled.
+    """
+    xbmcaddon.Addon(id).openSettings()
+
+
+@action
+def set_runtime_field(
+    mapping: str, item: str, field: str, value: str = "", **kwargs: str
+) -> None:
+    """
+    Write one field of a mapping item's row in the skin's runtime state, then wait for
+    its skin mirror, so a row reading the mirrored setting redraws with the new value.
+
+    :param mapping: Mapping name, e.g. copacetic.
+    :param item: The row's mapping item, e.g. player.
+    :param field: The field, e.g. endless_queue.
+    :param value: The value to store; empty turns a true/false field over.
+    """
+    from resources.lib.builders.runtime import RuntimeStateManager
+
+    manager = RuntimeStateManager.from_templates()
+    value = manager.set_field(mapping, item, field, value)
+    if name := manager.mappings[mapping].get("skin_mirrors", {}).get(field):
+        _await_skin_setting(name, value)
+
+
+def _await_skin_setting(name: str, value: str) -> None:
+    """
+    Wait up to a second until a skin setting reads a value: runtime state posts its
+    mirror writes, and Kodi makes them on its own thread.
+
+    :param name: Skin setting name.
+    :param value: The value written: "true" or "false" for a bool, else a string.
+    """
+    monitor = xbmc.Monitor()
+    for _ in range(50):
+        if value in ("true", "false"):
+            done = condition(f"Skin.HasSetting({name})") == (value == "true")
+        else:
+            done = infolabel(f"Skin.String({name})") == value
+        if done or monitor.waitForAbort(0.02):
+            return
+
+
+@action
 def tmdb_test(**kwargs: str) -> None:
     """
     Verify the configured TMDb token by making a test request.
