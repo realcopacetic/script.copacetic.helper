@@ -6,6 +6,7 @@ once per add-on whether to switch it off, and applies the answers.
 Called by service/monitor.py and script/actions.py.
 """
 
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
@@ -15,6 +16,7 @@ import xbmcgui
 from resources.lib.service import lyrics, playnext, segments
 from resources.lib.shared import logger as log
 from resources.lib.shared.json import read_json, write_json
+from resources.lib.shared.settle import SETTLED, holds, settled
 from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
@@ -32,9 +34,6 @@ CLASHES = {
 STATE = Path(ADDONDATA) / "clashes.json"
 ACTIVE = "!String.IsEmpty(Window(home).Property(helper_active))"
 ASKING = "helper_clashes_asking"
-SETTLED = (
-    "Window.IsActive(home) + !System.HasActiveModalDialog + !System.ScreenSaverActive"
-)
 # A script hands its writes to the service (JSONRPC.NotifyAll), so writes never overlap.
 ANSWERS, RESET = "clashes_answers", "clashes_reset"
 
@@ -170,11 +169,7 @@ def _current(token: str, skin: str) -> bool:
     :param skin: The skin's folder when this check began.
     :return: False once the skin is left or the guard changes hands.
     """
-    return (
-        xbmc.getSkinDir() == skin
-        and condition(ACTIVE)
-        and home().getProperty(ASKING) == token
-    )
+    return holds(ASKING, token, skin) and condition(ACTIVE)
 
 
 def _settled(token: str, skin: str) -> bool:
@@ -185,12 +180,7 @@ def _settled(token: str, skin: str) -> bool:
     :param skin: The skin's folder when this check began.
     :return: False when Kodi exits, the skin is left or the guard changes hands first.
     """
-    monitor, quiet = xbmc.Monitor(), 0
-    while quiet < 4:
-        if monitor.waitForAbort(0.5) or not _current(token, skin):
-            return False
-        quiet = quiet + 1 if condition(SETTLED) else 0
-    return True
+    return settled(partial(_current, token, skin), partial(condition, SETTLED))
 
 
 def _ask(unasked: list[str], token: str, skin: str) -> None:

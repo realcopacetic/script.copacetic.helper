@@ -126,6 +126,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`trailer_return`](#trailer_return) | Reopens the info dialog a full-screen trailer came from |
 | [`unpin`](#unpin) | Unpins a speed dial entry |
 | [`waveform_background`](#waveform_background) | Makes Waveform the music visualiser, styled for a blurred background, or switches back |
+| [`when_settled`](#when_settled) | Runs builtins once Home has settled after a start, a build or a reload, and any clash question |
 
 All window properties below are set on the Home window (`Window(home)`), unless the
 action lets you choose another window.
@@ -810,6 +811,7 @@ editable lists and hosting — is in
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
 | `host` | window name | none | The real window this editor stands in for. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
+| `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. Copacetic passes the list (100) when its Set up page opens by itself, so its rows show at once. |
 | `optional_buttons` | `reset`, `close` (lower case, comma separated) or `none` | `reset,close` | The optional buttons your window has: Reset (414) and Close (415). Only these are looked up, as Kodi logs an `EXCEPTION: Non-Existent Control` line for each one it can't find. A button left out does nothing when pressed, even if the window has it. Any other name is ignored. |
 
 ### What your window XML must have
@@ -2483,4 +2485,42 @@ From a builder radiobutton, `{waveform_background}` is the field's new value:
 
 ```json
 "onclick": { "type": "custom", "action": "RunScript(script.copacetic.helper,action=waveform_background,enabled={waveform_background})" }
+```
+
+---
+
+## when_settled
+
+Runs builtins once the skin has settled, for something to open by itself, such as a
+first-run page, without landing over the helper's start-up build or the skin reload
+after it, or under one of its questions. It waits until all of these have held for 2
+seconds, checked every half second:
+
+- Home is the active window, with no modal dialog over it and no screensaver;
+- the helper is active in the skin (`helper_active` set);
+- no build or reload is under way (`helper_reloading` empty);
+- no [clash check](#check_clashes) is waiting or asking (`helper_clashes_asking` empty).
+
+Then it runs `then`'s builtins in order. It waits as long as it takes, and stops
+without running anything if Kodi exits or the skin is left first.
+
+One call waits at a time: a new call takes over, and the one waiting stops. So it can
+sit in Home's `<onload>`, which runs again on every return to Home and after every
+skin reload (a running script survives the reload), and still runs once. While a call
+waits, `Window(home).Property(helper_when_settled)` holds its token; it is cleared
+when that call ends.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `then` | builtins separated by `\|` | required | Run in order once settled |
+
+Kodi doesn't split a parameter on commas inside brackets, so builtins with arguments
+need no quotes. Don't quote the value alone (`then="…"`): Kodi cuts a `key="value"`
+parameter to `key=` (`SplitParams`); quote the whole pair if you must.
+
+Copacetic opens its Set up page once after install, gated on a skin string it
+writes as the page opens:
+
+```xml
+<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,then=Skin.SetString(setup_revision,1)|SetProperty(settings_first_focus,100,home)|ActivateWindow(skinsettings))</onload>
 ```

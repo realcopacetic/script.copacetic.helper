@@ -9,8 +9,9 @@ import json
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
-from functools import cache, reduce
+from functools import cache, partial, reduce
 from urllib.parse import quote, urlsplit
+from uuid import uuid4
 
 import xbmc
 import xbmcaddon
@@ -101,6 +102,7 @@ API_SOURCES = {
     "wikidata": ("Wikidata", 32049),
 }
 WAVEFORM = "visualization.waveform"
+WHEN_SETTLED = "helper_when_settled"
 # 250 points a line is calmest unresampled; Waveform can't blend: lines ghost, no fill.
 WAVEFORM_LOOK = {
     "points-per-line": 250,
@@ -764,6 +766,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
         log.debug(f"dynamic_settings_window: {host} closed, {name} not opened")
         return
     host_focus = kwargs.get("host_focus")
+    first_focus = kwargs.get("first_focus")
     focus_item = kwargs.get("focus_item")
     parent_filter = kwargs.get("parent")
     ring = kwargs.get("ring")
@@ -778,6 +781,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.mapping = mapping
     myWindow.host = host
     myWindow.host_focus = host_focus
+    myWindow.first_focus = first_focus
     myWindow.focus_item = focus_item
     myWindow.controls_from = controls_from
     myWindow.optional_buttons = optional_buttons
@@ -2411,6 +2415,36 @@ def reset_clashes(**kwargs: str) -> None:
     xbmcgui.Dialog().notification(
         ADDON.getLocalizedString(32046), ADDON.getLocalizedString(32230)
     )
+
+
+@action
+def when_settled(then: str, **kwargs: str) -> None:
+    """
+    Run builtins once Home has been on top for 2 s with nothing over it, the helper
+    active and no build, reload or clash question under way. A later call replaces one
+    still waiting, so Home's onload, which runs again after a reload, can call it.
+
+    :param then: Builtins to run in order, separated by |.
+    """
+    from resources.lib.service.clashes import ACTIVE, ASKING
+    from resources.lib.shared.settle import SETTLED, holds, settled
+
+    quiet = (
+        f"{SETTLED} + {ACTIVE}"
+        " + String.IsEmpty(Window(home).Property(helper_reloading))"
+        f" + String.IsEmpty(Window(home).Property({ASKING}))"
+    )
+    token, skin, window = uuid4().hex, xbmc.getSkinDir(), home()
+    window.setProperty(WHEN_SETTLED, token)
+    try:
+        if settled(
+            partial(holds, WHEN_SETTLED, token, skin), partial(condition, quiet)
+        ):
+            for builtin in then.split("|"):
+                log.execute(builtin)
+    finally:
+        if window.getProperty(WHEN_SETTLED) == token:
+            window.clearProperty(WHEN_SETTLED)
 
 
 @action
