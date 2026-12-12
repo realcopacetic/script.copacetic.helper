@@ -11,6 +11,10 @@ Guides for skinners who want to use the helper in their own skin:
 - [Script actions](resources/docs/script/actions.md) — `RunScript(script.copacetic.helper,action=…)` for action lists.
 - [Background service](resources/docs/service/index.md) — what the helper does on its own, and the window properties it sets.
 
+### Sending a log
+---
+A log shows what went wrong far better than a description. Turn on *Enable debug logging* in *Settings > System > Logging*, and *Enable extra debug logs* in the helper's settings (*Add-ons > My add-ons > Program add-ons > Copacetic Helper > Configure*, under *Troubleshooting*); the helper's setting alone writes its own debug lines without the rest of Kodi's. Restart Kodi, make the problem happen, then upload `kodi.log` with the *Kodi Logfile Uploader* add-on and put the link it gives you in your issue; the issue template asks for the rest. If the uploader doesn't work, the Kodi wiki's [Log file](https://kodi.wiki/view/Log_file/Easy) page says where `kodi.log` is on each device. Turn both settings off afterwards, as debug logs grow quickly.
+
 ### Modules
 ---
 What each Python file is for, from its docstring. Everything but the entry points lives under `resources/lib/`.
