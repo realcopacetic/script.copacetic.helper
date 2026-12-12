@@ -77,7 +77,7 @@ def browse_multiple(cfg: dict) -> list[str] | None:
 def browse_content(cfg: dict) -> dict | str | None:
     """
     Widget mode returns ``{path, label, icon, target}``; menu mode
-    also adds ``{type, window, action}`` for menu-item construction.
+    also adds ``{type, window, action, update, visible}`` for menu-item construction.
 
     :param cfg: Onclick config; ``mode`` is "widget" or "menu".
     :return: Result dict, ``""`` for None (``clearable``), or None if cancelled.
