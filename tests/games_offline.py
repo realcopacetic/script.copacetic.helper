@@ -400,6 +400,7 @@ class GamesSource(unittest.TestCase):
                 "window": "",
                 "action": f'PlayMedia("{game}")',
                 "update": "",
+                "visible": "",
             },
         )
 
