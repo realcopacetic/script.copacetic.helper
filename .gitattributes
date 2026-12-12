@@ -20,5 +20,6 @@
 *.rtf	 diff=astextplain
 *.RTF	 diff=astextplain
 
-# Dev-only verification harness, kept out of release archives
+# Dev-only files (test harness, GitHub templates), kept out of release archives
 /tests export-ignore
+/.github export-ignore
