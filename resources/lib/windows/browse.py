@@ -758,8 +758,12 @@ def _derive_type(path: str) -> str:
     """Derive the content type string for a path."""
     if path.lower().endswith(".xsp"):
         return _read_xsp_type(path)
+    # Kodi lower-cases only the protocol; it matches database node names by exact
+    # case (CDirectoryNodeOverview::GetChildType).
+    scheme, sep, rest = path.partition("://")
+    lowered = scheme.lower() + sep + rest
     for prefix, content_type in _PATH_TYPE_PREFIXES:
-        if path.startswith(prefix):
+        if lowered.startswith(prefix):
             return content_type
     return "unknown"
 
