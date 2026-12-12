@@ -75,6 +75,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`dialog_textviewer`](#dialog_textviewer) | Shows an infolabel's text in Kodi's text viewer |
 | [`dialog_yesno`](#dialog_yesno) | Asks a yes/no question and runs builtins for the answer |
 | [`dynamic_settings_window`](#dynamic_settings_window) | Opens a builder settings window |
+| [`ensure_addon`](#ensure_addon) | Installs an add-on if it is missing or switches it on, or opens the settings of one that is on |
 | [`focus`](#focus) | Sets focus reliably, optionally selecting an item first |
 | [`import_timing`](#import_timing) | Logs the twenty modules a plugin call is slowest to import |
 | [`info`](#info) | Replaces the open info dialog with a library item's info |
@@ -869,6 +870,37 @@ Examples from Copacetic:
 
 From a builder control, use `"type": "custom"` for this action, never
 `runtime_script`.
+
+---
+
+## ensure_addon
+
+Makes sure an add-on the skin relies on is there and switched on:
+
+- **Not installed:** Kodi's own install runs (`InstallAddon`): it asks first (after the
+  master lock's code if one is set) and installs from any repository that offers it,
+  with what it needs. The action waits until the add-on is on, or until Kodi's
+  dialogs have been gone for 2 seconds.
+- **Installed but switched off:** it is switched on, without asking.
+- **Still not on** (the user said no, no repository offers it, or an install failed,
+  for example on something the add-on needs): a notification names it.
+- **Already on, with `settings=true`:** its settings open instead, as
+  [`open_settings`](#open_settings) does, and the action returns once they close.
+  Without `settings`, nothing happens.
+
+Run from a [settings window](../builders/06-controls.md#onclick) row as a
+`runtime_script` onclick, the row redraws once the action returns, so a `label2` that
+reads `System.HasAddon(<id>)` or `System.AddonIsEnabled(<id>)` shows the new state.
+[`waveform_background`](#waveform_background) uses the same install.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | add-on id | required | The add-on |
+| `settings` | `true` | off | Open the settings of one already on. `1`, `yes` and `on` (any case) count as `true` too |
+
+```json
+"onclick": { "type": "runtime_script", "action": "ensure_addon", "kwargs": { "id": "plugin.video.youtube", "settings": "true" } }
+```
 
 ---
 

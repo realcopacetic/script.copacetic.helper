@@ -2267,6 +2267,55 @@ def listenbrainz_test(**kwargs: str) -> None:
 
 
 @action
+def ensure_addon(id: str, settings: str = "", **kwargs: str) -> None:
+    """
+    Install an add-on if it is missing (Kodi asks first) or switch it on if it is off,
+    with a notification when it still isn't on; one already on can open its settings.
+
+    :param id: Add-on id.
+    :param settings: 'true' to open the settings of one already on, until they close.
+    """
+    if parse_bool(settings) and condition(f"System.AddonIsEnabled({id})"):
+        open_settings(id)
+    elif not _ensure_addon(id):
+        name = infolabel(f"System.AddonTitle({id})") or id
+        xbmcgui.Dialog().notification(
+            ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32251) % name
+        )
+
+
+def _ensure_addon(addon_id: str) -> bool:
+    """
+    Install an add-on if it is missing (Kodi asks first) or switch it on if it is off.
+
+    :param addon_id: Add-on id.
+    :return: True once it is on; False if declined, not offered, refused or Kodi exits.
+    """
+    enabled = f"System.AddonIsEnabled({addon_id})"
+    if not condition(f"System.HasAddon({addon_id})"):
+        log.execute(f"InstallAddon({addon_id})")
+        # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
+        # or its dialogs are gone for 2 s.
+        asking = (
+            "Window.IsActive(yesnodialog) | Window.IsActive(progressdialog)"
+            " | Window.IsActive(numericinput) | Window.IsActive(virtualkeyboard)"
+            " | Window.IsActive(gamepadinput)"
+        )
+        monitor, quiet = xbmc.Monitor(), 0
+        while quiet < 10 and not condition(enabled):
+            if monitor.waitForAbort(0.2):
+                return False
+            quiet = 0 if condition(asking) else quiet + 1
+    elif not condition(enabled):
+        json_call(
+            "Addons.SetAddonEnabled",
+            params={"addonid": addon_id, "enabled": True},
+            parent="ensure_addon",
+        )
+    return condition(enabled)
+
+
+@action
 def open_settings(id: str, **kwargs: str) -> None:
     """
     Open an add-on's settings and return once they close, so a settings window row
@@ -2461,28 +2510,7 @@ def waveform_background(enabled: str, **kwargs: str) -> None:
             )
         skin_string("waveform_look")
         return
-    if not condition(f"System.HasAddon({WAVEFORM})"):
-        # Kodi asks the user first.
-        log.execute(f"InstallAddon({WAVEFORM})")
-        # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
-        # or its dialogs are gone for 2 s.
-        asking = (
-            "Window.IsActive(yesnodialog) | Window.IsActive(progressdialog)"
-            " | Window.IsActive(numericinput) | Window.IsActive(virtualkeyboard)"
-            " | Window.IsActive(gamepadinput)"
-        )
-        monitor, quiet = xbmc.Monitor(), 0
-        while quiet < 10 and not condition(f"System.AddonIsEnabled({WAVEFORM})"):
-            if monitor.waitForAbort(0.2):
-                return
-            quiet = 0 if condition(asking) else quiet + 1
-    elif not condition(f"System.AddonIsEnabled({WAVEFORM})"):
-        json_call(
-            "Addons.SetAddonEnabled",
-            params={"addonid": WAVEFORM, "enabled": True},
-            parent="waveform_background",
-        )
-    if not condition(f"System.AddonIsEnabled({WAVEFORM})"):
+    if not _ensure_addon(WAVEFORM):
         # Declined or not offered: the skin keeps its usual layers.
         xbmcgui.Dialog().notification(
             ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32233)

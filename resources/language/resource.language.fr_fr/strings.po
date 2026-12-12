@@ -777,6 +777,12 @@ msgctxt "#32250"
 msgid "Couldn't make details.json"
 msgstr "Impossible de créer details.json"
 
+#. %s is an add-on's name, or its id when it isn't installed. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32251"
+msgid "%s couldn't be installed or switched on"
+msgstr "%s n'a pas pu être installé ni activé"
+
 
 
 
