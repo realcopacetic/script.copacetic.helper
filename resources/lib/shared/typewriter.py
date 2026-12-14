@@ -88,8 +88,8 @@ def _typed(label: str, i: int) -> str:
     :return: The text to send to the control.
     """
     rest = _WORD_REST.match(label, i)
-    # A tag cut part-way would swallow the clear colour's own tag and show the tail.
-    if rest and "[" not in label[label.rfind(" ", 0, i) + 1 : rest.end()]:
+    # The clear colour's tags would pair with a label's own and show or hide its text.
+    if rest and "[" not in label[: rest.end()]:
         return f"{label[:i]}[COLOR 00ffffff]{rest.group()}[/COLOR]"
     return label[:i]
 
