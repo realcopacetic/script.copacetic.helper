@@ -536,7 +536,7 @@ class DetailsTest(unittest.TestCase):
         params = "&chip_font=meta&chip_row=200&chip_gap=10&chip_padding=10"
         with base.patch_areas(skin_metric=lambda name: metric):
             props = self.serve(f"{self.folder}dam.jpg", params=params)
-        # "Life • Vol. …" is 400 wide; "Life" is 60, and "FSA" (50) still fits after it
+        # "Life • Vol. …" is 410 wide; "Life" is 60, and "FSA" (50) still fits after
         self.assertEqual(
             [props.get(f"art_chip{n}") for n in range(1, 4)], ["Life", "FSA", None]
         )
