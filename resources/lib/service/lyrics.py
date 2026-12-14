@@ -35,7 +35,8 @@ ENABLED = "Skin.HasSetting(lyrics)"
 # Matches lyrics.xml txt_lyrics_current: two
 # title_identity lines at 660, else a size down.
 CURRENT_FONT, CURRENT_WIDTH, CURRENT_LINES = "title_identity", 660, 2
-FOLLOW, BROWSE = 3510, 3511
+# Each window names its lyric list, so no control id is fixed here.
+LIST = "Window({}).Property(lyrics_list)"
 # A playhead stalled just before a line (buffering) is polled at most 20 times a second.
 MIN_WAIT = 0.05
 SHOWN = "Window.IsActive(visualisation)"
@@ -475,15 +476,17 @@ class Lyrics:
         """
         Put the list in view on the line whenever it isn't (a step a dialog took, a
         list reloaded or shown again), by its distance from the selected item: the
-        OSD's browse list unless it has focus, else the visualisation's follow list.
+        list the music OSD names unless it has focus, else the visualisation's.
 
         :param index: The current line; -1 before the first (the first item then).
         :param shown: The visualisation is the active window.
         """
         if condition("Window.IsActive(musicosd)"):
-            target = 0 if condition(f"Control.HasFocus({BROWSE})") else BROWSE
+            target = infolabel(LIST.format("musicosd"))
+            if condition(f"Control.HasFocus({target})"):
+                target = ""
         else:
-            target = FOLLOW if shown else 0
+            target = infolabel(LIST.format("visualisation")) if shown else ""
         # Like Control.Move, these read the topmost
         # dialog, so under another they read none.
         if not (
