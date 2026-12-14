@@ -207,7 +207,7 @@ def queue_source(songid: int) -> dict:
                     infolabel("Container.FolderPath"),
                     infolabel("ListItem.FolderPath"),
                 )
-                if p.endswith(PLAYLIST_SUFFIXES)
+                if p.lower().endswith(PLAYLIST_SUFFIXES)
             ),
             "",
         )

@@ -586,6 +586,26 @@ class PathCase(unittest.TestCase):
         ):
             self.assertEqual(browse._walk_playlists(self.FOLDER), rows)
 
+    def test_a_node_folder_is_not_walked_in_any_case(self):
+        rows = [{"file": self.FOLDER + "Kids.XML/", "filetype": "directory"}]
+        walked = []
+
+        def fetch(path):
+            walked.append(path)
+            return rows if path == self.FOLDER else []
+
+        with patch.object(browse, "_fetch_raw", fetch):
+            self.assertEqual(browse._walk_playlists(self.FOLDER), [])
+        self.assertEqual(walked, [self.FOLDER])
+
+    def test_a_game_or_script_is_a_command_in_any_case(self):
+        for path in ("GAME://snes/mario.sfc", "Script://script.foo"):
+            self.assertTrue(browse._is_action_string(path), path)
+        self.assertEqual(
+            browse._build_result("Script://script.foo", "Foo", "menu")["action"],
+            'RunScript("script.foo")',
+        )
+
 
 class Favourites(Browser):
     MENU = {"mode": "menu"}
@@ -869,6 +889,10 @@ class LibraryNodes(Browser):
         }
         for path, db_path in expected.items():
             self.assertEqual(browse._db_path(path), db_path, path)
+        self.assertEqual(
+            browse._db_path("Library://video/movies/genres.xml/"),
+            "videodb://movies/genres/",
+        )
 
     def test_every_other_path_is_kept(self):
         for path in (
