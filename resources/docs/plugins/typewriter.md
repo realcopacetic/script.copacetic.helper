@@ -44,6 +44,8 @@ plugin run's. A repeat ring leaves a line that still stands.
 | `reset` | `true`, `false` | `false` | Stop any run on this textbox and hide it. See [Resetting](#resetting). |
 | `max_lines` | whole number | `3` | Most lines the textbox may grow to. |
 | `start_delay` | seconds (decimal) | `0` | Wait before typing starts. Focus is checked again after the wait. |
+| `whole` | `true`, `false` | `false` | Show the label in one step instead of a character at a time. The box still grows as step 6 describes. |
+| `fit_font` | a Font.xml font name | — | The font the textbox draws in. The label is cut to `max_lines` at the box's width with an ellipsis (a label with Kodi tags is left whole), and the box narrows to its widest line, so `halign` places the text itself. |
 | `visit` | any text | — | If passed, even empty, the run only goes ahead when it equals `Window(home).Property(artwork_visit)`. |
 | `target` | container id, or `item` | — | Container the label belongs to. Used by the focus guard and the window properties below. `item` means the window's own item (an info dialog's); `typewriter_container` is then empty. |
 | `dialog` | `true`, `false` | `false` | The controls are in an info dialog, not the current window. `target=item` implies it. See [Plugin Helpers](plugin_helpers.md#the-focus-guard). |
@@ -59,7 +61,7 @@ Placement parameters (`coords`, `anchor_id`, `inset`, `track_w`, `track_h`, `hal
 - **`valign` also sets the growth direction.** `top` grows downwards, `bottom` grows
   upwards, `center` grows both ways.
 
-The textbox width is the rectangle's width.
+The textbox width is the rectangle's width, or with `fit_font` the label's widest line.
 
 ## What happens on each run
 
@@ -82,7 +84,7 @@ The textbox width is the rectangle's width.
    made visible anyway, as an older run's last text can land after the clear. Under a
    modal dialog the read is empty at once (Kodi reads the topmost modal first), so
    there the old line can still show for a frame.
-6. One character is added every 25 ms. The rest of the word being typed is sent with
+6. One character is added every 25 ms (with `whole=true`, the whole label at once). The rest of the word being typed is sent with
    it in a clear colour (`[COLOR 00ffffff]`), so Kodi wraps a word that won't fit
    before its first letter shows, not part-way through. After each character, once the
    textbox shows the new text, the helper reads `Container(<target_id>).NumPages`. When
