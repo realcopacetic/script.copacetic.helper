@@ -1473,7 +1473,7 @@ def _custom_path(
     return ((path, ""), (media, _TYPE_ICON)) if media else (None, None)
 
 
-def browse_content(cfg) -> dict[str, str] | str | None:
+def browse_content(cfg) -> dict[str, str | None] | str | None:
     """
     Entry point for content path browsing, called from onclick_actions. Widget mode
     returns ``{path, label, icon, target}``, a PVR row its sort; menu mode adds
@@ -1556,6 +1556,10 @@ def browse_content(cfg) -> dict[str, str] | str | None:
             return built
 
         path, label = result
+        stored = cfg.get("current") or ""
+        if pvr and not (menu or sort) and stored.startswith("pvr://"):
+            # The stored sort came with the PVR row: back to the field's default.
+            sort = {"sortby": None, "sortorder": None}
         if cfg.get("db_paths"):
             path = _db_path(path)
         built = _build_result(path, label, mode, origin) | sort

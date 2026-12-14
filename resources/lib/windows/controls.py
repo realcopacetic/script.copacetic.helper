@@ -621,6 +621,7 @@ class ButtonHandler(BaseControlHandler):
                 preselect = 0
 
         return {
+            "current": current_value,
             "heading": onclick.get("heading", ""),
             "action": self.runtime_manager.format_metadata(
                 self.mapping_key, self.source_index, onclick.get("action", "")
@@ -680,7 +681,9 @@ class ButtonHandler(BaseControlHandler):
                     continue
                 sibling_cfg = self.parent.dynamic_controls.get(control_name, {})
                 runtime_field = sibling_cfg.get("field", control_name)
-                if repick and not result[result_key] and meta.get(runtime_field):
+                if result[result_key] is None or (
+                    repick and not result[result_key] and meta.get(runtime_field)
+                ):
                     unset.append(runtime_field)
                 else:
                     sibling_updates[runtime_field] = result[result_key]
