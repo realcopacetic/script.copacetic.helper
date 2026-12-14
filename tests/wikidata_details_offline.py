@@ -2313,7 +2313,7 @@ class CompilationTest(unittest.TestCase):
 
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (metadata, "get_infolabels", lambda target, keys: dict.fromkeys(keys, "")),
+            (metadata, "get_infolabels", label_reads(lambda path: "")),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()

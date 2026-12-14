@@ -34,7 +34,7 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402
 
-from areas import area_patches  # noqa: E402
+from areas import area_patches, label_reads  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
 from resources.lib.shared import progress  # noqa: E402
 
@@ -75,7 +75,11 @@ class LibraryTest(unittest.TestCase):
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (progress, "Window", mock.Mock(return_value=window)),
-            (progress, "get_infolabels", lambda target, keys: {"DBID": "7"}),
+            (
+                progress,
+                "get_infolabels",
+                label_reads(lambda path: "7" if path.endswith(".DBID") else ""),
+            ),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
@@ -172,9 +176,10 @@ class AlbumResumeTest(LibraryTest):
     def serve(self, dbid="7"):
         """The progress item's properties for album dbid, served in window 10025."""
         labels = {"DBType": "album", "DBID": dbid}
+        label = lambda path: labels.get(path.rpartition(".")[2], "")
         published = {}
         for target, name, value in (
-            (progress, "get_infolabels", lambda target, keys: labels),
+            (progress, "get_infolabels", label_reads(label)),
             (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches(
