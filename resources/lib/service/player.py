@@ -235,7 +235,10 @@ class PlayerMonitor(Player):
         Kodi woke and replays what played at its sleep, a paused hidden trailer
         included: stop it if it is the trailer the sleep's stop ended.
         """
-        self._replay = self._ended_trailer
+        # Kodi replays nothing when nothing played at its sleep, and its player is
+        # already playing before the file is named.
+        self._replay = self._ended_trailer if self.isPlaying() else ""
+        self._ended_trailer = ""
         # Kodi names the replayed file only once its start message is handled, which
         # may come after this announcement: onPlayBackStarted checks it then.
         if path := infolabel("Player.Filenameandpath"):
