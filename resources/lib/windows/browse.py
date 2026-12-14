@@ -668,9 +668,13 @@ def _db_path(path: str) -> str:
     :param path: The picked path.
     :return: Its database list, or path.
     """
-    if not (path.startswith("library://") and path.rstrip("/").endswith(".xml")):
+    lowered = _lower_scheme(path)
+    if not (
+        lowered.startswith("library://")
+        and lowered.rstrip("/").lower().endswith(".xml")
+    ):
         return path
-    host, _, node = path.removeprefix("library://").rstrip("/").partition("/")
+    host, _, node = lowered.removeprefix("library://").rstrip("/").partition("/")
     with xbmcvfs.File(_library_folder(host) + node) as file:
         data = bytes(file.readBytes())
     try:
@@ -705,7 +709,9 @@ def _is_action_string(path: str) -> bool:
     :param path: String to test.
     :return: True if this looks like a Kodi action, not a browsable path.
     """
-    return not _PATH_RE.match(path) or path.startswith((_GAME_SCHEME, _SCRIPT_SCHEME))
+    return not _PATH_RE.match(path) or _lower_scheme(path).startswith(
+        (_GAME_SCHEME, _SCRIPT_SCHEME)
+    )
 
 
 def _fetch_raw(path: str, limit: int | None = None) -> list[dict] | None:
@@ -714,7 +720,7 @@ def _fetch_raw(path: str, limit: int | None = None) -> list[dict] | None:
     None when Kodi answers with an error (unreachable, not shared), [] when empty.
     """
     params = {"directory": path}
-    if not path.startswith("special://"):
+    if not _lower_scheme(path).startswith("special://"):
         params["media"] = "files"
     result = json_call(
         "Files.GetDirectory",
@@ -746,7 +752,9 @@ def _walk_playlists(path: str):
         f = item["file"]
         if f.lower().endswith((".xsp", ".m3u")):
             items.append(item)
-        elif item["filetype"] == "directory" and not f.endswith((".xml/", ".xml")):
+        elif item["filetype"] == "directory" and not f.lower().endswith(
+            (".xml/", ".xml")
+        ):
             items.extend(_walk_playlists(f))
     return items
 
@@ -772,14 +780,23 @@ def _read_xsp_type(path: str) -> str:
     return "unknown"
 
 
+def _lower_scheme(path: str) -> str:
+    """
+    Lower-case a path's protocol only, as Kodi does: it matches database node names
+    by exact case (CDirectoryNodeOverview::GetChildType).
+
+    :param path: A path or action string.
+    :return: path with its protocol lower-cased.
+    """
+    scheme, sep, rest = path.partition("://")
+    return scheme.lower() + sep + rest if sep else path
+
+
 def _derive_type(path: str) -> str:
     """Derive the content type string for a path."""
     if path.lower().endswith(".xsp"):
         return _read_xsp_type(path)
-    # Kodi lower-cases only the protocol; it matches database node names by exact
-    # case (CDirectoryNodeOverview::GetChildType).
-    scheme, sep, rest = path.partition("://")
-    lowered = scheme.lower() + sep + rest
+    lowered = _lower_scheme(path)
     for prefix, content_type in _PATH_TYPE_PREFIXES:
         if lowered.startswith(prefix):
             return content_type
@@ -821,10 +838,11 @@ def _build_result(
     """
 
     if mode == "menu" and _is_action_string(path):
-        if path.startswith(_GAME_SCHEME):
+        lowered = _lower_scheme(path)
+        if lowered.startswith(_GAME_SCHEME):
             icon, action = _TYPE_ICON["games"], 'PlayMedia("%s")' % path
-        elif path.startswith(_SCRIPT_SCHEME):
-            script = path.removeprefix(_SCRIPT_SCHEME)
+        elif lowered.startswith(_SCRIPT_SCHEME):
+            script = path[len(_SCRIPT_SCHEME) :]
             icon, action = _ADDON_ICON["programs"], 'RunScript("%s")' % script
         else:
             icon, action = "DefaultShortcut.png", path
@@ -1071,7 +1089,9 @@ def _browse_level(path: str, heading: str, mode: str = "widget", folders: bool =
             # A widget can't list a standalone game or script: only a menu item runs it
             and not (
                 mode == "widget"
-                and item["file"].startswith((_GAME_SCHEME, _SCRIPT_SCHEME))
+                and _lower_scheme(item["file"]).startswith(
+                    (_GAME_SCHEME, _SCRIPT_SCHEME)
+                )
             )
         ]
 
