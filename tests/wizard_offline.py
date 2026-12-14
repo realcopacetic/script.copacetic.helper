@@ -1,10 +1,10 @@
 """
 Offline checks for the wizard (script/wizard.py and its actions), Kodi stubbed: steps
 run in order, a false condition skips one; each answer runs its own entries, Back runs
-on_back alone; end stops; a step with no buttons is an OK dialog; labels and focus
+on_back alone; an exit or a reload closing a dialog ends it; end stops; a step with no buttons is an OK dialog; labels and focus
 reach yesnocustom; an entry's condition gates it; wait polls the plugin's dialogs; a
-settings window entry counts earlier changes as built; the action rebuilds after a
-change unless an editor is open; clash_answer hands the service its answer;
+settings window entry that changed something counts earlier changes as built; one
+wizard at a time; the action rebuilds after a change unless an editor is open; clash_answer hands the service its answer;
 input_setting writes a trimmed entry and ignores an empty one.
 Run from the helper root: python tests/wizard_offline.py
 """
@@ -23,8 +23,14 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 xbmcgui = sys.modules["xbmcgui"]
 xbmcgui.DLG_YESNO_NO_BTN, xbmcgui.DLG_YESNO_YES_BTN = 10, 11
 xbmcgui.DLG_YESNO_CUSTOM_BTN = 12
+ABORT = []  # non-empty: Kodi is exiting
 sys.modules["xbmc"].Monitor = type(
-    "Monitor", (), {"waitForAbort": lambda self, secs: False}
+    "Monitor",
+    (),
+    {
+        "waitForAbort": lambda self, secs: False,
+        "abortRequested": lambda self: bool(ABORT),
+    },
 )
 sys.path.insert(0, str(HELPER))
 
@@ -48,11 +54,14 @@ class Wizard(unittest.TestCase):
     def setUp(self):
         self.state = {"a": 1}
         self.true = set()
+        self.reloading = ""
+        ABORT.clear()
         self.dialog = Mock()
         self.ran = []
         self.effect = lambda entry: None
         for target, name, value in (
             (wizard, "condition", lambda text: text in self.true),
+            (wizard, "infolabel", lambda label: self.reloading),
             (wizard, "expand_localize", lambda text: text.upper()),
             (wizard.xbmcgui, "Dialog", self.dialog),
             (wizard.RuntimeStateManager, "from_templates", self.manager),
@@ -133,13 +142,36 @@ class Wizard(unittest.TestCase):
         self.answer(1)
         self.assertFalse(wizard.run(self.write([self.step()])))
 
-    def test_a_settings_window_counts_earlier_changes_as_built(self):
+    def test_a_settings_window_that_changes_something_builds_what_came_before(self):
         self.answer(1, 1)
         editor = {"type": "custom", "action": "dynamic_settings_window"}
         changes = iter((2, 3))
         self.effect = lambda entry: self.state.update(a=next(changes))
         steps = [self.step(on_yes=[ENTRY]), self.step(on_yes=[editor])]
         self.assertFalse(wizard.run(self.write(steps)))
+
+    def test_a_settings_window_closed_unchanged_leaves_earlier_changes_to_build(self):
+        self.answer(1, 1)
+        editor = {"type": "custom", "action": "dynamic_settings_window"}
+        self.effect = lambda entry: entry == ENTRY and self.state.update(a=2)
+        steps = [self.step(on_yes=[ENTRY]), self.step(on_yes=[editor])]
+        self.assertTrue(wizard.run(self.write(steps)))
+
+    def test_a_reload_closing_the_dialog_ends_it_without_its_entries(self):
+        self.answer(0, 0)
+        self.reloading = "reload"
+        wizard.run(self.write([self.step(), self.step()]))
+        self.assertEqual(self.ran, [])
+        self.dialog.return_value.yesnocustom.assert_called_once()
+
+    def test_an_exit_ends_it_and_reports_no_change(self):
+        self.answer(1)
+        self.effect = lambda entry: self.state.update(a=2)
+        self.dialog.return_value.yesnocustom.side_effect = (
+            lambda *a, **k: ABORT.append(1) or 0
+        )
+        self.assertFalse(wizard.run(self.write([self.step()])))
+        self.assertEqual(self.ran, [])
 
     def test_wait_polls_until_the_dialogs_over_the_window_beneath_close(self):
         # The settings window (10001) for three polls, the sign-in for two, then gone.
@@ -189,6 +221,22 @@ class Actions(unittest.TestCase):
         actions._reload_skin.assert_not_called()
         actions.window_property.assert_called_once_with("helper_reloading")
 
+    def test_one_wizard_at_a_time_and_the_guard_is_cleared(self):
+        from resources.lib.shared.settle import WIZARD
+
+        window = actions.home()
+        window.setProperty(WIZARD, "true")
+        with patch.object(wizard, "run") as run:
+            actions.wizard(file="w.json")
+        run.assert_not_called()
+        window.clearProperty(WIZARD)
+        with patch.object(
+            wizard, "run", side_effect=lambda path: window.getProperty(WIZARD) == "true"
+        ):
+            actions.wizard(file="w.json")
+        actions._reload_skin.assert_called_once()
+        self.assertEqual(window.getProperty(WIZARD), "")
+
     def test_an_open_editor_rebuilds_on_its_own_close(self):
         self.editor = "copaceticsettings"
         with patch.object(wizard, "run", return_value=True):
@@ -221,6 +269,16 @@ class Actions(unittest.TestCase):
             actions.input_setting(id="a", setting="token", heading="Token")
         dialog.return_value.input.assert_called_with("Token", "old")
         addon.setSetting.assert_called_once_with("token", "new")
+
+    def test_input_setting_writes_the_helpers_own_through_its_loaded_settings(self):
+        dialog = Mock()
+        dialog.return_value.input.return_value = "new"
+        with patch.object(actions, "ADDON") as own, patch.object(
+            actions.xbmcgui, "Dialog", dialog
+        ), patch.object(actions.xbmcaddon, "Addon") as other:
+            actions.input_setting(id=actions.log.ADDON_ID, setting="t", heading="T")
+        own.setSetting.assert_called_once_with("t", "new")
+        other.assert_not_called()
 
 
 if __name__ == "__main__":

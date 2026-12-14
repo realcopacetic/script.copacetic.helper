@@ -67,6 +67,7 @@ from resources.lib.shared.utilities import (
     clear_playlists,
     condition,
     container_position,
+    expand_localize,
     home,
     infolabel,
     json_call,
@@ -2445,26 +2446,35 @@ def input_setting(id: str, setting: str, heading: str, **kwargs: str) -> None:
 
     :param id: The add-on's id.
     :param setting: The setting's id, e.g. tmdb_access_token.
-    :param heading: The keyboard's heading.
+    :param heading: The keyboard's heading; $LOCALIZE[id] is expanded.
     """
-    addon = xbmcaddon.Addon(id)
-    if value := xbmcgui.Dialog().input(heading, addon.getSetting(setting)).strip():
+    # Kodi reloads one instance's settings on a save: ours, so a test after reads it.
+    addon = ADDON if id == log.ADDON_ID else xbmcaddon.Addon(id)
+    current = addon.getSetting(setting)
+    if value := xbmcgui.Dialog().input(expand_localize(heading), current).strip():
         addon.setSetting(setting, value)
 
 
 @action
 def wizard(file: str, **kwargs: str) -> None:
     """
-    Run a skin's wizard (script/wizard.py), then rebuild and reload if it changed
-    the runtime state, unless a settings window open beneath does that on close.
+    Run a skin's wizard (script/wizard.py), one at a time, then rebuild and reload if
+    it changed the runtime state, unless a settings window beneath does on its close.
 
     :param file: The wizard's JSON file, relative to the skin's folder.
     """
     from resources.lib.script.wizard import run
+    from resources.lib.shared.settle import WIZARD
 
-    if run(skin_path(file)) and not infolabel(
-        "Window(home).Property(active_editor_name)"
-    ):
+    window = home()
+    if window.getProperty(WIZARD):
+        return
+    window.setProperty(WIZARD, "true")
+    try:
+        changed = run(skin_path(file))
+    finally:
+        window.clearProperty(WIZARD)
+    if changed and not infolabel("Window(home).Property(active_editor_name)"):
         if _rebuild():
             _reload_skin()
         else:

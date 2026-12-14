@@ -17,6 +17,8 @@ SETTLED = (
 )
 # Set by the service through each build it runs and the reload that may follow.
 BUILDING = "helper_building"
+# Set while a skin's wizard runs (script/actions.py), so no clash question joins it.
+WIZARD = "helper_wizard"
 
 
 def holds(guard: str, token: str, skin: str) -> bool:
