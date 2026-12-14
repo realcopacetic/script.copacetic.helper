@@ -2,7 +2,8 @@
 Offline checks for waveform_background (script/actions.py) with a skin's shader:
 on keeps Shadertoy's own settings and the user's visualiser, then runs the shader
 (its presets file marked read, or preset 0 plays); off gives both back; a repeated on
-keeps nothing; no Shadertoy falls back to Waveform. Run from the helper root:
+keeps nothing; no Shadertoy falls back to Waveform, and on again asks nothing. Run
+from the helper root:
 python tests/waveform_offline.py
 """
 
@@ -130,6 +131,12 @@ class ShaderTest(unittest.TestCase):
         )
         self.assertEqual(sets, [actions.WAVEFORM])
         self.assertEqual(looks, [actions.WAVEFORM_LOOK])
+
+    def test_repeated_on_after_fallback_asks_nothing(self):
+        strings = {"waveform_restore": "visualization.goom", "waveform_look": "1"}
+        sets, looks = self.run_action("true", actions.WAVEFORM, strings, {}, have=())
+        self.assertEqual((sets, looks), ([], []))
+        self.assertEqual(strings["waveform_restore"], "visualization.goom")
 
     def test_off_leaves_another_visualiser(self):
         sets, _ = self.run_action(

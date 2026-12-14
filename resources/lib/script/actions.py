@@ -2620,6 +2620,9 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
             _shadertoy_look(json.loads(kept))
         skin_string("shadertoy_look")
         return
+    # Already on, Waveform standing in for a declined Shadertoy: ask nothing again.
+    if current == WAVEFORM and infolabel("Skin.String(waveform_look)"):
+        return
     # Shadertoy refused or declined: Waveform still draws the background.
     if shader and _shadertoy_background(shader, current):
         return
