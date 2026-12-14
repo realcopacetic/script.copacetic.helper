@@ -308,8 +308,16 @@ BLANK = dict.fromkeys(
 ) | {"depicts": [], "extra": []}
 # A photograph's own fields; print_type stands for its medium.
 PHOTO = details.PHOTO
-# The fields shown as chips, in order; a details entry's extra ones follow.
-CHIPS = ("medium", "genre", "collection", "dimensions", *PHOTO[:3])
+# The fields shown as chips, in order; a details entry's extra ones follow. The issue
+# shares published_in's chip (metadata's _art_properties).
+CHIPS = (
+    "medium",
+    "genre",
+    "collection",
+    "dimensions",
+    "published_in",
+    "commissioned_by",
+)
 
 
 def overlay(

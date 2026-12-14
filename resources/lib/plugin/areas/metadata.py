@@ -833,6 +833,10 @@ class MetadataHandlers:
                 fit_lines(metric, fields["summary"], width, lines)
             )
         chips = [fields.get(key) for key in CHIPS]
+        # One chip for the magazine and its issue, as picture info's grid shows them.
+        chips[CHIPS.index("published_in")] = " • ".join(
+            filter(None, (fields.get("published_in"), fields.get("issue")))
+        )
         chips += [": ".join(filter(None, chip.values())) for chip in extra]
         chips = [*filter(None, chips)]
         if (row := to_int(self.params.get("chip_row"))) and (
