@@ -88,7 +88,7 @@ class SpeedDialSinglesTest(unittest.TestCase):
             ),
         ):
             self.assertEqual(
-                speed_dial.queue_source(100), speed_dial.entry("", path=path)
+                speed_dial.queue_source(100), speed_dial.entry("playlist", path=path)
             )
         self.assertEqual(self.calls, [])
 
