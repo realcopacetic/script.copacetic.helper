@@ -82,9 +82,12 @@ The textbox width is the rectangle's width.
    made visible anyway, as an older run's last text can land after the clear. Under a
    modal dialog the read is empty at once (Kodi reads the topmost modal first), so
    there the old line can still show for a frame.
-6. One character is added every 25 ms. After each one, once the textbox shows the new
-   text, the helper reads `Container(<target_id>).NumPages`. When it is above 1, the
-   textbox grows to fit the text, up to `max_lines`, in the direction `valign` sets.
+6. One character is added every 25 ms. The rest of the word being typed is sent with
+   it in a clear colour (`[COLOR 00ffffff]`), so Kodi wraps a word that won't fit
+   before its first letter shows, not part-way through. After each character, once the
+   textbox shows the new text, the helper reads `Container(<target_id>).NumPages`. When
+   it is above 1, the textbox grows to fit the text, up to `max_lines`, in the
+   direction `valign` sets.
    After the last character the helper checks for up to four more steps, so a wrap
    on the last character is not missed. A modal dialog over the run's window (a
    context menu, the busy dialog) hides the textbox from those reads, so the checks

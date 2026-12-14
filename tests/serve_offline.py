@@ -2524,6 +2524,15 @@ class TypewriterTest(unittest.TestCase):
         self.assertEqual(events[: len(late) + 1], [*late, True])
         box.setText.assert_called_with("A")
 
+    def test_a_word_is_sent_whole_so_it_wraps_before_it_types(self) -> None:
+        clear = "[COLOR 00ffffff]{}[/COLOR]"
+        self.assertEqual(typewriter._typed("Heat • 1995", 1), "H" + clear.format("eat"))
+        self.assertEqual(typewriter._typed("Heat • 1995", 4), "Heat")
+        self.assertEqual(
+            typewriter._typed("Heat • 1995", 7), "Heat • " + clear.format("1995")
+        )
+        self.assertEqual(typewriter._typed("Heat • 1995", 11), "Heat • 1995")
+
     def test_an_again_asks_the_line_too(self) -> None:
         server = _server()
         server._ring = Mock()
