@@ -702,6 +702,8 @@ class ServeTest(unittest.TestCase):
             self._drive(server, labels, [settle, *nets])
         self.assertIn((9301, "logo&b"), server.binds_seen)
         self.assertNotIn((9020, f"{typed}B"), server.binds_seen)
+        # Unfinished though the settle finished: the again serves every list.
+        self.assertNotIn(WINDOW, server.finished)
         # The fetch's again asks the skipped line too.
         server.busy = True
         server.again(9300, server.last[WINDOW].value, 10025)
