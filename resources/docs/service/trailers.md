@@ -173,8 +173,9 @@ When a trailer starts playing, the service sets the player's view mode:
   The content aspect ratio comes from, in order:
   1. the trailer itself (`Player.Process(VideoDAR)`), unless it reports 16:9;
   2. `<source>.VideoAspect`;
-  3. for a TV show (`<source>.DBType` is `tvshow`), the first episode's aspect ratio
-     from the library.
+  3. the library's stream details, by `<source>.DBID`: a movie's own aspect ratio, or
+     a TV show's first episode's. Plugin rails leave stream details out, so their
+     items reach this step.
 
   If no aspect ratio is found, no zoom is applied.
 - **`trailer_viewport` empty:** the view mode is set to normal. This overrides any
