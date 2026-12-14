@@ -1,9 +1,9 @@
 """
 Offline checks for lyrics: the LRC parser (shared/lrc.py); the service's sources in
 order (a .lrc beside the song, its tags, LRCLIB), what it publishes, how it steps
-the visualisation's follow list (3510) and the music OSD's browse list (3511) by
-their selected item, and the player monitor's poller hook (service/lyrics.py,
-service/player.py); a library song's (lyrics.library, shared/tags.py: ID3v2, FLAC,
+the list each window names in its lyrics_list (the visualisation's follow list,
+the music OSD's browse list) by their selected item, and the player monitor's
+poller hook (service/lyrics.py, service/player.py); a library song's (lyrics.library, shared/tags.py: ID3v2, FLAC,
 Ogg and APEv2 tags, art unread); the info=lyrics and info=lyrics_plain plugin paths,
 with type=song&id= served or not, the lyrics_seek action, the LRCLIB row's
 toggle_setting and the Lyrics row's toggle_skin_bool.
@@ -482,6 +482,9 @@ class StepTest(Kodi):
     def setUp(self):
         super().setUp()
         self.conditions.add("Window.IsActive(visualisation)")
+        # The ids the skin names in each window's lyrics_list.
+        for window, target in (("visualisation", 3510), ("musicosd", 3511)):
+            self.labels[f"Window({window}).Property(lyrics_list)"] = f"{target}"
         for target in (3510, 3511):
             self.list(target, 10, 1)
         self.lyrics = lyrics.Lyrics([[1000 * s, f"line {s}"] for s in range(2, 12)])
@@ -571,6 +574,14 @@ class StepTest(Kodi):
         self.conditions.add("Window.IsActive(visualisation)")
         self.lyrics.tick(6.6)
         self.assertEqual(self.builtins[-1], "Control.Move(3510,2)")
+
+    def test_a_window_naming_no_list_is_left_alone(self):
+        self.labels["Window(visualisation).Property(lyrics_list)"] = ""
+        self.lyrics.tick(4.5)
+        self.assertEqual(self.builtins, [])
+        self.labels["Window(visualisation).Property(lyrics_list)"] = "3510"
+        self.lyrics.tick(4.6)
+        self.assertEqual(self.builtins, ["Control.Move(3510,2)"])
 
 
 class PollerHookTest(Kodi):

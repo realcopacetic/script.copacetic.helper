@@ -359,12 +359,14 @@ with `Control.Move(<id>,<lines>)` by the distance from the list's own selected i
 (`Container(<id>).CurrentItem`). A step a dialog took, a list reloaded or shown again
 (a new song, the OSD reopening) and a seek are put right within 0.2 seconds. A move
 is given half a second to land before the list is moved again, so one step never
-lands twice. Lyrics follow under a dim screensaver too. Give the lists these ids:
+lands twice. Lyrics follow under a dim screensaver too. Name each list's id in its
+window's `lyrics_list` property, say with `<onload>SetProperty(lyrics_list,<id>)</onload>`;
+a window that names none is left alone:
 
-| Id | List | Moved |
+| Window | List | Moved |
 |---|---|---|
-| `3510` | The visualisation window's list, which follows the song and never takes focus | While the visualisation is the active window and no dialog is open over it |
-| `3511` | The music OSD's list, for browsing the lines | While the music OSD is open and the list does not have focus |
+| `visualisation` | Its list, which follows the song and never takes focus | While the visualisation is the active window and no dialog is open over it |
+| `musicosd` | Its list, for browsing the lines | While the music OSD is open and the list does not have focus |
 
 Kodi sends `Control.Move` to the topmost modal dialog, else the active window, and
 reads `Container(<id>)` there too, so the service moves nothing while another dialog
