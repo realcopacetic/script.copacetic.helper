@@ -880,6 +880,7 @@ class PlayerMonitor(Player):
             "trailer_request",
             "trailer_item",
             "trailer_source",
+            "trailer_source_ar",
             "trailer_focus_ids",
             "trailer_window",
             "trailer_fullscreen",
