@@ -10,6 +10,7 @@ pick carrying an empty visible (a widget's none); and Favourites,
 read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs;
 and db_paths: a library node that only groups saved as the database list it reads;
 and item_type: mixed when the rows hold more than one type;
+and TV and Radio (pvr): PVR windows gated on a PVR client, rows with target and sort;
 and a protocol or playlist extension tested in any case, the path kept as it is;
 and shortcuts: the skin's own Common rows first, labels resolved, saved as commands.
 Run from the helper root: python tests/browse_offline.py
@@ -236,7 +237,7 @@ class CustomPath(Browser):
         self.assertEqual(len(calls), 1)  # no window asked
 
     def test_a_menu_pick_carries_an_empty_visible(self):
-        for typed in ("ActivateWindow(TVGuide)", "videodb://movies/titles/"):
+        for typed in ("ActivateWindow(Weather)", "videodb://movies/titles/"):
             result, _ = self.run_browser(self.MENU, [self.CUSTOM], typed)
             self.assertEqual(result["visible"], "")
         result, _ = self.run_browser({}, [5], "videodb://movies/titles/")
@@ -279,6 +280,111 @@ class CustomPath(Browser):
         result, calls = self.run_browser({}, [5], "smb://nas/art/")
         self.assertEqual(result["path"], "smb://nas/art/")
         self.assertEqual(len(calls), 1)
+
+
+class LiveTV(Browser):
+    """
+    TV and Radio, behind the skin's pvr opt-in: a menu entry per PVR window that hides
+    without a PVR client and in its own window; a widget row per list, sorted, with its
+    PVR window as the target; a typed pvr:// path takes its window too.
+    """
+
+    MENU = {"mode": "menu", "pvr": True}
+    WIDGET = {"pvr": True}
+    TV, RADIO = 5, 6  # after Media sources in menu mode, after Music playlists else
+
+    def test_tv_and_radio_show_only_when_the_skin_opts_in(self):
+        rows = self.run_browser(self.MENU, [-1])[1][0][1]
+        self.assertEqual(rows[self.TV : self.RADIO + 1], ["19020  >", "19021  >"])
+        self.assertEqual(self.run_browser(self.WIDGET, [-1])[1][0][1][4], "19020  >")
+        for cfg in ({"mode": "menu"}, {}):
+            self.assertNotIn("19020  >", self.run_browser(cfg, [-1])[1][0][1])
+
+    def test_each_kind_lists_its_five_windows_guide_first(self):
+        for kind, top, first in (("TV", self.TV, 10700), ("Radio", self.RADIO, 10705)):
+            _, calls = self.run_browser(self.MENU, [top, -1, -1])
+            self.assertEqual(
+                calls[1][1],
+                ["..", *(str(first + offset) for offset in (2, 0, 1, 3, 4))],
+            )
+
+    def test_a_window_entry_hides_without_a_client_and_in_its_window(self):
+        result, _ = self.run_browser(self.MENU, [self.RADIO, 3])
+        self.assertEqual(
+            (result["action"], result["icon"], result["label"], result["visible"]),
+            (
+                "ActivateWindow(RadioRecordings)",
+                "DefaultPVRRecordings.png",
+                "10706",
+                "System.HasPVRAddon + !Window.IsActive(RadioRecordings)",
+            ),
+        )
+        self.assertEqual((result["window"], result["update"]), ("", ""))
+
+    def test_a_typed_pvr_window_is_gated_too(self):
+        result, _ = self.run_browser(self.MENU, [8], "activatewindow(tvguide)")
+        self.assertEqual(
+            result["visible"], "System.HasPVRAddon + !Window.IsActive(tvguide)"
+        )
+        result, _ = self.run_browser(self.MENU, [8], "ActivateWindow(TVGuideX)")
+        self.assertEqual(result["visible"], "")
+
+    def test_each_row_carries_its_target_and_sort(self):
+        expected = [
+            ("pvr://tv/", "tvchannels", "userpreference", "ascending"),
+            ("pvr://recordings/tv/active/?view=flat", "tvrecordings", "date", "descending"),
+            ("pvr://channels/tv/*?view=lastplayed", "tvchannels", "lastplayed", "descending"),
+            ("pvr://channels/tv/*", "tvchannels", "userpreference", "ascending"),
+            ("pvr://timers/tv/timers/?view=hidedisabled", "tvtimers", "date", "ascending"),
+            ("pvr://search/tv/savedsearches/", "tvsearch", "date", "descending"),
+        ]  # fmt: skip
+        for row, want in enumerate(expected, 1):
+            result, _ = self.run_browser(self.WIDGET, [4, row])
+            got = (result["path"], result["target"], result["sortby"])
+            self.assertEqual(got + (result["sortorder"],), want)
+            self.assertNotIn("visible", result)
+
+    def test_radio_rows_swap_the_kind(self):
+        result, calls = self.run_browser(self.WIDGET, [5, 2])
+        self.assertEqual(calls[1][1][1:4], ["19021", "10706", "32854"])
+        self.assertEqual(
+            (result["path"], result["target"]),
+            ("pvr://recordings/radio/active/?view=flat", "radiorecordings"),
+        )
+
+    def test_back_from_the_rows_returns_to_the_top(self):
+        result, calls = self.run_browser(self.WIDGET, [4, 0, -1])
+        self.assertIsNone(result)
+        self.assertEqual(len(calls), 3)
+
+    def test_a_typed_pvr_path_takes_its_window(self):
+        typed = {
+            "pvr://timers/radio/rules/": "radiotimerrules",
+            "PVR://Recordings/TV/active/": "tvrecordings",
+            "pvr://search/tv/savedsearches/": "tvsearch",
+            "pvr://channels/radio/": "radiochannels",
+        }
+        for path, target in typed.items():
+            result, _ = self.run_browser({}, [5], path)
+            self.assertEqual(result["target"], target)
+            self.assertNotIn("sortby", result)
+        result, calls = self.run_browser(self.MENU, [8], "pvr://recordings/tv/active/")
+        self.assertEqual(len(calls), 1)  # no window asked
+        self.assertEqual(
+            (result["window"], result["icon"], result["visible"]),
+            ("TVRecordings", "DefaultPVRRecordings.png", "System.HasPVRAddon"),
+        )
+
+    def test_the_editor_passes_the_option_on(self):
+        handler = ButtonHandler.__new__(ButtonHandler)
+        handler.mapping_key = "mainmenu"
+        handler.runtime_manager = Mock(mappings={"mainmenu": {}})
+        handler._allowed_items = list
+        handler._active_link = dict
+        handler._get_setting_value = str
+        with patch.object(ButtonHandler, "source_index", 0):
+            cfg = handler._build_cfg({"type": "browse_content", "pvr": True})
+        self.assertIs(cfg["pvr"], True)
 
 
 class Playlists(Browser):
