@@ -1159,7 +1159,7 @@ it, use the add-on's own settings.
 |---|---|---|---|
 | `id` | add-on id | required | The add-on whose setting it is |
 | `setting` | setting id | required | The text setting, e.g. `tmdb_access_token` |
-| `heading` | text | required | The keyboard's heading |
+| `heading` | text | required | The keyboard's heading; `$LOCALIZE[id]` is expanded |
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=input_setting,id=script.copacetic.helper,setting=tmdb_access_token,heading=TMDB token)</onclick>
@@ -2569,12 +2569,12 @@ with arguments need no quotes. Don't quote the value alone (`then="…"`): Kodi 
 `key="value"` parameter to `key=` (`SplitParams`); quote the whole pair if you must.
 
 Copacetic runs its set-up [wizard](#wizard) once after install. Home's onload calls
-this while the skin string `setup_revision` is behind; `then` writes it first, so the
-wizard runs once per revision, Later included, and `when` stops a call whose wizard
-ran meanwhile. The splash is waited out with `quiet`:
+this while the skin string `setup_revision` is behind, and the wizard's first answer
+(Later and Back included) writes it, so `when` stops a call whose wizard ran meanwhile,
+from the settings button say. The splash is waited out with `quiet`:
 
 ```xml
-<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEqual(Skin.String(setup_revision),1),quiet=String.IsEmpty(Window(home).Property(splash)),then=Skin.SetString(setup_revision,1)|RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json))</onload>
+<onload condition="!String.IsEqual(Skin.String(setup_revision),2)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEqual(Skin.String(setup_revision),2),quiet=String.IsEmpty(Window(home).Property(splash)),then=RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json))</onload>
 ```
 
 ---
@@ -2583,8 +2583,14 @@ ran meanwhile. The splash is waited out with `quiet`:
 
 Runs a wizard the skin describes in a JSON file: one Kodi yes/no dialog per step, in
 order, each answer running a list of [onclick](../builders/06-controls.md#onclick)
-entries. Kodi's own dialogs draw it, so the skin's `DialogConfirm.xml` styles it. Back,
-or a close with no button, skips a step and runs nothing; there is no going back a step.
+entries. Kodi's own dialogs draw it, so the skin's `DialogConfirm.xml` styles it. Back
+answers `back` (no entries unless the step has `on_back`); there is no going back a
+step. A dialog Kodi closes itself, as it exits or the skin reloads, ends the wizard
+without running that answer's entries, as Kodi reports such a close as No.
+
+One wizard runs at a time: a second call while one runs does nothing. While it runs,
+`Window(home).Property(helper_wizard)` is set, and the [clash question](#check_clashes)
+waits for it to clear.
 
 When it ends, if it changed the [runtime state](../builders/09-runtime-state.md), the
 builder output is rebuilt and the skin reloads, as a settings window does on close.
@@ -2616,8 +2622,9 @@ opens has closed. Two extra keys:
   one beneath (none on Home, the settings window when run from one), then until none
   has been for 2 seconds.
 
-A `dynamic_settings_window` entry rebuilds on close what changed while it was open;
-the wizard counts its own earlier changes as built then.
+A `dynamic_settings_window` entry that changes something rebuilds on close, the
+wizard's earlier changes included, so those count as built; one closed with no change
+leaves them to the wizard's own rebuild.
 
 ```json
 {

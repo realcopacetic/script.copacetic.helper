@@ -13,10 +13,10 @@ import xbmcgui
 from resources.lib.builders.runtime import RuntimeStateManager
 from resources.lib.shared import logger as log
 from resources.lib.shared.json import read_json
-from resources.lib.shared.utilities import condition, expand_localize
+from resources.lib.shared.utilities import condition, expand_localize, infolabel
 from resources.lib.windows import onclick_actions
 
-# yesnocustom's results; Back, or a close with no button, is -1.
+# yesnocustom's results: Back is -1; a close with no button (an exit) is 0.
 ANSWERS = {-1: "back", 0: "no", 1: "yes", 2: "custom"}
 FOCUS = {
     "no": xbmcgui.DLG_YESNO_NO_BTN,
@@ -27,38 +27,49 @@ ENTRIES = {
     "custom": onclick_actions.custom,
     "runtime_script": onclick_actions.runtime_script,
 }
-# An editor rebuilds on close what changed while it was open, ours included.
+# An editor rebuilds on close, ours included, only if it changed something.
 EDITORS = {"dynamic_settings_window"}
 # A plugin's dialogs: up to 10 s to open, done once none has been up for 2 s.
 APPEAR_POLLS, QUIET_POLLS = 50, 10
 YESNO_DIALOG = 10100
+RELOADING = "Window(home).Property(helper_reloading)"
 
 
 def run(path: str) -> bool:
     """
-    Ask each step whose condition holds, in order, and run its answer's entries.
+    Ask each step whose condition holds, in order, and run its answer's entries; a
+    dialog closed by Kodi exiting or a reload ends it.
 
     :param path: The wizard's JSON file.
     :return: True when the runtime state changed since the last editor rebuilt it.
     """
-    manager = RuntimeStateManager.from_templates()
+    manager, monitor = RuntimeStateManager.from_templates(), xbmc.Monitor()
     built = copy.deepcopy(manager.runtime_state)
     for step in read_json(path, {}).get("steps", []):
         if step.get("condition") and not condition(step["condition"]):
             continue
         answer = _ask(step)
+        # Such a close answers no, not back: only Back sets the dialog's cancel.
+        if monitor.abortRequested() or infolabel(RELOADING):
+            log.debug("wizard → ended by an exit or a reload")
+            break
         log.debug(f"wizard → {step.get('heading', '')}: {answer}")
-        entries = step.get(f"on_{answer}", [])
-        for entry in entries:
-            if not entry.get("condition") or condition(entry["condition"]):
+        for entry in step.get(f"on_{answer}", []):
+            if entry.get("condition") and not condition(entry["condition"]):
+                continue
+            if entry.get("action") not in EDITORS:
                 _run(entry)
-        if any(entry.get("action") in EDITORS for entry in entries):
+                continue
             manager.reload_state()
-            built = copy.deepcopy(manager.runtime_state)
+            before = copy.deepcopy(manager.runtime_state)
+            _run(entry)
+            manager.reload_state()
+            if manager.runtime_state != before:
+                built = copy.deepcopy(manager.runtime_state)
         if answer in step.get("end", []):
             break
     manager.reload_state()
-    return manager.runtime_state != built
+    return not monitor.abortRequested() and manager.runtime_state != built
 
 
 def _ask(step: dict) -> str:

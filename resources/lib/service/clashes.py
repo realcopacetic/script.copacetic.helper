@@ -16,7 +16,7 @@ import xbmcgui
 from resources.lib.service import lyrics, playnext, segments
 from resources.lib.shared import logger as log
 from resources.lib.shared.json import read_json, write_json
-from resources.lib.shared.settle import SETTLED, holds, settled
+from resources.lib.shared.settle import SETTLED, WIZARD, holds, settled
 from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
@@ -177,13 +177,16 @@ def _current(token: str, skin: str) -> bool:
 
 def _settled(token: str, skin: str) -> bool:
     """
-    Wait until Home has been on top for 2 s with nothing over it.
+    Wait until Home has been on top for 2 s with nothing over it and no wizard running.
 
     :param token: The guard's value this check set.
     :param skin: The skin's folder when this check began.
     :return: False when Kodi exits, the skin is left or the guard changes hands first.
     """
-    return settled(partial(_current, token, skin), partial(condition, SETTLED))
+    return settled(
+        partial(_current, token, skin),
+        lambda: condition(SETTLED) and not home().getProperty(WIZARD),
+    )
 
 
 def _ask(unasked: list[str], token: str, skin: str) -> None:
