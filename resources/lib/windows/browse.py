@@ -310,7 +310,7 @@ def _get_pvr_rows(kind: str) -> list[tuple[str, str, str, str]]:
     :param kind: ``TV`` or ``Radio``.
     :return: List of (label, path, sortby, sortorder) tuples.
     """
-    top, first, played = _PVR_KINDS[kind]
+    top, first, played, searches = _PVR_KINDS[kind]
     k = kind.lower()
     return [
         (xbmc.getLocalizedString(top), f"pvr://{k}/", "userpreference", "ascending"),
@@ -339,7 +339,7 @@ def _get_pvr_rows(kind: str) -> list[tuple[str, str, str, str]]:
             "ascending",
         ),
         (
-            xbmc.getLocalizedString(first + _PVR_WINDOWS["Search"]),
+            _L(searches),
             f"pvr://search/{k}/savedsearches/",
             "date",
             "descending",
@@ -495,9 +495,12 @@ _GAME_SCHEME = "game://"
 # A script add-on in an add-on source is a file too: Kodi runs it (CExecString::Parse).
 _SCRIPT_SCHEME = "script://"
 
-# A PVR kind's label, its "… channels" string and its recently played row's; Kodi
-# numbers its five window names from the second in the offsets below.
-_PVR_KINDS = {"TV": (19020, 10700, 32854), "Radio": (19021, 10705, 32855)}
+# A PVR kind's label, its "… channels" string, then its recently played and saved
+# searches rows'; Kodi numbers its five window names from the second, as offset below.
+_PVR_KINDS = {
+    "TV": (19020, 10700, 32854, 32856),
+    "Radio": (19021, 10705, 32855, 32857),
+}
 _PVR_WINDOWS = {"Guide": 2, "Channels": 0, "Recordings": 1, "Timers": 3, "Search": 4}
 
 # A pvr:// list's section and kind (CPVRGUIDirectory::GetDirectory); a bare kind lists
