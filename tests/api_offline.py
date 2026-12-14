@@ -984,6 +984,42 @@ class TmdbTest(Base):
         died.assert_not_called()
         died.settle.assert_not_called()
 
+    def test_a_masked_wait_shows_only_once_a_request_goes_out(self):
+        # M802: a re-ask that ends with no request (kept, or a busy queue) never
+        # unsettles, so the wait doesn't dip; one that sends unsettles once a turn
+        self.aside_queue()
+        aside = cache.Asides(lambda key, live: "same")
+        quiet = self.asker()
+        aside.ask("item", quiet, "same", masked=True)
+        aside._drain()
+        quiet.unsettle.assert_not_called()
+        quiet.settle.assert_called_once()
+        joiners = []
+
+        def fetch(key, live):
+            cache.sending()
+            late = self.asker()
+            joiners.append(late)
+            aside.ask(key, late, "same", masked=True)  # joins once a request went out
+            cache.sending()
+            return "same"
+
+        aside = cache.Asides(fetch)
+        sent = self.asker()
+        aside.ask("item", sent, "same", masked=True)
+        aside._drain()
+        sent.unsettle.assert_called_once()
+        joiners[0].unsettle.assert_called_once()
+        self.assertEqual(aside.sent, set())
+        busy = self.asker()
+        window = sys.modules["xbmcgui"].Window()
+        window.setProperty(listenbrainz.NEXT_CALL, f"{self.now + 3.5}")
+        aside = cache.Asides(lambda key, live: listenbrainz.top_recordings(GORILLAZ))
+        aside.ask("item", busy, None, masked=True)
+        aside._drain()
+        busy.unsettle.assert_not_called()
+        self.assertEqual(self.net.requests, [])
+
     def test_a_failed_fetch_settles_only_where_a_settle_serves_nothing(self):
         # M634: a fetch that raises ends a masked wait with a settled property, which
         # binds nothing; one without isn't served again, as the re-serve would re-ask
