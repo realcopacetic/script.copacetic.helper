@@ -128,8 +128,9 @@ the item's own fanart, when that is a different image. That is its `fanart`, els
 whose `fanart` is missing or is the same as its `tvshow.fanart` (most episodes) uses
 its `thumb`. The icon has no such second try.
 
-A web image (`http://`, `https://`) that Kodi hasn't cached is never downloaded by the
-helper: it asks Kodi's own texture cache to fetch it (by opening its `image://` form),
+A web image (`http://`, `https://`) that Kodi hasn't cached (or whose cached file was
+deleted: the helper removes that texture row, which Kodi would otherwise trust and fail
+on) is never downloaded by the helper: it asks Kodi's own texture cache to fetch it (by opening its `image://` form),
 so a draw of the same URL meanwhile waits for that one fetch instead of making its own,
 and the helper reads Kodi's copy (scaled to at most 1920×1080). A served call (a list
 the [service serves](../service/serve.md#the-services-own-news)) has it fetched aside:

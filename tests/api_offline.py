@@ -984,6 +984,25 @@ class TmdbTest(Base):
         died.assert_not_called()
         died.settle.assert_not_called()
 
+    def test_a_wait_masked_in_two_queues_settles_when_both_end(self):
+        # M722: a serve masking TMDb's and Wikidata's waits names its arrival in the
+        # settled property only once neither still fetches; news is served at once
+        self.aside_queue()
+        for second, told in (("old", False), ("news", True)):
+            tmdb = cache.Asides(lambda key, live: "old")
+            wikidata = cache.Asides(lambda key, live: second)
+            self.addCleanup(cache.Asides.queues.remove, tmdb)
+            self.addCleanup(cache.Asides.queues.remove, wikidata)
+            both = self.asker()
+            tmdb.ask("show", both, "old", masked=True)
+            wikidata.ask("film", both, "old", masked=True)
+            tmdb._drain()
+            both.settle.assert_not_called()  # Wikidata still asked
+            wikidata._drain()
+            self.assertEqual(both.call_count, told)
+            self.assertEqual(both.settle.call_count, not told)
+            self.assertEqual((tmdb.masked, wikidata.masked), ({}, {}))
+
     def test_a_failed_fetch_settles_only_where_a_settle_serves_nothing(self):
         # M634: a fetch that raises ends a masked wait with a settled property, which
         # binds nothing; one without isn't served again, as the re-serve would re-ask
