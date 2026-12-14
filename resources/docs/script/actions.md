@@ -65,6 +65,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`bake_profiles`](#bake_profiles) | Blurs each profile's picture again for a login screen and the splash after it |
 | [`chapter_focus`](#chapter_focus) | Sets `player_chapter_focus` to one chapter's tick, for a `ranges` control |
 | [`check_clashes`](#check_clashes) | Switches off the add-ons the user chose to for clashing with the skin's features, and asks about new ones |
+| [`clash_answer`](#clash_answer) | Answers an add-on's clash question ahead of it, as its buttons do |
 | [`clean_image_cache`](#clean_image_cache) | Removes this device's cached images no library item uses and nothing showed for 30 days |
 | [`clear_api_cache`](#clear_api_cache) | Forgets every saved answer from TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB or Wikidata |
 | [`clear_art`](#clear_art) | Removes the current artwork of every artist or album in Kodi's list, ready for a refresh |
@@ -81,6 +82,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`info`](#info) | Replaces the open info dialog with a library item's info |
 | [`info_back`](#info_back) | Steps back along the infoscreen trail |
 | [`info_swap`](#info_swap) | Reopens the info dialog on an item Kodi swapped into it |
+| [`input_setting`](#input_setting) | Opens Kodi's keyboard on an add-on's text setting and saves what is entered |
 | [`listenbrainz_test`](#listenbrainz_test) | Checks the ListenBrainz token |
 | [`lyrics_seek`](#lyrics_seek) | Seeks the playing song to a lyric line |
 | [`mark_album`](#mark_album) | Marks every song on an album played or unplayed |
@@ -127,6 +129,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`unpin`](#unpin) | Unpins a speed dial entry |
 | [`waveform_background`](#waveform_background) | Makes Waveform the music visualiser, styled for a blurred background, or switches back |
 | [`when_settled`](#when_settled) | Runs builtins once Home has settled after a start, a build or a reload, and any clash question |
+| [`wizard`](#wizard) | Runs a skin's wizard: one yes/no question after another, read from a JSON file |
 
 All window properties below are set on the Home window (`Window(home)`), unless the
 action lets you choose another window.
@@ -566,6 +569,25 @@ No parameters.
 
 ---
 
+## clash_answer
+
+Gives the answer to an add-on's [clash question](#check_clashes) before Home asks it,
+for a skin's own question about the same choice, such as a set-up wizard's. The
+service applies it as it does a button's: `off=true` switches the add-on off while a
+feature it overlaps is on (Switch off), anything else keeps both (Keep both). Turning
+the feature off instead (Use … instead) needs no answer: write the feature's setting.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | add-on id | required | The add-on, one of those [that clash](../service/index.md#add-ons-that-clash) |
+| `off` | `true` | required | `true` switches it off; anything else keeps both. `1`, `yes` and `on` (any case) count as `true` too |
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=clash_answer,id=service.upnext,off=true)</onclick>
+```
+
+---
+
 ## clean_image_cache
 
 Kodi keeps a cached copy of every image it shows (special://thumbnails), including
@@ -811,7 +833,7 @@ editable lists and hosting — is in
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
 | `host` | window name | none | The real window this editor stands in for. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
-| `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. Copacetic passes the list (100) while its Set up page is due, so its rows show at once. |
+| `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. |
 | `optional_buttons` | `reset`, `close` (lower case, comma separated) or `none` | `reset,close` | The optional buttons your window has: Reset (414) and Close (415). Only these are looked up, as Kodi logs an `EXCEPTION: Non-Existent Control` line for each one it can't find. A button left out does nothing when pressed, even if the window has it. Any other name is ignored. |
 
 ### What your window XML must have
@@ -1123,6 +1145,24 @@ set to `forward`, when its path has `target=item`.
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=info_swap,key=movie:42)</onclick>
+```
+
+---
+
+## input_setting
+
+Opens Kodi's keyboard filled with an add-on's text setting, such as an API token, and
+saves what is entered. Cancelled, or left empty, the setting stays as it was; to empty
+it, use the add-on's own settings.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | add-on id | required | The add-on whose setting it is |
+| `setting` | setting id | required | The text setting, e.g. `tmdb_access_token` |
+| `heading` | text | required | The keyboard's heading |
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=input_setting,id=script.copacetic.helper,setting=tmdb_access_token,heading=TMDB token)</onclick>
 ```
 
 ---
@@ -2528,12 +2568,74 @@ Kodi doesn't split a parameter on commas inside brackets, so builtins and condit
 with arguments need no quotes. Don't quote the value alone (`then="…"`): Kodi cuts a
 `key="value"` parameter to `key=` (`SplitParams`); quote the whole pair if you must.
 
-Copacetic opens its Set up page once after install. Home's onload, while the page is
-due, publishes the revision in `setup_due` and calls this; any open of the skin
-settings writes the skin string and clears `setup_due`, so `when` stops a call whose
-page the user has opened meanwhile, and the splash is waited out with `quiet`:
+Copacetic runs its set-up [wizard](#wizard) once after install. Home's onload calls
+this while the skin string `setup_revision` is behind; `then` writes it first, so the
+wizard runs once per revision, Later included, and `when` stops a call whose wizard
+ran meanwhile. The splash is waited out with `quiet`:
 
 ```xml
-<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">SetProperty(setup_due,1,home)</onload>
-<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEmpty(Window(home).Property(setup_due)),quiet=String.IsEmpty(Window(home).Property(splash)),then=ActivateWindow(skinsettings))</onload>
+<onload condition="!String.IsEqual(Skin.String(setup_revision),1)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEqual(Skin.String(setup_revision),1),quiet=String.IsEmpty(Window(home).Property(splash)),then=Skin.SetString(setup_revision,1)|RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json))</onload>
+```
+
+---
+
+## wizard
+
+Runs a wizard the skin describes in a JSON file: one Kodi yes/no dialog per step, in
+order, each answer running a list of [onclick](../builders/06-controls.md#onclick)
+entries. Kodi's own dialogs draw it, so the skin's `DialogConfirm.xml` styles it. Back,
+or a close with no button, skips a step and runs nothing; there is no going back a step.
+
+When it ends, if it changed the [runtime state](../builders/09-runtime-state.md), the
+builder output is rebuilt and the skin reloads, as a settings window does on close.
+Run from inside a settings window, it leaves that to the window, which rebuilds as it
+closes.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `file` | path | required | The wizard's JSON file, relative to the skin's folder |
+
+The file holds a `steps` list. Each step:
+
+| Key | What it does |
+|---|---|
+| `condition` | A Kodi condition, read as the step comes up: false skips it |
+| `heading`, `message` | The dialog's text; `$LOCALIZE[id]` is expanded |
+| `no`, `yes`, `custom` | Button labels. `custom` adds a third button, between the other two in most skins. A step with none of them is an OK dialog, answered `yes` |
+| `focus` | `no` (default), `yes` or `custom`: the button focused as it opens |
+| `on_no`, `on_yes`, `on_custom`, `on_back` | Entries run in order for that answer |
+| `end` | Answers that end the wizard once their entries have run, e.g. `["no", "back"]` |
+
+An entry is a `custom` builtin (`action`) or a `runtime_script` action (`action` and
+`kwargs`), run in the wizard's own script, so it returns once a window or dialog it
+opens has closed. Two extra keys:
+
+- `condition`: a Kodi condition read just before it runs; false skips it.
+- `wait: true` (a `custom` builtin): wait for the dialogs it opens to close, as a
+  `RunPlugin` returns at once. It waits up to 10 seconds for a dialog to open over the
+  one beneath (none on Home, the settings window when run from one), then until none
+  has been for 2 seconds.
+
+A `dynamic_settings_window` entry rebuilds on close what changed while it was open;
+the wizard counts its own earlier changes as built then.
+
+```json
+{
+  "steps": [
+    {
+      "heading": "Endless queue",
+      "message": "Keep the music going with songs like the one playing?",
+      "condition": "Library.HasContent(Music)",
+      "no": "$LOCALIZE[351]",
+      "yes": "$LOCALIZE[16041]",
+      "focus": "yes",
+      "on_no": [ { "type": "runtime_script", "action": "set_runtime_field", "kwargs": { "mapping": "copacetic", "item": "player", "field": "endless_queue", "value": "false" } } ],
+      "on_yes": [ { "type": "runtime_script", "action": "set_runtime_field", "kwargs": { "mapping": "copacetic", "item": "player", "field": "endless_queue", "value": "true" } } ]
+    }
+  ]
+}
+```
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json)</onclick>
 ```

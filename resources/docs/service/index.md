@@ -361,6 +361,10 @@ feature it clashes with is on:
   same version can't be told apart and counts as *Keep both*.
 - ***Keep both* chosen:** it is never asked about again.
 
+A skin can ask the same question its own way, in a set-up [wizard](../script/actions.md#wizard)
+say, and hand the answer to the service with
+[`clash_answer`](../script/actions.md#clash_answer); the add-on is then not asked about.
+
 The [poll loop](#the-poll-loop) applies the answers again when one of these features
 is turned on or off, so a feature turned on mid-session asks once Home settles again,
 and when one of these add-ons is switched on or off or updated, so one switched on by
