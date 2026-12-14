@@ -351,7 +351,7 @@ def kodi_copy_path(url: str, own_path: Path) -> Path | None:
         if not (path := Path(THUMB_DB, drawn)).exists():
             from resources.lib.script.library import remove_textures
 
-            # Kodi trusts the row and fails rather than recache (ImageFile.cpp Open).
+            # image:// opens trust the row and fail rather than recache (ImageFile.cpp).
             remove_textures([url])
         return path
     other = ".jpg" if own_path.suffix == ".png" else ".png"

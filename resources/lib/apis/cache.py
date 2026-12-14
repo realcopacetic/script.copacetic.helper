@@ -243,9 +243,6 @@ class Asides:
     end. A dead network queues fetches rather than holding Kodi's exit.
     """
 
-    # Every queue, so a masked wait in one can see the asker's waits in the others.
-    queues = []
-
     def __init__(
         self,
         fetch: Callable[[Hashable, Callable[[], bool]], Any],
@@ -273,7 +270,6 @@ class Asides:
         self.telling = Counter()
         self.queue = deque()
         self.lock = Lock()
-        Asides.queues.append(self)
 
     def ask(
         self, key: Hashable, asker: Asker, stale: Any = None, masked: bool = False
@@ -347,8 +343,7 @@ class Asides:
         """
         One key's fetch, skipped when no asker is current. Askers hear news or that they
         moved on, followers any end. A current masked one settles on another answer, or
-        on a failure or drop if it has a settled property; one masked elsewhere waits
-        (on another key, or in another queue).
+        on a failure or drop if it has a settled property; one masked elsewhere waits.
 
         :param key: What to fetch.
         """
@@ -395,10 +390,9 @@ class Asides:
         # a drop only where a settle serves nothing, as a re-serve would ask again.
         settled = set()
         if not news and (answer is not None or failed or dropped):
-            # One masked in another queue too (TMDb's and Wikidata's) settles with it.
             settled = {
                 asker
-                for asker in masked - waiting - told - self._masked_elsewhere()
+                for asker in masked - waiting - told
                 if asker.current() and (answer is not None or asker.settled)
             }
         for call in (*told, *(asker.settle for asker in settled)):
@@ -409,19 +403,6 @@ class Asides:
                 log.exception(f"Asides → {key!r}: an asker")
         with self.lock:
             self.telling -= Counter(askers)
-
-    def _masked_elsewhere(self) -> set[Asker]:
-        """
-        Askers masked on a key another queue still holds: that queue settles them when
-        it ends. Read after this queue's pop, each lock alone, so two ends can't both
-        wait on the other.
-        """
-        elsewhere = set()
-        for queue in Asides.queues:
-            if queue is not self:
-                with queue.lock:
-                    elsewhere.update(*queue.masked.values())
-        return elsewhere
 
     def _wanted(self, key: Hashable) -> bool:
         """Whether any asker of a running key still wants it: a fetch's live test."""
