@@ -731,7 +731,7 @@ class Server:
             elif not request.again:
                 self._keep(place, request)
         stale = lambda: self.request is not arrival or not request.live()
-        held, fetching = [], False
+        held, fetching, skipped = [], False, False
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
             retried = False
@@ -763,9 +763,10 @@ class Server:
                     break
                 if line:
                     # A line after a list whose art Kodi still fetches waits for that
-                    # list's again: it takes its colour from that art.
+                    # list's again (its colour comes from that art); the rest go on.
                     if fetching:
-                        return
+                        skipped = True
+                        break
                     with self.lock:
                         self.lines[window_id] = list_id
                         # A late answer came while the line
@@ -854,7 +855,9 @@ class Server:
             )
         with self.lock:
             self.ahead = None
-            self.finished[place] = self.last.get(place)
+            # Unfinished, so that again serves the skipped line too.
+            if not skipped:
+                self.finished[place] = self.last.get(place)
 
     def _fetching(self, place: tuple[int, str], again: Again) -> bool:
         """
