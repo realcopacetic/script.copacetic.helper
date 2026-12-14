@@ -3,8 +3,8 @@ Offline checks for lyrics: the LRC parser (shared/lrc.py); the service's sources
 order (a .lrc beside the song, its tags, LRCLIB), what it publishes, how it steps
 the list each window names in its lyrics_list (the visualisation's follow list,
 the music OSD's browse list) by their selected item, and the player monitor's
-poller hook (service/lyrics.py, service/player.py); a library song's (lyrics.library, shared/tags.py: ID3v2, FLAC,
-Ogg and APEv2 tags, art unread); the info=lyrics and info=lyrics_plain plugin paths,
+poller hook (service/lyrics.py, service/player.py); a library song's
+(lyrics.library, shared/tags.py: ID3v2, FLAC, Ogg and APEv2 tags, art unread); the info=lyrics and info=lyrics_plain plugin paths,
 with type=song&id= served or not, the lyrics_seek action, the LRCLIB row's
 toggle_setting and the Lyrics row's toggle_skin_bool.
 Infolabels and conditions are dicts; nothing reaches the network.
