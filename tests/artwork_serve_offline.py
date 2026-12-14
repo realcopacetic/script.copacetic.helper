@@ -47,7 +47,7 @@ from resources.lib.art import opts  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 from resources.lib.plugin.areas import artwork as areas_artwork  # noqa: E402
 
-from areas import patch_areas  # noqa: E402
+from areas import label_reads, patch_areas  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.utilities import url_decode_path  # noqa: E402
 
@@ -467,7 +467,7 @@ class FirstFrame(unittest.TestCase):
             return art.get(key, "")
 
         handler = handlers.PluginHandlers({"info": "artwork", "target": "50"} | params)
-        labels = lambda target, keys: {k: art.get(f"{target}.{k}") for k in keys}
+        labels = label_reads(lambda path: art.get(path, ""))
         with (
             patch_areas(infolabel=infolabel),
             mock.patch.object(multiart, "get_infolabels", labels),

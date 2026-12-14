@@ -21,6 +21,7 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.modules["xbmc"].Monitor = None  # imported by multiart; SeedMultiart patches it
 sys.path.insert(0, str(HELPER))
 
+from areas import label_reads  # noqa: E402
 from resources.lib.art import multiart  # noqa: E402
 from resources.lib.art.multiart import build_multiart_dict, share_out  # noqa: E402
 
@@ -72,7 +73,7 @@ class JoinedFamily(unittest.TestCase):
     }
 
     def family(self, multiart_type, tmdb_art={}):
-        labels = lambda target, keys: {k: self.ART.get(f"{target}.{k}") for k in keys}
+        labels = label_reads(lambda path: self.ART.get(path, ""))
         with mock.patch.object(multiart, "get_infolabels", labels):
             return build_multiart_dict(
                 target="Player",
@@ -110,7 +111,7 @@ class FirstFrame(unittest.TestCase):
     }
 
     def family(self, first, art_type="fanart", tmdb_art={}):
-        labels = lambda target, keys: {k: self.ART.get(f"{target}.{k}") for k in keys}
+        labels = label_reads(lambda path: self.ART.get(path, ""))
         with mock.patch.object(multiart, "get_infolabels", labels):
             art = build_multiart_dict(
                 target="ListItem",
@@ -339,7 +340,7 @@ class Family(unittest.TestCase):
         params = {"info": "multiart_family", "art": "poster"}
         if register:
             params["register"] = register
-        labels = lambda target, keys: {k: self.ART.get(f"{target}.{k}") for k in keys}
+        labels = label_reads(lambda path: self.ART.get(path, ""))
         read = mock.MagicMock(return_value=shown)
         with (
             mock.patch.object(multiart, "get_infolabels", labels),
