@@ -28,8 +28,8 @@ _TYPE_MAX_LINES = 3
 # Steps a run waits for its clear to land before it shows the box anyway, as an older
 # run's late text can refill it.
 _REVEAL_STEPS = 8
-# The rest of the word a typed prefix ends in.
-_WORD_REST = re.compile(r"\S+")
+# Kodi wraps only at a plain space, so a no-break space (the skin's " • ") is in a word.
+_WORD_REST = re.compile(r"[^ \n]+")
 # Control id to the token this process's last run took for it.
 LEASES = {}
 # A claim and a stopped run's hand-back take it one at a time.
@@ -87,7 +87,9 @@ def _typed(label: str, i: int) -> str:
     :param i: Characters typed so far.
     :return: The text to send to the control.
     """
-    if rest := _WORD_REST.match(label, i):
+    rest = _WORD_REST.match(label, i)
+    # A tag cut part-way would swallow the clear colour's own tag and show the tail.
+    if rest and "[" not in label[label.rfind(" ", 0, i) + 1 : rest.end()]:
         return f"{label[:i]}[COLOR 00ffffff]{rest.group()}[/COLOR]"
     return label[:i]
 
