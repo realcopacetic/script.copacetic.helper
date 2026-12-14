@@ -299,7 +299,9 @@ class Asides:
         """
         if masked:
             with self.lock:
-                sent = key in self.sent
+                # Masked in the same hold, so a request going out meanwhile finds it.
+                if not (sent := key in self.sent):
+                    self.masked.setdefault(key, set()).add(asker)
             # Outside the lock: an Again clears a Home property, a graphics-lock wait.
             if sent:
                 asker.unsettle()

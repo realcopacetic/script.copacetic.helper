@@ -146,6 +146,8 @@ trailer full screen without restarting it, or a requested one as soon as it star
 - copies `info_current` into `trailer_return`, the info dialog to reopen afterwards;
 - sets `info_hop` to `fullscreen`, unless `info_current` is empty or names a season
   (a season can't be reopened);
+- reads the content aspect ratio of the item (see [Zoom](#zoom)) while the info dialog
+  is still open, when `trailer_viewport` is set;
 - sets the view mode to normal, then runs `Action(FullScreen)`.
 
 Kodi closes the info dialog when it goes full screen. Because `info_hop` is set, the
@@ -179,9 +181,13 @@ When a trailer starts playing, the service sets the player's view mode:
   The content aspect ratio comes from, in order:
   1. the trailer itself (`Player.Process(VideoDAR)`), unless it reports 16:9;
   2. `<source>.VideoAspect`;
-  3. the library's stream details, by `<source>.DBID`: a movie's own aspect ratio, or
-     a TV show's first episode's. Plugin rails leave stream details out, so their
-     items reach this step.
+  3. the library's stream details, by `<source>.DBID`: a movie's or episode's own
+     aspect ratio, or a TV show's first episode's. Plugin rails leave stream details
+     out, so their items reach this step.
+
+  Steps 2 and 3 are read once per trailer and kept in `trailer_source_ar`, so the
+  zoom given back after full screen uses the item the trailer was asked for, not
+  whatever has focus once the info dialog has closed.
 
   If no aspect ratio is found, no zoom is applied.
 - **`trailer_viewport` empty:** the view mode is set to normal. This overrides any
@@ -202,11 +208,12 @@ starts, and no zoom is set.
 | `trailer_state` | `fullscreen` | A request made with `fullscreen` starts and is still wanted | As above |
 | `trailer_file` | `Player.Filenameandpath` of the trailer | The flight's playback starts | As above |
 | `trailer_return` | `info_current` at the moment the trailer goes full screen | As `fullscreen` | By `trailer_return` |
+| `trailer_source_ar` | The source item's aspect ratio (steps 2 and 3 under [Zoom](#zoom)); `0.0` for none | The first zoom that reads it, or going full screen | Each `play_trailer` request; when the session is cleared |
 | `info_hop` | `fullscreen` | As `fullscreen`, when `info_current` is set and is not a season | The info dialog's `<onload>`, or `trailer_return` when there is no dialog to reopen |
 
 When a session is cleared, the service clears `trailer_state`, `trailer_request`,
-`trailer_item`, `trailer_source`, `trailer_focus_ids`, `trailer_window`,
-`trailer_fullscreen`, `trailer_viewport` and `trailer_file`. `trailer_return` is
+`trailer_item`, `trailer_source`, `trailer_source_ar`, `trailer_focus_ids`,
+`trailer_window`, `trailer_fullscreen`, `trailer_viewport` and `trailer_file`. `trailer_return` is
 left for [`trailer_return`](../script/actions.md#trailer_return). A flight still
 resolving outlives the session: it is stopped when it lands.
 
