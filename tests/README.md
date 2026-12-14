@@ -362,7 +362,8 @@ python tests/rails_reset_offline.py
 
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
 # faked: stopped when nobody waits, parked when stale, paused while a newer request
-# starts; full screen only for a true trailer_fullscreen, else played and zoomed
+# starts; full screen only for a true trailer_fullscreen, else played and zoomed; a
+# sleep cancels a pending request, a wake stops the trailer it replays
 python tests/trailer_land_offline.py
 
 # Builder passes (builders/modules.py): an item's `also` metadata gives a pass more per

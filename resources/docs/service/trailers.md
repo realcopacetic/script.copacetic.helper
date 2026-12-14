@@ -76,6 +76,10 @@ A trailer session moves through these states, stored in
      `PlayerControl(Stop)`.
 4. When playback stops, ends or fails, the session is cleared. A newer `pending`
    request is left alone.
+5. Kodi's sleep (`System.OnSleep`; Android TV's off) stores what is playing, a
+   paused hidden trailer included, then stops it; its wake (`System.OnWake`) plays
+   it again. So the sleep sets a `pending` request to `cancelled`, and the wake stops
+   the file it replays if it is the trailer the sleep's stop ended.
 
 The service only watches trailers while a skin that [opts in](index.md#opting-in) is
 active. When the active skin changes, or the service stops, it stops the trailer it

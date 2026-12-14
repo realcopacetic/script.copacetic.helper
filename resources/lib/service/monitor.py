@@ -530,6 +530,10 @@ class Monitor(xbmc.Monitor):
         if method in SLEEP_WAKE:
             self.asleep = method == "System.OnSleep"
             self._publish_asleep()
+            if (player := self.player_monitor) and self.asleep:
+                player.sleep()
+            elif player:
+                player.wake()
             log.info(
                 f"{self.__class__.__name__} → {method}: slideshow "
                 f"{'rests' if self.asleep else 'resumes'}"
