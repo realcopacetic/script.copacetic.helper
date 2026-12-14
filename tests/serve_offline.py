@@ -2536,8 +2536,11 @@ class TypewriterTest(unittest.TestCase):
         self.assertEqual(
             typewriter._typed("Heat •\xa01995", 5), "Heat " + clear.format("•\xa01995")
         )
-        # A word holding a tag is sent as typed, so the clear colour never breaks it.
+        # Text with a tag up to the word's end is sent as typed.
         self.assertEqual(typewriter._typed("[B]Heat[/B] 1995", 4), "[B]H")
+        tagged = "[COLOR ffabcdef]Heat 1995[/COLOR]"
+        self.assertEqual(typewriter._typed(tagged, 15), tagged[:15])
+        self.assertEqual(typewriter._typed(tagged, 22), tagged[:22])
 
     def test_an_again_asks_the_line_too(self) -> None:
         server = _server()
