@@ -18,7 +18,12 @@ from xbmcgui import Dialog, DialogProgress
 
 from resources.lib.library.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import ADDON, infolabel, json_call, paramify
+from resources.lib.shared.utilities import (
+    ADDON,
+    expand_localize,
+    json_call,
+    paramify,
+)
 
 
 def _L(string_id: int) -> str:
@@ -269,11 +274,7 @@ def _skin_shortcuts(entries: list[dict]) -> list[tuple[str, str, str]]:
     :return: List of (label, action, icon) tuples.
     """
     return [
-        (
-            infolabel(entry["label"]) if "$" in entry["label"] else entry["label"],
-            entry["action"],
-            entry["icon"],
-        )
+        (expand_localize(entry["label"]), entry["action"], entry["icon"])
         for entry in entries
     ]
 
