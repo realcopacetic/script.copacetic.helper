@@ -145,6 +145,7 @@ class ArtOpts:
     :param band_inset: The change's fade starts this far inside the label, frame px.
     :param palette: Return the palette for this art.
     :param palette_ratio: The accent's contrast target; set, palette_darken carries it.
+    :param plain: With no process making the art, return its source URL as the art.
     :param shape: Return the art's size and whether its corners are opaque.
     """
 
@@ -160,6 +161,7 @@ class ArtOpts:
     band_inset: int
     palette: bool
     palette_ratio: float | None
+    plain: bool
     shape: bool
 
     def enabled(self, process: str) -> bool:
@@ -225,6 +227,7 @@ class ArtOpts:
             ),
             palette=parse_bool(params.get(f"{art_type}_palette")),
             palette_ratio=to_float(params.get(f"{art_type}_palette_ratio"), None),
+            plain=parse_bool(params.get(f"{art_type}_plain")),
             shape=parse_bool(params.get(f"{art_type}_shape")),
         )
 
