@@ -8,6 +8,7 @@ type in a control. Called by plugin/areas/labels.py and service/serve.py.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from threading import Lock
@@ -16,8 +17,9 @@ from typing import Callable
 from xbmc import Monitor
 from xbmcgui import Window
 
-from resources.lib.shared.geometry import PlacementOpts, align_y, compute_rect
+from resources.lib.shared.geometry import PlacementOpts, align_x, align_y, compute_rect
 from resources.lib.shared import logger as log
+from resources.lib.shared.text import fit_lines, plain_text, skin_metric
 from resources.lib.shared.utilities import home, infolabel, to_int, topmost_window_id
 
 # Seconds a character waits; a box's line height when opts has no track_h (px), which
@@ -94,6 +96,25 @@ def _typed(label: str, i: int) -> str:
     return label[:i]
 
 
+def _fit(label: str, font: str, width: int, max_lines: int) -> tuple[str, int]:
+    """
+    label clamped to max_lines at width with an ellipsis, and its widest line's width,
+    so halign places the text itself; a label with Kodi tags is measured, not clamped.
+
+    :param label: Full text of the run.
+    :param font: Font.xml font the control draws in.
+    :param width: The box's width.
+    :param max_lines: Lines the box holds at most.
+    :return: The label to show and the box's width.
+    """
+    if (metric := skin_metric(font)) is None:
+        return label, width
+    text = plain_text(label)
+    lines = fit_lines(metric, text, width, max_lines, sentences=False)
+    fit_w = min(width, math.ceil(max(map(metric.getlength, lines))))
+    return (" ".join(lines) if text == label else label), fit_w
+
+
 def type_line(
     window_id: int,
     control_id: int,
@@ -104,6 +125,8 @@ def type_line(
     start_delay: float,
     alive: Callable[[], bool],
     token: str = "",
+    whole: bool = False,
+    fit_font: str | None = None,
 ) -> None:
     """
     Type label into a text control a character at a time, placed by compute_rect;
@@ -117,6 +140,8 @@ def type_line(
     :param start_delay: Seconds before typing begins; abort checks apply after it.
     :param alive: The guard: False aborts the run.
     :param token: The lease claim_line already took; empty claims it here.
+    :param whole: Show the label in one step instead of typing it.
+    :param fit_font: Font.xml font the label is drawn in: see _fit.
     """
     monitor = Monitor()
     window = Window(window_id)
@@ -186,6 +211,10 @@ def type_line(
         return _abort("no rect")
     posx, posy, width, height = rect
     posy = align_y(posy, height, line_h, align=opts.valign, pad=0)
+    if fit_font:
+        label, fit_w = _fit(label, fit_font, width, max_lines or _TYPE_MAX_LINES)
+        posx = align_x(posx, width, fit_w, align=opts.halign)
+        width = fit_w
 
     if _superseded():
         return _abort("superseded")
@@ -241,7 +270,7 @@ def type_line(
     if _superseded():
         return _abort("superseded")
 
-    for i in range(1, len(label) + 1):
+    for i in (len(label),) if whole else range(1, len(label) + 1):
         sub = _typed(label, i)
         control.setText(sub)
 

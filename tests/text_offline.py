@@ -27,10 +27,10 @@ xbmcvfs.translatePath = lambda path: path if path.startswith("/") else translate
 xbmcvfs.mkdirs = lambda path: os.makedirs(path, exist_ok=True) or True
 sys.path.insert(0, str(HELPER))
 
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageFont  # noqa: E402
 
 from resources.lib.art.text import TextRenderer  # noqa: E402
-from resources.lib.shared import text  # noqa: E402
+from resources.lib.shared import text, typewriter  # noqa: E402
 
 PLOT = (
     "When a young boy vanishes, a small town uncovers a mystery involving secret "
@@ -78,6 +78,33 @@ class RenderTest(unittest.TestCase):
 
     def test_cache_hit_reports_skin_pixels(self):
         self.assertEqual(self.render(2), self.render(2))
+
+
+@unittest.skipUnless(os.path.exists(FONT), f"no skin font at {FONT}: give the skin")
+class TypewriterFitTest(unittest.TestCase):
+    """typewriter._fit: a label cut to its lines, the box narrowed to the widest."""
+
+    def fit(self, label: str, width: int = 480) -> tuple[str, int]:
+        data = Path(FONT).read_bytes()
+        face = ImageFont.truetype(FONT, text.units_per_em(data), layout_engine=0)
+        metric = text.KodiMetric(face, 30, 1.0, 1.0)
+        with mock.patch.object(typewriter, "skin_metric", lambda name: metric):
+            return typewriter._fit(label, "description_l", width, 1)
+
+    def test_a_short_label_keeps_its_text_in_a_narrower_box(self):
+        label, width = self.fit("The Odyssey \u2022\u00a02026")
+        self.assertEqual(label, "The Odyssey \u2022\u00a02026")
+        self.assertLess(width, 480)
+
+    def test_a_long_label_ends_in_an_ellipsis_within_the_box(self):
+        label, width = self.fit(PLOT)
+        self.assertTrue(label.endswith(text.DEFAULT_ELLIPSIS))
+        self.assertLessEqual(width, 480)
+
+    def test_a_tagged_label_is_measured_not_cut(self):
+        label, width = self.fit(f"[COLOR red]{PLOT}[/COLOR]")
+        self.assertEqual(label, f"[COLOR red]{PLOT}[/COLOR]")
+        self.assertLessEqual(width, 480)
 
 
 if __name__ == "__main__":

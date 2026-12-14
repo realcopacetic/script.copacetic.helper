@@ -263,6 +263,8 @@ class LabelHandlers:
             max_lines=to_int(self.params.get("max_lines"), None),
             start_delay=to_float(self.params.get("start_delay"), 0),
             alive=guard.alive,
+            whole=parse_bool(self.params.get("whole")),
+            fit_font=self.params.get("fit_font"),
         )
         if self.superseded:
             # Take the lease now, so the service's next look finds this line's own.
