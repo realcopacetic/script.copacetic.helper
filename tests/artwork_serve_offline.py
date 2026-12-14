@@ -412,6 +412,14 @@ class ArtworkServe(unittest.TestCase):
         self.assertEqual(out["jobs"], {})
         self.assertEqual(self.identity(out), "50/3/7/v1")
 
+    def test_plain_art_lands_its_source_where_no_job_made_one(self):
+        # Light's backdrop asks no blur: its own URL is the art; a job's art stands.
+        params = {"background_plain": "true", "clearlogo_plain": "true"}
+        art = self.serve(params | {"clearlogo_source": SOURCE})["items"][0]["art"]
+        self.assertEqual(art["background"], "blur.png")
+        self.assertEqual(art["clearlogo"], LOGO)
+        self.assertNotIn("icon", art)
+
     def held(self, out: dict) -> bool:
         """Whether the serve returned a hold."""
         return out["items"][0]["properties"]["current"].startswith("held/")

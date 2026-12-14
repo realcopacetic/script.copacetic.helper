@@ -326,6 +326,11 @@ class ArtworkHandlers:
         )
         if art is None or not alive():
             return self._artwork_held(guard.lost_to)
+        art |= {
+            art_type: opts.url
+            for art_type, opts in art_opts.items()
+            if opts.plain and opts.url and art_type not in art
+        }
 
         # An info dialog's rails share this window's ids: nothing is written under one.
         covered = lambda: not (self.dialog or self.player) and _info_open()
