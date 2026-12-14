@@ -541,6 +541,15 @@ class DetailsTest(unittest.TestCase):
             [props.get(f"art_chip{n}") for n in range(1, 4)], ["Life", "FSA", None]
         )
         self.assertEqual(props["art_issue"], entry["issue"])
+        # an earlier chip with the joined text is kept; the magazine's own is swapped
+        joined = {"print_type": "Life • V1", "published_in": "Life", "issue": "V1"}
+        self.write({"files": {"dam.jpg": joined}}, mtime=2000)
+        details._kept.clear()
+        with base.patch_areas(skin_metric=lambda name: metric):
+            props = self.serve(f"{self.folder}dam.jpg", params=params)
+        self.assertEqual(
+            [props.get(f"art_chip{n}") for n in (1, 2)], ["Life • V1", "Life"]
+        )
 
     def test_served_with_the_setting_off(self):
         self.write(
