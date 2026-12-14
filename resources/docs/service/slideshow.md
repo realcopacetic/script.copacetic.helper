@@ -33,7 +33,7 @@ have no visible effect.
 |---|---|---|
 | `slideshow_fanart` | Path to the original fanart; a typed wrapper (`image://music@…/`, `image://video_…@…/`) stays wrapped | Replaced by each slide. |
 | `slideshow_blur` | Path to the blurred fanart (JPEG); with `background_plain=true` and no blur, the fanart's own path, as `slideshow_fanart` | Replaced by each slide. |
-| `slideshow_darken` | Darken percentage, `0`–`100` | Cleared when the slide has no darken value. Written again on its own when `slideshow_artwork_params` changes. Only set when `slideshow_artwork_params` has `background_darken=true` (see [Processing options](#processing-options)). |
+| `slideshow_darken` | Darken percentage, `0`–`100` | Cleared when the slide has no darken value. Written again, with `slideshow_blur`, when `slideshow_artwork_params` changes. Only set when `slideshow_artwork_params` has `background_darken=true` (see [Processing options](#processing-options)). |
 | `slideshow_clearlogo` | Path to the cropped clearlogo (PNG) | Cleared when the item has no `clearlogo` art. |
 | `slideshow_title` | The item's label | Cleared when the item has no label. |
 | `slideshow_clearlogo_a`, `slideshow_clearlogo_b` | As `slideshow_clearlogo`, in alternating slots | Each slide writes one slot and leaves the other holding the slide before. |
@@ -138,11 +138,11 @@ parameters, the same ones the [artwork plugin](../plugins/artwork.md) takes. It 
 before each slide, so you can change it at any time.
 
 The service also checks it every second. When it has changed, the current slide's
-`slideshow_darken` is worked out again by the new params and written on its own,
-without waiting for the interval. The fanart, blur, clearlogo, title and
-`slideshow_slot` stay as they are, so a slot's animations don't play. Copacetic uses
-this to measure for its menu while the menu shows and for the slide's clearlogo in
-its idle mode.
+`slideshow_darken` and `slideshow_blur` are worked out again by the new params and
+written on their own, without waiting for the interval (the blur is usually the same
+cached file). The fanart, clearlogo, title and `slideshow_slot` stay as they are, so a
+slot's animations don't play. Copacetic uses this to measure for its menu while the
+menu shows and for the slide's clearlogo in its idle mode.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
