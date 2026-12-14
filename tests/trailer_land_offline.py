@@ -105,7 +105,7 @@ class SleepWakeTest(unittest.TestCase):
     def setUp(self):
         self.labels, self.did = {}, []
         self.monitor = object.__new__(player.PlayerMonitor)
-        self.monitor._ended_trailer = ""
+        self.monitor._ended_trailer = self.monitor._replay = ""
         for target, name, value in (
             (player, "infolabel", lambda label: self.labels.get(label, "")),
             (
@@ -119,9 +119,10 @@ class SleepWakeTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def stop(self, trailer=""):
+    def stop(self, trailer="", state="orphaned"):
         """The sleep's stop, with this trailer stamped as the session's file."""
         self.labels[f"{PROPERTY}trailer_file)"] = trailer
+        self.labels[f"{PROPERTY}trailer_state)"] = state
         with mock.patch.object(self.monitor, "isPlaying", lambda: True, create=True):
             self.monitor._cleanup()
 
@@ -144,6 +145,22 @@ class SleepWakeTest(unittest.TestCase):
                 self.labels["Player.Filenameandpath"] = playing
                 self.monitor.wake()
                 self.assertEqual(self.did, [])
+
+    def test_a_replay_named_after_the_wake_is_stopped_at_its_start(self):
+        self.stop("heat.mp4")
+        self.monitor.wake()  # Kodi hasn't handled the replay's start message yet
+        self.assertEqual(self.did, [])
+        self.labels["Player.Filenameandpath"] = "heat.mp4"
+        self.monitor._stop_replay(self.labels["Player.Filenameandpath"])
+        self.assertEqual(self.did, ["PlayerControl(Stop)"])
+        self.monitor._stop_replay("heat.mp4")  # only the first start after the wake
+        self.assertEqual(len(self.did), 1)
+
+    def test_a_full_screen_trailer_resumes(self):
+        self.stop("heat.mp4", state="fullscreen")
+        self.labels["Player.Filenameandpath"] = "heat.mp4"
+        self.monitor.wake()
+        self.assertEqual(self.did, [])
 
 
 if __name__ == "__main__":

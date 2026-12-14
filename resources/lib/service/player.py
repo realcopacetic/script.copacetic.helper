@@ -176,8 +176,8 @@ class PlayerMonitor(Player):
         self._dial_queue = None
         self._dial_source = False
         self._landed = None
-        # The trailer the last stop ended, for a wake that replays it.
-        self._ended_trailer = ""
+        # The hidden trailer the last stop ended, and the one a wake may replay.
+        self._ended_trailer = self._replay = ""
         self._dropped_flight = False
         self._resume_waiting = False
         self._seek_at = 0.0
@@ -235,9 +235,20 @@ class PlayerMonitor(Player):
         Kodi woke and replays what played at its sleep, a paused hidden trailer
         included: stop it if it is the trailer the sleep's stop ended.
         """
-        if self._ended_trailer and self._ended_trailer == infolabel(
-            "Player.Filenameandpath"
-        ):
+        self._replay = self._ended_trailer
+        # Kodi names the replayed file only once its start message is handled, which
+        # may come after this announcement: onPlayBackStarted checks it then.
+        if path := infolabel("Player.Filenameandpath"):
+            self._stop_replay(path)
+
+    def _stop_replay(self, path: str) -> None:
+        """
+        The first file named after a wake: stop it if it is the trailer to replay.
+
+        :param path: Its Player.Filenameandpath.
+        """
+        replay, self._replay = self._replay, ""
+        if replay and path == replay:
             log.debug("PlayerMonitor: Stopping the trailer the wake replayed")
             log.execute("PlayerControl(Stop)")
 
@@ -275,6 +286,8 @@ class PlayerMonitor(Player):
         The trailer flight's own start is ours from its first frame; other media
         started inside its wait drops it, or Kodi plays the trailer in its place.
         """
+        if self._replay:
+            self._stop_replay(infolabel("Player.Filenameandpath"))
         # Next or a new item sends no stop.
         _publish_seek()
         self._close_song()
@@ -1016,12 +1029,17 @@ class PlayerMonitor(Player):
 
     def _cleanup(self) -> None:
         """
-        Note the trailer ended, if any; clear the last jump, the player properties
-        unless the next file already plays (its onAVStarted replaces them), then the
-        trailer session.
+        Note the hidden trailer ended, if any; clear the last jump, the player
+        properties unless the next file already plays (its onAVStarted replaces
+        them), then the trailer session.
         """
         _publish_seek()
-        self._ended_trailer = infolabel("Window(home).Property(trailer_file)")
+        # A trailer watched full screen is the user's to resume.
+        self._ended_trailer = (
+            ""
+            if infolabel("Window(home).Property(trailer_state)") == "fullscreen"
+            else infolabel("Window(home).Property(trailer_file)")
+        )
         if not self.isPlaying():
             self._publish({})
             self._dropped_flight = False

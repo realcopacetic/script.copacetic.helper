@@ -483,7 +483,7 @@ class Lyrics:
         """
         if condition("Window.IsActive(musicosd)"):
             target = infolabel(LIST.format("musicosd"))
-            if condition(f"Control.HasFocus({target})"):
+            if target and condition(f"Control.HasFocus({target})"):
                 target = ""
         else:
             target = infolabel(LIST.format("visualisation")) if shown else ""
