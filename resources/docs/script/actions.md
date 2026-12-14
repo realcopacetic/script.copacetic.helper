@@ -2585,12 +2585,14 @@ Runs a wizard the skin describes in a JSON file: one Kodi yes/no dialog per step
 order, each answer running a list of [onclick](../builders/06-controls.md#onclick)
 entries. Kodi's own dialogs draw it, so the skin's `DialogConfirm.xml` styles it. Back
 answers `back` (no entries unless the step has `on_back`); there is no going back a
-step. A dialog Kodi closes itself, as it exits or the skin reloads, ends the wizard
-without running that answer's entries, as Kodi reports such a close as No.
+step. A dialog closed as Kodi exits or the helper reloads the skin
+(`helper_reloading` set) ends the wizard without running that answer's entries. Any
+other close with no button (a `ReloadSkin` or `Dialog.Close` from elsewhere) reads as
+No, as Kodi reports it so.
 
 One wizard runs at a time: a second call while one runs does nothing. While it runs,
 `Window(home).Property(helper_wizard)` is set, and the [clash question](#check_clashes)
-waits for it to clear.
+waits for it to clear, and for any reload.
 
 When it ends, if it changed the [runtime state](../builders/09-runtime-state.md), the
 builder output is rebuilt and the skin reloads, as a settings window does on close.

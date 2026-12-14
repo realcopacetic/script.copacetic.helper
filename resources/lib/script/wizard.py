@@ -38,7 +38,7 @@ RELOADING = "Window(home).Property(helper_reloading)"
 def run(path: str) -> bool:
     """
     Ask each step whose condition holds, in order, and run its answer's entries; a
-    dialog closed by Kodi exiting or a reload ends it.
+    dialog closed by Kodi exiting or the helper's reload ends it.
 
     :param path: The wizard's JSON file.
     :return: True when the runtime state changed since the last editor rebuilt it.
@@ -50,7 +50,7 @@ def run(path: str) -> bool:
             continue
         answer = _ask(step)
         # Such a close answers no, not back: only Back sets the dialog's cancel.
-        if monitor.abortRequested() or infolabel(RELOADING):
+        if answer == "no" and (monitor.abortRequested() or infolabel(RELOADING)):
             log.debug("wizard → ended by an exit or a reload")
             break
         log.debug(f"wizard → {step.get('heading', '')}: {answer}")

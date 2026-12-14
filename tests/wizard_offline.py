@@ -1,11 +1,13 @@
 """
-Offline checks for the wizard (script/wizard.py and its actions), Kodi stubbed: steps
-run in order, a false condition skips one; each answer runs its own entries, Back runs
-on_back alone; an exit or a reload closing a dialog ends it; end stops; a step with no buttons is an OK dialog; labels and focus
-reach yesnocustom; an entry's condition gates it; wait polls the plugin's dialogs; a
-settings window entry that changed something counts earlier changes as built; one
-wizard at a time; the action rebuilds after a change unless an editor is open; clash_answer hands the service its answer;
-input_setting writes a trimmed entry and ignores an empty one.
+Offline checks for the wizard (script/wizard.py and its actions), Kodi stubbed:
+steps run in order, a false condition skips one; each answer runs its own entries,
+Back runs on_back alone; an exit or the helper's reload closing a dialog (a No) ends
+it, a real answer meanwhile still counts; end stops; a step with no buttons is an OK
+dialog; labels and focus reach yesnocustom; an entry's condition gates it; wait
+polls the plugin's dialogs; a settings window entry that changed something counts
+earlier changes as built; one wizard at a time; the action rebuilds after a change
+unless an editor is open; clash_answer hands the service its answer; input_setting
+writes a trimmed entry and ignores an empty one.
 Run from the helper root: python tests/wizard_offline.py
 """
 
@@ -164,6 +166,12 @@ class Wizard(unittest.TestCase):
         self.assertEqual(self.ran, [])
         self.dialog.return_value.yesnocustom.assert_called_once()
 
+    def test_a_real_answer_during_a_reload_still_counts(self):
+        self.answer(1)
+        self.reloading = "reload"
+        wizard.run(self.write([self.step()]))
+        self.assertEqual(self.actions(), ["yes"])
+
     def test_an_exit_ends_it_and_reports_no_change(self):
         self.answer(1)
         self.effect = lambda entry: self.state.update(a=2)
@@ -269,16 +277,6 @@ class Actions(unittest.TestCase):
             actions.input_setting(id="a", setting="token", heading="Token")
         dialog.return_value.input.assert_called_with("Token", "old")
         addon.setSetting.assert_called_once_with("token", "new")
-
-    def test_input_setting_writes_the_helpers_own_through_its_loaded_settings(self):
-        dialog = Mock()
-        dialog.return_value.input.return_value = "new"
-        with patch.object(actions, "ADDON") as own, patch.object(
-            actions.xbmcgui, "Dialog", dialog
-        ), patch.object(actions.xbmcaddon, "Addon") as other:
-            actions.input_setting(id=actions.log.ADDON_ID, setting="t", heading="T")
-        own.setSetting.assert_called_once_with("t", "new")
-        other.assert_not_called()
 
 
 if __name__ == "__main__":

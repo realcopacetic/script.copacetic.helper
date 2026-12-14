@@ -177,7 +177,7 @@ def _current(token: str, skin: str) -> bool:
 
 def _settled(token: str, skin: str) -> bool:
     """
-    Wait until Home has been on top for 2 s with nothing over it and no wizard running.
+    Wait until Home has been on top for 2 s with nothing over it, no wizard or reload.
 
     :param token: The guard's value this check set.
     :param skin: The skin's folder when this check began.
@@ -185,7 +185,9 @@ def _settled(token: str, skin: str) -> bool:
     """
     return settled(
         partial(_current, token, skin),
-        lambda: condition(SETTLED) and not home().getProperty(WIZARD),
+        lambda: condition(SETTLED)
+        and not home().getProperty(WIZARD)
+        and not home().getProperty("helper_reloading"),
     )
 
 
