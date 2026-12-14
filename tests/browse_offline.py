@@ -929,19 +929,18 @@ class SkinShortcuts(Browser):
 
     def run_common(self, cfg, pick):
         """Open Common, pick a row (-1 backs out); :return: (result, its rows)."""
-        with patch.object(browse, "infolabel", lambda label: "Search"):
-            result, calls = self.run_browser(cfg, [self.COMMON, pick, -1])
+        result, calls = self.run_browser(cfg, [self.COMMON, pick, -1])
         return result, calls[1][1]
 
     def test_the_skins_rows_come_first_with_their_labels_resolved(self):
         rows = self.run_common(self.MENU, -1)[1]
-        self.assertEqual(rows[:3], ["..", "Search", "3"])
+        self.assertEqual(rows[:3], ["..", "137", "3"])
 
     def test_a_pick_is_a_command_with_the_skins_icon(self):
         result = self.run_common(self.MENU, 1)[0]
         self.assertEqual(
             (result["type"], result["action"], result["label"], result["icon"]),
-            ("command", "ActivateWindow(1180)", "Search", "icons/MagnifyingGlass.png"),
+            ("command", "ActivateWindow(1180)", "137", "icons/MagnifyingGlass.png"),
         )
         self.assertEqual((result["window"], result["visible"]), ("", ""))
 
