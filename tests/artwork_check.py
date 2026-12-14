@@ -647,13 +647,15 @@ def check_drawn(tmp: Path, serve: Callable, editor: Any) -> bool:
     """
     Kodi's texture database row names the copy it draws, so that one is measured
     even when the other format's copy is newer; a row whose file is gone reads the
-    source, as Kodi caches it again; no row keeps the newer copy.
+    source and the row goes, so Kodi caches it again; no row keeps the newer copy.
 
     :param tmp: Scratch root for the sources and Kodi's database.
     :param serve: Runs a serve from its params; returns (art, ms).
     :param editor: ImageEditor, for its cache manager.
     :return: True when a check failed.
     """
+    from unittest import mock
+
     from resources.lib.art.cache import texture_db
 
     manager, database = editor.cache_manager, texture_db()
@@ -693,8 +695,17 @@ def check_drawn(tmp: Path, serve: Callable, editor: Any) -> bool:
     ok &= manager.prepare(path).cached_image_path == drawn
     ok &= serve(params)[0]["icon_width"] == 720  # the row's copy, though older
     drawn.unlink()
-    ok &= manager.source_path(manager.prepare(path)) == path
-    ok &= serve(params)[0]["icon_width"] == 300  # its file gone: the source
+
+    def remove(urls: list[str]) -> None:
+        """Textures.RemoveTexture: Kodi drops the row (TextureCache.cpp)."""
+        removed.extend(urls)
+        with closing(sqlite3.connect(database)) as conn, conn:
+            conn.execute("DELETE FROM texture WHERE url IN (?)", urls)
+
+    removed = []
+    with mock.patch("resources.lib.script.library.remove_textures", remove):
+        ok &= serve(params)[0]["icon_width"] == 300  # its file gone: the source
+        ok &= removed == [path]  # the stale row goes, so Kodi caches it again
     database.unlink()
     print(f"{'ok  ' if ok else 'FAIL'} drawn: the copy Kodi's texture database names")
     return not ok

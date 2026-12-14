@@ -74,8 +74,9 @@ class ArtworkCacheManager:
 
     def prepare(self, url: str, aside: Asker | None = None) -> CacheContext | None:
         """
-        Resolve the copy Kodi draws for a URL and hash it (kodi_copy_path); a web source
-        Kodi has none of is fetched into its texture cache first, in place, or aside.
+        Resolve the copy Kodi draws for a URL and hash it (kodi_copy_path); a web
+        source whose copy Kodi lacks (none, or gone) is fetched into its texture cache
+        first, in place, or aside.
 
         :param url: Original artwork URL.
         :param aside: A served call's re-serve: the fetch runs aside and calls it.
@@ -86,7 +87,8 @@ class ArtworkCacheManager:
         cached_thumb = self.get_cached_thumb(decoded_url, suffix)
         own_path = Path(THUMB_DB) / cached_thumb[0] / cached_thumb
         cached_image_path = kodi_copy_path(decoded_url, own_path)
-        if not cached_image_path and decoded_url.startswith(WEB):
+        gone = not (cached_image_path and cached_image_path.exists())
+        if gone and decoded_url.startswith(WEB):
             if not _dead(decoded_url):
                 if aside:
                     FETCHES.ask(decoded_url, aside)
@@ -337,16 +339,21 @@ def kodi_cached_file(url: str) -> str | None:
 
 def kodi_copy_path(url: str, own_path: Path) -> Path | None:
     """
-    The copy Kodi draws url from: the file its texture database names (TextureCache.cpp
-    GetCachedImage), else the newer of own_path's .jpg and .png, as Kodi keeps the old
-    one when a recache changes format.
+    The copy Kodi draws url from: the file its texture database names (its row removed
+    when the file is gone, so Kodi caches url again), else the newer of own_path's .jpg
+    and .png, as Kodi keeps the old one when a recache changes format.
 
     :param url: Decoded artwork URL, as Kodi keys it.
     :param own_path: The Thumbnails path Kodi would give url, with url's suffix.
-    :return: The copy's path; None when Kodi has none.
+    :return: The copy's path, which may be gone; None when Kodi has none.
     """
     if drawn := kodi_cached_file(url):
-        return Path(THUMB_DB, drawn)
+        if not (path := Path(THUMB_DB, drawn)).exists():
+            from resources.lib.script.library import remove_textures
+
+            # Kodi trusts the row and fails rather than recache (ImageFile.cpp Open).
+            remove_textures([url])
+        return path
     other = ".jpg" if own_path.suffix == ".png" else ".png"
     # The URL's own suffix goes first, so it wins when both have equal times.
     mtimes = {}

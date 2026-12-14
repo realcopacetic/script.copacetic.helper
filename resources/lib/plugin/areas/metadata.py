@@ -420,7 +420,7 @@ class MetadataHandlers:
             line = "member_of" if person else "members"
             properties |= self._bio("artist", found or {}, line)
         if not fresh and self.again:
-            wd.ASIDES.ask(self._wikidata_key, self.again, found)
+            wd.ASIDES.ask(self._wikidata_key, self.again, found, masked=True)
             properties["wikidata_pending"] = "true"
         return properties
 
