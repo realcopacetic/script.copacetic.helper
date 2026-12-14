@@ -78,6 +78,20 @@ class SpeedDialSinglesTest(unittest.TestCase):
     def pinned_key(self, key: str) -> str:
         return self.window.getProperty(f"speed_dial_{key}")
 
+    def test_an_upper_case_playlist_open_is_the_source(self):
+        path = "special://profile/playlists/music/Kids.XSP"
+        labels = {"Container.FolderPath": path}
+        with (
+            mock.patch.object(speed_dial, "condition", lambda name: True),
+            mock.patch.object(
+                speed_dial, "infolabel", lambda name: labels.get(name, "")
+            ),
+        ):
+            self.assertEqual(
+                speed_dial.queue_source(100), speed_dial.entry("", path=path)
+            )
+        self.assertEqual(self.calls, [])
+
     def test_lone_song_lookup(self):
         self.assertEqual(speed_dial.kept(album(10)), song(100))
         (call,) = self.calls

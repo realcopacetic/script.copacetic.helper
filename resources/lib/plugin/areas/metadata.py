@@ -834,20 +834,21 @@ class MetadataHandlers:
             )
         chips = [fields.get(key) for key in CHIPS]
         # One chip for the magazine and its issue, as picture info's grid shows them.
-        chips[CHIPS.index("published_in")] = " • ".join(
-            filter(None, (fields.get("published_in"), fields.get("issue")))
-        )
+        magazine = fields.get("published_in")
+        joined = " • ".join(filter(None, (magazine, fields.get("issue"))))
+        chips[CHIPS.index("published_in")] = joined
         chips += [": ".join(filter(None, chip.values())) for chip in extra]
         chips = [*filter(None, chips)]
         if (row := to_int(self.params.get("chip_row"))) and (
             width := self._chip_width("chip_")
         ):
-            chips = fit_chips(
-                chips,
-                width,
-                row,
-                to_float(self.params.get("chip_gap")),
-            )
+            gap = to_float(self.params.get("chip_gap"))
+            fitted = fit_chips(chips, width, row, gap)
+            # Too wide with its issue, the magazine is shown alone.
+            if magazine and joined != magazine and joined not in fitted:
+                chips[chips.index(joined)] = magazine
+                fitted = fit_chips(chips, width, row, gap)
+            chips = fitted
         extras = {
             f"art_extra_{n}{suffix}": chip[key]
             for n, chip in enumerate(extra, 1)
