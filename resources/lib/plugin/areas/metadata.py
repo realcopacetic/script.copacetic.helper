@@ -420,7 +420,10 @@ class MetadataHandlers:
             line = "member_of" if person else "members"
             properties |= self._bio("artist", found or {}, line)
         if not fresh and self.again:
-            wd.ASIDES.ask(self._wikidata_key, self.again, found, masked=True)
+            # A settled property of its own, so TMDb's wait never waits on this one.
+            settled = self.again.settled and f"{self.again.settled}_wikidata"
+            again = self.again._replace(settled=settled)
+            wd.ASIDES.ask(self._wikidata_key, again, found, masked=True)
             properties["wikidata_pending"] = "true"
         return properties
 

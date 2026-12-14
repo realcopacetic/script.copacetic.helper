@@ -1122,16 +1122,25 @@ class ServeTest(WikidataCase):
         counts = params.get("name_counts") != "false"  # as metadata reads it
         return plugin._wikidata(title, [*writers], counts)
 
+    @staticmethod
+    def again(settled=""):
+        """A served list's re-serve (serve.py Again), its server a mock."""
+        from resources.lib.service import serve
+
+        server = mock.Mock(stopped=False, current=lambda *args: True)
+        server._open = lambda window_id: True
+        return serve.Again(server, 9000, "a1", 12003, settled), server
+
     def test_kept_only_then_aside(self):
         self.labels["ListItem.UniqueID(tmdb)"] = "438631"
-        asker = mock.Mock(current=lambda: True)
+        asker, server = self.again()
         self.assertEqual(self.served("movie", None), {})  # a plugin call: kept only
         self.assertEqual((self.asked, self.started), ([], []))
         # none yet: marked pending, for the skin to mask the re-serve
         self.assertEqual(self.served("movie", asker), {"wikidata_pending": "true"})
         self.assertEqual(self.asked, [])  # the serve itself sends nothing
         wd.ASIDES._drain()
-        asker.assert_called_once()
+        server.again.assert_called_once_with(9000, "a1", 12003)
         self.assertEqual(
             self.served("movie", asker),
             {
@@ -1140,6 +1149,31 @@ class ServeTest(WikidataCase):
             },
         )
         self.assertEqual(len(self.started), 1)  # fresh: no second ask
+
+    def test_no_news_settles_in_a_property_of_its_own(self):
+        # M722: the masked wait ends with nothing bound, in a property apart from
+        # TMDb's; with no settled property the list is served again
+        from resources.lib.service import serve
+
+        self.labels["ListItem.UniqueID(tmdb)"] = "438631"
+        self.served("movie", self.again()[0])
+        wd.ASIDES._drain()
+        [(key, kept)] = ApiCacheHandler().starting("wikidata:details:")
+        home = mock.Mock(getProperty=lambda name: "")
+        patch = mock.patch.object(serve, "home", lambda: home)
+        for settled, wanted in (("info_settled", "info_settled_wikidata"), ("", "")):
+            ApiCacheHandler().put(key, kept, -10)  # stale: the same answer is no news
+            asker, server = self.again(settled)
+            with patch:
+                served = self.served("movie", asker)
+                self.assertEqual(served["wikidata_pending"], "true")
+                wd.ASIDES._drain()
+            if wanted:
+                home.setProperty.assert_called_once_with(wanted, "a1")
+                server.again.assert_not_called()
+            else:
+                server.again.assert_called_once_with(9000, "a1", 12003)
+            home.reset_mock()
 
     def test_an_older_helpers_details_show_while_asked_again(self):
         # kept under the older kind: served as stale, asked aside (N260 review 2)

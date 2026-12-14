@@ -130,10 +130,11 @@ its `thumb`. The icon has no such second try.
 
 A web image (`http://`, `https://`) that Kodi hasn't cached (or whose cached file was
 deleted: the helper removes that texture row, which Kodi would otherwise trust and fail
-on) is never downloaded by the helper: it asks Kodi's own texture cache to fetch it (by opening its `image://` form),
-so a draw of the same URL meanwhile waits for that one fetch instead of making its own,
-and the helper reads Kodi's copy (scaled to at most 1920×1080). A served call (a list
-the [service serves](../service/serve.md#the-services-own-news)) has it fetched aside:
+on) is never downloaded by the helper: it asks Kodi's own texture cache to fetch it (by
+opening its `image://` form), so a draw of the same URL meanwhile waits for that one
+fetch instead of making its own, and the helper reads Kodi's copy (scaled to at most
+1920×1080). A served call (a list the
+[service serves](../service/serve.md#the-services-own-news)) has it fetched aside:
 it asks for every such image at once, prepares its images up to the first of them,
 then stops, binding nothing, and is served again once the fetch ends. Any other call
 waits for the fetch.

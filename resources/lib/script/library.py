@@ -205,15 +205,17 @@ def remove_textures(urls: Iterable[str]) -> int:
     if not exact:
         return 0
     rules = [{"field": "url", "operator": "is", "value": url} for url in exact]
-    # Kodi makes the operator an unescaped LIKE (DatabaseQuery.cpp), so match again.
+    found = json_call(
+        "Textures.GetTextures",
+        properties=["url"],
+        query_filter={"or": rules},
+        parent="remove_textures",
+    )
+    # Kodi makes the operator an unescaped LIKE (DatabaseQuery.cpp), so match again;
+    # a database it can't open answers an error (TextureOperations.cpp), removing none.
     textures = [
         texture
-        for texture in json_call(
-            "Textures.GetTextures",
-            properties=["url"],
-            query_filter={"or": rules},
-            parent="remove_textures",
-        )["result"].get("textures", [])
+        for texture in found.get("result", {}).get("textures", [])
         if url_decode_path(texture["url"]) in exact
     ]
     for texture in textures:
