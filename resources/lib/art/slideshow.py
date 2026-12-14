@@ -358,8 +358,8 @@ class Slideshow:
 
     def _redarken(self, query: str) -> None:
         """
-        Republish the current slide's darken by new params, through the same cached
-        serve; its fanart, blur, logo, title and slot stay as published.
+        Republish the current slide's darken and blur by new params, through the same
+        cached serve; its fanart, logo, title and slot stay as published.
 
         :param query: The skin's slideshow_artwork_params.
         """
@@ -367,6 +367,8 @@ class Slideshow:
         with log.muted():
             if slide := self._process(*self.shown, query):
                 window_property("slideshow_darken", value=slide["darken"])
+                # Kodi ignores an unchanged path; a plain or blur switch lands now.
+                window_property("slideshow_blur", value=slide["blur"])
 
     def _publish(self, slide: dict) -> None:
         """
