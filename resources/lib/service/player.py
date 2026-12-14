@@ -232,8 +232,8 @@ class PlayerMonitor(Player):
 
     def wake(self) -> None:
         """
-        Kodi woke and replays what played at its sleep, a paused hidden trailer
-        included: stop it if it is the trailer the sleep's stop ended.
+        Kodi woke and replays what played at its sleep, if anything, a paused hidden
+        trailer included: stop it if it is the trailer the sleep's stop ended.
         """
         # Kodi replays nothing when nothing played at its sleep, and its player is
         # already playing before the file is named.
