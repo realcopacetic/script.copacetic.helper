@@ -529,6 +529,19 @@ class DetailsTest(unittest.TestCase):
             (props["art_extra_1_label"], props["art_extra_1"]), ("", "Montana")
         )
 
+    def test_a_magazine_too_wide_with_its_issue_shows_alone(self):
+        entry = {"published_in": "Life", "issue": "Vol. 1, No. 1 (23 November 1936)"}
+        self.write({"files": {"dam.jpg": entry | {"commissioned_by": "FSA"}}})
+        metric = SimpleNamespace(getlength=lambda text: 10.0 * len(text))
+        params = "&chip_font=meta&chip_row=200&chip_gap=10&chip_padding=10"
+        with base.patch_areas(skin_metric=lambda name: metric):
+            props = self.serve(f"{self.folder}dam.jpg", params=params)
+        # "Life • Vol. …" is 400 wide; "Life" is 60, and "FSA" (50) still fits after it
+        self.assertEqual(
+            [props.get(f"art_chip{n}") for n in range(1, 4)], ["Life", "FSA", None]
+        )
+        self.assertEqual(props["art_issue"], entry["issue"])
+
     def test_served_with_the_setting_off(self):
         self.write(
             {

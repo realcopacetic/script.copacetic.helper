@@ -973,7 +973,9 @@ def _build_result(
     # A path with no type (a plugin, a folder) takes its add-on or media source's.
     if content_type == "unknown" and origin:
         content_type, icons = origin
-    icon = _PLAYLIST_ICON.get(path) or icons.get(content_type, "DefaultFolder.png")
+    icon = _PLAYLIST_ICON.get(_lower_scheme(path)) or icons.get(
+        content_type, "DefaultFolder.png"
+    )
     window = _TYPE_WINDOW.get(content_type, "Videos")
     if pvr_window := _pvr_window(path):
         kind, name = pvr_window

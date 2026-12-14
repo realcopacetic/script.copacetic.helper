@@ -178,7 +178,7 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 | `art_published_in`, `art_issue`, `art_commissioned_by`, `art_print_type` | A photograph's fields, from its entry, served while `art_kind` is `photograph` or empty; its `print_type` is its `art_medium` too |
 | `art_extra_1_label`, `art_extra_1` … `_4` | The entry's own chips (`extra`), in order: each one's label (`""` for none) and value |
 | `art_<field>_hidden` | `true` for each field the entry sets to `null` (`art_summary_hidden` …): leave out your fallback to Kodi's labels for it too |
-| `art_chip1` … | Medium, genre, collection and dimensions, then a photograph's published in, issue and commissioned by, then the entry's own chips as `Label: value` (the value alone with no label), empty ones left out (with `chip_row`, those that fit) |
+| `art_chip1` … | Medium, genre, collection and dimensions, then a photograph's published in (with its issue, as `Life • Vol. 1, No. 1`, or alone while that doesn't fit) and commissioned by, then the entry's own chips as `Label: value` (the value alone with no label), empty ones left out (with `chip_row`, those that fit) |
 | `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids; no artist id for an *anonymous* or *unknown* creator |
 | `art_enwiki` | The English Wikipedia article's title |
 | `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |
