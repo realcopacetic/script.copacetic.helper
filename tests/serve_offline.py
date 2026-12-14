@@ -55,7 +55,8 @@ once (a plugin call types it inline); only the service's stop ends a line from h
 mark until its lease is no longer its run's (a stopped line hands it back), binds under
 a dialog too, and a repeat serves only a retired line; an again asks the line too,
 after a serve that has passed it, and a late answer while the line waits serves its
-lists before the line; a repeat whose line probe waits is served alone; a claim and a
+lists before the line; a line skipped while art is fetched lets the lists after
+it go; a repeat whose line probe waits is served alone; a claim and a
 hand-back share one lock; live() reads the kept Home. A music OSD rail's settle is
 served in the OSD over the visualisation, its echo bound; the OSD closing (its unload
 clears the cursor) binds nothing more, in it or in the window under it, drops a ring
@@ -670,6 +671,41 @@ class ServeTest(unittest.TestCase):
         self.assertNotIn((9020, f"{typed}B"), server.binds_seen)
         server.asked = {WINDOW: {9300}}  # the fetch ended: its again is asked
         self.assertTrue(server._fetching(WINDOW, serve.Again(server, 9300, "", 10025)))
+
+    def test_a_line_waiting_on_fetched_art_lets_the_lists_after_it_go(self) -> None:
+        from resources.lib.art.cache import FETCHES
+
+        server = _server()
+        settle = SETTLE._replace(lists=_lists(9300, 9020, 9301))
+        handle = lambda params, superseded, again, cursors, window: (
+            None if params.endswith("stop") else []
+        )
+        labels = self._net_world(server, handle)
+        typed = "info=typewriter&target_id=4020&label="
+        labels |= {
+            "Control.GetLabel(6930)": "a",
+            "Control.GetLabel(6920)": f"{typed}A",
+            "Control.GetLabel(6931)": "logo",
+        }
+        held = lambda: labels.update(  # 9300's web art is fetched aside
+            {
+                "Control.GetLabel(6930)": "b&stop",
+                "Control.GetLabel(6920)": f"{typed}B",
+                "Control.GetLabel(6931)": "logo&b",
+            }
+        )
+        nets = [held, server.quiet.clear, serve.Request()] * 2
+        with (
+            patch.object(FETCHES, "waits", lambda again: again.list_id == 9300),
+            patch.object(serve, "runs_on", lambda info: info == "typewriter"),
+        ):
+            self._drive(server, labels, [settle, *nets])
+        self.assertIn((9301, "logo&b"), server.binds_seen)
+        self.assertNotIn((9020, f"{typed}B"), server.binds_seen)
+        # The fetch's again asks the skipped line too.
+        server.busy = True
+        server.again(9300, server.last[WINDOW].value, 10025)
+        self.assertEqual(server.asked, {WINDOW: {9300, 9020}})
 
     def test_a_net_serves_a_failed_list_owed_a_late_answer(self) -> None:
         server = _server()

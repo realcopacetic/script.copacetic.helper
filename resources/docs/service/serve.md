@@ -45,7 +45,9 @@ provider, which ignores the bind. Its probe is a hidden label in the same window
 
 Ring the lists in the order they read each other: a list whose probe reads an earlier
 list (a favourite's rows read its library item; the typewriter's label reads the
-details) then finds it already bound.
+details) then finds it already bound. A line answers at once, so ring it as soon as
+what it reads is bound (the typewriter's colour comes from the artwork), ahead of lists
+it doesn't read.
 
 ## The probe
 
@@ -353,7 +355,7 @@ during an artwork call's art reads, is waited out and the list read again.
   When the fetch ends, landed or failed, the list is served again for the same arrival
   as for a late answer: with the arrival's other lists, as the stop cut its serve
   short. Until then the net serves the lists after it but not the line, so a line
-  never types in the colour of the art it replaces.
+  never types in the colour of the art it replaces; lists after the line still go.
 - **An album's play counts.** A song heard serves again the list the window on top
   last served with the [progress bar](../plugins/progressbar.md).
 - **A cleared cache.** Once [`clear_cache`](../script/actions.md#clear_cache) has
