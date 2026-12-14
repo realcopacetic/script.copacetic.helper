@@ -2424,6 +2424,54 @@ def reset_clashes(**kwargs: str) -> None:
 
 
 @action
+def clash_answer(id: str, off: str, **kwargs: str) -> None:
+    """
+    Answer an add-on's clash question ahead of it, as its buttons do: the service
+    switches the add-on off while a feature it overlaps is on, or keeps both.
+
+    :param id: The add-on's id, e.g. service.upnext.
+    :param off: 'true' to switch it off; anything else keeps both.
+    """
+    from resources.lib.service import clashes
+
+    clashes.notify(clashes.ANSWERS, {id: parse_bool(off)})
+
+
+@action
+def input_setting(id: str, setting: str, heading: str, **kwargs: str) -> None:
+    """
+    Kodi's keyboard, filled with an add-on's text setting, writing what is entered;
+    cancelled or left empty, the setting stays as it was.
+
+    :param id: The add-on's id.
+    :param setting: The setting's id, e.g. tmdb_access_token.
+    :param heading: The keyboard's heading.
+    """
+    addon = xbmcaddon.Addon(id)
+    if value := xbmcgui.Dialog().input(heading, addon.getSetting(setting)).strip():
+        addon.setSetting(setting, value)
+
+
+@action
+def wizard(file: str, **kwargs: str) -> None:
+    """
+    Run a skin's wizard (script/wizard.py), then rebuild and reload if it changed
+    the runtime state, unless a settings window open beneath does that on close.
+
+    :param file: The wizard's JSON file, relative to the skin's folder.
+    """
+    from resources.lib.script.wizard import run
+
+    if run(skin_path(file)) and not infolabel(
+        "Window(home).Property(active_editor_name)"
+    ):
+        if _rebuild():
+            _reload_skin()
+        else:
+            window_property("helper_reloading")
+
+
+@action
 def when_settled(then: str, when: str = "", quiet: str = "", **kwargs: str) -> None:
     """
     Run builtins once Home has been on top for 2 s with nothing over it, the helper
