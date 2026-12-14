@@ -309,8 +309,14 @@ class Slideshow:
         params["background_url"] = fanart
         if "background_blur" not in params:
             params["background_blur"] = "true"
-        art_opts = {"background": ArtOpts.from_params(params, "background")}
-        jobs = {"background": policy.ART_PROCESS_MAP["background"]}
+        background = ArtOpts.from_params(params, "background")
+        art_opts = {"background": background}
+        jobs = {}
+        # A plain slide with nothing to measure never opens its fanart.
+        if run := [
+            p for p in policy.ART_PROCESS_MAP["background"] if background.enabled(p)
+        ]:
+            jobs["background"] = run
         if clearlogo:
             art_opts["clearlogo"] = ArtOpts.from_params(
                 {"clearlogo_url": clearlogo, "clearlogo_crop": "true"},
@@ -318,12 +324,13 @@ class Slideshow:
             )
             jobs["clearlogo"] = policy.ART_PROCESS_MAP["clearlogo"]
         processed = self.image_processor(jobs=jobs, art_opts=art_opts)
-        if not (blur := processed.get("background")):
+        # A multiimage needs the plain path.
+        plain = url_decode_path(fanart)
+        if not (blur := processed.get("background") or background.plain and plain):
             return None
         darken = processed.get("background_darken")
         return {
-            # A multiimage needs the plain path.
-            "fanart": url_decode_path(fanart),
+            "fanart": plain,
             "blur": blur,
             "clearlogo": processed.get("clearlogo"),
             "darken": str(darken) if darken is not None else None,

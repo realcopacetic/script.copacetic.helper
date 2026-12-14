@@ -32,7 +32,7 @@ have no visible effect.
 | Property | Value | Notes |
 |---|---|---|
 | `slideshow_fanart` | Path to the original fanart; a typed wrapper (`image://music@…/`, `image://video_…@…/`) stays wrapped | Replaced by each slide. |
-| `slideshow_blur` | Path to the blurred fanart (JPEG) | Replaced by each slide. |
+| `slideshow_blur` | Path to the blurred fanart (JPEG); with `background_plain=true` and no blur, the fanart's own path, as `slideshow_fanart` | Replaced by each slide. |
 | `slideshow_darken` | Darken percentage, `0`–`100` | Cleared when the slide has no darken value. Written again on its own when `slideshow_artwork_params` changes. Only set when `slideshow_artwork_params` has `background_darken=true` (see [Processing options](#processing-options)). |
 | `slideshow_clearlogo` | Path to the cropped clearlogo (PNG) | Cleared when the item has no `clearlogo` art. |
 | `slideshow_title` | The item's label | Cleared when the item has no label. |
@@ -146,7 +146,8 @@ its idle mode.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `background_blur` | `true` / `false` | `true` | Blur the fanart. With `false` no slides are published, because `slideshow_blur` is the processed image. |
+| `background_blur` | `true` / `false` | `true` | Blur the fanart. With `false` no slides are published, because `slideshow_blur` is the processed image, unless `background_plain` is `true`. |
+| `background_plain` | `true` / `false` | `false` | With no blur, publish the fanart itself as `slideshow_blur`. With no darken either, the fanart isn't opened at all. |
 | `background_blur_radius` | Whole number of pixels | `50` | Blur strength, in pixels of a 480×270 cover (see the artwork plugin). |
 | `background_edge_trim` | Percent per side | `0` | Border to cut away before blurring, to drop black bars. |
 | `background_darken` | `true` / `false` | `false` | Work out a darken value. |
