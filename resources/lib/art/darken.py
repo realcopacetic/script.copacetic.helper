@@ -498,15 +498,12 @@ class ColorDarken:
         :param image: Source image.
         :param frame_w: Frame width in pixels.
         :param frame_h: Frame height in pixels.
-        :return: The framed image; the image itself at that size or for no frame.
+        :return: The framed image; the image itself when already that size.
         """
-        if frame_w <= 0 or frame_h <= 0 or image.size == (frame_w, frame_h):
+        if image.size == (frame_w, frame_h):
             return image
 
         src_w, src_h = image.size
-        if src_w <= 0 or src_h <= 0:
-            return image
-
         # The frame's shape centred on the source, cut in one resize from an exact
         # box, as a whole-pixel crop lands off centre.
         left = (src_w - min(src_w, src_h * frame_w / frame_h)) / 2
