@@ -2524,8 +2524,8 @@ is set to run the skin's shader (*Use own shader* on, the path, the first textur
 the audio, and its presets file marked as read: otherwise Shadertoy plays its first
 preset instead, as on a fresh install). Shadertoy draws every pixel opaque, so the skin
 covers it as it would Waveform's lines. If Shadertoy can't be switched on, Waveform is
-tried as without a shader. Switching on again while Shadertoy already runs the shader
-changes nothing.
+tried as without a shader. Switching on again changes nothing while Shadertoy already
+runs the shader, or while Waveform stands in for it.
 
 It runs once per switch, nothing is enforced afterwards. A visualiser reads its
 settings when it starts, so a visualisation already on screen keeps its old look
