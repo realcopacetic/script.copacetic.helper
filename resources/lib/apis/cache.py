@@ -297,26 +297,40 @@ class Asides:
         :param stale: The answer the asker served meanwhile: one equal to it is no news.
         :param masked: Its wait is masked: shown once a request goes out, ended by no news.
         """
-        if masked:
+        unsettled = False
+        while True:
             with self.lock:
-                # Masked in the same hold, so a request going out meanwhile finds it.
-                if not (sent := key in self.sent):
-                    self.masked.setdefault(key, set()).add(asker)
+                # Joined in the hold that reads sent, so a request going out finds it.
+                if not (masked and key in self.sent and not unsettled):
+                    start = self._join(key, asker, stale, masked)
+                    break
             # Outside the lock: an Again clears a Home property, a graphics-lock wait.
-            if sent:
-                asker.unsettle()
-        with self.lock:
-            if masked:
-                self.masked.setdefault(key, set()).add(asker)
-            if key in self.asked:
-                self.asked[key][0].add(asker)
-                return
-            self.asked[key] = {asker}, stale
-            self.queue.append(key)
-            if self.running == self.workers:
-                return
-            self.running += 1
-        Thread(target=self._drain, daemon=True).start()
+            asker.unsettle()
+            unsettled = True
+        if start:
+            Thread(target=self._drain, daemon=True).start()
+
+    def _join(self, key: Hashable, asker: Asker, stale: Any, masked: bool) -> bool:
+        """
+        Add an asker to a key's fetch, queueing it if none is; under the lock.
+
+        :param key: What to fetch.
+        :param asker: The served call's re-serve.
+        :param stale: The answer the asker served meanwhile.
+        :param masked: Its wait is masked.
+        :return: Whether a worker is to start.
+        """
+        if masked:
+            self.masked.setdefault(key, set()).add(asker)
+        if key in self.asked:
+            self.asked[key][0].add(asker)
+            return False
+        self.asked[key] = {asker}, stale
+        self.queue.append(key)
+        if self.running == self.workers:
+            return False
+        self.running += 1
+        return True
 
     def join(self, key: Hashable, asker: Asker) -> bool:
         """
