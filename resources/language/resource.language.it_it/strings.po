@@ -1271,6 +1271,18 @@ msgctxt "#32855"
 msgid "Recently played radio channels"
 msgstr "Canali radio ascoltati di recente"
 
+#. A Home row's name in the content browser: the guide searches saved for TV.
+#: /resources/lib/windows/browse.py
+msgctxt "#32856"
+msgid "Saved TV searches"
+msgstr "Ricerche TV salvate"
+
+#. A Home row's name in the content browser: the guide searches saved for radio.
+#: /resources/lib/windows/browse.py
+msgctxt "#32857"
+msgid "Saved radio searches"
+msgstr "Ricerche radio salvate"
+
 
 
 

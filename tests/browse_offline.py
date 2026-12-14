@@ -347,7 +347,7 @@ class LiveTV(Browser):
     def test_radio_rows_swap_the_kind(self):
         result, calls = self.run_browser(self.WIDGET, [5, 2])
         self.assertEqual(
-            calls[1][1][1:], ["19021", "10706", "32855", "10705", "10708", "10709"]
+            calls[1][1][1:], ["19021", "10706", "32855", "10705", "10708", "32857"]
         )
         self.assertEqual(
             (result["path"], result["target"]),
