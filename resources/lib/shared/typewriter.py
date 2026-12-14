@@ -8,6 +8,7 @@ type in a control. Called by plugin/areas/labels.py and service/serve.py.
 
 from __future__ import annotations
 
+import re
 import time
 from threading import Lock
 from typing import Callable
@@ -27,6 +28,8 @@ _TYPE_MAX_LINES = 3
 # Steps a run waits for its clear to land before it shows the box anyway, as an older
 # run's late text can refill it.
 _REVEAL_STEPS = 8
+# The rest of the word a typed prefix ends in.
+_WORD_REST = re.compile(r"\S+")
 # Control id to the token this process's last run took for it.
 LEASES = {}
 # A claim and a stopped run's hand-back take it one at a time.
@@ -73,6 +76,20 @@ def claim_line(control_id: int) -> str:
         home().setProperty(_lease_key(control_id), token)
         LEASES[control_id] = token
     return token
+
+
+def _typed(label: str, i: int) -> str:
+    """
+    label's first i characters, with the rest of the word they end in sent clear, so
+    Kodi wraps a word that won't fit before it is typed, not part-way through.
+
+    :param label: Full text of the run.
+    :param i: Characters typed so far.
+    :return: The text to send to the control.
+    """
+    if rest := _WORD_REST.match(label, i):
+        return f"{label[:i]}[COLOR 00ffffff]{rest.group()}[/COLOR]"
+    return label[:i]
 
 
 def type_line(
@@ -223,7 +240,7 @@ def type_line(
         return _abort("superseded")
 
     for i in range(1, len(label) + 1):
-        sub = label[:i]
+        sub = _typed(label, i)
         control.setText(sub)
 
         # The lockless reads below can land before Kodi lays out sub, so _pages
