@@ -81,7 +81,11 @@ class TrailerZoomController:
         :param fullscreen: The trailer has left its viewport for full screen.
         """
         zoom = 1.0
-        if not fullscreen and (ar_window := self._get_viewport_ar()) > 0.0:
+        ar_window = self._get_viewport_ar()
+        if fullscreen and ar_window > 0.0:
+            # A bare ListItem source reads another item once its dialog closes.
+            self._get_source_ar()
+        elif ar_window > 0.0:
             content_ar = self._get_content_ar()
             zoom = self._compute_zoom(content_ar=content_ar, window_ar=ar_window)
             log.debug(
@@ -125,17 +129,13 @@ class TrailerZoomController:
     def _get_library_ar(self, dbtype: str, dbid: int) -> float:
         """
         Return a library item's display aspect ratio from its stream details:
-        a movie's own, a TV show's first episode's.
+        a movie's or episode's own, a TV show's first episode's.
 
-        :param dbtype: Kodi DBType, ``movie`` or ``tvshow``.
+        :param dbtype: Kodi DBType, ``movie``, ``tvshow`` or ``episode``.
         :param dbid: Kodi database id.
         :return: Aspect ratio value or 0.0.
         """
-        if dbtype == "movie":
-            details = library_details(
-                "movie", dbid, ["streamdetails"], parent="TrailerZoom_library_ar"
-            )
-        else:
+        if dbtype == "tvshow":
             result = json_call(
                 "VideoLibrary.GetEpisodes",
                 properties=["streamdetails"],
@@ -145,38 +145,48 @@ class TrailerZoomController:
             )
             episodes = result.get("result", {}).get("episodes", [])
             details = episodes[0] if episodes else None
+        else:
+            details = library_details(
+                dbtype, dbid, ["streamdetails"], parent="TrailerZoom_library_ar"
+            )
         streams = details["streamdetails"]["video"] if details else []
         return streams[0]["aspect"] if streams else 0.0
 
     def _get_content_ar(self) -> float:
         """
         Select the most reliable content aspect ratio: the trailer's own unless
-        it reports 16:9, else the source item's, else its library stream details.
+        it reports 16:9, else the source item's.
 
         :return: Aspect ratio value or 0.0.
         """
-        source = trailer_source()
         trailer_ar = self._get_trailer_dar()
-        source_ar = to_float(infolabel(f"{source}.VideoAspect")) if source else 0.0
-        library_ar = 0.0
-
         if trailer_ar and abs(trailer_ar - 1.78) > 0.05:
             content_ar = trailer_ar
-        elif source_ar > 0.0:
-            content_ar = source_ar
         else:
+            content_ar = self._get_source_ar()
+        log.debug(f"PlayerMonitor → AR select → {trailer_ar=}, {content_ar=}")
+        return content_ar
+
+    def _get_source_ar(self) -> float:
+        """
+        The source item's aspect ratio, else its library stream details', read
+        once per trailer and kept in trailer_source_ar.
+
+        :return: Aspect ratio value or 0.0.
+        """
+        if stored := infolabel("Window(home).Property(trailer_source_ar)"):
+            return to_float(stored)
+        source = trailer_source()
+        source_ar = to_float(infolabel(f"{source}.VideoAspect")) if source else 0.0
+        if not source_ar:
             # Plugin rails leave out stream details, so VideoAspect is empty there.
             dbid = to_int(infolabel(f"{source}.DBID")) if source else 0
             dbtype = infolabel(f"{source}.DBType").lower() if source else ""
-            if dbid > 0 and dbtype in ("movie", "tvshow"):
-                library_ar = self._get_library_ar(dbtype, dbid)
-            content_ar = library_ar
-
-        log.debug(
-            f"PlayerMonitor → AR select → {trailer_ar=}, {source_ar=}, "
-            f"{library_ar=}, {content_ar=}"
-        )
-        return content_ar
+            if dbid > 0 and dbtype in ("movie", "tvshow", "episode"):
+                source_ar = self._get_library_ar(dbtype, dbid)
+        window_property("trailer_source_ar", value=str(source_ar))
+        log.debug(f"PlayerMonitor → source AR → {source=}, {source_ar=}")
+        return source_ar
 
     def _compute_zoom(self, content_ar: float, window_ar: float) -> float:
         """

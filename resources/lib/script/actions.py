@@ -1082,6 +1082,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     window_property("trailer_request", value=trailer)
     window_property("trailer_viewport", value=kwargs.get("viewport", ""))
     window_property("trailer_source", value=kwargs.get("source_prefix", ""))
+    window_property("trailer_source_ar")
     window_property("trailer_item", value=item)
     window_property("trailer_focus_ids", value=kwargs.get("focus_ids", ""))
     window_property("trailer_window", value=window)
