@@ -1,8 +1,8 @@
 # author: realcopacetic
 
 """
-Content-path picker for menu items and widgets: Kodi's libraries, sources,
-add-ons, playlists, favourites and commands, walked in select dialogs. Called by
+Content-path picker for menu items and widgets: Kodi's libraries, sources, TV and
+Radio, add-ons, playlists, favourites and commands, walked in select dialogs. Called by
 onclick_actions.browse_content.
 """
 
@@ -77,6 +77,8 @@ def _get_strings() -> dict[str, str]:
         "settings": xbmc.getLocalizedString(5),
         "favourites": xbmc.getLocalizedString(1036),
         "kodi_commands": _L(32819),
+        "tv": xbmc.getLocalizedString(19020),
+        "radio": xbmc.getLocalizedString(19021),
     }
 
 
@@ -95,6 +97,8 @@ def _get_top_level() -> list[tuple[str, str | None]]:
         (s["music_playlists"], None),
         (s["pictures"], None),
         (s["media_sources"], None),
+        (s["tv"], None),
+        (s["radio"], None),
         (s["addons"], None),
         (s["custom_path"], None),
     ]
@@ -280,6 +284,70 @@ def _skin_shortcuts(entries: list[dict]) -> list[tuple[str, str, str]]:
 
 
 @cache
+def _get_pvr_shortcuts(kind: str) -> list[tuple[str, str, str]]:
+    """
+    Build and cache the menu-mode windows of a PVR kind.
+
+    :param kind: ``TV`` or ``Radio``.
+    :return: List of (label, action, icon) tuples.
+    """
+    first = _PVR_KINDS[kind][1]
+    return [
+        (
+            xbmc.getLocalizedString(first + offset),
+            f"ActivateWindow({kind}{name})",
+            f"DefaultPVR{name}.png",
+        )
+        for name, offset in _PVR_WINDOWS.items()
+    ]
+
+
+@cache
+def _get_pvr_rows(kind: str) -> list[tuple[str, str, str, str]]:
+    """
+    Build and cache the widget-mode rows of a PVR kind, each with the sort it reads in.
+
+    :param kind: ``TV`` or ``Radio``.
+    :return: List of (label, path, sortby, sortorder) tuples.
+    """
+    top, first = _PVR_KINDS[kind]
+    k = kind.lower()
+    return [
+        (xbmc.getLocalizedString(top), f"pvr://{k}/", "userpreference", "ascending"),
+        (
+            xbmc.getLocalizedString(first + 1),
+            f"pvr://recordings/{k}/active/?view=flat",
+            "date",
+            "descending",
+        ),
+        (
+            _L(32854),
+            f"pvr://channels/{k}/*?view=lastplayed",
+            "lastplayed",
+            "descending",
+        ),
+        (
+            xbmc.getLocalizedString(first),
+            f"pvr://channels/{k}/*",
+            "userpreference",
+            "ascending",
+        ),
+        (
+            xbmc.getLocalizedString(19025),
+            f"pvr://timers/{k}/timers/?view=hidedisabled",
+            "date",
+            "ascending",
+        ),
+        (
+            xbmc.getLocalizedString(19337),
+            f"pvr://search/{k}/savedsearches/",
+            "date",
+            "descending",
+        ),
+    ]
+
+
+@cache
 def _get_settings_shortcuts() -> list[tuple[str, str, str]]:
     """
     Build and cache the menu-mode Settings shortcuts.
@@ -426,6 +494,24 @@ _GAME_SCHEME = "game://"
 
 # A script add-on in an add-on source is a file too: Kodi runs it (CExecString::Parse).
 _SCRIPT_SCHEME = "script://"
+
+# A PVR kind's label and its "… channels" string; Kodi numbers its five window names
+# from there in the offsets below, and names the windows and DefaultPVR icons alike.
+_PVR_KINDS = {"TV": (19020, 10700), "Radio": (19021, 10705)}
+_PVR_WINDOWS = {"Guide": 2, "Channels": 0, "Recordings": 1, "Timers": 3, "Search": 4}
+
+# A pvr:// list's section and kind (CPVRGUIDirectory::GetDirectory); a bare kind lists
+# category tiles, each of which carries its own window.
+_PVR_PATH = re.compile(
+    r"pvr://(?:(channels|guide|recordings|search|timers)/)?(tv|radio)/(rules/)?",
+    re.IGNORECASE,
+)
+# An action opening a PVR window, by its name in CWindowTranslator's table.
+_PVR_ACTION = re.compile(
+    r"(?:Activate|Replace)Window\(\s*((?:tv|radio)"
+    r"(?:channels|guide|recordings|search|timerrules|timers))\s*[,)]",
+    re.IGNORECASE,
+)
 
 # Kodi's favourites files, read in this order (CFavouritesService::ReInit).
 _FAVOURITES_XML = (
@@ -708,6 +794,28 @@ def _is_action_string(path: str) -> bool:
     return not _PATH_RE.match(path) or path.startswith((_GAME_SCHEME, _SCRIPT_SCHEME))
 
 
+def _pvr_window(path: str) -> tuple[str, str] | None:
+    """
+    Kodi's window for a pvr:// path as (kind, name), ``("TV", "Recordings")``; a
+    category list opens in Channels. None for any other path.
+    """
+    if not (match := _PVR_PATH.match(path)):
+        return None
+    section, kind, rules = match.groups()
+    name = "TimerRules" if rules else (section or "channels").capitalize()
+    return ("TV" if kind.lower() == "tv" else "Radio"), name
+
+
+def _pvr_gate(action: str) -> str:
+    """
+    A menu command's visible condition: one opening a PVR window shows only with a
+    PVR client and outside that window; any other command shows always (empty).
+    """
+    if match := _PVR_ACTION.match(action):
+        return f"System.HasPVRAddon + !Window.IsActive({match[1]})"
+    return ""
+
+
 def _fetch_raw(path: str, limit: int | None = None) -> list[dict] | None:
     """
     Fetch a directory listing (its first limit items) without a progress dialog.
@@ -837,7 +945,7 @@ def _build_result(
             "action": action,
             "update": "",
             # Stored over a built-in entry, it drops the condition its old target set
-            "visible": "",
+            "visible": _pvr_gate(path),
         }
 
     content_type, icons = _derive_type(path), _TYPE_ICON
@@ -846,6 +954,9 @@ def _build_result(
         content_type, icons = origin
     icon = _PLAYLIST_ICON.get(path) or icons.get(content_type, "DefaultFolder.png")
     window = _TYPE_WINDOW.get(content_type, "Videos")
+    if pvr_window := _pvr_window(path):
+        kind, name = pvr_window
+        window, icon = kind + name, f"DefaultPVR{name}.png"
     result = {
         "path": path,
         "label": label,
@@ -861,7 +972,7 @@ def _build_result(
                 "window": window,
                 "action": "ActivateWindow(%s,%s,return)" % (window, quoted),
                 "update": "Container.Update(%s)" % quoted,
-                "visible": "",
+                "visible": "System.HasPVRAddon" if pvr_window else "",
             }
         )
 
@@ -1291,6 +1402,25 @@ def _browse_media_sources(
     return None, None
 
 
+def _browse_pvr_rows(
+    kind: str, heading: str
+) -> tuple[tuple[str, str] | None, dict[str, str]]:
+    """
+    Pick one of a PVR kind's rows (widget mode).
+
+    :param kind: ``TV`` or ``Radio``.
+    :param heading: Dialog heading.
+    :return: ``((path, label) or None, {sortby, sortorder} or {})``.
+    """
+    rows = _get_pvr_rows(kind)
+    labels = [_get_strings()["back"]] + [label for label, _, _, _ in rows]
+    idx = Dialog().select(heading, labels)
+    if idx < 1:
+        return None, {}
+    label, path, sortby, sortorder = rows[idx - 1]
+    return (path, label), {"sortby": sortby, "sortorder": sortorder}
+
+
 def _custom_path(
     mode: str,
 ) -> tuple[tuple[str, str] | None, tuple[str, dict] | None]:
@@ -1307,7 +1437,12 @@ def _custom_path(
     path = kb.getText().strip() if kb.isConfirmed() else ""
     if not path:
         return None, None
-    if mode == "widget" or _is_action_string(path) or _derive_type(path) != "unknown":
+    if (
+        mode == "widget"
+        or _is_action_string(path)
+        or _derive_type(path) != "unknown"
+        or _pvr_window(path)
+    ):
         return (path, ""), None
     media = _choose_media(path, more=False)
     return ((path, ""), (media, _TYPE_ICON)) if media else (None, None)
@@ -1316,8 +1451,8 @@ def _custom_path(
 def browse_content(cfg) -> dict[str, str] | str | None:
     """
     Entry point for content path browsing, called from onclick_actions. Widget mode
-    returns ``{path, label, icon, target}``; menu mode adds ``{type, window, action,
-    update, visible}``; ``item_type`` when ``sibling_fields`` maps it.
+    returns ``{path, label, icon, target}``, a PVR row its sort; menu mode adds
+    ``{type, window, action, update, visible}``; ``item_type`` when mapped.
 
     :param cfg: Its onclick options (resources/docs/builders/06-controls.md).
     :return: Result dict, ``""`` for None (``clearable``), or None if cancelled.
@@ -1328,10 +1463,13 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     menu = mode == "menu"
     hidden_playlists = cfg.get("hide_playlists", [])
     clear = [(s["none"], None)] if cfg.get("clearable") else []
+    pvr = {s["tv"]: "TV", s["radio"]: "Radio"} if cfg.get("pvr") else {}
     # Pictures is a widget's opt-in; Media sources (every media) is the menu's
     hidden = {
         s["pictures"]: menu or not cfg.get("pictures", False),
         s["media_sources"]: not menu,
+        s["tv"]: not pvr,
+        s["radio"]: not pvr,
     }
     top = [src for src in _get_top_level() if not hidden.get(src[0])]
     sources = clear + top + (_get_menu_extra() if menu else [])
@@ -1349,9 +1487,13 @@ def browse_content(cfg) -> dict[str, str] | str | None:
             return ""
 
         label, path = sources[idx]
-        origin = None
+        origin, sort = None, {}
 
-        if label == s["video_playlists"]:
+        if label in pvr and menu:
+            result = _browse_static_list(_get_pvr_shortcuts(pvr[label]), heading)
+        elif label in pvr:
+            result, sort = _browse_pvr_rows(pvr[label], heading)
+        elif label == s["video_playlists"]:
             result = _browse_playlists("video", heading, hidden_playlists)
         elif label == s["music_playlists"]:
             result = _browse_playlists("music", heading, hidden_playlists)
@@ -1391,7 +1533,7 @@ def browse_content(cfg) -> dict[str, str] | str | None:
         path, label = result
         if cfg.get("db_paths"):
             path = _db_path(path)
-        built = _build_result(path, label, mode, origin)
+        built = _build_result(path, label, mode, origin) | sort
         if "item_type" in cfg.get("sibling_fields", {}):
             built["item_type"] = _item_type(path, cfg.get("depth", 0))
         return built

@@ -578,6 +578,7 @@ class ButtonHandler(BaseControlHandler):
             "useDetails",
             "mode",
             "pictures",
+            "pvr",
             "depth",
             "db_paths",
             "sibling_fields",
