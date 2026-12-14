@@ -88,8 +88,8 @@ probe: `slides=<list>:<probe>` (see [multiart](#the-services-own-news)).
 
 A served call that masks a late answer's wait ([metadata](../plugins/metadata.md)'s
 `tmdb_pending` and `wikidata_pending`, a painter's `art_portrait_pending`) is served
-again once the answer lands, news or not, so the flag clears. Name a Home property in its probe,
-`settled=<name>`, and an answer with nothing new binds nothing: that property takes the
+again once the answer lands, news or not, so the flag clears. Name a Home property in
+its probe, `settled=<name>`, and an answer with nothing new binds nothing: that property takes the
 arrival (the list's `Property(current)`) instead, and so does a fetch that fails with an
 error or isn't made because the window or dialog has closed (without the property, that
 serves nothing, as serving again would ask again: the flag stays until your own
