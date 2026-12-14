@@ -13,17 +13,17 @@ settings editor's session runs, ten minutes at most, and raises the dots again, 
 a frame, before a covered reload unless an editor's rebuild holds them. Under the
 screensaver only lyrics follow, while audio plays; the loop ending, or raising (the
 raise kept), releases the active state once, Kodi's kill (SystemExit) never; asleep or
-with the display off (helper_asleep set either way), only the slideshow rests. played_version moves only
-for a counted play. Subtitles match the preferred languages as codes on Omega and Kodi
-22, never prefer a commentary, and step through several languages in turn. A trailer
-request that lands under a modal is dropped; its path reaches PlayMedia escaped, as a
-skin string's does; trailer_info and item_info are read whole, and read empty leave
-trailer and item. A clashing add-on's feature turned on or off queues the clashes
-check. Clear add-on cache's word has the server serve its lists again and the
-slideshow move on at once; a start publishes the kept count of Clears
-(cache_version), unset at 0. A skin switch, update or reload drops the loaded fonts.
-A template edited without a version bump rebuilds on the next start.
-Run from the helper root: python tests/service_offline.py
+with the display off (helper_asleep set either way), only the slideshow rests.
+played_version moves only for a counted play. Subtitles match the preferred languages as
+codes on Omega and Kodi 22, never prefer a commentary, and step through several
+languages in turn. A trailer request that lands under a modal is dropped; its path
+reaches PlayMedia escaped, as a skin string's does; trailer_info and item_info are read
+whole, and read empty leave trailer and item. A clashing add-on's feature turned on or
+off queues the clashes check. Clear add-on cache's word has the server serve its lists
+again and the slideshow move on at once; a start publishes the kept count of Clears
+(cache_version), unset at 0. A skin switch, update or reload drops the loaded fonts. A
+template edited without a version bump rebuilds on the next start. Run from the helper
+root: python tests/service_offline.py
 """
 
 import json
@@ -420,7 +420,7 @@ class BuildBoundary(unittest.TestCase):
         self.assertEqual(own_state.read_bytes(), before)
 
     def dev_reset_on(self, skin_id: str) -> Path:
-        """Both skins built with a marked state; Reset on next start on in ``skin_id``."""
+        """Both skins built, states marked; Reset on next start on in ``skin_id``."""
         self.current_cache()
         other_state, _ = self.other_skin("skin.other")
         with as_skin("skin.other"):
