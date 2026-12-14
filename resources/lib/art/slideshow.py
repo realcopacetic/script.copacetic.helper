@@ -96,14 +96,19 @@ class Slideshow:
     def tick(self) -> None:
         """
         Publish the next slide on interval lapse or profile change; when only the
-        skin's params change, republish the current slide's darken, paused or not.
+        skin's params change, republish its darken, also under a paused visualisation.
         """
         due = time.monotonic() >= self.next_slide_at or self._config() != self.profile
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
-        # Home's exit params land under a paused visualisation too, as its floor shows.
+        # Home's exit params land under a paused visualisation too, as its floor
+        # shows; nothing shows under fullscreen video, so that waits.
         if due and not self._paused():
             self._advance(query)
-        elif self.shown and query != self.query:
+        elif (
+            self.shown
+            and query != self.query
+            and not condition("Window.IsVisible(fullscreenvideo)")
+        ):
             self._redarken(query)
 
     def clear(self) -> None:

@@ -22,8 +22,9 @@ All properties on this page are on the Home window (`10000`).
   source.
 - When `slideshow_artwork_params` changes, the current slide's darken is published
   again at once (see [Processing options](#processing-options)).
-- The slideshow pauses while `fullscreenvideo` or `visualisation` is visible. A change
-  of `slideshow_artwork_params` still republishes the current slide then.
+- The slideshow pauses while `fullscreenvideo` or `visualisation` is visible. Under
+  `visualisation` a change of `slideshow_artwork_params` still republishes the
+  current slide.
 
 There is no setting to turn it off. If your skin doesn't show the properties, they
 have no visible effect.
