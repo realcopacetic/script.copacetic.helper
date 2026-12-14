@@ -2,6 +2,10 @@
 
 All code contained in this project is licensed under GPL 3.0.
 
+### Requirements
+---
+Kodi 21 (Omega) or later. On Windows, Kodi 22 (Piers) or later: Kodi 21 for Windows ships Python 3.8 and Pillow 6.2, older than the helper needs.
+
 ### Documentation
 ---
 Guides for skinners who want to use the helper in their own skin:
