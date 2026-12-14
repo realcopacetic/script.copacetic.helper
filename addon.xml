@@ -3,6 +3,7 @@
   <requires>
     <import addon="xbmc.addon" version="21.0.0" />
     <import addon="xbmc.python" version="3.0.1" />
+    <!-- Kodi's own script.module.pil is 5.1.0 whatever Pillow it bundles, so no higher version installs. -->
     <import addon="script.module.pil" version="5.1.0" />
   </requires>
   <extension point="xbmc.python.pluginsource" library="plugin.py">
