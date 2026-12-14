@@ -101,10 +101,12 @@ class TypewriterFitTest(unittest.TestCase):
         self.assertTrue(label.endswith(text.DEFAULT_ELLIPSIS))
         self.assertLessEqual(width, 480)
 
-    def test_a_tagged_label_is_measured_not_cut(self):
-        label, width = self.fit(f"[COLOR red]{PLOT}[/COLOR]")
-        self.assertEqual(label, f"[COLOR red]{PLOT}[/COLOR]")
-        self.assertLessEqual(width, 480)
+    def test_a_tagged_label_stays_whole_in_the_whole_box(self):
+        label, width = self.fit(f"[B]{PLOT}[/B]")
+        self.assertEqual((label, width), (f"[B]{PLOT}[/B]", 480))
+
+    def test_a_label_with_no_words_stays_as_it_is(self):
+        self.assertEqual(self.fit(" "), (" ", 480))
 
 
 if __name__ == "__main__":

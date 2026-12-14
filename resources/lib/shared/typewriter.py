@@ -99,7 +99,8 @@ def _typed(label: str, i: int) -> str:
 def _fit(label: str, font: str, width: int, max_lines: int) -> tuple[str, int]:
     """
     label clamped to max_lines at width with an ellipsis, and its widest line's width,
-    so halign places the text itself; a label with Kodi tags is measured, not clamped.
+    so halign places the text itself. A label with Kodi tags (bold draws wider) or no
+    words is left whole in the whole box.
 
     :param label: Full text of the run.
     :param font: Font.xml font the control draws in.
@@ -107,12 +108,11 @@ def _fit(label: str, font: str, width: int, max_lines: int) -> tuple[str, int]:
     :param max_lines: Lines the box holds at most.
     :return: The label to show and the box's width.
     """
-    if (metric := skin_metric(font)) is None:
+    if plain_text(label) != label or (metric := skin_metric(font)) is None:
         return label, width
-    text = plain_text(label)
-    lines = fit_lines(metric, text, width, max_lines, sentences=False)
-    fit_w = min(width, math.ceil(max(map(metric.getlength, lines))))
-    return (" ".join(lines) if text == label else label), fit_w
+    if not (lines := fit_lines(metric, label, width, max_lines, sentences=False)):
+        return label, width
+    return " ".join(lines), min(width, math.ceil(max(map(metric.getlength, lines))))
 
 
 def type_line(
