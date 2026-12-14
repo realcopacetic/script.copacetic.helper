@@ -55,6 +55,10 @@ python tests/artwork_serve_offline.py
 # accent's floor (the logo's when it has colour, else the art's), the darken unchanged
 python tests/palette_offline.py
 
+# waveform_background with a skin's shader (script/actions.py): Shadertoy's settings and
+# the user's visualiser kept on, given back off
+python tests/waveform_offline.py
+
 # Soundtrack title matching (library/soundtracks.py) against real album titles
 python tests/soundtracks_offline.py
 

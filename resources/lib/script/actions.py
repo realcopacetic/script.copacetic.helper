@@ -102,6 +102,7 @@ API_SOURCES = {
     "lrclib": ("LRCLIB", 32044),
     "wikidata": ("Wikidata", 32049),
 }
+SHADERTOY = "visualization.shadertoy"
 WAVEFORM = "visualization.waveform"
 WHEN_SETTLED = "helper_when_settled"
 # 250 points a line is calmest unresampled; Waveform can't blend: lines ghost, no fill.
@@ -2579,20 +2580,21 @@ def unpin(id: str = "", type: str = "", path: str = "", **kwargs: str) -> None:
 
 
 @action
-def waveform_background(enabled: str, **kwargs: str) -> None:
+def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
     """
-    On: enable Waveform (installing it if asked), style it for the blurred background
-    and make it the visualiser, keeping the user's and Waveform's own look. Off: give
-    both back; the visualiser only if Waveform is still the one in use.
+    On: enable Waveform, or Shadertoy running the skin's shader (installing it if
+    asked), style it for the blurred background and make it the visualiser, keeping
+    the user's and its own look. Off: give them back; the visualiser only if unchanged.
 
-    :param enabled: 'true' to switch to Waveform, anything else to switch back.
+    :param enabled: 'true' to switch on, anything else to switch back.
+    :param shader: A Shadertoy shader file to run instead of Waveform.
     """
     setting = {"setting": "musicplayer.visualisation"}
     current = json_call(
         "Settings.GetSettingValue", params=setting, parent="waveform_background"
     )["result"]["value"]
     if not parse_bool(enabled):
-        if current == WAVEFORM:
+        if current in (WAVEFORM, SHADERTOY):
             saved = infolabel("Skin.String(waveform_restore)")
             # One removed or disabled since can't run, so restore none, as Kodi would.
             restore = saved if condition(f"System.AddonIsEnabled({saved})") else ""
@@ -2612,6 +2614,13 @@ def waveform_background(enabled: str, **kwargs: str) -> None:
                 }
             )
         skin_string("waveform_look")
+        kept = infolabel("Skin.String(shadertoy_look)")
+        if kept and condition(f"System.AddonIsEnabled({SHADERTOY})"):
+            _shadertoy_look(json.loads(kept))
+        skin_string("shadertoy_look")
+        return
+    if shader:
+        _shadertoy_background(shader, current)
         return
     if not _ensure_addon(WAVEFORM):
         # Declined or not offered: the skin keeps its usual layers.
@@ -2636,6 +2645,54 @@ def waveform_background(enabled: str, **kwargs: str) -> None:
         params=setting | {"value": WAVEFORM},
         parent="waveform_background",
     )
+
+
+def _shadertoy_background(shader: str, current: str) -> None:
+    """
+    The on half of waveform_background for a skin's shader: Shadertoy runs it on the
+    audio, its own settings kept in the skin string shadertoy_look.
+
+    :param shader: The shader file, special:// paths included.
+    :param current: The visualiser in use, kept to switch back to.
+    """
+    if not _ensure_addon(SHADERTOY):
+        xbmcgui.Dialog().notification(
+            ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32233)
+        )
+        return
+    look = {
+        "ownshader": True,
+        "shader": xbmcvfs.translatePath(shader),
+        "texture0-sound": True,
+    }
+    shadertoy = xbmcaddon.Addon(SHADERTOY)
+    kept = {
+        "ownshader": shadertoy.getSettingBool("ownshader"),
+        "shader": shadertoy.getSettingString("shader"),
+        "texture0-sound": shadertoy.getSettingBool("texture0-sound"),
+    }
+    skin_string("shadertoy_look", json.dumps(kept))
+    _shadertoy_look(look)
+    skin_string("waveform_restore", current)
+    json_call(
+        "Settings.SetSettingValue",
+        params={"setting": "musicplayer.visualisation", "value": SHADERTOY},
+        parent="waveform_background",
+    )
+
+
+def _shadertoy_look(look: dict[str, bool | str]) -> None:
+    """
+    Write Shadertoy's own settings: switches as booleans, the shader as a path.
+
+    :param look: Setting id → value.
+    """
+    shadertoy = xbmcaddon.Addon(SHADERTOY)
+    for key, value in look.items():
+        if isinstance(value, bool):
+            shadertoy.setSettingBool(key, value)
+        else:
+            shadertoy.setSettingString(key, value)
 
 
 def _waveform_look(look: dict[str, int | float]) -> None:

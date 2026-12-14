@@ -2492,7 +2492,9 @@ this action. It shows on any pinned item.
 
 ## waveform_background
 
-For a skin that draws Kodi's Waveform visualiser over its own blurred background.
+For a skin that draws Kodi's Waveform visualiser over its own blurred background, or
+a line of its own: given `shader`, Shadertoy (`visualization.shadertoy`) runs that
+shader file instead (*With a shader* below).
 
 **On** (`enabled=true`):
 
@@ -2513,7 +2515,14 @@ For a skin that draws Kodi's Waveform visualiser over its own blurred background
 removed or disabled); if the user has picked another
 visualiser since, it is left alone. Either way, Waveform's own settings go back to
 those kept in `waveform_look` while Waveform is still installed and enabled, and
-`waveform_look` is then emptied.
+`waveform_look` is then emptied. The same goes for Shadertoy: it counts as still the
+visualiser too, and its settings come back from `shadertoy_look`.
+
+**With a shader** (`enabled=true`, `shader=<path>`): as above with Shadertoy in
+Waveform's place. Its settings are kept in the skin string `shadertoy_look`, then it
+is set to run the skin's shader (*Use own shader* on, the path, the first texture fed
+the audio). Shadertoy draws every pixel opaque, so the skin covers it as it would
+Waveform's lines.
 
 It runs once per switch, nothing is enforced afterwards. A visualiser reads its
 settings when it starts, so a visualisation already on screen keeps its old look
@@ -2522,6 +2531,7 @@ until it next opens.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `enabled` | `true`, anything else | required | On or off. `1`, `yes` and `on` (any case) count as `true` too |
+| `shader` | a `.glsl` path, `special://` included | empty | Run this Shadertoy shader instead of Waveform |
 
 From a builder radiobutton, `{waveform_background}` is the field's new value:
 
