@@ -6,6 +6,7 @@ Every RunScript action the skin and context menu call, registered in REGISTRY by
 """
 
 import json
+import os
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
@@ -2619,8 +2620,8 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
             _shadertoy_look(json.loads(kept))
         skin_string("shadertoy_look")
         return
-    if shader:
-        _shadertoy_background(shader, current)
+    # Shadertoy refused or declined: Waveform still draws the background.
+    if shader and _shadertoy_background(shader, current):
         return
     if not _ensure_addon(WAVEFORM):
         # Declined or not offered: the skin keeps its usual layers.
@@ -2647,29 +2648,45 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
     )
 
 
-def _shadertoy_background(shader: str, current: str) -> None:
+def _shadertoy_background(shader: str, current: str) -> bool:
     """
     The on half of waveform_background for a skin's shader: Shadertoy runs it on the
     audio, its own settings kept in the skin string shadertoy_look.
 
     :param shader: The shader file, special:// paths included.
     :param current: The visualiser in use, kept to switch back to.
+    :return: False if Shadertoy couldn't be switched on.
     """
     if not _ensure_addon(SHADERTOY):
-        xbmcgui.Dialog().notification(
-            ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32233)
+        return False
+    shadertoy = xbmcaddon.Addon(SHADERTOY)
+    path = xbmcvfs.translatePath(shader)
+    # Already running it (a repeated on): keeping it now would keep the skin's look.
+    if current == SHADERTOY and shadertoy.getSettingString("shader") == path:
+        return True
+    # Shadertoy plays preset 0 over its own shader while this differs from the
+    # presets file it reads (main.cpp), as on a fresh install.
+    presets = shadertoy.getSettingString("presetfile")
+    if not presets or not xbmcvfs.exists(presets):
+        presets = os.sep.join(
+            (
+                xbmcvfs.translatePath(shadertoy.getAddonInfo("path")),
+                "resources/presets.json",
+            )
         )
-        return
     look = {
         "ownshader": True,
-        "shader": xbmcvfs.translatePath(shader),
+        "shader": path,
         "texture0-sound": True,
+        "lastpresetfile": presets,
     }
-    shadertoy = xbmcaddon.Addon(SHADERTOY)
     kept = {
-        "ownshader": shadertoy.getSettingBool("ownshader"),
-        "shader": shadertoy.getSettingString("shader"),
-        "texture0-sound": shadertoy.getSettingBool("texture0-sound"),
+        key: (
+            shadertoy.getSettingBool(key)
+            if isinstance(value, bool)
+            else shadertoy.getSettingString(key)
+        )
+        for key, value in look.items()
     }
     skin_string("shadertoy_look", json.dumps(kept))
     _shadertoy_look(look)
@@ -2679,6 +2696,7 @@ def _shadertoy_background(shader: str, current: str) -> None:
         params={"setting": "musicplayer.visualisation", "value": SHADERTOY},
         parent="waveform_background",
     )
+    return True
 
 
 def _shadertoy_look(look: dict[str, bool | str]) -> None:
