@@ -221,7 +221,7 @@ def main() -> None:
             f"{cold:5.0f} ms uncached, {warm:3.0f} ms cached  {note}"
         )
     lx, ly, lw, _ = label[0]
-    for feather in (60, 180):  # the skin's rows pass 180; the last poster
+    for feather in (60, 150):  # the skin's rows pass 150; the last poster
         params = {"icon_url": path, **STRIP, "icon_band_feather": str(feather)}
         image = Image.open(serve(params)[0]["icon_band"])
         reach = core + feather
