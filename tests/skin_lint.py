@@ -290,7 +290,7 @@ ACCEPTED = {  # (rule, file, message start): why it stands
     ): "level_switch_focus tests Window.IsMedia first: never Home, search or a modal",
     (
         "media-window-info",
-        "art.xml",
+        f"{GENERATED}expressions.xml",
         MEDIA_MESSAGE.format(
             info="Container.CurrentItem with no id in expression"
             " artwork_current_primary",
