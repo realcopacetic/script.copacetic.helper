@@ -10,7 +10,14 @@ from copy import deepcopy
 from datetime import date
 from typing import Any, Mapping
 
-from resources.lib.apis.cache import DAY, Asides, Asker, cached, failure_ttl
+from resources.lib.apis.cache import (
+    DAY,
+    Asides,
+    Asker,
+    cached,
+    failure_ttl,
+    sending,
+)
 from resources.lib.apis.http import HttpError
 from resources.lib.apis.tmdb.client import (
     fetch_tmdb_fields,
@@ -157,6 +164,7 @@ def tmdb_lookup(
         return full or payload or {}, joined
 
     exc = None
+    sending()
     try:
         raw = fetch_tmdb_fields(
             client,

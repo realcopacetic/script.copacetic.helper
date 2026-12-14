@@ -34,6 +34,7 @@ _offline = ContextVar("cache_only", default=False)
 _live = ContextVar("while_live", default=lambda: True)
 _unanswered = ContextVar("busy_unanswered", default=None)
 _page = ContextVar("page_open", default=lambda: False)
+_sending = ContextVar("sending", default=lambda: None)
 
 
 @contextmanager
@@ -75,6 +76,14 @@ def page_open() -> bool:
     so a 429's hold is worth waiting out again; False outside an Asides fetch.
     """
     return _page.get()()
+
+
+def sending() -> None:
+    """
+    A request is about to go out: the masked askers of the Asides fetch it runs for
+    show their wait from now; nothing outside an Asides fetch.
+    """
+    _sending.get()()
 
 
 def busy_unanswered() -> AbstractContextManager[list[str]]:
@@ -146,6 +155,7 @@ def cached(
                 log.debug(f"{source} → busy for {slot - now:.0f}s, skipped {key}")
                 return _unasked(key, payload)
             home().setProperty(queue, f"{slot + 1}")
+        sending()
         if slot > now:
             log.debug(f"{source} → queued {slot - now:.1f}s {key}")
             if Monitor().waitForAbort(slot - now) or not _live.get()():
@@ -158,6 +168,8 @@ def cached(
             if fresh:
                 # Another plugin call fetched it while this one waited.
                 return payload
+    else:
+        sending()
     try:
         payload = fetch()
     except FAILURES as exc:
@@ -266,6 +278,8 @@ class Asides:
         self.masked = {}
         # Askers whose news waits for another key they masked: one serve shows both.
         self.held = set()
+        # Keys whose request went out: a masked asker joining one unsettles at once.
+        self.sent = set()
         # Askers of ended fetches, counted per fetch, until they are told.
         self.telling = Counter()
         self.queue = deque()
@@ -281,11 +295,14 @@ class Asides:
         :param key: What to fetch.
         :param asker: The served call's re-serve; an equal one asks once.
         :param stale: The answer the asker served meanwhile: one equal to it is no news.
-        :param masked: It masked its wait: settled by an answer that is no news.
+        :param masked: Its wait is masked: shown once a request goes out, ended by no news.
         """
         if masked:
+            with self.lock:
+                sent = key in self.sent
             # Outside the lock: an Again clears a Home property, a graphics-lock wait.
-            asker.unsettle()
+            if sent:
+                asker.unsettle()
         with self.lock:
             if masked:
                 self.masked.setdefault(key, set()).add(asker)
@@ -358,7 +375,10 @@ class Asides:
                     self.telling.update(askers)
             if not skipped:
                 live = self._open if self.open_only else self._wanted
-                with _scoped(_page, partial(self._open, key)):
+                with (
+                    _scoped(_page, partial(self._open, key)),
+                    _scoped(_sending, partial(self._send, key)),
+                ):
                     answer = self.fetch(key, partial(live, key))
         except Exception:
             failed = True
@@ -368,6 +388,7 @@ class Asides:
             with self.lock:
                 # Popped after the fetch, so a later ask of the key queues its own.
                 askers, stale = self.asked.pop(key)
+                self.sent.discard(key)
                 followers = self.followers.pop(key, set())
                 masked = self.masked.pop(key, set())
                 self.telling.update(askers)
@@ -403,6 +424,20 @@ class Asides:
                 log.exception(f"Asides → {key!r}: an asker")
         with self.lock:
             self.telling -= Counter(askers)
+
+    def _send(self, key: Hashable) -> None:
+        """
+        A request of a running key goes out: its masked askers unsettle, once a turn,
+        so a fetch that ends without one (cached, or held) never dips their wait.
+        """
+        with self.lock:
+            if key in self.sent:
+                return
+            self.sent.add(key)
+            masked = [*self.masked.get(key, ())]
+        # Outside the lock: an Again clears a Home property, a graphics-lock wait.
+        for asker in masked:
+            asker.unsettle()
 
     def _wanted(self, key: Hashable) -> bool:
         """Whether any asker of a running key still wants it: a fetch's live test."""
