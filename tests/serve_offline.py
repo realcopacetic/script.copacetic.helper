@@ -2532,6 +2532,12 @@ class TypewriterTest(unittest.TestCase):
             typewriter._typed("Heat • 1995", 7), "Heat • " + clear.format("1995")
         )
         self.assertEqual(typewriter._typed("Heat • 1995", 11), "Heat • 1995")
+        # The skin joins with no-break spaces, which Kodi doesn't wrap at.
+        self.assertEqual(
+            typewriter._typed("Heat •\xa01995", 5), "Heat " + clear.format("•\xa01995")
+        )
+        # A word holding a tag is sent as typed, so the clear colour never breaks it.
+        self.assertEqual(typewriter._typed("[B]Heat[/B] 1995", 4), "[B]H")
 
     def test_an_again_asks_the_line_too(self) -> None:
         server = _server()
