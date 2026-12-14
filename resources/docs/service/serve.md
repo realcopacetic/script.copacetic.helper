@@ -100,9 +100,10 @@ flag is empty or
 nothing on screen changed, so nothing masked need play again. News is served again as
 before. Where one serve masks two TMDb entries (a season's own and its show's), the
 re-serve or the property comes once both have answered. The Wikidata details settle in
-`<name>_wikidata`, so a TMDb wait never waits on them. The property clears when the
-same arrival's masked wait begins again (a re-serve that asks once more, after a 429's
-hold or the day's end); otherwise the next settle overwrites it. So give each arrival
+`<name>_wikidata`, so a TMDb wait never waits on them. The property clears when a
+re-ask of the same arrival sends a request (after a 429's hold or the day's end); a
+re-ask answered from the cache, or skipped for a busy queue, leaves it; otherwise the
+next settle overwrites it. So give each arrival
 its own `is`, and each window its own name.
 
 ## The ring

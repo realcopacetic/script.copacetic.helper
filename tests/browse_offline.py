@@ -360,6 +360,8 @@ class LiveTV(Browser):
         self.assertEqual((result["sortby"], result["sortorder"]), (None, None))
         result, _ = self.run_browser(cfg, [4, 3])
         self.assertEqual(result["sortby"], "lastplayed")
+        typed, _ = self.run_browser(cfg, [7], "PVR://recordings/tv/active/")
+        self.assertNotIn("sortby", typed)  # a typed PVR path keeps the row's sort
         cfg = self.WIDGET | {"current": "videodb://movies/titles/"}
         self.assertNotIn("sortby", self.run_browser(cfg, [7], "smb://nas/films/")[0])
         menu = self.MENU | {"current": "pvr://channels/tv/*"}

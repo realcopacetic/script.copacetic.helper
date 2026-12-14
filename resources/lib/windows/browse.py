@@ -1557,8 +1557,13 @@ def browse_content(cfg) -> dict[str, str | None] | str | None:
 
         path, label = result
         stored = cfg.get("current") or ""
-        if pvr and not (menu or sort) and stored.startswith("pvr://"):
-            # The stored sort came with the PVR row: back to the field's default.
+        if (
+            pvr
+            and not (menu or sort)
+            and stored.lower().startswith("pvr://")
+            and not path.lower().startswith("pvr://")
+        ):
+            # The stored sort came with a PVR row: back to the field's default.
             sort = {"sortby": None, "sortorder": None}
         if cfg.get("db_paths"):
             path = _db_path(path)

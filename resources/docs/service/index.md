@@ -452,8 +452,8 @@ back with the next play, speed dial change or slide.
 | `slideshow_empty` | A fetch finds nothing to show | `true` | The next slide; the active skin changes or the service stops | [Slideshow](slideshow.md) |
 
 The service also clears the trailer request properties that `action=play_trailer`
-sets (`trailer_request`, `trailer_item`, `trailer_source`, `trailer_focus_ids`,
-`trailer_window`, `trailer_fullscreen`, `trailer_viewport`)
+sets (`trailer_request`, `trailer_item`, `trailer_source`, `trailer_source_ar`,
+`trailer_focus_ids`, `trailer_window`, `trailer_fullscreen`, `trailer_viewport`)
 when a trailer session ends. It clears `trailer_fullscreen` as the trailer goes full screen, too.
 It also clears `player_skip_dismissed`, a property your skin may set when the user
 dismisses a skip button, as described under [Skip segments](player.md#skip-segments).
