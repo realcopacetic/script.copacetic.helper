@@ -47,7 +47,7 @@ Ring the lists in the order they read each other: a list whose probe reads an ea
 list (a favourite's rows read its library item; the typewriter's label reads the
 details) then finds it already bound. A line answers at once, so ring it as soon as
 what it reads is bound (the typewriter's colour comes from the artwork), ahead of lists
-it doesn't read.
+it doesn't read. Its probe's `wait` still holds the lists after it.
 
 ## The probe
 
