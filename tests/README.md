@@ -407,7 +407,9 @@ python tests/games_offline.py [../skin.copacetic2]
 # SplitParams and DeParamify (the reviewers' cases, as Omega's compiled code splits them),
 # and db_paths (a node that only groups saved as its videodb:// or musicdb:// list; one
 # with a rule, order, limit or other gate kept, a missing node too; a profile's own node
-# folder read whole before Kodi's, the master's for a profile sharing its library)
+# folder read whole before Kodi's, the master's for a profile sharing its library),
+# and shortcuts (the skin's own Common rows listed first, labels resolved, a pick saved
+# as a command with the skin's icon)
 python tests/browse_offline.py
 ```
 

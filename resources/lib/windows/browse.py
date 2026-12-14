@@ -18,7 +18,7 @@ from xbmcgui import Dialog, DialogProgress
 
 from resources.lib.library.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import ADDON, json_call, paramify
+from resources.lib.shared.utilities import ADDON, infolabel, json_call, paramify
 
 
 def _L(string_id: int) -> str:
@@ -258,6 +258,23 @@ def _get_common_shortcuts() -> list[tuple[str, str, str]]:
             "ActivateWindow(FavouritesBrowser)",
             "DefaultFavourites.png",
         ),
+    ]
+
+
+def _skin_shortcuts(entries: list[dict]) -> list[tuple[str, str, str]]:
+    """
+    Turn a skin's own Common shortcuts, the ``shortcuts`` option, into list rows.
+
+    :param entries: {label, action, icon} dicts; a label may be ``$LOCALIZE[...]``.
+    :return: List of (label, action, icon) tuples.
+    """
+    return [
+        (
+            infolabel(entry["label"]) if "$" in entry["label"] else entry["label"],
+            entry["action"],
+            entry["icon"],
+        )
+        for entry in entries
     ]
 
 
@@ -1301,7 +1318,7 @@ def browse_content(cfg) -> dict[str, str] | str | None:
     returns ``{path, label, icon, target}``; menu mode adds ``{type, window, action,
     update, visible}``; ``item_type`` when ``sibling_fields`` maps it.
 
-    :param cfg: heading, mode, clearable, pictures, depth, db_paths, hide_playlists.
+    :param cfg: Its onclick options (resources/docs/builders/06-controls.md).
     :return: Result dict, ``""`` for None (``clearable``), or None if cancelled.
     """
     s = _get_strings()
@@ -1347,7 +1364,8 @@ def browse_content(cfg) -> dict[str, str] | str | None:
         elif label == s["custom_path"]:
             result, origin = _custom_path(mode)
         elif label == s["common"]:
-            result = _browse_static_list(_get_common_shortcuts(), heading)
+            shortcuts = _skin_shortcuts(cfg.get("shortcuts", []))
+            result = _browse_static_list(shortcuts + _get_common_shortcuts(), heading)
         elif label == s["settings"]:
             result = _browse_static_list(_get_settings_shortcuts(), heading)
         elif label == s["kodi_commands"]:

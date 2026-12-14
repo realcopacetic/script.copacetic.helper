@@ -586,6 +586,7 @@ class ButtonHandler(BaseControlHandler):
             "kwargs",
             "empty",
             "hide_playlists",
+            "shortcuts",
         )
 
         items = onclick.get("items") or self._allowed_items()
