@@ -10,7 +10,8 @@ pick carrying an empty visible (a widget's none); and Favourites,
 read from favourites.xml as Kodi loads it, each saved with the whole action Kodi runs;
 and db_paths: a library node that only groups saved as the database list it reads;
 and item_type: mixed when the rows hold more than one type;
-and a protocol or playlist extension tested in any case, the path kept as it is.
+and a protocol or playlist extension tested in any case, the path kept as it is;
+and shortcuts: the skin's own Common rows first, labels resolved, saved as commands.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -913,6 +914,51 @@ class LibraryNodes(Browser):
         onclick = {"type": "browse_content", "depth": 1, "db_paths": True}
         with patch.object(ButtonHandler, "source_index", 0):
             self.assertIs(handler._build_cfg(onclick)["db_paths"], True)
+
+
+class SkinShortcuts(Browser):
+    """shortcuts: the skin's own Common rows, first, labels resolved, saved as commands."""
+
+    COMMON = 7  # Common in menu mode's top list
+    SEARCH = {
+        "label": "$LOCALIZE[137]",
+        "action": "ActivateWindow(1180)",
+        "icon": "icons/MagnifyingGlass.png",
+    }
+    MENU = {"mode": "menu", "shortcuts": [SEARCH]}
+
+    def run_common(self, cfg, pick):
+        """Open Common, pick a row (-1 backs out); :return: (result, its rows)."""
+        with patch.object(browse, "infolabel", lambda label: "Search"):
+            result, calls = self.run_browser(cfg, [self.COMMON, pick, -1])
+        return result, calls[1][1]
+
+    def test_the_skins_rows_come_first_with_their_labels_resolved(self):
+        rows = self.run_common(self.MENU, -1)[1]
+        self.assertEqual(rows[:3], ["..", "Search", "3"])
+
+    def test_a_pick_is_a_command_with_the_skins_icon(self):
+        result = self.run_common(self.MENU, 1)[0]
+        self.assertEqual(
+            (result["type"], result["action"], result["label"], result["icon"]),
+            ("command", "ActivateWindow(1180)", "Search", "icons/MagnifyingGlass.png"),
+        )
+        self.assertEqual((result["window"], result["visible"]), ("", ""))
+
+    def test_without_the_option_common_is_kodis_own(self):
+        rows = self.run_common({"mode": "menu"}, -1)[1]
+        self.assertEqual(rows[:2], ["..", "3"])
+
+    def test_the_editor_passes_the_option_on(self):
+        handler = ButtonHandler.__new__(ButtonHandler)
+        handler.mapping_key = "mainmenu"
+        handler.runtime_manager = Mock(mappings={"mainmenu": {}})
+        handler._allowed_items = list
+        handler._active_link = dict
+        handler._get_setting_value = str
+        onclick = {"type": "browse_content", **self.MENU}
+        with patch.object(ButtonHandler, "source_index", 0):
+            self.assertEqual(handler._build_cfg(onclick)["shortcuts"], [self.SEARCH])
 
 
 class ItemType(unittest.TestCase):
