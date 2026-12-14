@@ -310,18 +310,18 @@ def _get_pvr_rows(kind: str) -> list[tuple[str, str, str, str]]:
     :param kind: ``TV`` or ``Radio``.
     :return: List of (label, path, sortby, sortorder) tuples.
     """
-    top, first = _PVR_KINDS[kind]
+    top, first, played = _PVR_KINDS[kind]
     k = kind.lower()
     return [
         (xbmc.getLocalizedString(top), f"pvr://{k}/", "userpreference", "ascending"),
         (
-            xbmc.getLocalizedString(first + 1),
+            xbmc.getLocalizedString(first + _PVR_WINDOWS["Recordings"]),
             f"pvr://recordings/{k}/active/?view=flat",
             "date",
             "descending",
         ),
         (
-            _L(32854),
+            _L(played),
             f"pvr://channels/{k}/*?view=lastplayed",
             "lastplayed",
             "descending",
@@ -333,13 +333,13 @@ def _get_pvr_rows(kind: str) -> list[tuple[str, str, str, str]]:
             "ascending",
         ),
         (
-            xbmc.getLocalizedString(19025),
+            xbmc.getLocalizedString(first + _PVR_WINDOWS["Timers"]),
             f"pvr://timers/{k}/timers/?view=hidedisabled",
             "date",
             "ascending",
         ),
         (
-            xbmc.getLocalizedString(19337),
+            xbmc.getLocalizedString(first + _PVR_WINDOWS["Search"]),
             f"pvr://search/{k}/savedsearches/",
             "date",
             "descending",
@@ -495,9 +495,9 @@ _GAME_SCHEME = "game://"
 # A script add-on in an add-on source is a file too: Kodi runs it (CExecString::Parse).
 _SCRIPT_SCHEME = "script://"
 
-# A PVR kind's label and its "… channels" string; Kodi numbers its five window names
-# from there in the offsets below, and names the windows and DefaultPVR icons alike.
-_PVR_KINDS = {"TV": (19020, 10700), "Radio": (19021, 10705)}
+# A PVR kind's label, its "… channels" string and its recently played row's; Kodi
+# numbers its five window names from the second in the offsets below.
+_PVR_KINDS = {"TV": (19020, 10700, 32854), "Radio": (19021, 10705, 32855)}
 _PVR_WINDOWS = {"Guide": 2, "Channels": 0, "Recordings": 1, "Timers": 3, "Search": 4}
 
 # A pvr:// list's section and kind (CPVRGUIDirectory::GetDirectory); a bare kind lists

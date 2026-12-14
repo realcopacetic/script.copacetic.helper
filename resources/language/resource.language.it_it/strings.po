@@ -1259,11 +1259,17 @@ msgctxt "#32853"
 msgid "Make details file"
 msgstr "Crea file dei dettagli"
 
-#. A Home row's name in the content browser: the TV or radio channels watched most recently.
+#. A Home row's name in the content browser: the TV channels watched most recently.
 #: /resources/lib/windows/browse.py
 msgctxt "#32854"
-msgid "Recently played channels"
-msgstr "Canali visti di recente"
+msgid "Recently played TV channels"
+msgstr "Canali TV visti di recente"
+
+#. A Home row's name in the content browser: the radio channels listened to most recently.
+#: /resources/lib/windows/browse.py
+msgctxt "#32855"
+msgid "Recently played radio channels"
+msgstr "Canali radio ascoltati di recente"
 
 
 
