@@ -176,6 +176,8 @@ class PlayerMonitor(Player):
         self._dial_queue = None
         self._dial_source = False
         self._landed = None
+        # The trailer the last stop ended, for a wake that replays it.
+        self._ended_trailer = ""
         self._dropped_flight = False
         self._resume_waiting = False
         self._seek_at = 0.0
@@ -219,6 +221,25 @@ class PlayerMonitor(Player):
         lyrics.clear()
         self._clear_trailer_props()
         clear_properties()
+
+    def sleep(self) -> None:
+        """
+        Kodi sleeps: a request still resolving is cancelled, so it stops when it
+        lands rather than play on through the sleep.
+        """
+        if infolabel("Window(home).Property(trailer_state)") == "pending":
+            window_property("trailer_state", value="cancelled")
+
+    def wake(self) -> None:
+        """
+        Kodi woke and replays what played at its sleep, a paused hidden trailer
+        included: stop it if it is the trailer the sleep's stop ended.
+        """
+        if self._ended_trailer and self._ended_trailer == infolabel(
+            "Player.Filenameandpath"
+        ):
+            log.debug("PlayerMonitor: Stopping the trailer the wake replayed")
+            log.execute("PlayerControl(Stop)")
 
     def onAVStarted(self) -> None:
         """Handle playback start events for video and audio."""
@@ -995,10 +1016,12 @@ class PlayerMonitor(Player):
 
     def _cleanup(self) -> None:
         """
-        Clear the last jump, the player properties unless the next file already
-        plays (its onAVStarted replaces them), then the trailer session.
+        Note the trailer ended, if any; clear the last jump, the player properties
+        unless the next file already plays (its onAVStarted replaces them), then the
+        trailer session.
         """
         _publish_seek()
+        self._ended_trailer = infolabel("Window(home).Property(trailer_file)")
         if not self.isPlaying():
             self._publish({})
             self._dropped_flight = False

@@ -2,7 +2,8 @@
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
 Home's properties faked: a landing nobody waits for is stopped, a stale one parked,
 one with a newer request behind it paused while that starts; only a true
-trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed.
+trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed;
+a sleep cancels a pending request, and a wake stops the trailer it replays.
 Run from the helper root: python tests/trailer_land_offline.py
 """
 
@@ -96,6 +97,53 @@ class LandTest(unittest.TestCase):
                 did = self.land(trailer_state="pending", trailer_fullscreen=value)
                 self.assertEqual(did, ["zoom"])
                 self.assertEqual(self.props["trailer_state"], "playing")
+
+
+class SleepWakeTest(unittest.TestCase):
+    """Kodi's sleep stops the player and its wake replays what played then."""
+
+    def setUp(self):
+        self.labels, self.did = {}, []
+        self.monitor = object.__new__(player.PlayerMonitor)
+        self.monitor._ended_trailer = ""
+        for target, name, value in (
+            (player, "infolabel", lambda label: self.labels.get(label, "")),
+            (
+                player,
+                "window_property",
+                lambda key, value="": self.labels.update({f"{PROPERTY}{key})": value}),
+            ),
+            (player.log, "execute", self.did.append),
+        ):
+            patcher = mock.patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def stop(self, trailer=""):
+        """The sleep's stop, with this trailer stamped as the session's file."""
+        self.labels[f"{PROPERTY}trailer_file)"] = trailer
+        with mock.patch.object(self.monitor, "isPlaying", lambda: True, create=True):
+            self.monitor._cleanup()
+
+    def test_sleep_cancels_a_pending_request(self):
+        for state, after in (("pending", "cancelled"), ("orphaned", "orphaned")):
+            with self.subTest(state=state):
+                self.labels[f"{PROPERTY}trailer_state)"] = state
+                self.monitor.sleep()
+                self.assertEqual(self.labels[f"{PROPERTY}trailer_state)"], after)
+
+    def test_wake_stops_only_the_trailer_it_replays(self):
+        self.stop("heat.mp4")
+        self.labels["Player.Filenameandpath"] = "heat.mp4"
+        self.monitor.wake()
+        self.assertEqual(self.did, ["PlayerControl(Stop)"])
+        for ended, playing in (("heat.mp4", "ronin.mp4"), ("", ""), ("", "heat.mp4")):
+            with self.subTest(ended=ended, playing=playing):
+                self.did.clear()
+                self.stop(ended)
+                self.labels["Player.Filenameandpath"] = playing
+                self.monitor.wake()
+                self.assertEqual(self.did, [])
 
 
 if __name__ == "__main__":
