@@ -2448,8 +2448,7 @@ def input_setting(id: str, setting: str, heading: str, **kwargs: str) -> None:
     :param setting: The setting's id, e.g. tmdb_access_token.
     :param heading: The keyboard's heading; $LOCALIZE[id] is expanded.
     """
-    # Kodi reloads one instance's settings on a save: ours, so a test after reads it.
-    addon = ADDON if id == log.ADDON_ID else xbmcaddon.Addon(id)
+    addon = xbmcaddon.Addon(id)
     current = addon.getSetting(setting)
     if value := xbmcgui.Dialog().input(expand_localize(heading), current).strip():
         addon.setSetting(setting, value)
