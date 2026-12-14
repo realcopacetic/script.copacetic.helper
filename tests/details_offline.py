@@ -523,7 +523,7 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(props["art_kind"], "photograph")
         self.assertEqual(
             [props.get(f"art_chip{n}") for n in range(1, 5)],
-            ["Gelatin silver print", "Life", "Vol. 1, No. 1", "Montana"],
+            ["Gelatin silver print", "Life • Vol. 1, No. 1", "Montana", None],
         )
         self.assertEqual(
             (props["art_extra_1_label"], props["art_extra_1"]), ("", "Montana")
