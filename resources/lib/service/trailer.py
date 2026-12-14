@@ -11,6 +11,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     infolabel,
     json_call,
+    library_details,
     paramify,
     to_float,
     to_int,
@@ -121,49 +122,59 @@ class TrailerZoomController:
         """
         return to_float(infolabel("Player.Process(VideoDAR)"))
 
-    def _get_tvshow_episode_ar(self, tvshow_id: int) -> float:
+    def _get_library_ar(self, dbtype: str, dbid: int) -> float:
         """
-        Return the display aspect ratio of a TV show's first episode.
+        Return a library item's display aspect ratio from its stream details:
+        a movie's own, a TV show's first episode's.
 
-        :param tvshow_id: Kodi tvshow database id.
+        :param dbtype: Kodi DBType, ``movie`` or ``tvshow``.
+        :param dbid: Kodi database id.
         :return: Aspect ratio value or 0.0.
         """
-        result = json_call(
-            "VideoLibrary.GetEpisodes",
-            properties=["streamdetails"],
-            limit=1,
-            params={"tvshowid": tvshow_id},
-            parent="TrailerZoom_episode_ar",
-        )
-        episodes = result.get("result", {}).get("episodes", [])
-        streams = episodes[0]["streamdetails"]["video"] if episodes else []
+        if dbtype == "movie":
+            details = library_details(
+                "movie", dbid, ["streamdetails"], parent="TrailerZoom_library_ar"
+            )
+        else:
+            result = json_call(
+                "VideoLibrary.GetEpisodes",
+                properties=["streamdetails"],
+                limit=1,
+                params={"tvshowid": dbid},
+                parent="TrailerZoom_library_ar",
+            )
+            episodes = result.get("result", {}).get("episodes", [])
+            details = episodes[0] if episodes else None
+        streams = details["streamdetails"]["video"] if details else []
         return streams[0]["aspect"] if streams else 0.0
 
     def _get_content_ar(self) -> float:
         """
         Select the most reliable content aspect ratio: the trailer's own unless
-        it reports 16:9, else the library item's, else a TV show's first episode.
+        it reports 16:9, else the source item's, else its library stream details.
 
         :return: Aspect ratio value or 0.0.
         """
         source = trailer_source()
         trailer_ar = self._get_trailer_dar()
         source_ar = to_float(infolabel(f"{source}.VideoAspect")) if source else 0.0
-        episode_ar = 0.0
+        library_ar = 0.0
 
         if trailer_ar and abs(trailer_ar - 1.78) > 0.05:
             content_ar = trailer_ar
         elif source_ar > 0.0:
             content_ar = source_ar
         else:
+            # Plugin rails leave out stream details, so VideoAspect is empty there.
             dbid = to_int(infolabel(f"{source}.DBID")) if source else 0
-            if dbid > 0 and infolabel(f"{source}.DBType").lower() == "tvshow":
-                episode_ar = self._get_tvshow_episode_ar(dbid)
-            content_ar = episode_ar
+            dbtype = infolabel(f"{source}.DBType").lower() if source else ""
+            if dbid > 0 and dbtype in ("movie", "tvshow"):
+                library_ar = self._get_library_ar(dbtype, dbid)
+            content_ar = library_ar
 
         log.debug(
             f"PlayerMonitor → AR select → {trailer_ar=}, {source_ar=}, "
-            f"{episode_ar=}, {content_ar=}"
+            f"{library_ar=}, {content_ar=}"
         )
         return content_ar
 
