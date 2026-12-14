@@ -354,6 +354,17 @@ class LiveTV(Browser):
             ("pvr://recordings/radio/active/?view=flat", "radiorecordings"),
         )
 
+    def test_leaving_a_pvr_row_drops_its_sort(self):
+        cfg = self.WIDGET | {"current": "pvr://recordings/tv/active/?view=flat"}
+        result, _ = self.run_browser(cfg, [7], "smb://nas/films/")
+        self.assertEqual((result["sortby"], result["sortorder"]), (None, None))
+        result, _ = self.run_browser(cfg, [4, 3])
+        self.assertEqual(result["sortby"], "lastplayed")
+        cfg = self.WIDGET | {"current": "videodb://movies/titles/"}
+        self.assertNotIn("sortby", self.run_browser(cfg, [7], "smb://nas/films/")[0])
+        menu = self.MENU | {"current": "pvr://channels/tv/*"}
+        self.assertNotIn("sortby", self.run_browser(menu, [8], "videodb://movies/")[0])
+
     def test_back_from_the_rows_returns_to_the_top(self):
         result, calls = self.run_browser(self.WIDGET, [4, 0, -1])
         self.assertIsNone(result)
