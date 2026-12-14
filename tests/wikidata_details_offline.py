@@ -70,9 +70,9 @@ from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.library import music  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 
-from areas import area_patches, patch_areas  # noqa: E402
+from areas import area_patches, label_reads, patch_areas  # noqa: E402
 from resources.lib.script import library  # noqa: E402
-from resources.lib.shared import metadata, utilities  # noqa: E402
+from resources.lib.shared import metadata  # noqa: E402
 from resources.lib.shared import wikidata_details as wd  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
@@ -200,20 +200,6 @@ class Capitals:
     @staticmethod
     def getlength(text):
         return sum(20 if ch.isupper() else 10 for ch in text)
-
-
-def label_reads(test):
-    """
-    The real get_infolabels answering from test.labels (Kodi's labels by path), patched
-    where metadata reads an item's labels, so utilities' other readers stay on the stub.
-    """
-
-    def read(target, keys):
-        label = lambda path: test.labels.get(path, "")
-        with mock.patch.object(utilities, "infolabel", label):
-            return utilities.get_infolabels(target, keys)
-
-    return read
 
 
 class WikidataCase(unittest.TestCase):
@@ -1094,7 +1080,11 @@ class ServeTest(WikidataCase):
             (cache, "Thread", thread),
             *area_patches("infolabel", lambda label: self.labels.get(label, "")),
             (metadata, "infolabel", lambda label: self.labels.get(label, "")),
-            (metadata, "get_infolabels", label_reads(self)),
+            (
+                metadata,
+                "get_infolabels",
+                label_reads(lambda path: self.labels.get(path, "")),
+            ),
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
@@ -2188,7 +2178,11 @@ class HeadingTest(unittest.TestCase):
             *area_patches("infolabel", lambda label: self.labels.get(label, "")),
             *area_patches("set_items", lambda items, **kwargs: items),
             (metadata, "infolabel", lambda label: self.labels.get(label, "")),
-            (metadata, "get_infolabels", label_reads(self)),
+            (
+                metadata,
+                "get_infolabels",
+                label_reads(lambda path: self.labels.get(path, "")),
+            ),
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("skin_metric", lambda name: TenWide),
         ):

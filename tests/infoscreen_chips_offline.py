@@ -40,8 +40,8 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin import handlers  # noqa: E402,F401
 
-from areas import area_patches  # noqa: E402
-from resources.lib.shared import chips, metadata, utilities  # noqa: E402
+from areas import area_patches, label_reads  # noqa: E402
+from resources.lib.shared import chips, metadata  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
 
@@ -196,17 +196,12 @@ class GenrePathsTest(unittest.TestCase):
     def test_served_with_genre_row(self):
         labels = {"ListItem.Genre": "Drama / Science Fiction"}
         label = lambda path: labels.get(path, "")
-
-        def read(target, keys):
-            with mock.patch.object(utilities, "infolabel", label):
-                return utilities.get_infolabels(target, keys)
-
         for target, name, value in (
             *area_patches("infolabel", label),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches("skin_metric", lambda name: None),  # no chip_font: no shifts
             (metadata, "infolabel", label),
-            (metadata, "get_infolabels", read),
+            (metadata, "get_infolabels", label_reads(label)),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
@@ -275,10 +270,11 @@ class DataHandlerChipsTest(unittest.TestCase):
             self.calls.append(request)
             return json.dumps({"result": self.answers.get(request["method"], {})})
 
+        label = lambda path: self.labels.get(path, "")
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (metadata, "get_infolabels", lambda target, keys: dict.fromkeys(keys, "")),
-            (metadata, "infolabel", lambda label: self.labels.get(label, "")),
+            (metadata, "get_infolabels", label_reads(label)),
+            (metadata, "infolabel", label),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()

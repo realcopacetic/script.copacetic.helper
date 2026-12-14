@@ -74,7 +74,7 @@ from resources.lib.apis.tmdb.context import resolve_tmdb_context  # noqa: E402
 from resources.lib.apis.tmdb.fields import filter_tmdb_images_by_size  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 
-from areas import area_patches, patch_areas  # noqa: E402
+from areas import area_patches, label_reads, patch_areas  # noqa: E402
 from resources.lib.library.music import (  # noqa: E402
     ALBUM_RANK_PROPERTIES,
     PLACES,
@@ -170,22 +170,11 @@ def patch(test, *patches):
         test.addCleanup(patcher.stop)
 
 
-def reads(label):
-    """
-    The real get_infolabels with label answering its reads, patched where a module
-    reads an item's labels, so utilities' other readers (kodi_major …) stay real.
-    """
-
-    def read(target, keys):
-        with mock.patch.object(utilities, "infolabel", label):
-            return utilities.get_infolabels(target, keys)
-
-    return read
-
-
 def item_labels(label):
     """DataHandler's label reads, its own and get_infolabels', answered by label."""
-    return mock.patch.multiple(metadata, infolabel=label, get_infolabels=reads(label))
+    return mock.patch.multiple(
+        metadata, infolabel=label, get_infolabels=label_reads(label)
+    )
 
 
 class Base(unittest.TestCase):
@@ -3250,9 +3239,9 @@ class ProgressbarTest(unittest.TestCase):
         patch(
             self,
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
-            (progress, "get_infolabels", reads(self.label)),
+            (progress, "get_infolabels", label_reads(self.label)),
             (progress, "infolabel", self.label),
-            *area_patches("get_infolabels", reads(self.label)),
+            *area_patches("get_infolabels", label_reads(self.label)),
             *area_patches("infolabel", self.label),
             (progress.time, "strptime", kodi_strptime),
             (progress, "condition", lambda expr: self.watched),
