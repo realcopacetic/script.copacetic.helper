@@ -23,9 +23,10 @@ All properties on this page are on the Home window (`10000`).
   source, unless the slideshow is paused or held; then it waits until it resumes.
 - When `slideshow_artwork_params` changes, the current slide's darken is published
   again at once (see [Processing options](#processing-options)).
-- The slideshow pauses while `fullscreenvideo` or `visualisation` is visible. Under
+- The slideshow pauses while a full-screen window is active: `fullscreenvideo`,
+  `fullscreengame`, `visualisation` or `slideshow` (Kodi's picture slideshow). Under
   `visualisation` a change of `slideshow_artwork_params` still republishes the
-  current slide.
+  current slide; under the others it waits until the slideshow resumes.
 - It also pauses while `Window(home).Property(slideshow_hold)` is set, so a skin can
   hold it where nothing shows it (Copacetic 2 holds it away from Home when its
   backdrop is plain). Clear the property to let it run again. As under

@@ -131,6 +131,11 @@ python tests/multiart_offline.py
 # of Clears (cache_version), unset at 0
 python tests/service_offline.py
 
+# The background slideshow's rests (art/slideshow.py): a due slide waits under each
+# full-screen window and the skin's hold; new darken params redarken the shown slide
+# under the visualisation only
+python tests/slideshow_offline.py
+
 # The other profiles (shared/profiles.py) with Kodi stubbed: published in Kodi's order
 # without the current one; a profile gone since the last publish is cleared
 python tests/profiles_offline.py
