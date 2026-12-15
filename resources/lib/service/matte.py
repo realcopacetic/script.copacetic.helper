@@ -135,7 +135,13 @@ def measure(trailer: str) -> None:
         stills = [STILL.format(vid, n) for n in (1, 2, 3)]
         with ThreadPoolExecutor(max_workers=len(stills)) as pool:
             bodies = list(pool.map(_fetch, stills))
-        measured = [still_bars(body) for body in bodies if body]
+        measured = []
+        for body in filter(None, bodies):
+            try:
+                measured.append(still_bars(body))
+            except OSError:
+                # Not a picture (a truncated body, a captive portal): not arrived.
+                log.debug(f"play_trailer → matte → {vid} unreadable still")
         shape = matte_shape(measured)
         # Rows and columns per still; None for an all-black one.
         bars = [still and (still.rows, still.cols) for still in measured]

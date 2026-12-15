@@ -230,7 +230,7 @@ starts, and no zoom is set.
 | `trailer_return` | `info_current` at the moment the trailer goes full screen | As `fullscreen` | By `trailer_return` |
 | `trailer_source_ar` | The source item's aspect ratio (steps 3 and 4 under [Zoom](#zoom)); `0.0` for none | The first zoom that reads it, or going full screen | Each `play_trailer` request; when the session is cleared |
 | `trailer_matte_ar` | The measured shape and the request it is for, e.g. `2.192\|plugin://…` (step 2 under [Zoom](#zoom)) | A `play_trailer` request with `measure` for a YouTube trailer, when the measure succeeds while that request is still the latest | As `trailer_source_ar` |
-| `trailer_content_ar` | The aspect ratio the zoom uses for this trailer; `0.0` for none | The first zoom in a viewport | As `trailer_source_ar` |
+| `trailer_content_ar` | The aspect ratio the zoom uses and the request it is for, e.g. `2.192\|plugin://…`; `0.0` for none | The first zoom in a viewport | As `trailer_source_ar` |
 | `info_hop` | `fullscreen` | As `fullscreen`, when `info_current` is set and is not a season | The info dialog's `<onload>`, or `trailer_return` when there is no dialog to reopen |
 
 When a session is cleared, the service clears `trailer_state`, `trailer_request`,

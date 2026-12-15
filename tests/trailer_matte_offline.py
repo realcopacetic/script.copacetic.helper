@@ -152,6 +152,13 @@ class MeasureTest(Faked):
         self.assertEqual(self.props["trailer_matte_ar"], f"2.192|{JOKER}")
         self.assertFalse(self.kept.exists())
 
+    def test_an_unreadable_still_is_not_arrived(self):
+        self.bodies[matte.STILL.format("fiqqAI0e4Nc", 3)] = b"<html>portal</html>"
+        self.props["trailer_request"] = JOKER
+        matte.measure(JOKER)
+        self.assertEqual(self.props["trailer_matte_ar"], f"2.192|{JOKER}")
+        self.assertFalse(self.kept.exists())
+
     def test_a_newer_request_gets_no_property(self):
         self.props["trailer_request"] = "/films/heat-trailer.mp4"
         matte.measure(JOKER)
@@ -187,6 +194,9 @@ class ContentArTest(Faked):
         self.assertEqual(
             self.content_ar(dar=2.4, trailer_matte_ar=f"2.192|{JOKER}"), 2.4
         )
+
+    def test_another_requests_choice_is_ignored(self):
+        self.assertEqual(self.content_ar(trailer_content_ar="2.4|/other.mp4"), 1.85)
 
     def test_chosen_once(self):
         self.assertEqual(self.content_ar(), 1.85)
