@@ -757,9 +757,10 @@ def dynamic_settings_window(**kwargs: str) -> None:
         log.error("dynamic_settings_window: 'mapping' kwarg is required")
         return
 
-    controls_from = [
-        m.strip() for m in kwargs.get("controls_from", "").split(",") if m.strip()
-    ]
+    controls, controls_from = (
+        [m.strip() for m in kwargs.get(key, "").split(",") if m.strip()]
+        for key in ("controls", "controls_from")
+    )
     optional_buttons = {
         b.strip() for b in kwargs.get("optional_buttons", "reset,close").split(",")
     }
@@ -772,6 +773,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
     host_focus = kwargs.get("host_focus")
     first_focus = kwargs.get("first_focus")
     focus_item = kwargs.get("focus_item")
+    item = kwargs.get("item")
     parent_filter = kwargs.get("parent")
     ring = kwargs.get("ring")
     suffix = f"_{parent_filter}" if parent_filter else ""
@@ -787,6 +789,8 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.host_focus = host_focus
     myWindow.first_focus = first_focus
     myWindow.focus_item = focus_item
+    myWindow.item = item
+    myWindow.controls = controls
     myWindow.controls_from = controls_from
     myWindow.optional_buttons = optional_buttons
     myWindow.ring = ring

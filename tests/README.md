@@ -169,6 +169,13 @@ python tests/editor_offline.py
 # state is written over in place
 python tests/runtime_field_offline.py
 
+# Preset configs (builders/runtime.py, windows/controls.py) with Kodi stubbed: unset
+# fields follow the level, an unlike value is an override and a like one removes it,
+# writing the level removes every override, the level's control shows custom_label
+# meanwhile; an editor's controls and item kwargs, and its Reset under them
+# (windows/dynamiceditor.py)
+python tests/presets_offline.py
+
 # Add-ons that clash (service/clashes.py) with Kodi's reads stubbed: asked once Home
 # settles; Switch off, Keep both, and Not now, Back or a close asking again; Up Next's
 # Use instead turning Play next off and recording nothing; answers

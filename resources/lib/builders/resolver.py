@@ -113,6 +113,18 @@ class ConfigsResolver(_TemplateResolver):
             "dependent_fields", []
         )
 
+    def preset(self, mapping_name: str, tpl_name: str) -> tuple[list[str], str]:
+        """
+        The sibling fields a config's value presets, and the label its control shows
+        once one of them is overridden.
+
+        :param mapping_name: Mapping owning the template.
+        :param tpl_name: Config template name.
+        :return: (preset_fields, custom_label), empty when the config presets none.
+        """
+        data = self._templates.get((mapping_name, tpl_name)) or {}
+        return data.get("preset_fields", []), data.get("custom_label", "")
+
     def _resolve_one(
         self, data: dict, sub: dict, mapping_name: str, tpl_name: str
     ) -> dict:

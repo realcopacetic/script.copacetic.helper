@@ -44,6 +44,8 @@ JSON files in `extras/templates/configs/`. The file's `mapping` must be the mapp
 | `dependent_fields` | `[]` | Other settings this config's rules read — see below |
 | `separator` | — | Lets a stored value be several items joined by it (`eng\|jpn`), as a `multiselect` button writes ([Onclick](06-controls.md#onclick)); without it only one item stands. Use `\|`: a comma would split a `RunScript` parameter. |
 | `templates_from` | the file's `mapping` | Mappings this config serves — see [One definition, several mappings](#one-definition-several-mappings) |
+| `preset_fields` | `[]` | Sibling settings whose defaults this setting's value picks — see [Presets and Custom](#presets-and-custom) |
+| `custom_label` | — | What this setting's control shows once one of its `preset_fields` is overridden |
 
 Each rule is `{"condition": "...", "value": [...]}`. `condition` is required; `value` defaults to an empty list.
 
@@ -138,6 +140,40 @@ Allowed values can depend on a *different setting's* current value, not just whi
 
 > [!WARNING]
 > If a rule reads another setting's token (`{layout}`, `{art}`, `{autoplay}`, …), list that setting in `dependent_fields`. Otherwise the config can resolve before the other setting exists, and the build stops with an unknown-token error instead of waiting. An unknown token in a rule condition always stops the build.
+
+---
+
+## Presets and Custom
+
+One setting can stand for a set of others: a level that picks several switches at once,
+each still open to change. The sibling configs take their defaults from the level with
+`default_key` and `dependent_fields`, and the level's own config names them in
+`preset_fields`:
+
+```json
+"effects": {
+  "items": { "full": "Full", "light": "Light" },
+  "defaults": { "*": "full" },
+  "preset_fields": [ "effects_typing" ],
+  "custom_label": "Custom"
+},
+"effects_typing": {
+  "items": [ "true", "false" ],
+  "dependent_fields": [ "effects" ],
+  "default_key": "effects",
+  "defaults": { "light": "false", "*": "true" }
+}
+```
+
+- An unset `effects_typing` follows the level: `true` at Full, `false` at Light.
+- Writing a value that differs from the level's stores it as an override, and the
+  level's control shows `custom_label` instead of the level's label while any override
+  is stored. Writing the level's own value back removes the override.
+- Writing the level, from its control or `set_runtime_field`, removes every override,
+  so all of `preset_fields` follow the new level again.
+
+Each field must be in the same entry as the level (one item's `config_fields`), as
+defaults read only their own entry.
 
 ---
 

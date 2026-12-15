@@ -56,7 +56,7 @@ They're different operations and the difference matters:
 |---|---|---|
 | **Rebuild** (`action=rebuild`, editor close, dev-mode start) | Yes | Yes |
 | **Reset** (`reset=true`, dev-mode "Reset on next start") | No — the active skin's whole file goes back to defaults | Yes |
-| The editor's **Reset** button | No — for that mapping only (or one parent's entries) | Yes, when the window closes |
+| The editor's **Reset** button | No — for that mapping only (or one parent's entries; under `controls` or `item`, only the fields its controls edit in the rows it lists) | Yes, when the window closes |
 
 Removed or reordered `items`, changed `default_order` or an item's `parent`, and want the *list itself* regenerated? That's a reset for an editable list. A fixed list follows `items` on its own: new rows, order, saved values following a field to its new item, and dropping removed items' rows that hold no saved choices. Other metadata and `config_fields` changes are read live, so a rebuild is enough.
 
@@ -73,7 +73,9 @@ RunScript(script.copacetic.helper,action=dynamic_settings_window,name=widgetsett
 | `mapping` | A dynamic mapping name | — (required) | Which mapping this window edits. Without it nothing opens and an error is logged. |
 | `name` | Window XML file name, without `.xml` | `dynamic_window` | Which window file to open |
 | `parent` | An entry's `runtime_id` | — | Show only that parent's entries — see below |
+| `controls` | Comma-separated mapping names | `mapping` | Load these mappings' controls in place of `mapping`'s own — see below |
 | `controls_from` | Comma-separated mapping names | — | Also load these mappings' controls — see below |
+| `item` | A mapping item name | — | List only that item's entries — see below |
 | `host` | A window name | — | Bind the session to a real window — see [Hosting](#hosting--binding-an-editor-to-a-real-window) |
 | `host_focus` | A control id | — | Where focus lands when the window opens, with or without `host`; Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. Without it, focus goes to the list. |
 | `focus_item` | A mapping item name | first row | Highlight the first entry of that item when the window opens |
@@ -88,6 +90,12 @@ RunScript(script.copacetic.helper,action=dynamic_settings_window,name=menusettin
 ```
 
 Every control in the session edits the *session's* mapping, whoever it was borrowed from. Only borrow when the fields really match — a borrowed control naming a field the mapping doesn't have will create it on first write.
+
+**`controls=<mapping>` + `item=<mapping item>`** — a smaller window over part of one entry. The controls file names a mapping of its own, which needs no mapping definition, and its controls edit the session's mapping as borrowed ones do. Its Reset clears only the fields its controls edit, in the rows it lists. Copacetic's Effects page edits the Home entry of its `copacetic` mapping with the controls of `effects` alone:
+
+```
+RunScript(script.copacetic.helper,action=dynamic_settings_window,name=effectssettings,mapping=copacetic,controls=effects,item=home)
+```
 
 **`host=<window>` + `host_focus=<control id>`** — bind the session to a real window instead of floating it over whatever was open. The window becomes a shell whose only job is to open the editor — see [Hosting](#hosting--binding-an-editor-to-a-real-window).
 

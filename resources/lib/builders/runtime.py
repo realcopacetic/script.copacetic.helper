@@ -754,6 +754,7 @@ class RuntimeStateManager:
         """
         Update multiple fields in a runtime state entry with a single write; an
         unset field is removed, so the entry takes its metadata or default again.
+        A preset's write also removes its fields' overrides (``_preset_unsets``).
 
         :param mapping_key: Mapping group key.
         :param index: Position in the state list.
@@ -768,10 +769,39 @@ class RuntimeStateManager:
                 f"{self.__class__.__name__} → Index '{index}' out of range "
                 f"for mapping '{mapping_key}'."
             )
-        mapping_list[index].update(fields)
-        for field in unset:
-            mapping_list[index].pop(field, None)
+        entry = mapping_list[index]
+        dropped = self._preset_unsets(mapping_key, entry, fields)
+        entry.update({k: v for k, v in fields.items() if k not in dropped})
+        for field in (*unset, *dropped):
+            entry.pop(field, None)
         self._write_and_invalidate(state)
+
+    def _preset_unsets(
+        self, mapping_key: str, entry: dict, fields: dict[str, object]
+    ) -> set[str]:
+        """
+        Fields a write removes: a preset's ``preset_fields`` when the preset is
+        written, and a written preset field equal to what its preset gives.
+
+        :param mapping_key: Mapping group key.
+        :param entry: The stored entry, before the write.
+        :param fields: Field → value pairs being written.
+        :return: Names to remove rather than store.
+        """
+        seeds = self._seed_fields_for(mapping_key, entry.get("mapping_item"))
+        owned = {
+            field: self.configs.preset(mapping_key, template)[0]
+            for field, template in seeds.items()
+        }
+        cleared = {f for field in fields for f in owned.get(field, ())} - set(fields)
+        preset_fields = {f for names in owned.values() for f in names}
+        if not (overrides := preset_fields & set(fields)):
+            return cleared
+        written = {**entry, **fields}
+        given = self._fill_defaults(
+            mapping_key, {k: v for k, v in written.items() if k not in preset_fields}
+        )
+        return cleared | {f for f in overrides if given.get(f) == fields[f]}
 
     def insert_mapping_item(
         self,
