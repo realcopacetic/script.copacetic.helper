@@ -188,11 +188,12 @@ def clear_leftovers() -> None:
         log.execute("PlayerControl(Stop)")
     elif playing == infolabel("Window(home).Property(trailer_flight)") != "":
         log.execute("PlayerControl(Stop)")
+        window_property("trailer_flight")
+    # A flight still resolving is kept, as release keeps it: stopped when it lands.
     published = infolabel(f"Window(home).Property({PUBLISHED_PROPERTY})")
     for key in (
         *filter(None, published.split(",")),
         PUBLISHED_PROPERTY,
-        "trailer_flight",
         *TRAILER_PROPS,
     ):
         window_property(key)

@@ -160,9 +160,11 @@ Whenever the active skin changes (to any skin, even another that opts in, or one
 `addon.xml` the helper can't read, which then stays inactive), the service releases
 what it set. When the service stops (Kodi exits, the profile changes, the helper is
 updated or disabled), it makes no GUI calls, as Kodi may hold the GUI lock while it
-waits for scripts to stop (a log off from a key press does, which froze it for 10 s);
+waits for scripts to stop (a log off from a key press does, which held it for 5 s);
 the next start of the service releases the same things instead, before it does
-anything else. Releasing clears `helper_active` and
+anything else. A helper that is disabled has no next start, so until Kodi restarts
+`helper_active` stays set: a skin can test `System.AddonIsEnabled(script.copacetic.helper)`
+as well. Releasing clears `helper_active` and
 `helper_speed_dial`, so the context menu items hide. It stops the trailer it started,
 whether it is playing, paused or full screen (rewound first, so nothing is marked
 watched), clears the trailer,

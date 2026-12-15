@@ -730,7 +730,10 @@ class Server:
                 self.window = window_id
             elif not request.again:
                 self._keep(place, request)
-        stale = lambda: self.request is not arrival or not request.live()
+        # Stopped first: on Kodi's abort, live's GUI call would wait out its stop.
+        stale = lambda: (
+            self.stopped or self.request is not arrival or not request.live()
+        )
         held, fetching, skipped = [], False, False
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
@@ -1143,13 +1146,14 @@ class Server:
     def _turning(self, turn: Turn) -> bool:
         """
         Whether a family still turns: its arrival still answers the artwork list (no
-        newer ring has it), and its mark is still the skin's.
+        newer ring has it), and its mark is still the skin's; never once stopped.
 
         :param turn: The family turning.
         :return: True while it does.
         """
         return (
-            self.current(turn.request.value, turn.window_id, turn.list_id)
+            not self.stopped
+            and self.current(turn.request.value, turn.window_id, turn.list_id)
             and turn.request.live()
         )
 
