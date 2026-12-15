@@ -1418,7 +1418,7 @@ the same parameters. Without `type`, it starts a mix from a song.
 
 ## play_random
 
-Plays one random unwatched library movie or episode, through
+Plays one random unwatched library movie or episode (specials left out), through
 [`play_item`](#play_item), so a part-watched one resumes. A skin can offer it as a
 "Play something random" shortcut. With nothing unwatched, nothing changes.
 
@@ -1940,14 +1940,18 @@ No parameters.
 
 ## resume_last
 
-Carries on with the library video played last, through [`play_item`](#play_item):
+Carries on with the library video played last that has more to watch, through
+[`play_item`](#play_item):
 
 - A part-watched movie or episode resumes where it was left. Only part-watched
   movies count, as a finished one has nothing to carry on with.
-- A finished episode plays its show's first unwatched episode, specials left out.
-  With none left, nothing changes.
+- A finished episode plays the first unwatched episode after it, else its show's
+  first unwatched one (skipped earlier), specials left out. A show with none left
+  gives way to the next newest video.
 
-With nothing played, nothing changes. A skin can offer it as a "Resume last played"
+While a video plays (Home open over it), it brings that video back full screen
+instead: Kodi records a play's resume point only once it stops. With nothing to
+carry on with, nothing changes. A skin can offer it as a "Resume last played"
 shortcut.
 
 | Param | Accepted values | Default | What it does |
@@ -2263,9 +2267,10 @@ while Deezer and ListenBrainz answer; later ones read the saved answers.
   `mix_genres`.
 - **Year:** 50 random songs of that year, at most three by any one artist while
   others have songs.
-- **Recent:** the seeds are the three library songs played last, the ones the
+- **Recent:** the seeds are the three library songs played last (Kodi counts a
+  play at 90 % of a song), as many as the
   [endless queue](../service/player.md#endless-queue) grows from, and they aren't
-  played again. About a third of the mix is by their artists, and the similar
+  played again. Kodi's play counts are shared by profiles that share the library. About a third of the mix is by their artists, and the similar
   artists are those of the song played last. It takes no `id`, and doesn't add to
   the speed dial. With no song ever played, nothing changes.
 

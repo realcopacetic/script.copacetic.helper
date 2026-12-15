@@ -956,10 +956,11 @@ def _latest(type: str, rules: list[dict]) -> dict | None:
 
     :param type: movie or episode.
     :param rules: Filter rules, ANDed.
-    :return: Item dict with lastplayed and resume (and tvshowid), or None.
+    :return: Item dict with lastplayed and resume (an episode's show and number too).
     """
     from resources.lib.library.library import fetch_raw
 
+    episode = ["tvshowid", "season", "episode"] if type == "episode" else []
     found = fetch_raw(
         _LIBRARY_VIDEOS[type],
         type,
@@ -967,11 +968,7 @@ def _latest(type: str, rules: list[dict]) -> dict | None:
         {"order": "descending", "method": "lastplayed"},
         "resume_last",
         limit=1,
-        properties=[
-            "lastplayed",
-            "resume",
-            *(["tvshowid"] if type == "episode" else []),
-        ],
+        properties=["lastplayed", "resume", *episode],
     )
     return found[0] if found and found[0]["lastplayed"] else None
 
@@ -979,12 +976,17 @@ def _latest(type: str, rules: list[dict]) -> dict | None:
 @action
 def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> None:
     """
-    Carries on with the library video played last: resumes it when part watched, or
-    plays its show's next unwatched episode when it was a finished one.
+    Carries on with the library video played last that has more to watch: resumes a
+    part-watched one, or plays the episode after a finished one. A playing video is
+    brought back full screen instead.
 
     :param folders: Path fragments split on ";" the videos keep to.
     :param folders_mode: "hide" to leave the folders out instead.
     """
+    # Kodi writes the play's lastplayed and resume point only once it stops.
+    if condition("Player.HasVideo"):
+        log.execute("ActivateWindow(fullscreenvideo)")
+        return
     from resources.lib.library.library import folder_rules
 
     rules = folder_rules(folders, folders_mode)
@@ -994,41 +996,56 @@ def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> Non
         for type, item in (
             ("movie", _latest("movie", [inprogress, *rules])),
             ("episode", _latest("episode", rules)),
+            ("episode", _latest("episode", [inprogress, *rules])),
         )
         if item
     ]
-    if not found:
-        return
-    type, item = max(found, key=lambda pair: pair[1]["lastplayed"])
-    # A finished episode: the next one, unless the show is done.
-    if type == "episode" and not item["resume"]["position"]:
-        if not (item := _next_episode(item["tvshowid"], rules)):
+    # Newest first: a finished show's last episode gives way to the next newest.
+    for type, item in sorted(found, key=lambda pair: pair[1]["lastplayed"])[::-1]:
+        if type == "movie" or item["resume"]["position"]:
+            play_item(type, item[f"{type}id"])
             return
-    play_item(type, item[f"{type}id"])
+        if upcoming := _next_episode(item, rules):
+            play_item(type, upcoming["episodeid"])
+            return
 
 
-def _next_episode(tvshowid: int, rules: list[dict]) -> dict | None:
+def _next_episode(finished: dict, rules: list[dict]) -> dict | None:
     """
-    A show's first unwatched episode, specials left out: by episode, Kodi sorts by
-    season first.
+    The first unwatched episode after a finished one, else its show's first unwatched
+    (one skipped earlier), specials left out: by episode, Kodi sorts by season first.
 
-    :param tvshowid: The show's library id.
+    :param finished: Episode dict with tvshowid, season and episode.
     :param rules: Further filter rules, ANDed.
     :return: Episode dict with episodeid, or None when none is left.
     """
     from resources.lib.library.library import fetch_raw
 
-    found = fetch_raw(
-        "VideoLibrary.GetEpisodes",
-        "episode",
-        [_UNWATCHED, _NO_SPECIALS, *rules],
-        {"order": "ascending", "method": "episode"},
-        "resume_last",
-        {"tvshowid": tvshowid},
-        limit=1,
-        properties=["title"],
-    )
-    return found[0] if found else None
+    season, number = str(finished["season"]), str(finished["episode"])
+    later = {
+        "or": [
+            {"field": "season", "operator": "greaterthan", "value": season},
+            {
+                "and": [
+                    {"field": "season", "operator": "is", "value": season},
+                    {"field": "episode", "operator": "greaterthan", "value": number},
+                ]
+            },
+        ]
+    }
+    for after in ([later], []):
+        if found := fetch_raw(
+            "VideoLibrary.GetEpisodes",
+            "episode",
+            [_UNWATCHED, _NO_SPECIALS, *after, *rules],
+            {"order": "ascending", "method": "episode"},
+            "resume_last",
+            {"tvshowid": finished["tvshowid"]},
+            limit=1,
+            properties=["title"],
+        ):
+            return found[0]
+    return None
 
 
 @action
@@ -1036,7 +1053,7 @@ def play_random(
     type: str = "movie", folders: str = "", folders_mode: str = "", **kwargs: str
 ) -> None:
     """
-    Plays a random unwatched library video.
+    Plays a random unwatched library video; specials are left out.
 
     :param type: movie or episode.
     :param folders: Path fragments split on ";" the pick keeps to.
@@ -1047,7 +1064,11 @@ def play_random(
     found = fetch_raw(
         _LIBRARY_VIDEOS[type],
         type,
-        [_UNWATCHED, *folder_rules(folders, folders_mode)],
+        [
+            _UNWATCHED,
+            *([_NO_SPECIALS] if type == "episode" else []),
+            *folder_rules(folders, folders_mode),
+        ],
         {"method": "random"},
         "play_random",
         limit=1,
@@ -2171,7 +2192,7 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
         return
     if type == "recent":
         # Heard just now, so they seed the mix without playing again.
-        seeds, first, mark = _recent_songs(), [], None
+        seeds, first, mark, dbid = _recent_songs(), [], None, None
     else:
         dbid = to_int(id or infolabel("ListItem.DBID"))
         seeds = first = [seed] if (seed := _mix_seed(type, dbid)) else []
