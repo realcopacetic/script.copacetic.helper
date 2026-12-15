@@ -239,6 +239,13 @@ class LeftoversTest(unittest.TestCase):
         self.props["trailer_flight"] = self.labels["Player.Filenameandpath"] = "h.mp4"
         player.clear_leftovers()
         self.assertEqual(self.did, ["PlayerControl(Stop)", "speed dial"])
+        self.assertEqual(self.props, {})
+
+    def test_a_flight_still_resolving_is_kept_to_be_stopped_when_it_lands(self):
+        self.props["trailer_flight"] = "h.mp4"
+        player.clear_leftovers()
+        self.assertEqual(self.props, {"trailer_flight": "h.mp4"})
+        self.assertEqual(self.did, ["speed dial"])
 
     def test_someones_film_plays_on(self):
         self.labels["Player.Filenameandpath"] = "heat.mkv"
