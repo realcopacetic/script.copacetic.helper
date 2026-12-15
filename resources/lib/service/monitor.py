@@ -287,6 +287,9 @@ class Monitor(xbmc.Monitor):
         Outputs replaced from outside, as a zip of the same version does, aren't an
         update: once two polls agree, check them unless their build is on record.
         """
+        # A script's rebuild holds this until its cache records what it wrote.
+        if infolabel("Window(home).Property(helper_reloading)"):
+            return
         polled = output_stats()
         if polled == self.outputs:
             return

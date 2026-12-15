@@ -7,6 +7,7 @@ builder and writes the outputs. Called by service/monitor.py and the script acti
 
 import json
 from collections import Counter
+import os
 from pathlib import Path
 from time import monotonic, sleep
 
@@ -73,9 +74,11 @@ def output_stats() -> tuple[tuple[int, int] | None, ...]:
     """
     stats = []
     for config in BUILDER_CONFIG.values():
-        path = Path(skin_path(config["write_path"]))
-        stat = path.stat() if path.is_file() else None
-        stats.append(stat and (stat.st_size, stat.st_mtime_ns))
+        try:
+            stat = os.stat(skin_path(config["write_path"]))
+            stats.append((stat.st_size, stat.st_mtime_ns))
+        except FileNotFoundError:
+            stats.append(None)
     return tuple(stats)
 
 
