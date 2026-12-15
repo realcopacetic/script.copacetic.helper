@@ -290,6 +290,23 @@ class Pieces(unittest.TestCase):
         self.assertEqual(outputs, cold_outputs)
         self.assertIn(b">large<", outputs["script-copacetic-helper_expressions.xml"])
 
+    def test_an_update_rebuilds_only_the_groups_it_edited(self):
+        self.build()
+        path = STAGE / "extras" / "templates" / "variables" / "variables_colours.json"
+        # A zip rewrites every template: same content, new times.
+        for template in (STAGE / "extras" / "templates").rglob("*.json"):
+            template.write_bytes(template.read_bytes())
+        build, _ = self.build()
+        asks_kodi = "variables/colours/colours/2"  # an xml() filter: built every time
+        self.assertEqual(build.fresh, {asks_kodi})
+        edited = json.loads(path.read_text())
+        edited["variables"]["label_{colour}"]["values"][0]["value"] = "x{colour}"
+        path.write_text(json.dumps(edited))
+        build, outputs = self.build()
+        self.assertEqual(build.fresh, {"variables/colours/colours/1", asks_kodi})
+        self.assertIn(b">xred<", outputs["script-copacetic-helper_variables.xml"])
+        path.write_text(json.dumps(self.TEMPLATES["variables/variables_colours.json"]))
+
     def test_an_overtaken_build_leaves_its_outputs_to_the_next(self):
         self.build()
         state = Path(runtime_state_path())
