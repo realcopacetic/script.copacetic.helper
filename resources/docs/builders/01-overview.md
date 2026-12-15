@@ -126,7 +126,7 @@ Templates use `{curly_brace}` tokens. The builder fills them in, once per loop p
 - `{instance}` — how many earlier passes, after filtering, share this pass's mapping item: `0` for the first widget of a preset, `1` for the second, and so on
 - Simple maths on whole numbers: `{index+2002}`, `{index*10}`, `{min(count*100, 800)}`. Operators: `+ - * / // %`, brackets and a leading minus; functions: `min`, `max`, `ceil`, `sqrt`. Every name in the sum must hold a whole number.
 - The mapping's `tokens` — see [Mappings → tokens](02-mappings.md#tokens--shared-snippets-for-borrowing-templates)
-- `{@mapping:item.field}` — reach into *any* mapping's metadata directly, no loop required: `{@windows:{window}.window_is}` reads the `window_is` field from the windows item named by `{window}` (inner tokens fill first). The field must be a string.
+- `{@mapping:item.field}` — reach into *any* mapping's metadata directly, no loop required: `{@windows:{window}.window_is}` reads the `window_is` field from the windows item named by `{window}` (inner tokens fill first). The field must be a string. For a dynamic mapping the item's runtime row comes first, its stored or default value: `{@copacetic:home.effects_background}` is the Background the user picked. A template group that reads a row this way is rebuilt when that mapping's rows change.
 
 Tokens can nest: inner braces fill first. There is no escape for a literal `{`: any `{…}` in a template is read as a token.
 

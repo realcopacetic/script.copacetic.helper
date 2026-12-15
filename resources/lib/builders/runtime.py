@@ -14,7 +14,7 @@ import xbmcvfs
 from xbmc import executebuiltin
 
 from resources.lib.builders.resolver import ConfigsResolver, ControlsResolver
-from resources.lib.builders.substitution import TokenError, render
+from resources.lib.builders.substitution import Registry, TokenError, render
 from resources.lib.builders.templates import load_template_data
 from resources.lib.shared import logger as log
 from resources.lib.shared.json import read_json, write_json
@@ -76,9 +76,9 @@ class RuntimeStateManager:
         :param controls_data: {mapping_name: {tpl_name: tpl_data}}.
         :param state_path: The skin's runtime state file, runtime_state_path().
         """
-        self._mappings = mappings
-        self.configs = ConfigsResolver(mappings, configs_data)
-        self.controls = ControlsResolver(mappings, controls_data)
+        self._mappings = Registry(mappings, self.item_fields)
+        self.configs = ConfigsResolver(self._mappings, configs_data)
+        self.controls = ControlsResolver(self._mappings, controls_data)
         self.state_path = Path(state_path)
         self._runtime_state_cache = None
         self._resolved_cache = {}
@@ -509,6 +509,22 @@ class RuntimeStateManager:
             return rows
         items = set(self.mappings[mapping_key]["items"])
         return [(i, entry) for i, entry in rows if entry["mapping_item"] in items]
+
+    def item_fields(self, mapping_key: str, item: str) -> dict:
+        """
+        The resolved fields of a dynamic mapping's first row for ``item``, which a
+        ``{@mapping:item.field}`` reach reads before the item's metadata.
+
+        :param mapping_key: Mapping group key.
+        :param item: Mapping_item name.
+        :return: Resolved entry; empty for a static mapping or when no row has it.
+        """
+        if self.mappings[mapping_key].get("mode") != "dynamic":
+            return {}
+        for index, entry in enumerate(self.runtime_state.get(mapping_key, [])):
+            if entry.get("mapping_item") == item:
+                return self.resolved_entry(mapping_key, index)
+        return {}
 
     def _resolve_parent_refs(self, state: dict) -> None:
         """

@@ -141,6 +141,20 @@ Allowed values can depend on a *different setting's* current value, not just whi
 > [!WARNING]
 > If a rule reads another setting's token (`{layout}`, `{art}`, `{autoplay}`, …), list that setting in `dependent_fields`. Otherwise the config can resolve before the other setting exists, and the build stops with an unknown-token error instead of waiting. An unknown token in a rule condition always stops the build.
 
+A rule can read a setting of another mapping with a reach to its row,
+`{@mapping:item.field}` ([Overview → Placeholders](01-overview.md#placeholders)). Copacetic
+locks Reel to Zoom with Effects' *Slide in Reel* part, on the copacetic mapping's `home` row:
+
+```json
+"{widget_preset}_transition": {
+  "items": { "reel": "...", "zoom": "..." },
+  "rules": [ { "condition": "equals({@copacetic:home.effects_reel_slide}, false)", "value": ["reel"] } ]
+}
+```
+
+No `dependent_fields` entry is needed (the other mapping's row resolves on its own), and a
+stored `reel` gives way to the default while the part is off, and comes back with it.
+
 ---
 
 ## Presets and Custom

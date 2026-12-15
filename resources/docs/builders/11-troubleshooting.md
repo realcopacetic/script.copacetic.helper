@@ -90,7 +90,7 @@ A filter on those templates is failing every pass — usually a condition that's
 
 ## "The build stops with an unknown mapping / item / field error"
 
-`items_from` and `{@mapping:item.field}` references are checked loudly — a name that doesn't resolve stops the build with a message naming the reference. (A misspelt mapping in `mapping` or `templates_from` is *not* caught: it quietly expands as `none`, one pass with no loop values.) Check: the mapping file exists and its top-level key matches the name used; for foreign references, the item and field exist in that mapping's `metadata` and the field is a string. If you renamed or deleted a mapping, grep the templates for borrowers before rebuilding — and delete the resolver cache so the editor doesn't keep serving the old shape.
+`items_from` and `{@mapping:item.field}` references are checked loudly — a name that doesn't resolve stops the build with a message naming the reference. (A misspelt mapping in `mapping` or `templates_from` is *not* caught: it quietly expands as `none`, one pass with no loop values.) Check: the mapping file exists and its top-level key matches the name used; for foreign references, the item and field exist in that mapping's `metadata` (or, for a dynamic mapping, its runtime row for the item: a config field of that item) and the field is a string. If you renamed or deleted a mapping, grep the templates for borrowers before rebuilding — and delete the resolver cache so the editor doesn't keep serving the old shape.
 
 ---
 

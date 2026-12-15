@@ -15,6 +15,7 @@ import xbmcvfs
 
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.runtime import RuntimeStateManager
+from resources.lib.builders.substitution import Registry
 from resources.lib.builders.templates import (
     cache_stamp,
     effective_mappings,
@@ -83,12 +84,22 @@ def output_stats() -> tuple[tuple[int, int] | None, ...]:
     return tuple(stats)
 
 
-class _Reads(dict):
-    """The mapping registry, noting each mapping a builder looks up in it."""
+class _Reads(Registry):
+    """
+    The mapping registry, noting each mapping a builder looks up in it, and as
+    ``name#state`` each whose runtime rows a reach read.
+    """
 
-    def __init__(self, mappings: dict) -> None:
-        super().__init__(mappings)
+    def __init__(self, mappings: dict, rows) -> None:
+        super().__init__(mappings, rows)
         self.read = set()
+
+    def fields(self, mapping: str, item: str) -> dict:
+        """Registry.fields, noting a reach that found a runtime row."""
+        row = super().fields(mapping, item)
+        if row:
+            self.read.add(f"{mapping}#state")
+        return row
 
     def __getitem__(self, name: str):
         self.read.add(name)
@@ -140,6 +151,7 @@ class BuildElements:
             state_path=runtime_state_path(),
         )
         self.pieces, self.fresh, self.changed = {}, set(), set()
+        self.states = {}
         self.spent = Counter()
         self.paused = monotonic()
 
@@ -177,7 +189,7 @@ class BuildElements:
         :param pieces: {group: [key, output, {mapping read: digest}]}, last build's.
         :return: Dict of {builder_name: {key: value}}; self.pieces holds the groups.
         """
-        values_to_write, states = {}, {}
+        values_to_write = {}
         seen = Counter()
         for mapping_name, items_data in self._merged_inputs():
             for builder, builder_elements in (items_data or {}).items():
@@ -189,11 +201,9 @@ class BuildElements:
                     group = f"{builder}/{mapping_name}/{effective}"
                     seen[group] += 1
                     group += f"/{seen[group]}"
-                    if effective not in states:
-                        states[effective] = self._state_digest(effective)
                     content = short_hash(json.dumps(elements, default=str), 16)
                     own = self.mapping_digests.get(effective, "")
-                    state = f"{states[effective]}/{content}/{own}"
+                    state = f"{self._read_digest(effective + '#state')}/{content}/{own}"
                     piece = pieces.get(group)
                     if not piece or piece[0] != state or self._moved(piece[2]):
                         self.fresh.add(group)
@@ -220,7 +230,7 @@ class BuildElements:
             filter asked Kodi.
         """
         started = monotonic()
-        registry = _Reads(self.all_mappings)
+        registry = _Reads(self.all_mappings, self.runtime_manager.item_fields)
         instance = BUILDER_CONFIG[builder]["module"](
             mapping,
             self.all_mappings.get(mapping, {}),
@@ -235,17 +245,33 @@ class BuildElements:
                 sleep(0.001)
                 self.paused = monotonic()
         self.spent[builder] += monotonic() - started
-        reads = {name: self.mapping_digests.get(name, "") for name in registry.read}
+        reads = {name: self._read_digest(name) for name in registry.read}
         return [None if instance.rules.asked_kodi else state, processed, reads]
 
     def _moved(self, reads: dict[str, str]) -> bool:
         """
-        Whether a mapping a group read from the registry changed since it was built.
+        Whether a mapping, or the runtime rows of one, that a group read from the
+        registry changed since it was built.
 
-        :param reads: {mapping name: digest when built}.
+        :param reads: {mapping name, or ``name#state``: digest when built}.
         :return: True when any differs (or is gone).
         """
-        return any(self.mapping_digests.get(n, "") != d for n, d in reads.items())
+        return any(self._read_digest(n) != d for n, d in reads.items())
+
+    def _read_digest(self, name: str) -> str:
+        """
+        Digest of a registry read: a mapping's definition, or for ``name#state``
+        its runtime rows.
+
+        :param name: As ``_Reads.read`` holds it.
+        :return: Short hex digest, or "".
+        """
+        mapping, state, _ = name.partition("#")
+        if state:
+            if mapping not in self.states:
+                self.states[mapping] = self._state_digest(mapping)
+            return self.states[mapping]
+        return self.mapping_digests.get(mapping, "")
 
     def _state_digest(self, mapping: str) -> str:
         """
