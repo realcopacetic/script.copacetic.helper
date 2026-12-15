@@ -40,8 +40,12 @@ EDITORS = {"dynamic_settings_window"}
 APPEAR_POLLS, QUIET_POLLS = 50, 10
 YESNO_DIALOG = 10100
 RELOADING = "Window(home).Property(helper_reloading)"
-# The step's place, e.g. "Step 2 of 7", for the skin's dialog to show.
-PROGRESS = "helper_wizard_progress"
+# The step's place for the skin's dialog: its text ("Step 2 of 7") and both numbers.
+PROGRESS, STEP, STEPS = (
+    "helper_wizard_progress",
+    "helper_wizard_step",
+    "helper_wizard_steps",
+)
 
 
 def run(path: str, when: str = "") -> bool:
@@ -92,8 +96,8 @@ def run(path: str, when: str = "") -> bool:
 
 def _progress(label: str, steps: list, index: int, counted: list) -> None:
     """
-    Publish the step's place once the last dialog has closed: steps sharing a group
-    count once, the total is those asked plus those whose condition holds now.
+    Publish the step's place (text and numbers) once the last dialog has closed: a
+    group counts once, the total is those asked plus those whose condition holds now.
 
     :param label: The skin's text with {step} and {steps}; empty publishes nothing.
     :param steps: The wizard's steps.
@@ -103,7 +107,8 @@ def _progress(label: str, steps: list, index: int, counted: list) -> None:
     _below()
     step = steps[index]
     if not label or not step.get("counted", True):
-        window_property(PROGRESS)
+        for name in (PROGRESS, STEP, STEPS):
+            window_property(name)
         return
     if (group := step.get("group", index)) not in counted:
         counted.append(group)
@@ -114,10 +119,12 @@ def _progress(label: str, steps: list, index: int, counted: list) -> None:
         and (not s.get("condition") or condition(s["condition"]))
         and s.get("group", i) not in counted
     }
-    text = expand_localize(label).format(
-        step=counted.index(group) + 1, steps=len(counted) + len(later)
+    number, total = counted.index(group) + 1, len(counted) + len(later)
+    window_property(STEP, value=str(number))
+    window_property(STEPS, value=str(total))
+    window_property(
+        PROGRESS, value=expand_localize(label).format(step=number, steps=total)
     )
-    window_property(PROGRESS, value=text)
 
 
 def _ask(step: dict) -> str:

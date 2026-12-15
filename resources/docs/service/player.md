@@ -67,9 +67,11 @@ order:
 
    The last chapter counts only as credits or a preview, which run to the end of the
    file. Any other name (`Prologue`, a cold open) is not a segment.
-2. **[TheIntroDB](https://theintrodb.org)**, for a library film or episode, while the
-   helper's *TheIntroDB* setting is on (the default). The service asks once at AV start
-   by the film's (or the episode's show's) TMDB id, then TVDB, then IMDb (a TMDB lookup
+2. **[TheIntroDB](https://theintrodb.org)**, for a library film or episode, or an
+   add-on's film (`movie` media type) by the ids its item carries, while the
+   helper's *TheIntroDB* setting is on (the default). An add-on's episodes aren't
+   asked: their ids are often the episode's own, not the show's. The service asks once
+   at AV start by the film's (or the episode's show's) TMDB id, then TVDB, then IMDb (a TMDB lookup
    reads TMDB's episode numbering, as a TMDB-scraped library has), moving on only while
    a TMDB or IMDb id or its numbering is unknown there. A "no submissions" answer ends
    it: TheIntroDB keys its records by TVDB id and answers so for any TVDB id or episode
@@ -379,10 +381,12 @@ list refreshed by Kodi keeps its selected line. To jump to a line, call
 
 With `Skin.HasSetting(endless_queue)` on, the music queue never runs out. When a
 library song starts from the music queue and fewer than 10 songs follow it, the
-service adds 10 more to the end: a mix seeded by that song, as
-[`start_mix`](../script/actions.md#start_mix) makes one (two by its artists,
-the rest by its similar artists, then sharing its genres), with no song
-already queued. It only adds, so the queue and any list of it just grow; a shuffled
+service adds 10 more to the end: a mix seeded by the last three songs of this queue
+you listened to (each played 30 seconds or more, pauses not counted, so a skipped
+song never steers it; the song just started when none is yet), as
+[`start_mix`](../script/actions.md#start_mix) makes one (two by their artists, the
+rest by the latest one's similar artists, then sharing their genres), with no song
+already queued. A new queue (its first song changed) starts its count afresh. It only adds, so the queue and any list of it just grow; a shuffled
 queue plays them after the songs it already had.
 
 After a genre or daily mix the queue keeps to its genres for as long as it grows:
@@ -392,8 +396,8 @@ queue adds to them is of those genres and carries it on. After anything else (a
 song, album or artist mix, an album, a playlist) it is free to wander wherever the
 songs playing lead it. A narrow genre that runs out of songs simply stops growing.
 
-Each song added carries `ListItem.Property(added_from)`: the seed song's artists,
-joined with ` / `. Read it as `MusicPlayer.Property(added_from)` while the song plays,
+Each song added carries `ListItem.Property(added_from)`: the seed songs' artists,
+latest first, each once, joined with ` / `. Read it as `MusicPlayer.Property(added_from)` while the song plays,
 or on a list of the queue, for a "because you played" line. If the music playlist
 window is open, it is refreshed, since a song added from Python doesn't refresh it.
 `player_album_path` is set again once the queue grows, so a queue that was exactly
