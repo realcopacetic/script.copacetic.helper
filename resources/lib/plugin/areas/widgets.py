@@ -84,7 +84,7 @@ class WidgetHandlers:
             category=ADDON.getLocalizedString(32601),
             sort_method=SORT_METHOD_LASTPLAYED,
         )
-        filters = [self.filter_inprogress]
+        filters = [self.filter_inprogress, *self.filter_folders]
         jobs = []
         if self.dbtype != "tvshow":
             jobs.append(
@@ -144,7 +144,7 @@ class WidgetHandlers:
             fetched = fetch_raw(
                 "VideoLibrary.GetTVShows",
                 "tvshow",
-                [self.filter_inprogress],
+                [self.filter_inprogress, *self.filter_folders],
                 sort=self.sort_lastplayed,
                 parent="next_up",
                 params=limits and {"limits": limits},
@@ -273,7 +273,7 @@ class WidgetHandlers:
             content="movies",
             category=ADDON.getLocalizedString(32605),
             parent="random_movies",
-            filters=[played] if days else [],
+            filters=([played] if days else []) + self.filter_folders,
         )
 
     @log.duration
@@ -285,7 +285,7 @@ class WidgetHandlers:
             content="tvshows",
             category=ADDON.getLocalizedString(32606),
             parent="random_tvshows",
-            filters=[],
+            filters=self.filter_folders,
         )
 
     @log.duration
@@ -354,7 +354,9 @@ class WidgetHandlers:
         slot = to_int(self.params.get("slot"), 0)
         method = f"VideoLibrary.Get{_VIDEO_METHODS[self.dbtype]}s" if video else ""
         if video:
-            sizes = video_genre_sizes(method, self.dbtype, "random_genre")
+            sizes = video_genre_sizes(
+                method, self.dbtype, "random_genre", self.filter_folders
+            )
         else:
             rows = library_rows(
                 self.dbtype, None, None, None, "random_genre", ["songgenres"]
@@ -384,7 +386,7 @@ class WidgetHandlers:
                 content=f"{self.dbtype}s",
                 category=genre,
                 parent="random_genre",
-                filters=rule,
+                filters=rule + self.filter_folders,
             )
             if video
             else self._random_music(self.dbtype, rule, genre, "random_genre")

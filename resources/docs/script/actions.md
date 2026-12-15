@@ -1927,6 +1927,7 @@ make random choices in XML that stay the same until you roll again.
 | `window_id` | window id | `10000` (Home) | The window that holds the property. Not a number falls back to `10000`. |
 | `genres` | `type:count` pairs joined by `\|`, types `movie`, `tvshow` | none | Also pick that many genres of each type, as [`random_genre`](../plugins/library.md#random_genre) does for slots `0` to `count - 1` with the new seed, so no plugin call is needed. A count left empty picks none; a pair of another type is logged and skipped. |
 | `min_items` | whole number | `10` | Fewest items a genre must hold to be picked |
+| `folders`, `folders_mode` | as in [`in_progress`](../plugins/library.md#in_progress) | none | Count genres within those folders (or outside them, with `hide`), and add the same rule to each `_options` playlist |
 
 The seed is written first, so lists keyed on it don't wait for the genre reads. With
 `genres`, each pick then goes to `random_genre_{type}_{slot}` (the genre's name, for

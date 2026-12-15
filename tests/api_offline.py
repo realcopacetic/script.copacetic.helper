@@ -90,6 +90,7 @@ from resources.lib.library.music import (  # noqa: E402
     title_key,
 )
 from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
+from resources.lib.library import library as video_library  # noqa: E402
 from resources.lib.shared import metadata, progress, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
@@ -3108,6 +3109,7 @@ class NextUpTest(unittest.TestCase):
         self.handler.sort_lastplayed = None
         self.handler.filter_inprogress = self.handler.filter_unwatched = {}
         self.handler.filter_no_specials = {}
+        self.handler.params = {}
 
     def test_full_page_is_one_round(self):
         self.handler.limit = 1
@@ -4371,6 +4373,53 @@ class RandomGenreArtists(unittest.TestCase):
         self.assertEqual(picked[0][2], "Rock")
 
 
+class FolderFilter(unittest.TestCase):
+    """folders= keeps a profile's helper rows to some folders, or leaves them out."""
+
+    def test_rule_reads_fragments_and_mode(self):
+        self.assertEqual(video_library.folder_rules(" ; ", ""), [])
+        self.assertEqual(
+            video_library.folder_rules("/kids/; /kids movies/;", ""),
+            [
+                {
+                    "field": "path",
+                    "operator": "contains",
+                    "value": ["/kids/", "/kids movies/"],
+                }
+            ],
+        )
+        self.assertEqual(
+            video_library.folder_rules("/kids/", "hide")[0]["operator"],
+            "doesnotcontain",
+        )
+
+    def test_rows_add_the_rule_to_their_queries(self):
+        sent = []
+
+        def rpc(request):
+            request = json.loads(request)
+            sent.append((request["method"], request["params"].get("filter")))
+            return json.dumps({"result": {}})
+
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", rpc),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            (utilities.ADDON, "getLocalizedString", str),
+        )
+        rule = video_library.folder_rules("/kids/", "")[0]
+        for info in ("in_progress", "next_up", "random_movies", "random_tvshows"):
+            sent.clear()
+            params = {"info": info, "folders": "/kids/", "randomise": "1"}
+            getattr(handlers.PluginHandlers(params), info)()
+            self.assertTrue(sent, info)
+            for method, query in sent:
+                self.assertIn(rule, query["and"], f"{info} {method}")
+        sent.clear()
+        handlers.PluginHandlers({"info": "in_progress"}).in_progress()
+        self.assertFalse(any(rule in query["and"] for _, query in sent))
+
+
 class RollSeedGenres(unittest.TestCase):
     """roll_seed genres=: the seed first, then each slot's name and options (N302)."""
 
@@ -4422,6 +4471,16 @@ class RollSeedGenres(unittest.TestCase):
             },
         )
         self.assertFalse(any("tvshow" in name for name in written))
+
+    def test_folders_go_into_each_options_xsp(self):
+        actions.roll_seed(
+            prop="random_seed", genres="movie:1", folders="/kids/", folders_mode="hide"
+        )
+        xsp, _ = self.options(self.written["random_genre_movie_0_options"])
+        self.assertEqual(
+            xsp["rules"]["and"][1],
+            {"field": "path", "operator": "doesnotcontain", "value": ["/kids/"]},
+        )
 
     def test_bad_pair_is_skipped_after_the_seed(self):
         actions.roll_seed(prop="random_seed", genres="album:2|movie|tvshow:1|")

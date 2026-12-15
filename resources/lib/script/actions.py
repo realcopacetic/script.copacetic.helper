@@ -1661,6 +1661,8 @@ def roll_seed(
     window_id: int | str = HOME_WINDOW,
     genres: str = "",
     min_items: str = "10",
+    folders: str = "",
+    folders_mode: str = "",
     **kwargs: str,
 ) -> None:
     """
@@ -1672,6 +1674,8 @@ def roll_seed(
     :param window_id: ID of the Kodi window, defaults to 10000 for home.
     :param genres: Picks per video type, type:count joined by | (movie:2|tvshow:1).
     :param min_items: Fewest items a genre must hold to be picked.
+    :param folders: Path fragments split on ";" the picks and paths keep to.
+    :param folders_mode: "hide" to leave the folders out instead.
     """
     if not prop:
         log.debug("roll_seed → 'prop' kwarg is required")
@@ -1681,11 +1685,16 @@ def roll_seed(
     window_property(prop, value=seed, window_id=window_id)
     if not genres:
         return
-    for name, value in _genre_picks(genres, to_int(min_items, 10), seed).items():
+    from resources.lib.library.library import folder_rules
+
+    rules = folder_rules(folders, folders_mode)
+    for name, value in _genre_picks(genres, to_int(min_items, 10), seed, rules).items():
         window_property(name, value=value, window_id=window_id)
 
 
-def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
+def _genre_picks(
+    genres: str, least: int, seed: str, rules: list[dict]
+) -> dict[str, str]:
     """
     roll_seed's genre properties: each type's slots in the seed's genre order, which
     starts again from its first genre when fewer genres hold least items than slots.
@@ -1702,7 +1711,7 @@ def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
         if not (slots := to_int(count)):
             continue
         method = f"VideoLibrary.Get{_VIDEO_METHODS[media_type]}s"
-        sizes = video_genre_sizes(method, media_type, "roll_seed")
+        sizes = video_genre_sizes(method, media_type, "roll_seed", rules)
         order = seeded_genres(sizes, least, seed, media_type)
         for slot in range(slots):
             genre = order[slot % len(order)] if order else ""
@@ -1711,7 +1720,9 @@ def _genre_picks(genres: str, least: int, seed: str) -> dict[str, str]:
             picks[name] = genre
             # With no genre, "" matches nothing, so the rail empties.
             rule = {"field": "genre", "operator": "is", "value": [genre]}
-            xsp = json.dumps({"rules": {"and": [rule]}, "type": f"{media_type}s"})
+            xsp = json.dumps(
+                {"rules": {"and": [rule, *rules]}, "type": f"{media_type}s"}
+            )
             picks[f"{name}_options"] = f"xsp={quote(xsp, safe='')}&seed={seed}"
     return picks
 

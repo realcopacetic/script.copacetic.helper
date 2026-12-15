@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, Callable
 from xbmc import Monitor
 from xbmcgui import getCurrentWindowDialogId, getCurrentWindowId
 
+from resources.lib.library.library import folder_rules
 from resources.lib.plugin.registry import LOG_TAG
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
@@ -268,6 +269,16 @@ class BaseHandlers:
             "operator": "isnot",
             "value": self.exclude_value,
         }
+
+    @cached_property
+    def filter_folders(self) -> list[dict[str, Any]]:
+        """
+        folders= (path fragments split on ";") as one path rule: items under any, or
+        with folders_mode=hide, under none. Empty without folders, so nothing changes.
+        """
+        return folder_rules(
+            self.params.get("folders", ""), self.params.get("folders_mode", "")
+        )
 
     def _guard(self, through_info: bool = False) -> _FocusGuard:
         """
