@@ -244,11 +244,21 @@ class Wizard(unittest.TestCase):
             wizard.run(self.write(steps, progress="{step}/{steps}"))
         self.assertEqual(seen, ["||", "1/2|1|2", "1/2|1|2", "2/2|2|2", "||"])
 
-    def test_a_translation_without_braces_still_runs(self):
+    def test_a_translation_with_a_broken_brace_still_runs(self):
         self.answer(1)
         with patch.object(wizard, "expand_localize", lambda text: text):
             wizard.run(self.write([self.step()], progress="Step {step"))
         self.dialog.return_value.yesnocustom.assert_called_once()
+
+    def test_entries_run_with_the_step_cleared(self):
+        during = []
+        self.effect = lambda entry: during.append(
+            [wizard.home().getProperty(n) for n in (wizard.PROGRESS, wizard.STEP)]
+        )
+        self.answer(1)
+        with patch.object(wizard, "expand_localize", lambda text: text):
+            wizard.run(self.write([self.step()], progress="{step}/{steps}"))
+        self.assertEqual(during, [["", ""]])
 
     def test_no_progress_label_publishes_nothing(self):
         seen = []

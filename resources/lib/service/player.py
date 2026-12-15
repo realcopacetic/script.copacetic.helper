@@ -444,6 +444,7 @@ class PlayerMonitor(Player):
     def onPlayBackEnded(self) -> None:
         """Cleanup managed window properties when playback ends naturally."""
         self._close_song()
+        self._end_listen()
         self._cleanup()
 
     def _close_song(self) -> None:
@@ -507,6 +508,7 @@ class PlayerMonitor(Player):
         try:
             # Read together: a stop since the AV start raises; its queued stop clears.
             tag, total = self.getVideoInfoTag(), self.getTotalTime()
+            playing = self.getPlayingItem().getPath()
         except RuntimeError:
             return
         dbid = tag.getDbId()
@@ -563,13 +565,14 @@ class PlayerMonitor(Player):
                 size_identity(window)
         # After the props, so a lookup's wait never holds them back.
         segments.clear()
-        # An add-on's film by its own ids; not episodes, often the episode's own, nor
-        # Kodi's Play trailer, which copies its film's tag.
+        # An add-on's film by its ids; not episodes (often the episode's own), nor Play
+        # trailer: it copies the film's tag, file path too, so both paths are compared.
         ids = {}
+        trailer = tag.getTrailer()
         if (
             library == ("movie", 0)
             and media_type == "movie"
-            and path != tag.getTrailer()
+            and (not trailer or trailer not in (path, playing))
         ):
             ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
         # The lookup's wait runs queued callbacks: land only if no other file started.
@@ -803,7 +806,7 @@ class PlayerMonitor(Player):
 
         queued, queue = self._queue_ids(), _queue_key(playlist)
         genres = infolabel("MusicPlayer.Property(mix_genres)")
-        # Latest first, only those in this queue: a new queue starts over.
+        # Latest first, only heard songs this queue holds (a shuffle keeps them).
         seeds = [h for h in reversed(self._heard) if h["songid"] in queued] or [song]
         # A ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here.
         self._growing = True

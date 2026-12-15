@@ -281,11 +281,15 @@ class VideoStart(Kodi):
         monitor.isPlayingVideo = lambda: True
         monitor.getTotalTime = lambda: 0
         monitor.getAvailableVideoStreams = list
+        monitor.getPlayingItem = lambda: SimpleNamespace(getPath=lambda: "/t.mkv")
+        monitor.getPlayingFile = lambda: "/film.mkv"
 
-    def start(self, media_type: str) -> list:
-        """A library video of this type starts: its successor calls."""
+    def start(self, media_type: str, dbid: int = 12, trailer: str = "") -> list:
+        """A video of this type starts (a library one by default): its successor calls."""
         tag = SimpleNamespace(
-            getDbId=lambda: 12,
+            getDbId=lambda: dbid,
+            getTrailer=lambda: trailer,
+            getUniqueID=lambda kind: {"tmdb": "603"}.get(kind, ""),
             getMediaType=lambda: media_type,
             getTitle=lambda: "",
             getSeason=lambda: 1,
@@ -301,11 +305,20 @@ class VideoStart(Kodi):
                 player_streams=lambda _: ([], None),
                 size_identity=lambda _: None,
             ),
-            patch.object(player.segments, "lookup"),
+            patch.object(player.segments, "lookup") as self.lookup,
             patch.object(player.playnext, "ensure_successor") as successor,
         ):
             self.monitor.onAVStarted()
         return successor.call_args_list
+
+    def test_an_add_on_film_is_looked_up_by_its_own_ids(self):
+        self.start("movie", dbid=-1)
+        self.assertEqual(self.lookup.call_args.kwargs, {"ids": {"tmdb": "603"}})
+
+    def test_kodi_s_play_trailer_is_not_looked_up(self):
+        # Its tag is the film's; the item's own path is the trailer.
+        self.start("movie", dbid=-1, trailer="/t.mkv")
+        self.assertEqual(self.lookup.call_args.kwargs, {"ids": {}})
 
     def test_episode_publishes_no_show_ids_and_hands_play_next_its_own(self):
         self.assertEqual(self.start("episode")[0].args, (12, 7))
