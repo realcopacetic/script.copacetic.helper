@@ -11,7 +11,9 @@ import re
 from collections import Counter
 from datetime import datetime, timezone
 from functools import cache, cached_property, partial
-from itertools import islice
+from heapq import merge
+from itertools import chain, islice
+from operator import itemgetter
 from typing import Any
 
 from xbmc import getLocalizedString
@@ -47,6 +49,7 @@ from resources.lib.shared.utilities import (
     condition,
     infolabel,
     json_call,
+    parse_bool,
     set_plugincontent,
     to_int,
 )
@@ -73,7 +76,8 @@ class WidgetHandlers:
     @log.duration
     def in_progress(self) -> list[DirectoryItem] | None:
         """
-        Build a container of in-progress movies and episodes.
+        Build a container of in-progress movies and episodes: movies, then episodes,
+        or with merged=true one list by last played, cut to limit.
 
         :return: List of directory items for Kodi, or None if none.
         """
@@ -85,43 +89,39 @@ class WidgetHandlers:
             sort_method=SORT_METHOD_LASTPLAYED,
         )
         filters = [self.filter_inprogress, *self.filter_folders]
-        jobs = []
-        if self.dbtype != "tvshow":
-            jobs.append(
-                lambda: fetch_and_add(
-                    method="VideoLibrary.GetMovies",
-                    media_type="movie",
-                    filters=filters,
-                    sort=self.sort_lastplayed,
-                    limit=self.limit,
-                    parent="in_progress",
-                    tag_applier=apply_videoinfotag,
-                    properties=trim_properties("movie", HEAVY_FIELDS),
-                )
+
+        def fetch(media_type: str) -> list[tuple[str, DirectoryItem]]:
+            played = []
+
+            def keep(rows: list[dict[str, Any]]) -> None:
+                if media_type == "episode":
+                    enrich_with_tvshow(rows, parent="in_progress")
+                played.extend(row["lastplayed"] for row in rows)
+
+            items = fetch_and_add(
+                method=f"VideoLibrary.Get{media_type.title()}s",
+                media_type=media_type,
+                filters=filters,
+                sort=self.sort_lastplayed,
+                limit=self.limit,
+                parent="in_progress",
+                tag_applier=apply_videoinfotag,
+                postprocess=keep,
+                properties=trim_properties(media_type, HEAVY_FIELDS),
             )
+            return list(zip(played, items))
 
-        if self.dbtype != "movie":
-            jobs.append(
-                lambda: fetch_and_add(
-                    method="VideoLibrary.GetEpisodes",
-                    media_type="episode",
-                    filters=filters,
-                    sort=self.sort_lastplayed,
-                    limit=self.limit,
-                    parent="in_progress",
-                    tag_applier=apply_videoinfotag,
-                    postprocess=lambda eps: enrich_with_tvshow(
-                        eps, parent="in_progress"
-                    ),
-                    properties=trim_properties("episode", HEAVY_FIELDS),
-                )
-            )
+        kinds = (("movie", "tvshow"), ("episode", "movie"))
+        types = [media_type for media_type, other in kinds if self.dbtype != other]
+        with ThreadPoolExecutor(max_workers=len(types)) as pool:
+            fetched = list(pool.map(fetch, types))
 
-        with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-            futures = [pool.submit(job) for job in jobs]
-            results = [item for f in futures for item in f.result()]
-
-        return results or None
+        if parse_bool(self.params.get("merged")):
+            # Each list is newest first, so merging keeps that order across both.
+            pairs = islice(merge(*fetched, key=itemgetter(0), reverse=True), self.limit)
+        else:
+            pairs = chain.from_iterable(fetched)
+        return [item for _, item in pairs] or None
 
     @log.duration
     def next_up(self) -> list[DirectoryItem] | None:

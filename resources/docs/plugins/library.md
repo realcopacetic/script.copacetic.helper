@@ -73,13 +73,20 @@ library infolabels and artwork, so your existing layouts work with them.
 
 ## `in_progress`
 
-Movies and episodes that are part-watched. Movies come first, then episodes. The list
-offers Kodi's "last played" sort method.
+Movies and episodes that are part-watched. Movies come first, then episodes, unless
+you add `merged=true`. The list offers Kodi's "last played" sort method.
+
+With `merged=true` the list is already in last-played order, so the container can use
+`sortby="userpreference"` instead of `lastplayed`. Kodi reloads a list sorted by none,
+last played, play count or last used whenever any playback starts, resumes or stops,
+a trailer included; a `userpreference` list skips those and still reloads when a stop
+updates the library (a new resume point or a watched item).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `type` | `movie`, `tvshow`, anything else | — | `movie`: movies only. `tvshow`: episodes only. Anything else, or none: both. |
-| `limit` | whole number | — | Most movies, and most episodes, to fetch. The limit applies to each on its own, so the list can hold up to twice this. |
+| `limit` | whole number | — | Most movies, and most episodes, to fetch. The limit applies to each on its own, so the list can hold up to twice this; with `merged=true` the whole list is cut to it. |
+| `merged` | `true` | — | One list, movies and episodes mixed, most recently played first. |
 | `folders` | path fragments joined by `;` | — | Only items whose path holds one of them, for example `/kids/;/kids movies/` (Kodi's "path contains" rule, as in a smart playlist; any case, and `_` and `%` match any character). A `|` would end the plugin path's options, so leave it out. Empty: every item. |
 | `folders_mode` | `hide` | — | `hide`: leave out the items under `folders` instead. |
 
