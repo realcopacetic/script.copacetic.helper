@@ -46,11 +46,12 @@ class Library:
         return [k["query_filter"]["and"] for m, k in self.calls if m == method]
 
 
-def run(answers: dict, action: str, **params: str) -> Library:
+def run(answers: dict, action: str, playing: bool = False, **params: str) -> Library:
     calls = Library(answers)
     with (
         mock.patch.object(library, "json_call", calls),
         mock.patch.object(actions, "json_call", calls),
+        mock.patch.object(actions, "condition", lambda expression: playing),
     ):
         getattr(actions, action)(**params)
     return calls
@@ -64,6 +65,8 @@ def episode(id: int, lastplayed: str, position: float = 0.0, show: int = 7) -> d
     return {
         "episodeid": id,
         "tvshowid": show,
+        "season": 2,
+        "episode": 3,
         "lastplayed": lastplayed,
         "resume": {"position": position},
     }
@@ -117,8 +120,28 @@ class ResumeLast(unittest.TestCase):
             0
         ]
         self.assertEqual(ask["sort"], {"order": "ascending", "method": "episode"})
-        self.assertIn(actions._NO_SPECIALS, ask["query_filter"]["and"])
-        self.assertIn(actions._UNWATCHED, ask["query_filter"]["and"])
+        rules = ask["query_filter"]["and"]
+        self.assertIn(actions._NO_SPECIALS, rules)
+        self.assertIn(actions._UNWATCHED, rules)
+        later = [r for r in rules if "or" in r][0]["or"]  # after S02E03
+        self.assertEqual(later[0]["value"], "2")
+        self.assertEqual(later[1]["and"][1]["value"], "3")
+
+    def test_a_finished_show_gives_way_to_the_next_newest(self):
+        calls = run(
+            {
+                "VideoLibrary.GetMovies": {"movies": [movie(1, "2026-12-14 20:00:00")]},
+                "VideoLibrary.GetEpisodes": {
+                    "episodes": [episode(9, "2026-12-15 20:00:00")]
+                },
+            },
+            "resume_last",
+        )
+        self.assertEqual(calls.opened(), {"movieid": 1})
+
+    def test_a_playing_video_comes_back_full_screen(self):
+        calls = run({}, "resume_last", playing=True)
+        self.assertEqual(calls.calls, [])
 
     def test_a_finished_show_plays_nothing(self):
         calls = run(
