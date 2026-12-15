@@ -19,8 +19,10 @@ from build_offline import HELPER, install_stubs
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.path.insert(0, str(HELPER))
+sys.modules["xbmcvfs"].mkdirs = lambda path: Path(path).mkdir(exist_ok=True) or 1
 
 from resources.lib.service import matte, trailer  # noqa: E402
+from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
 STILLS = HELPER / "tests" / "fixtures" / "trailer_stills"
 PROPERTY = "Window(home).Property("
@@ -119,7 +121,8 @@ class ShapeTest(unittest.TestCase):
 class MeasureTest(Faked):
     def setUp(self):
         super().setUp()
-        self.kept = Path(tempfile.mkdtemp(), "trailer_mattes.json")
+        db = str(Path(tempfile.mkdtemp(), "_lookup.db"))
+        self.cache = ApiCacheHandler(db_path=db)
         self.fetched = []
         urls = (matte.STILL.format("fiqqAI0e4Nc", n) for n in (1, 2, 3))
         self.bodies = dict(zip(urls, stills("fiqqAI0e4Nc")))
@@ -128,7 +131,10 @@ class MeasureTest(Faked):
             self.fetched.append(url)
             return self.bodies.get(url)
 
-        for name, value in (("KEPT", self.kept), ("_fetch", fetch)):
+        for name, value in (
+            ("ApiCacheHandler", lambda: ApiCacheHandler(db_path=db)),
+            ("_fetch", fetch),
+        ):
             patcher = mock.patch.object(matte, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -150,20 +156,20 @@ class MeasureTest(Faked):
         matte.measure(JOKER)
         # The two that came agree, so this play uses them; the next measures again.
         self.assertEqual(self.props["trailer_matte_ar"], f"2.192|{JOKER}")
-        self.assertFalse(self.kept.exists())
+        self.assertIsNone(self.cache.get("youtube:matte:fiqqAI0e4Nc"))
 
     def test_an_unreadable_still_is_not_arrived(self):
         self.bodies[matte.STILL.format("fiqqAI0e4Nc", 3)] = b"<html>portal</html>"
         self.props["trailer_request"] = JOKER
         matte.measure(JOKER)
         self.assertEqual(self.props["trailer_matte_ar"], f"2.192|{JOKER}")
-        self.assertFalse(self.kept.exists())
+        self.assertIsNone(self.cache.get("youtube:matte:fiqqAI0e4Nc"))
 
     def test_a_newer_request_gets_no_property(self):
         self.props["trailer_request"] = "/films/heat-trailer.mp4"
         matte.measure(JOKER)
         self.assertNotIn("trailer_matte_ar", self.props)
-        self.assertTrue(self.kept.exists())
+        self.assertEqual(self.cache.get("youtube:matte:fiqqAI0e4Nc"), (2.192, True))
 
     def test_not_youtube_fetches_nothing(self):
         matte.measure("/films/heat-trailer.mp4")

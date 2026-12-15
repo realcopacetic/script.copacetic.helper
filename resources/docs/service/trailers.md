@@ -204,7 +204,7 @@ When a trailer starts playing, the service sets the player's view mode:
   fills for its most common one. A shape outside 1.2 to 2.8, or no two agreeing,
   is no measure, and the zoom falls back to steps 3 and 4. A trailer with no bars
   measures 1.78, so it gets the 4% overshoot only. The answer is kept per video id
-  in `trailer_mattes.json` in the add-on's data folder (only when all three frames
+  in `_lookup.db`'s `api_cache` as `youtube:matte:<id>` (only when all three frames
   arrived), so each trailer is measured once. A measure that is not ready when the
   trailer starts is not used for that play, only kept for the next one. kodi.log's
   `play_trailer → matte →` lines (debug) give each measure or kept answer.
