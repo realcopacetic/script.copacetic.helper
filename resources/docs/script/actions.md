@@ -910,8 +910,10 @@ Makes sure an add-on the skin relies on is there and switched on:
   with what it needs. The action waits until the add-on is on, or until Kodi's
   dialogs have been gone for 2 seconds.
 - **Installed but switched off:** it is switched on, without asking.
-- **Still not on** (the user said no, no repository offers it, or an install failed,
-  for example on something the add-on needs): a notification names it.
+- **Still not on:** a notification names it and says why: no repository offers it
+  (Kodi asked nothing, often for want of a connection), it wasn't installed (the user
+  said no, or an install failed, for example on something the add-on needs; Kodi
+  shows its own error for that), or it couldn't be switched on.
 - **Already on, with `settings=true`:** its settings open instead, as
   [`open_settings`](#open_settings) does, and the action returns once they close.
   Without `settings`, nothing happens.

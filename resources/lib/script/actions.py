@@ -2471,26 +2471,33 @@ def listenbrainz_test(**kwargs: str) -> None:
 def ensure_addon(id: str, settings: str = "", **kwargs: str) -> None:
     """
     Install an add-on if it is missing (Kodi asks first) or switch it on if it is off,
-    with a notification when it still isn't on; one already on can open its settings.
+    with a notification saying why when it still isn't on; one already on can open its
+    settings.
 
     :param id: Add-on id.
     :param settings: 'true' to open the settings of one already on, until they close.
     """
     if parse_bool(settings) and condition(f"System.AddonIsEnabled({id})"):
         open_settings(id)
-    elif not _ensure_addon(id):
-        name = infolabel(f"System.AddonTitle({id})") or id
-        xbmcgui.Dialog().notification(
-            ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32251) % name
-        )
+        return
+    installed = condition(f"System.HasAddon({id})")
+    if on := _ensure_addon(id):
+        return
+    # Kept off, or not installed: no repository offers it, or declined or failed.
+    message = 32251 if installed else 32858 if on is None else 32859
+    name = infolabel(f"System.AddonTitle({id})") or id
+    xbmcgui.Dialog().notification(
+        ADDON.getLocalizedString(32000), ADDON.getLocalizedString(message) % name
+    )
 
 
-def _ensure_addon(addon_id: str) -> bool:
+def _ensure_addon(addon_id: str) -> bool | None:
     """
     Install an add-on if it is missing (Kodi asks first) or switch it on if it is off.
 
     :param addon_id: Add-on id.
-    :return: True once it is on; False if declined, not offered, refused or Kodi exits.
+    :return: True once it is on; None if no repository offers it (Kodi showed no
+        dialog); False if declined, failed, refused or Kodi exits.
     """
     enabled = f"System.AddonIsEnabled({addon_id})"
     if not condition(f"System.HasAddon({addon_id})"):
@@ -2502,11 +2509,17 @@ def _ensure_addon(addon_id: str) -> bool:
             " | Window.IsActive(progressdialog) | Window.IsActive(numericinput)"
             " | Window.IsActive(virtualkeyboard) | Window.IsActive(gamepadinput)"
         )
-        monitor, quiet = xbmc.Monitor(), 0
+        monitor, quiet, asked = xbmc.Monitor(), 0, False
         while quiet < 10 and not condition(enabled):
             if monitor.waitForAbort(0.2):
                 return False
-            quiet = 0 if condition(asking) else quiet + 1
+            if condition(asking):
+                quiet, asked = 0, True
+            else:
+                quiet += 1
+        # InstallModal returns before any dialog when no repository has it.
+        if not asked and not condition(enabled):
+            return None
     elif not condition(enabled):
         json_call(
             "Addons.SetAddonEnabled",

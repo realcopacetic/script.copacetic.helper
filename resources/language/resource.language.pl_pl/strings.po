@@ -777,11 +777,11 @@ msgctxt "#32250"
 msgid "Couldn't make details.json"
 msgstr "Nie udało się utworzyć details.json"
 
-#. %s is an add-on's name, or its id when it isn't installed. A toast (one line, cut if long): keep it short.
+#. %s is an installed add-on's name; it stays switched off. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
 msgctxt "#32251"
-msgid "%s couldn't be installed or switched on"
-msgstr "Nie udało się zainstalować ani włączyć %s"
+msgid "%s couldn't be switched on"
+msgstr "Nie udało się włączyć %s"
 
 #. %(addon)s is the other add-on's name: keep it exactly, with the s after the bracket. A dialog button: keep it short. Turns the skin's Play next off and leaves the other add-on on (see #32237).
 #: /resources/lib/service/clashes.py
@@ -1282,6 +1282,18 @@ msgstr "Zapisane wyszukiwania TV"
 msgctxt "#32857"
 msgid "Saved radio searches"
 msgstr "Zapisane wyszukiwania radia"
+
+#. %s is an add-on's id: it isn't installed, and no add-on repository Kodi knows has it (often no connection). A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32858"
+msgid "No add-on repository offers %s"
+msgstr "Żadne repozytorium dodatków nie oferuje %s"
+
+#. %s is an add-on's id: Kodi offered to install it, but the user said no or the install failed. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32859"
+msgid "%s wasn't installed"
+msgstr "Nie zainstalowano %s"
 
 
 
