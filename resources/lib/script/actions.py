@@ -154,9 +154,11 @@ def _reload_skin() -> None:
     """
     from resources.lib.shared.notices import SCAN_VERSIONS
 
-    window_property("helper_reloading", value="reload")
     for name in SCAN_VERSIONS.values():
         window_property(name)
+    # Queued: Kodi runs it before the reload, almost always in one pass of its
+    # messages, so reload_splash's 1 s check can't drop reload before the reload.
+    log.execute("SetProperty(helper_reloading,reload,home)")
     log.execute("ReloadSkin()")
 
 
