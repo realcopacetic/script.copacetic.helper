@@ -13,7 +13,7 @@ from itertools import accumulate
 from typing import Callable
 
 from resources.lib.apis.cache import cached
-from resources.lib.shared.utilities import json_call
+from resources.lib.shared.utilities import json_call, xsp_path
 
 # The VideoLibrary.GetGenres type of each type's genres; "" for the music library.
 GENRE_LIBRARIES = {
@@ -102,22 +102,31 @@ def fit_chips(
 
 def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
     """
-    Each genre's listing in the item's library, as genre_{n}_path, for those it holds:
-    videodb://movies/genres/{id}/ (tvshows, musicvideos), musicdb://genres/{id}/.
+    Each genre's listing in the item's library, as genre_{n}_path: its genre node, or
+    one not a library genre (an artist's own) lists what has a genre holding it.
 
     :param dbtype: The item's type; one GENRE_LIBRARIES lacks has none.
     :param names: The genres, in order (genre_1 …).
-    :return: The properties.
+    :return: The properties; none for a genre no library genre holds.
     """
     if (kind := GENRE_LIBRARIES.get(dbtype)) is None:
         return {}
     ids = library_genres(kind)
-    root = f"videodb://{kind}s/genres" if kind else "musicdb://genres"
-    return {
-        f"genre_{n}_path": f"{root}/{ids[key]}/"
-        for n, name in enumerate(names, 1)
-        if (key := name.casefold()) in ids
-    }
+    root, listing = (
+        (f"videodb://{kind}s/genres", f"videodb://{kind}s/titles/")
+        if kind
+        else ("musicdb://genres", "musicdb://artists/")
+    )
+    paths = {}
+    for n, name in enumerate(names, 1):
+        if (key := name.casefold()) in ids:
+            paths[f"genre_{n}_path"] = f"{root}/{ids[key]}/"
+        elif any(key in genre for genre in ids):
+            rule = {"field": "genre", "operator": "contains", "value": [name]}
+            paths[f"genre_{n}_path"] = xsp_path(
+                listing, [rule], type=f"{kind or 'artist'}s"
+            )
+    return paths
 
 
 def library_genres(kind: str) -> dict[str, int]:

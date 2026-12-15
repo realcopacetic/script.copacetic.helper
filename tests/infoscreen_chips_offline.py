@@ -21,6 +21,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.parse import quote
 
 from build_offline import HELPER, install_stubs
 
@@ -176,6 +177,26 @@ class GenrePathsTest(unittest.TestCase):
             (self.calls[-1]["method"], self.calls[-1]["params"]),
             ("AudioLibrary.GetGenres", {}),
         )
+
+    def test_held_by_library_genres(self):
+        # an artist's own genre no song carries: the artists with a genre holding it
+        paths = chips.genre_paths("artist", ["Hip", "Jazz"])
+        rule = {"field": "genre", "operator": "contains", "value": ["Hip"]}
+        query = {"type": "artists", "rules": {"and": [rule]}}
+        self.assertEqual(
+            paths,
+            {
+                "genre_1_path": "musicdb://artists/?xsp="
+                + quote(json.dumps(query), safe="")
+            },
+        )
+        # a movie's: its library's titles; a whole genre still opens its node
+        paths = chips.genre_paths("movie", ["fiction", "Drama"])
+        self.assertTrue(
+            paths["genre_1_path"].startswith("videodb://movies/titles/?xsp=")
+        )
+        self.assertIn("%22movies%22", paths["genre_1_path"])
+        self.assertEqual(paths["genre_2_path"], "videodb://movies/genres/5/")
 
     def test_cached_and_none(self):
         chips.genre_paths("movie", ["Drama"])
