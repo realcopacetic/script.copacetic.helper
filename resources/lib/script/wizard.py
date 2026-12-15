@@ -169,8 +169,8 @@ def _run(entry: dict) -> None:
 
 def _below() -> int:
     """
-    The top dialog once our yes/no or OK has closed: none on Home, a settings window when
-    run from one. Its close fade lasts up to a second after the answer returns.
+    The top dialog once our yes/no or OK has closed: none on Home, a settings
+    window when run from one. Its close fade lasts up to a second after the answer.
     """
     monitor = xbmc.Monitor()
     for _ in range(50):
