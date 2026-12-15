@@ -2621,8 +2621,9 @@ seconds, checked every half second:
 - Home is the active window, with no modal dialog over it and no screensaver;
 - the helper is active in the skin (`helper_active` set);
 - no build or reload is under way: `helper_reloading` empty (an editor's rebuild,
-  `rebuild`, a start's build) and `helper_building` empty (any build the service runs,
-  a skin update's included, until the reload after it is sent; see
+  `rebuild`, a start's build) and `helper_building` empty (any check of the service's
+  outputs and the build it runs, a skin update's included, until the reload after it
+  is sent; see
   [the service's properties](../service/index.md#window-properties-the-service-sets));
 - no [clash check](#check_clashes) is waiting or asking (`helper_clashes_asking` empty);
 - `quiet`, if given: a condition of the skin's own, such as its splash being gone.

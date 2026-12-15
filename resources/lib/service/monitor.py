@@ -321,26 +321,25 @@ class Monitor(xbmc.Monitor):
 
         :param start: Entering the skin.
         """
+        # Held from the plan through the reload, as helper_reloading misses a skin
+        # update's build; cleared by every check, so one a killed service left goes too.
+        window_property(BUILDING, value="true")
         try:
-            build, dev = self._planned_build()
-            # Before the slide ends the start-up splash, so reload_splash holds it
-            # (60 s cap); not over a film or another's dots.
-            if (
-                start
-                and build
-                and not condition(FULL_SCREEN)
-                and not infolabel("Window(home).Property(helper_reloading)")
-            ):
-                window_property("helper_reloading", value="rebuild")
-                self.rebuilding = True
-        finally:
-            if start:
-                self._first_slide()
-        # Held through the reload, as helper_reloading misses a skin update's build;
-        # cleared by every check, so one a killed service left goes too.
-        if build:
-            window_property(BUILDING, value="true")
-        try:
+            try:
+                build, dev = self._planned_build()
+                # Before the slide ends the start-up splash, so reload_splash holds it
+                # (60 s cap); not over a film or another's dots.
+                if (
+                    start
+                    and build
+                    and not condition(FULL_SCREEN)
+                    and not infolabel("Window(home).Property(helper_reloading)")
+                ):
+                    window_property("helper_reloading", value="rebuild")
+                    self.rebuilding = True
+            finally:
+                if start:
+                    self._first_slide()
             written = build and build.run()
             if written or dev or self.reload_due:
                 # The skin loaded before this build; reload so it reads the new outputs.

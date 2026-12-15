@@ -4,7 +4,8 @@ a build that raises is logged, and the player monitor, slideshow and helper_acti
 still start; a start shows a slide before its build, unless asleep, and a slide that
 raises is logged and the start goes on; a start whose check builds raises
 helper_reloading=rebuild before that slide, moves it on to reload with the
-ReloadSkin and clears it if no reload follows; helper_speed_dial follows the skin naming
+ReloadSkin and clears it if no reload follows; helper_building is up from each check's
+plan through its reload, cleared when planning raises; helper_speed_dial follows the skin naming
 info=speed_dial; each skin keeps its own runtime state; a script rebuild sets and
 clears helper_reloading, and the editor close and delete_orphans reload only when the
 build wrote (or for a host open once the session has closed), else clear it; an
@@ -836,6 +837,18 @@ class StartRebuildDots(unittest.TestCase):
 
     def test_a_failed_build_still_clears_helper_building(self):
         self.check(error=OSError("disk full"))
+        self.assertEqual(self.building(), "")
+
+    def test_helper_building_is_up_while_planning_and_cleared_when_it_raises(self):
+        held = []
+
+        def plan(path):
+            held.append(self.building())
+            raise OSError("share gone")
+
+        with patch.object(monitor, "validate_path", plan):
+            self.check(written=True)
+        self.assertEqual(held, ["true"])
         self.assertEqual(self.building(), "")
 
     def test_a_check_with_nothing_to_build_clears_one_left_set(self):
