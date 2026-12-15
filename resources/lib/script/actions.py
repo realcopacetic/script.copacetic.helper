@@ -960,7 +960,9 @@ def _latest(type: str, rules: list[dict]) -> dict | None:
     """
     from resources.lib.library.library import fetch_raw
 
-    episode = ["tvshowid", "season", "episode"] if type == "episode" else []
+    episode = (
+        ["playcount", "tvshowid", "season", "episode"] if type == "episode" else []
+    )
     found = fetch_raw(
         _LIBRARY_VIDEOS[type],
         type,
@@ -976,15 +978,17 @@ def _latest(type: str, rules: list[dict]) -> dict | None:
 @action
 def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> None:
     """
-    Carries on with the library video played last that has more to watch: resumes a
-    part-watched one, or plays the episode after a finished one. A playing video is
-    brought back full screen instead.
+    Carries on with the latest part-watched movie or episode, or the episode after the
+    one played last: the newest that has more to watch. A playing video (no trailer)
+    is brought back full screen instead.
 
     :param folders: Path fragments split on ";" the videos keep to.
     :param folders_mode: "hide" to leave the folders out instead.
     """
-    # Kodi writes the play's lastplayed and resume point only once it stops.
-    if condition("Player.HasVideo"):
+    # Kodi writes the play's lastplayed and resume point only once it stops; a
+    # trailer isn't carried on with, but replaced.
+    trailer = infolabel("Window(home).Property(trailer_file)")
+    if condition("Player.HasVideo") and infolabel("Player.Filenameandpath") != trailer:
         log.execute("ActivateWindow(fullscreenvideo)")
         return
     from resources.lib.library.library import folder_rules
@@ -1002,7 +1006,8 @@ def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> Non
     ]
     # Newest first: a finished show's last episode gives way to the next newest.
     for type, item in sorted(found, key=lambda pair: pair[1]["lastplayed"])[::-1]:
-        if type == "movie" or item["resume"]["position"]:
+        # An episode stopped early has no resume point and no play either.
+        if type == "movie" or item["resume"]["position"] or not item["playcount"]:
             play_item(type, item[f"{type}id"])
             return
         if upcoming := _next_episode(item, rules):
@@ -2923,6 +2928,8 @@ def rebuild(**kwargs: str) -> None:
     """
     reset = kwargs.get("reset") == "true"
     if reset:
+        # Before the outputs go, so the service doesn't take their loss for a zip's.
+        window_property("helper_reloading", value="rebuild")
         reset_dev_state()
 
     xbmcvfs.delete(build_pieces_path())

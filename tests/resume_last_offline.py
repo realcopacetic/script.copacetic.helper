@@ -46,12 +46,20 @@ class Library:
         return [k["query_filter"]["and"] for m, k in self.calls if m == method]
 
 
-def run(answers: dict, action: str, playing: bool = False, **params: str) -> Library:
+def run(
+    answers: dict,
+    action: str,
+    playing: bool = False,
+    trailer: dict | None = None,
+    **params: str,
+) -> Library:
+    trailer = trailer or {"Player.Filenameandpath": "/films/a.mkv"}
     calls = Library(answers)
     with (
         mock.patch.object(library, "json_call", calls),
         mock.patch.object(actions, "json_call", calls),
         mock.patch.object(actions, "condition", lambda expression: playing),
+        mock.patch.object(actions, "infolabel", lambda label: trailer.get(label, "")),
     ):
         getattr(actions, action)(**params)
     return calls
@@ -61,10 +69,13 @@ def movie(id: int, lastplayed: str, position: float = 600.0) -> dict:
     return {"movieid": id, "lastplayed": lastplayed, "resume": {"position": position}}
 
 
-def episode(id: int, lastplayed: str, position: float = 0.0, show: int = 7) -> dict:
+def episode(
+    id: int, lastplayed: str, position: float = 0.0, show: int = 7, plays: int = 1
+) -> dict:
     return {
         "episodeid": id,
         "tvshowid": show,
+        "playcount": plays,
         "season": 2,
         "episode": 3,
         "lastplayed": lastplayed,
@@ -142,6 +153,31 @@ class ResumeLast(unittest.TestCase):
     def test_a_playing_video_comes_back_full_screen(self):
         calls = run({}, "resume_last", playing=True)
         self.assertEqual(calls.calls, [])
+
+    def test_an_episode_stopped_early_plays_again(self):
+        calls = run(
+            {
+                "VideoLibrary.GetEpisodes": {
+                    "episodes": [episode(9, "2026-12-15", plays=0)]
+                }
+            },
+            "resume_last",
+        )
+        self.assertEqual(calls.opened(), {"episodeid": 9})
+
+    def test_a_playing_trailer_is_replaced_not_resumed(self):
+        stamped = "plugin://trailer"
+        trailer = {
+            "Player.Filenameandpath": stamped,
+            "Window(home).Property(trailer_file)": stamped,
+        }
+        calls = run(
+            {"VideoLibrary.GetMovies": {"movies": [movie(1, "2026-12-15")]}},
+            "resume_last",
+            playing=True,
+            trailer=trailer,
+        )
+        self.assertEqual(calls.opened(), {"movieid": 1})
 
     def test_a_finished_show_plays_nothing(self):
         calls = run(
