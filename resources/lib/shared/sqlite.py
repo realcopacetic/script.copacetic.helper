@@ -250,29 +250,6 @@ class ArtworkCacheHandler(SQLiteHandler):
             return rows
         return [r for r in rows if all(r.get(k) == v for k, v in variant.items())]
 
-    def find_unset(self, process: str, fields: Collection[str]) -> list[dict[str, Any]]:
-        """
-        Every source's rows of a process with all of these fields NULL.
-
-        :param process: Process column value.
-        :param fields: Column names, from ART_DB_FIELDS.
-        :return: List of matching row dicts.
-        """
-        unset = " AND ".join(f"{field} IS NULL" for field in fields)
-        return self._get_many(where=f"process = ? AND {unset}", params=(process,))
-
-    def delete_entries(self, cache_keys: Collection[str]) -> None:
-        """
-        Delete rows by cache_key in one transaction.
-
-        :param cache_keys: Unique keys of the rows to remove.
-        """
-        with self._conn as conn:
-            conn.executemany(
-                f"DELETE FROM {self.TABLE_NAME} WHERE cache_key = ?",
-                [(key,) for key in cache_keys],
-            )
-
     def delete_entry(self, cache_key: str) -> None:
         """
         Delete a single row by cache_key.

@@ -16,7 +16,6 @@ import xbmc
 
 from resources.lib.apis import commons
 from resources.lib.apis.tmdb.context import forget_tmdb_id
-from resources.lib.art.cache import sweep as sweep_artwork
 from resources.lib.art.slideshow import Slideshow
 from resources.lib.art.splash import bake_profiles
 from resources.lib.builders.build_elements import BuildElements, output_digests
@@ -41,7 +40,6 @@ from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.text import load_font
 from resources.lib.shared.utilities import (
     ADDON,
-    adopt_shared_state,
     cache_version,
     condition,
     dev_reset_due,
@@ -318,9 +316,6 @@ class Monitor(xbmc.Monitor):
 
         :return: The build, None when nothing is due; whether dev mode is on.
         """
-        # First, so a dev reset clears what it adopts.
-        adopt_shared_state()
-
         if ADDON.getSettingBool("dev_mode"):
             pin_dev_reset()
             if dev_reset_due():
@@ -702,8 +697,6 @@ class Monitor(xbmc.Monitor):
                 log.warning(f"{self.__class__.__name__} → API cache prune: {e}")
                 self.prune_due = now + 3600
             else:
-                # Off the poll: Kodi runs the serves' callbacks only in waitForAbort.
-                Thread(target=sweep_artwork, daemon=True).start()
                 commons.prune()
                 self.prune_due = now + 86400
         self.player_monitor.watch_trailer_session()
