@@ -188,7 +188,8 @@ Each pass it:
    turned off during the episode;
 4. publishes the playing video's skip segment in play or next (see
    [Skip segments](player.md#skip-segments)), and sets `player_game_blur` while the
-   game OSD is open (each poll until a blur is made) and clears it when the OSD closes
+   game OSD is open (each poll until a blur is made; none while the skin sets
+   `game_blur_off`) and clears it when the OSD closes
    (see [Games](games.md#when-the-game-osd-opens));
 5. moves the slideshow on if the interval has passed, except while the device sleeps
    or the display is off (see [Asleep](#asleep) and [Slideshow](slideshow.md));
@@ -501,6 +502,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `lyrics` | Skin setting (bool) | When a song starts, and each poll while one plays; when the skin becomes active ([add-ons that clash](#add-ons-that-clash)) | [Lyrics](player.md#lyrics) |
 | `extras/templates/mappings/mappings_emulators.json` | Skin file | When a game starts | [Games](games.md#the-emulators-mapping) |
 | `Window.IsActive(gameosd)` | Boolean condition | Each poll | [Games](games.md#when-the-game-osd-opens) |
+| `game_blur_off` | Window property | When the game OSD opens | [Games](games.md#when-the-game-osd-opens) |
 | `title_identity` | Font in `Font.xml` (first fontset) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
 | `lyrics_list` | Window property, on `visualisation` and `musicosd` | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
 | The lists `lyrics_list` names | Container (`NumItems`, `CurrentItem`, focus) | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |

@@ -527,17 +527,18 @@ class PlayerMonitor(Player):
 
     def watch_game_osd(self) -> None:
         """
-        Poller hook: while the game OSD is open, publish the game's newest autosave
-        picture, blurred, as player_game_blur, trying each poll until one is made;
-        when it closes, clear it, so the next opening never shows the last scene.
+        Poller hook: while the game OSD is open, publish its newest autosave picture,
+        blurred, as player_game_blur (none while the skin sets game_blur_off), trying
+        each poll until made; cleared on close, so no opening shows the last scene.
         """
         is_open = condition("Window.IsActive(gameosd)")
         if is_open == self._game_osd:
             return
         path = infolabel("Player.Filenameandpath")
-        blur = is_open and games.autosave_blur(self._image_editor, path)
+        off = condition("!String.IsEmpty(Window(home).Property(game_blur_off))")
+        blur = is_open and not off and games.autosave_blur(self._image_editor, path)
         # No picture yet, or Kodi is still writing it.
-        if is_open and not blur:
+        if is_open and not blur and not off:
             return
         self._game_osd = is_open
         window_property("player_game_blur", value=blur)
