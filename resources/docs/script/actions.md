@@ -1422,7 +1422,8 @@ the same parameters. Without `type`, it starts a mix from a song.
 
 Plays one random unwatched library movie or episode (specials left out), through
 [`play_item`](#play_item), so a part-watched one resumes. A skin can offer it as a
-"Play something random" shortcut. With nothing unwatched, nothing changes.
+"Play something random" shortcut. With nothing unwatched, a toast says
+**Nothing unwatched to play**.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -1953,13 +1954,15 @@ Carries on with the library video played last that has more to watch, through
   the start.
 - A finished episode plays the first unwatched episode after it, else its show's
   first unwatched one (skipped earlier), specials left out. A show with none left
-  gives way to the next newest video.
+  gives way to the next newest video. Each show counts by its latest episode among
+  the last 10 played, so a show watched to its end doesn't hide another show's next
+  episode.
 
 While a video plays (Home open over it), it brings that video back full screen
 instead: Kodi records a play's resume point only once it stops. A trailer that is
 playing (`Window(home).Property(trailer_file)`) is not brought back: it is replaced
-by the video carried on with. With nothing to
-carry on with, nothing changes. A skin can offer it as a "Resume last played"
+by the video carried on with. With nothing to carry on with, a toast says
+**Nothing to carry on with**. A skin can offer it as a "Resume last played"
 shortcut.
 
 | Param | Accepted values | Default | What it does |
@@ -2279,8 +2282,10 @@ while Deezer and ListenBrainz answer; later ones read the saved answers.
   play at 90 % of a song), as many as the
   [endless queue](../service/player.md#endless-queue) grows from, and they aren't
   played again. Kodi's play counts are shared by profiles that share the library. About a third of the mix is by their artists, and the similar
-  artists are those of the song played last. It takes no `id`, and doesn't add to
-  the speed dial. With no song ever played, nothing changes.
+  artists are those of the song played last. A song with a play count but no last
+  played date (one imported with its counts) isn't a seed. It takes no `id`, and
+  doesn't add to the speed dial. With no song played, nothing plays and a toast
+  says **No songs played yet**.
 
 A genre or daily mix starts playing from the saved similar artists alone; Deezer and
 ListenBrainz are asked once it plays, for the next mix. A genre gone from the library

@@ -6,7 +6,7 @@ count for (their own albums), plays its familiar seeds first and keeps to keep;
 daily mixes: genre buckets by songs played, kept until midnight and replayed as kept,
 redrawn once a lead's similar artists answer otherwise; the cards name the list's
 artists in play order; a card's click plays its bucket, a genre node's its genre;
-the queue grows below ten songs left, only from the queue, kept to a mix's genres.
+a recent mix seeds from dated plays only and says so when there are none; the queue grows below ten songs left, only from the queue, kept to a mix's genres.
 Run from the helper root: python tests/mix_offline.py
 """
 
@@ -552,14 +552,17 @@ class Click(unittest.TestCase):
             "look_up_similar": mock.Mock(),
             "mix_songs": mock.Mock(return_value=[{"file": "/m/2.flac"}]),
         }
+        dialog = mock.Mock()
         with (
             mock.patch.object(actions, "genre_ids", lambda: {"Slowcore": 3}),
             mock.patch.object(actions, "played_songs", lambda genres: []),
             mock.patch.object(actions, "mark_source"),
+            mock.patch.object(actions.xbmcgui, "Dialog", lambda: dialog),
             mock.patch.multiple(actions, **mocks),
         ):
             actions.start_mix(id=id, type=type)
-        return mocks | {"offline": offline}
+        toasts = [c.args[1] for c in dialog.notification.call_args_list]
+        return mocks | {"offline": offline, "toasts": toasts}
 
     def test_a_card_plays_its_buckets_kept_mix_stale_or_not(self):
         calls = self.start("daily")
@@ -591,7 +594,13 @@ class Click(unittest.TestCase):
 
     def test_recent_seeds_from_the_songs_heard_last_without_replaying_them(self):
         heard = [
-            {"songid": n, "artist": ["Low"], "artistid": [9], "albumartist": ["Low"]}
+            {
+                "songid": n,
+                "artist": ["Low"],
+                "artistid": [9],
+                "albumartist": ["Low"],
+                "lastplayed": f"2026-12-1{n} 20:00:00",
+            }
             for n in (5, 4, 3)
         ]
         answer = {"result": {"songs": heard}}
@@ -608,12 +617,40 @@ class Click(unittest.TestCase):
         self.assertEqual((seeds, size, exclude), (heard, mix.MIX_SIZE, {3, 4, 5}))
         self.assertEqual((share, similar), (mix.SEED_SHARE["recent"], ["Codeine"]))
         played["play_files"].assert_called_with([{"file": "/m/2.flac"}])
+        self.assertEqual(played["toasts"], [])
 
-    def test_recent_with_nothing_heard_plays_nothing(self):
+    def test_recent_with_nothing_heard_plays_nothing_and_says_so(self):
+        from resources.lib.script import actions
+
         with mock.patch("resources.lib.script.actions.json_call") as calls:
             calls.return_value = {"result": {}}
             played = self.start("recent", id="")
         played["play_files"].assert_not_called()
+        self.assertEqual(played["toasts"], [actions.ADDON.getLocalizedString(32255)])
+
+    def test_recent_leaves_out_songs_with_plays_but_no_date(self):
+        # Imported play counts: Kodi lists them after every dated play.
+        heard = [
+            {"songid": n, "artist": ["Low"], "artistid": [9], "albumartist": ["Low"]}
+            for n in (5, 4)
+        ]
+        heard[0]["lastplayed"], heard[1]["lastplayed"] = "2026-12-15 20:00:00", ""
+        with (
+            mock.patch("resources.lib.script.actions.json_call") as calls,
+            mock.patch.object(music, "artist_names", lambda *a, **k: []),
+            mock.patch.object(music, "similar_artists", lambda *a: []),
+        ):
+            calls.return_value = {"result": {"songs": heard}}
+            played = self.start("recent", id="")
+        self.assertEqual(played["mix_songs"].call_args.args[0], heard[:1])
+
+    def test_an_item_with_no_songs_plays_nothing_quietly(self):
+        with mock.patch(
+            "resources.lib.script.actions._mix_seed", lambda type, dbid: None
+        ):
+            played = self.start("album")
+        played["play_files"].assert_not_called()
+        self.assertEqual(played["toasts"], [])
 
 
 class Rail(unittest.TestCase):
