@@ -215,7 +215,7 @@ class BuildElements:
         :param builder: A BUILDER_CONFIG key.
         :param mapping: The group's effective mapping.
         :param elements: {template_name: template_data}.
-        :param state: The group's key: state digest, templates and mapping digests.
+        :param state: The group's key: state digest, templates and mapping digest.
         :return: [state, {key: value}, {mapping read: digest}]; state None if a
             filter asked Kodi.
         """
