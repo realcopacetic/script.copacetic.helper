@@ -129,7 +129,10 @@ class GenrePathsTest(unittest.TestCase):
             {"genreid": 3, "label": "Science Fiction"},
             {"genreid": 5, "label": "Drama"},
         ],
-        "AudioLibrary.GetGenres": [{"genreid": 9, "label": "Hip Hop"}],
+        "AudioLibrary.GetGenres": [
+            {"genreid": 9, "label": "Hip Hop"},
+            {"genreid": 11, "label": "Électronique"},
+        ],
     }
 
     def setUp(self):
@@ -190,6 +193,11 @@ class GenrePathsTest(unittest.TestCase):
                 + quote(json.dumps(query), safe="")
             },
         )
+        # an album's lists albums; a non-ASCII part (SQLite folds ASCII only) none
+        paths = chips.genre_paths("album", ["hop", "Électro"])
+        self.assertTrue(paths["genre_1_path"].startswith("musicdb://albums/?xsp="))
+        self.assertIn("%22albums%22", paths["genre_1_path"])
+        self.assertNotIn("genre_2_path", paths)
         # a movie's: its library's titles; a whole genre still opens its node
         paths = chips.genre_paths("movie", ["fiction", "Drama"])
         self.assertTrue(
