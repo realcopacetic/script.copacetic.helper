@@ -284,8 +284,9 @@ class Monitor(xbmc.Monitor):
 
     def _watch_outputs(self) -> None:
         """
-        Outputs replaced from outside, as a zip of the same version does, aren't an
-        update: once two polls agree, check them unless their build is on record.
+        Outputs replaced or removed from outside, as a zip of the same version does,
+        aren't an update: once two polls agree, check them unless their build is on
+        record.
         """
         # A script's rebuild holds this until its cache records what it wrote.
         if infolabel("Window(home).Property(helper_reloading)"):
@@ -297,8 +298,9 @@ class Monitor(xbmc.Monitor):
         if not settled:
             return
         self.outputs = polled
-        # An editor's build records what it wrote, so its outputs need no check.
-        if cache_is_current(cache_stamp(), output_digests()):
+        # An editor's build records what it wrote, so its outputs need no check; a
+        # missing one counts as no record (a zip made by git archive has none).
+        if None not in polled and cache_is_current(cache_stamp(), output_digests()):
             return
         log.info(f"{self.__class__.__name__} → Outputs replaced, checking them")
         self._builder_elements()
