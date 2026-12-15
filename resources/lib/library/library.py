@@ -39,6 +39,21 @@ def title_filter(titles: Iterable[str], field: str = "title") -> dict[str, Any]:
     }
 
 
+def folder_rules(folders: str, mode: str) -> list[dict[str, Any]]:
+    """
+    A path rule from folders (fragments split on ";"): items under any of them, or
+    with mode "hide", under none.
+
+    :param folders: Path fragments, e.g. "/kids/;/kids movies/"; empty for none.
+    :param mode: "hide" to leave those folders out; anything else keeps only them.
+    :return: The rule in a list, ready to AND; [] without folders.
+    """
+    if not (values := [f.strip() for f in folders.split(";") if f.strip()]):
+        return []
+    operator = "doesnotcontain" if mode == "hide" else "contains"
+    return [{"field": "path", "operator": operator, "value": values}]
+
+
 def fetch_raw(
     method: str,
     media_type: str,
@@ -99,7 +114,9 @@ def seeded_sort(
     )
 
 
-def video_genre_sizes(method: str, media_type: str, parent: str) -> Counter:
+def video_genre_sizes(
+    method: str, media_type: str, parent: str, filters: list[dict[str, Any]]
+) -> Counter:
     """
     Items per genre of a video type, from one read of the tables Kodi's genre rule
     reads.
@@ -107,9 +124,10 @@ def video_genre_sizes(method: str, media_type: str, parent: str) -> Counter:
     :param method: JSON-RPC list method (e.g. "VideoLibrary.GetMovies").
     :param media_type: movie or tvshow.
     :param parent: Caller name for logging.
+    :param filters: Rules the counted items match, ANDed; [] for all.
     :return: Item count per genre name.
     """
-    rows = fetch_raw(method, media_type, [], None, parent, properties=["genre"])
+    rows = fetch_raw(method, media_type, filters, None, parent, properties=["genre"])
     return Counter(genre for row in rows for genre in row["genre"])
 
 

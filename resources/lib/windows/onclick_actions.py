@@ -177,15 +177,18 @@ def runtime_script(cfg: dict) -> None:
 
 def input(cfg: dict) -> str | None:
     """
-    Show a keyboard input dialog and return the entered string,
-    or None if cancelled.
+    Show a keyboard input dialog and return the entered string, or None if cancelled.
+    ``clearable`` first offers None (returns ``""``) above Edit, which fills it in.
     """
     dlg = Dialog()
-    result = dlg.input(
-        cfg.get("heading", ""),
-        cfg.get("default", ""),
-        cfg.get("inputType", 0),
-    )
+    default = cfg.get("default", "")
+    if cfg.get("clearable"):
+        labels = [xbmc.getLocalizedString(231), xbmc.getLocalizedString(21435)]
+        idx = dlg.select(cfg["heading"], labels, preselect=1)
+        if idx < 1:
+            return "" if idx == 0 else None
+        default = cfg["current"] or default
+    result = dlg.input(cfg.get("heading", ""), default, cfg.get("inputType", 0))
     return result if result != "" else None
 
 

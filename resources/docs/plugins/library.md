@@ -80,6 +80,8 @@ offers Kodi's "last played" sort method.
 |---|---|---|---|
 | `type` | `movie`, `tvshow`, anything else | — | `movie`: movies only. `tvshow`: episodes only. Anything else, or none: both. |
 | `limit` | whole number | — | Most movies, and most episodes, to fetch. The limit applies to each on its own, so the list can hold up to twice this. |
+| `folders` | path fragments joined by `;` | — | Only items whose path holds one of them, for example `/kids/;/kids movies/` (Kodi's "path contains" rule, as in a smart playlist). Empty: every item. |
+| `folders_mode` | `hide` | — | `hide`: leave out the items under `folders` instead. |
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=in_progress&amp;limit=20</content>
@@ -101,6 +103,7 @@ is empty unless the episode has fanart of its own: use `tvshow.fanart`.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `limit` | whole number | — | Most episodes to return, one per show. A show with only specials left gives no episode, so more shows are read until the list is full or there are no more. Without it, every show you are part-way through is read. |
+| `folders`, `folders_mode` | as in [`in_progress`](#in_progress) | — | Matched on the show's folder. |
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=next_up&amp;limit=20</content>
@@ -156,6 +159,7 @@ not guarded.
 | `limit` | whole number | — | Most movies to return. |
 | `randomise` | any text | — | A seed. The same seed gives the same order, and a movie added to or removed from the list moves no other. A path with other parameters gets its own order from the same seed; `limit` only cuts it. Without it, the seed is `Window(home).Property(random_seed)` (Copacetic's own, which its rails use; any skin may set it). An empty seed, passed or read, changes the order on every call. |
 | `exclude_played_days` | whole number | — | Leave out movies played in the last N days. |
+| `folders`, `folders_mode` | as in [`in_progress`](#in_progress) | — | Keep to some folders, or leave them out. |
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=random_movies&amp;limit=20&amp;exclude_played_days=14&amp;randomise=$INFO[Window(home).Property(my_random_seed)]</content>
@@ -170,6 +174,7 @@ the home screen. A plugin path that never changes is only called once.
 |---|---|---|---|
 | `limit` | whole number | — | Most TV shows to return. |
 | `randomise` | any text | — | A seed. The same seed gives the same order, and a show added to or removed from the library moves no other. Without it, as in [`random_movies`](#random_movies). |
+| `folders`, `folders_mode` | as in [`in_progress`](#in_progress) | — | Matched on the show's folder. |
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=random_tvshows&amp;limit=20&amp;randomise=$INFO[Window(home).Property(my_random_seed)]</content>
@@ -285,6 +290,7 @@ for music. The container's content is `movies`, `tvshows`, `albums` or `artists`
 | `min_items` | whole number | `10` | Fewest items a genre must hold to be picked |
 | `slot` | whole number | `0` | Which pick to take: `0` the first genre in the seeded order, `1` the second, and so on. Give lists of the same type slots `0`, `1`, `2` … and they show different genres, as long as that many genres qualify; past that, it counts round again from the first. |
 | `randomise` | any text | — | A seed. The same seed gives the same genre and the same order. A different `type` gets its own genre order from the same seed. Without it, as in [`random_movies`](#random_movies); an empty seed changes the genre and order on every call. |
+| `folders`, `folders_mode` | as in [`in_progress`](#in_progress) | — | Movies and TV shows only: the genres are counted, and the items listed, within those folders. |
 
 ```xml
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=random_genre&amp;type=movie&amp;limit=20&amp;slot=0&amp;randomise=$INFO[Window(home).Property(my_random_seed)]</content>
