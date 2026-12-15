@@ -196,8 +196,8 @@ class Wizard(unittest.TestCase):
         self.assertEqual(tops.call_count, wizard.APPEAR_POLLS)
 
     def test_a_waited_entry_measures_beneath_once_the_yes_no_has_gone(self):
-        # The first read is the step's own wait, before its dialog.
-        tops = iter([9999] + [wizard.YESNO_DIALOG] * 2 + [9999] + [13000] + [9999] * 20)
+        # The yes/no closing (read after the answer), then the entry's own read.
+        tops = iter([10100] * 2 + [9999] * 2 + [13000] + [9999] * 20)
         wait = {**ENTRY, "wait": True}
         self.answer(1)
         with patch.object(wizard.xbmcgui, "getCurrentWindowDialogId", tops.__next__):
@@ -243,6 +243,12 @@ class Wizard(unittest.TestCase):
         with patch.object(wizard, "expand_localize", lambda text: text):
             wizard.run(self.write(steps, progress="{step}/{steps}"))
         self.assertEqual(seen, ["||", "1/2|1|2", "1/2|1|2", "2/2|2|2", "||"])
+
+    def test_a_translation_without_braces_still_runs(self):
+        self.answer(1)
+        with patch.object(wizard, "expand_localize", lambda text: text):
+            wizard.run(self.write([self.step()], progress="Step {step"))
+        self.dialog.return_value.yesnocustom.assert_called_once()
 
     def test_no_progress_label_publishes_nothing(self):
         seen = []

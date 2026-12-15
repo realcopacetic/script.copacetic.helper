@@ -38,7 +38,8 @@ ENTRIES = {
 EDITORS = {"dynamic_settings_window"}
 # A plugin's dialogs: up to 10 s to open, done once none has been up for 2 s.
 APPEAR_POLLS, QUIET_POLLS = 50, 10
-YESNO_DIALOG = 10100
+# Kodi's yes/no and OK dialogs, the wizard's own.
+OURS = frozenset({10100, 12002})
 RELOADING = "Window(home).Property(helper_reloading)"
 # The step's place for the skin's dialog: its text ("Step 2 of 7") and both numbers.
 PROGRESS, STEP, STEPS = (
@@ -71,6 +72,10 @@ def run(path: str, when: str = "") -> bool:
             continue
         _progress(wizard.get("progress", ""), steps, index, counted)
         answer = _ask(step)
+        # Once it has closed, so other dialogs its entries open don't show the step.
+        _below()
+        for name in (PROGRESS, STEP, STEPS):
+            window_property(name)
         # Such a close answers no, not back: only Back sets the dialog's cancel.
         if answer == "no" and (monitor.abortRequested() or infolabel(RELOADING)):
             log.debug("wizard → ended by an exit or a reload")
@@ -96,15 +101,14 @@ def run(path: str, when: str = "") -> bool:
 
 def _progress(label: str, steps: list, index: int, counted: list) -> None:
     """
-    Publish the step's place (text and numbers) once the last dialog has closed: a
-    group counts once, the total is those asked plus those whose condition holds now.
+    Publish the step's place, text and numbers, with no dialog of ours up: a group
+    counts once, the total is those asked plus those whose condition holds now.
 
     :param label: The skin's text with {step} and {steps}; empty publishes nothing.
     :param steps: The wizard's steps.
     :param index: The step about to be asked.
     :param counted: The groups asked so far, in order; this step's is added.
     """
-    _below()
     step = steps[index]
     if not label or not step.get("counted", True):
         for name in (PROGRESS, STEP, STEPS):
@@ -122,9 +126,9 @@ def _progress(label: str, steps: list, index: int, counted: list) -> None:
     number, total = counted.index(group) + 1, len(counted) + len(later)
     window_property(STEP, value=str(number))
     window_property(STEPS, value=str(total))
-    window_property(
-        PROGRESS, value=expand_localize(label).format(step=number, steps=total)
-    )
+    # Not format(): a translation that changes a brace mustn't stop the wizard.
+    text = expand_localize(label).replace("{steps}", str(total))
+    window_property(PROGRESS, value=text.replace("{step}", str(number)))
 
 
 def _ask(step: dict) -> str:
@@ -165,12 +169,12 @@ def _run(entry: dict) -> None:
 
 def _below() -> int:
     """
-    The top dialog once our yes/no has closed: none on Home, a settings window when
+    The top dialog once our yes/no or OK has closed: none on Home, a settings window when
     run from one. Its close fade lasts up to a second after the answer returns.
     """
     monitor = xbmc.Monitor()
     for _ in range(50):
-        if (top := xbmcgui.getCurrentWindowDialogId()) != YESNO_DIALOG:
+        if (top := xbmcgui.getCurrentWindowDialogId()) not in OURS:
             return top
         if monitor.waitForAbort(0.02):
             break

@@ -646,7 +646,6 @@ class PollerHookTest(Kodi):
         with (
             patch.object(player, "json_call", lambda *a, **k: item),
             patch.object(player, "window_property", lambda *a, **k: None),
-            patch.object(player, "_first_path", str),
         ):
             monitor._handle_audio_start()
 

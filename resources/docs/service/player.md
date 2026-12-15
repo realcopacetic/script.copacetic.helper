@@ -386,7 +386,8 @@ you listened to (each played 30 seconds or more, pauses not counted, so a skippe
 song never steers it; the song just started when none is yet), as
 [`start_mix`](../script/actions.md#start_mix) makes one (two by their artists, the
 rest by the latest one's similar artists, then sharing their genres), with no song
-already queued. A new queue (its first song changed) starts its count afresh. It only adds, so the queue and any list of it just grow; a shuffled
+already queued. Only heard songs still in the queue count, so a new queue starts
+over, and a song heard again counts once, as the latest. It only adds, so the queue and any list of it just grow; a shuffled
 queue plays them after the songs it already had.
 
 After a genre or daily mix the queue keeps to its genres for as long as it grows:
