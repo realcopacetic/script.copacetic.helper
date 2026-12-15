@@ -77,6 +77,11 @@ shown. The last blur is deleted. Blurs are kept in
 with no second copy in its texture cache. If the OSD opens again before the next
 autosave, the same file is reused.
 
+A skin that draws no game blur can turn it off: while
+`Window(home).Property(game_blur_off)` is set (to anything), an opening of the OSD
+makes no blur and `player_game_blur` stays empty. The service reads it as it sees the OSD
+open, so the game OSD's `<onload>` is a good place to set or clear it.
+
 A dialog opened over the game OSD leaves it open, so `player_game_blur` stays set while
 the dialog shows. Open the OSD's dialogs (saves, settings, controllers) with
 `ActivateWindow` over it, without closing it first, or the property is cleared.

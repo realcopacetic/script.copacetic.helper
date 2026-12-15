@@ -7,8 +7,9 @@ mapping); what a game's start publishes and its stop clears, and a library video
 it looked up); the autosave blur (the newest save picture, one file per picture, the
 last one dropped, none without a readable picture or one deleted mid-read; needs
 Pillow) and the poller hook that publishes it once per opening of the game OSD, trying
-each poll until one is made; the content browser's Game add-ons source (windows/browse.py). With a skin's folder,
-that skin's own mapping too: its shape, and one emulator of each kind.
+each poll until one is made, and makes none while the skin sets game_blur_off; the
+content browser's Game add-ons source (windows/browse.py). With a skin's folder, that
+skin's own mapping too: its shape, and one emulator of each kind.
 Run from the helper root: python tests/games_offline.py [../skin.copacetic2]
 """
 
@@ -59,6 +60,7 @@ from resources.lib.windows import browse  # noqa: E402
 
 MAPPING = STAGE / games.EMULATORS
 OSD = "Window.IsActive(gameosd)"
+BLUR_OFF = "!String.IsEmpty(Window(home).Property(game_blur_off))"
 SNES9X, GENPLUS, BSNES = (
     f"game.libretro.{core}" for core in ("snes9x", "genplus", "bsnes")
 )
@@ -195,9 +197,10 @@ class GameStart(Kodi):
         self.monitor.onAVStarted()
         self.assertEqual(self.props(), {})
 
-    def poll(self, osd_open, blur="/blur/game_1.jpg"):
+    def poll(self, osd_open, blur="/blur/game_1.jpg", off=False):
         CONDITIONS.clear()
         CONDITIONS.update({OSD} if osd_open else ())
+        CONDITIONS.update({BLUR_OFF} if off else ())
         self.monitor._image_editor = "editor"
         with patch.object(games, "autosave_blur", return_value=blur) as blurred:
             self.monitor.watch_game_osd()
@@ -226,6 +229,15 @@ class GameStart(Kodi):
         self.assertEqual(self.poll(False, ""), [])
         self.assertNotIn("player_game_blur", self.props())
         self.assertEqual(self.poll(False), [])  # closed without one: nothing to do
+
+    def test_skin_opt_out_makes_no_blur(self):
+        self.monitor._game_osd = False
+        self.monitor.onAVStarted()
+        self.assertEqual(self.poll(True, off=True), [])
+        self.assertNotIn("player_game_blur", self.props())
+        self.assertEqual(self.poll(True, off=True), [])  # handled: no retries
+        self.assertEqual(self.poll(False, off=True), [])
+        self.assertEqual(len(self.poll(True)), 1)  # opted back in
 
     def test_osd_up_at_the_start_opens_for_this_game(self):
         self.monitor.onAVStarted()
