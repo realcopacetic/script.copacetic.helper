@@ -1,0 +1,174 @@
+"""
+Offline checks for the shortcut actions resume_last and play_random
+(script/actions.py): which video each plays, the rules they ask Kodi for, and
+nothing played when nothing fits. JSON-RPC answers are hand-written in
+VideoLibrary's shape (Omega). Run from the helper root:
+python tests/resume_last_offline.py
+"""
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from build_offline import HELPER, install_stubs
+
+STAGE = Path(tempfile.mkdtemp())
+install_stubs(HELPER, STAGE, STAGE, verbose=False)
+sys.path.insert(0, str(HELPER))
+
+from resources.lib.library import library  # noqa: E402
+from resources.lib.script import actions  # noqa: E402
+
+KIDS = {"field": "path", "operator": "contains", "value": ["/kids/"]}
+
+
+class Library:
+    """A fake json_call: answers per method (and tvshowid), records every call."""
+
+    def __init__(self, answers: dict) -> None:
+        self.answers, self.calls = answers, []
+
+    def __call__(self, method: str, **kwargs) -> dict:
+        self.calls.append((method, kwargs))
+        show = (kwargs.get("params") or {}).get("tvshowid")
+        key = f"{method}:{show}" if show else method
+        if method == "Player.Open":
+            return {"result": "OK"}
+        return {"result": self.answers.get(key, {})}
+
+    def opened(self) -> dict | None:
+        found = [k["item"] for m, k in self.calls if m == "Player.Open"]
+        return found[-1] if found else None
+
+    def rules(self, method: str) -> list[list[dict]]:
+        return [k["query_filter"]["and"] for m, k in self.calls if m == method]
+
+
+def run(answers: dict, action: str, **params: str) -> Library:
+    calls = Library(answers)
+    with (
+        mock.patch.object(library, "json_call", calls),
+        mock.patch.object(actions, "json_call", calls),
+    ):
+        getattr(actions, action)(**params)
+    return calls
+
+
+def movie(id: int, lastplayed: str, position: float = 600.0) -> dict:
+    return {"movieid": id, "lastplayed": lastplayed, "resume": {"position": position}}
+
+
+def episode(id: int, lastplayed: str, position: float = 0.0, show: int = 7) -> dict:
+    return {
+        "episodeid": id,
+        "tvshowid": show,
+        "lastplayed": lastplayed,
+        "resume": {"position": position},
+    }
+
+
+class ResumeLast(unittest.TestCase):
+    def test_a_part_watched_movie_played_last_resumes(self):
+        calls = run(
+            {
+                "VideoLibrary.GetMovies": {"movies": [movie(1, "2026-12-15 20:00:00")]},
+                "VideoLibrary.GetEpisodes": {
+                    "episodes": [episode(9, "2026-12-14 20:00:00", 300.0)]
+                },
+            },
+            "resume_last",
+        )
+        self.assertEqual(calls.opened(), {"movieid": 1})
+        resume = [k["options"] for m, k in calls.calls if m == "Player.Open"]
+        self.assertEqual(resume, [{"resume": True}])
+
+    def test_only_part_watched_movies_count(self):
+        calls = run({}, "resume_last")
+        inprogress = {"field": "inprogress", "operator": "true", "value": ""}
+        self.assertEqual(calls.rules("VideoLibrary.GetMovies"), [[inprogress]])
+        self.assertIsNone(calls.opened())
+
+    def test_a_part_watched_episode_resumes_itself(self):
+        calls = run(
+            {
+                "VideoLibrary.GetEpisodes": {
+                    "episodes": [episode(9, "2026-12-15", 300.0)]
+                }
+            },
+            "resume_last",
+        )
+        self.assertEqual(calls.opened(), {"episodeid": 9})
+
+    def test_a_finished_episode_plays_the_shows_next(self):
+        calls = run(
+            {
+                "VideoLibrary.GetMovies": {"movies": [movie(1, "2026-12-14 20:00:00")]},
+                "VideoLibrary.GetEpisodes": {
+                    "episodes": [episode(9, "2026-12-15 20:00:00")]
+                },
+                "VideoLibrary.GetEpisodes:7": {"episodes": [{"episodeid": 10}]},
+            },
+            "resume_last",
+        )
+        self.assertEqual(calls.opened(), {"episodeid": 10})
+        _, ask = [c for c in calls.calls if (c[1].get("params") or {}).get("tvshowid")][
+            0
+        ]
+        self.assertEqual(ask["sort"], {"order": "ascending", "method": "episode"})
+        self.assertIn(actions._NO_SPECIALS, ask["query_filter"]["and"])
+        self.assertIn(actions._UNWATCHED, ask["query_filter"]["and"])
+
+    def test_a_finished_show_plays_nothing(self):
+        calls = run(
+            {"VideoLibrary.GetEpisodes": {"episodes": [episode(9, "2026-12-15")]}},
+            "resume_last",
+        )
+        self.assertIsNone(calls.opened())
+
+    def test_an_episode_never_played_is_not_the_last(self):
+        calls = run(
+            {"VideoLibrary.GetEpisodes": {"episodes": [episode(9, "")]}}, "resume_last"
+        )
+        self.assertIsNone(calls.opened())
+
+    def test_folders_reach_every_query(self):
+        calls = run(
+            {
+                "VideoLibrary.GetEpisodes": {"episodes": [episode(9, "2026-12-15")]},
+                "VideoLibrary.GetEpisodes:7": {"episodes": [{"episodeid": 10}]},
+            },
+            "resume_last",
+            folders="/kids/",
+        )
+        for method in ("VideoLibrary.GetMovies", "VideoLibrary.GetEpisodes"):
+            for rules in calls.rules(method):
+                self.assertIn(KIDS, rules)
+
+
+class PlayRandom(unittest.TestCase):
+    def test_a_random_unwatched_movie_in_the_folders(self):
+        calls = run(
+            {"VideoLibrary.GetMovies": {"movies": [{"movieid": 4}]}},
+            "play_random",
+            folders="/kids/",
+        )
+        self.assertEqual(calls.opened(), {"movieid": 4})
+        (method, ask), _ = calls.calls
+        self.assertEqual((ask["sort"], ask["limit"]), ({"method": "random"}, 1))
+        self.assertEqual(ask["query_filter"]["and"], [actions._UNWATCHED, KIDS])
+
+    def test_hide_leaves_the_folders_out(self):
+        calls = run({}, "play_random", folders="/kids/", folders_mode="hide")
+        (rules,) = calls.rules("VideoLibrary.GetMovies")
+        self.assertEqual(rules[1]["operator"], "doesnotcontain")
+
+    def test_episodes_and_nothing_left(self):
+        calls = run({}, "play_random", type="episode")
+        self.assertEqual(calls.calls[0][0], "VideoLibrary.GetEpisodes")
+        self.assertIsNone(calls.opened())
+
+
+if __name__ == "__main__":
+    unittest.main()

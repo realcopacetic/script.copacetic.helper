@@ -29,6 +29,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.mix import (
     MIX_SIZE,
     SEED_SHARE,
+    SEEDS,
     card,
     genre_ids,
     genre_mix,
@@ -938,6 +939,122 @@ def play_item(type: str, id: str, **kwargs: str) -> None:
         options={"resume": True},
         parent="play_item",
     )
+
+
+# Unwatched, and not a special: Season 0 is extras, not the next episode.
+_UNWATCHED = {"field": "playcount", "operator": "lessthan", "value": "1"}
+_NO_SPECIALS = {"field": "season", "operator": "greaterthan", "value": "0"}
+_LIBRARY_VIDEOS = {
+    "movie": "VideoLibrary.GetMovies",
+    "episode": "VideoLibrary.GetEpisodes",
+}
+
+
+def _latest(type: str, rules: list[dict]) -> dict | None:
+    """
+    The library video of a type meeting rules that was played last.
+
+    :param type: movie or episode.
+    :param rules: Filter rules, ANDed.
+    :return: Item dict with lastplayed and resume (and tvshowid), or None.
+    """
+    from resources.lib.library.library import fetch_raw
+
+    found = fetch_raw(
+        _LIBRARY_VIDEOS[type],
+        type,
+        rules,
+        {"order": "descending", "method": "lastplayed"},
+        "resume_last",
+        limit=1,
+        properties=[
+            "lastplayed",
+            "resume",
+            *(["tvshowid"] if type == "episode" else []),
+        ],
+    )
+    return found[0] if found and found[0]["lastplayed"] else None
+
+
+@action
+def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> None:
+    """
+    Carries on with the library video played last: resumes it when part watched, or
+    plays its show's next unwatched episode when it was a finished one.
+
+    :param folders: Path fragments split on ";" the videos keep to.
+    :param folders_mode: "hide" to leave the folders out instead.
+    """
+    from resources.lib.library.library import folder_rules
+
+    rules = folder_rules(folders, folders_mode)
+    inprogress = {"field": "inprogress", "operator": "true", "value": ""}
+    found = [
+        (type, item)
+        for type, item in (
+            ("movie", _latest("movie", [inprogress, *rules])),
+            ("episode", _latest("episode", rules)),
+        )
+        if item
+    ]
+    if not found:
+        return
+    type, item = max(found, key=lambda pair: pair[1]["lastplayed"])
+    # A finished episode: the next one, unless the show is done.
+    if type == "episode" and not item["resume"]["position"]:
+        if not (item := _next_episode(item["tvshowid"], rules)):
+            return
+    play_item(type, item[f"{type}id"])
+
+
+def _next_episode(tvshowid: int, rules: list[dict]) -> dict | None:
+    """
+    A show's first unwatched episode, specials left out: by episode, Kodi sorts by
+    season first.
+
+    :param tvshowid: The show's library id.
+    :param rules: Further filter rules, ANDed.
+    :return: Episode dict with episodeid, or None when none is left.
+    """
+    from resources.lib.library.library import fetch_raw
+
+    found = fetch_raw(
+        "VideoLibrary.GetEpisodes",
+        "episode",
+        [_UNWATCHED, _NO_SPECIALS, *rules],
+        {"order": "ascending", "method": "episode"},
+        "resume_last",
+        {"tvshowid": tvshowid},
+        limit=1,
+        properties=["title"],
+    )
+    return found[0] if found else None
+
+
+@action
+def play_random(
+    type: str = "movie", folders: str = "", folders_mode: str = "", **kwargs: str
+) -> None:
+    """
+    Plays a random unwatched library video.
+
+    :param type: movie or episode.
+    :param folders: Path fragments split on ";" the pick keeps to.
+    :param folders_mode: "hide" to leave the folders out instead.
+    """
+    from resources.lib.library.library import fetch_raw, folder_rules
+
+    found = fetch_raw(
+        _LIBRARY_VIDEOS[type],
+        type,
+        [_UNWATCHED, *folder_rules(folders, folders_mode)],
+        {"method": "random"},
+        "play_random",
+        limit=1,
+        properties=["title"],
+    )
+    if found:
+        play_item(type, found[0][f"{type}id"])
 
 
 def _select_first(id: str, path: str) -> None:
@@ -2020,11 +2137,11 @@ def shuffle_artist(id: str = "", **kwargs: str) -> None:
 def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
     """
     Plays a mix grown from seed songs (shared.mix.mix_songs): a song, or one of an
-    album's or artist's; a genre's played lately (genre_mix; daily, the kept list of
-    the genre's card, its bucket); a year's songs alone.
+    album's or artist's; the SEEDS heard last (recent); a genre's played lately
+    (genre_mix; daily, the kept list of the genre's card); a year's songs alone.
 
     :param id: Library ID (defaults to ListItem.DBID); the year for year.
-    :param type: song, album, artist, genre, year or daily (id a genre ID).
+    :param type: song, album, artist, recent, genre, year or daily (id a genre ID).
     """
     if type in ("genre", "daily"):
         # None when the genre left the library since its item or card loaded.
@@ -2052,20 +2169,43 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
             mark_source(None)
             play_files(songs)
         return
-    dbid = to_int(id or infolabel("ListItem.DBID"))
-    if not (seed := _mix_seed(type, dbid)):
+    if type == "recent":
+        # Heard just now, so they seed the mix without playing again.
+        seeds, first, mark = _recent_songs(), [], None
+    else:
+        dbid = to_int(id or infolabel("ListItem.DBID"))
+        seeds = first = [seed] if (seed := _mix_seed(type, dbid)) else []
+        mark = dial_entry(type, dbid)
+    if not seeds:
         return
     from resources.lib.library.music import artist_names, similar_artists
 
-    mark_source(dial_entry(type, dbid))
+    mark_source(mark)
     # Album artists only: a mix plays their albums; a top song may be a collaboration.
-    if artistid := dbid if type == "artist" else lead_id(seed):
+    if artistid := dbid if type == "artist" else lead_id(seeds[0]):
         owned = artist_names("start_mix", album_artists=True)
         similar = similar_artists(artistid, "start_mix", owned)
     else:
         similar = []
-    songs = mix_songs([seed], MIX_SIZE - 1, {seed["songid"]}, SEED_SHARE[type], similar)
-    play_files([seed, *songs])
+    exclude = {s["songid"] for s in seeds}
+    songs = mix_songs(seeds, MIX_SIZE - len(first), exclude, SEED_SHARE[type], similar)
+    play_files([*first, *songs])
+
+
+def _recent_songs() -> list[dict]:
+    """
+    The SEEDS library songs played last, latest first: an Endless queue's seeds.
+
+    :return: Song dicts (file, artist, artistid, albumartist, genre).
+    """
+    return json_call(
+        "AudioLibrary.GetSongs",
+        properties=["file", "artist", "artistid", "albumartist", "genre"],
+        sort={"method": "lastplayed", "order": "descending"},
+        limit=SEEDS,
+        query_filter={"field": "playcount", "operator": "greaterthan", "value": "0"},
+        parent="start_mix",
+    )["result"].get("songs", [])
 
 
 # Former name, kept for skins that call it.

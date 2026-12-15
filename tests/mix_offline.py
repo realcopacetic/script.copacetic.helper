@@ -589,6 +589,32 @@ class Click(unittest.TestCase):
         self.assertEqual(calls["mix_songs"].call_args.kwargs["keep"], rule)
         calls["play_files"].assert_called_with([{"file": "/m/2.flac"}])
 
+    def test_recent_seeds_from_the_songs_heard_last_without_replaying_them(self):
+        heard = [
+            {"songid": n, "artist": ["Low"], "artistid": [9], "albumartist": ["Low"]}
+            for n in (5, 4, 3)
+        ]
+        answer = {"result": {"songs": heard}}
+        with (
+            mock.patch("resources.lib.script.actions.json_call") as calls,
+            mock.patch.object(music, "artist_names", lambda *a, **k: []),
+            mock.patch.object(music, "similar_artists", lambda *a: ["Codeine"]),
+        ):
+            calls.return_value = answer
+            played = self.start("recent", id="")
+        self.assertEqual(calls.call_args.kwargs["limit"], mix.SEEDS)
+        self.assertEqual(calls.call_args.kwargs["sort"]["method"], "lastplayed")
+        seeds, size, exclude, share, similar = played["mix_songs"].call_args.args
+        self.assertEqual((seeds, size, exclude), (heard, mix.MIX_SIZE, {3, 4, 5}))
+        self.assertEqual((share, similar), (mix.SEED_SHARE["recent"], ["Codeine"]))
+        played["play_files"].assert_called_with([{"file": "/m/2.flac"}])
+
+    def test_recent_with_nothing_heard_plays_nothing(self):
+        with mock.patch("resources.lib.script.actions.json_call") as calls:
+            calls.return_value = {"result": {}}
+            played = self.start("recent", id="")
+        played["play_files"].assert_not_called()
+
 
 class Rail(unittest.TestCase):
     def rail(

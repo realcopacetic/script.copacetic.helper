@@ -20,7 +20,9 @@ from resources.lib.shared.utilities import json_call
 
 MIX_SIZE = 50
 # Fraction of a mix by its seed's artists; radios lean 12–36 % on theirs.
-SEED_SHARE = {"song": 0.25, "album": 0.35, "artist": 0.35}
+SEED_SHARE = {"song": 0.25, "album": 0.35, "artist": 0.35, "recent": 0.35}
+# Songs heard last that seed the Endless queue and a recent mix.
+SEEDS = 3
 # Song caps per similar artist, and per genre-fill artist while others have songs.
 SIMILAR_CAP = 6
 FILL_CAP = 3
