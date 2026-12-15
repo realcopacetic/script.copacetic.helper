@@ -1038,6 +1038,11 @@ class ReloadGate(unittest.TestCase):
         self.assertEqual(self.orphans(False), (True, False, True))
         self.assertEqual(self.orphans(True, removed=0), (False, False, False))
 
+    def test_delete_orphans_in_a_wizard_waits_for_its_end(self):
+        wizard = "Window(home).Property(helper_wizard)"
+        with patch.object(actions, "infolabel", lambda label: label == wizard):
+            self.assertEqual(self.orphans(True), (False, False, False))
+
     def test_rebuild_action_always_reloads(self):
         self.assertEqual(self.outcome(actions.rebuild, False), (True, True, False))
 

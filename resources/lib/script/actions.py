@@ -670,7 +670,8 @@ def _match_rail(
 def delete_orphans(**kwargs: str) -> None:
     """
     Remove child entries whose parent is missing or ineligible, then rebuild
-    outputs if anything was removed, and reload the skin if a file changed.
+    outputs if anything was removed, and reload the skin if a file changed; a live
+    editor or wizard rebuilds when it ends instead.
     """
     child_mapping = kwargs.get("child_mapping")
     if not child_mapping:
@@ -678,6 +679,7 @@ def delete_orphans(**kwargs: str) -> None:
         return
 
     from resources.lib.builders.runtime import RuntimeStateManager
+    from resources.lib.shared.settle import WIZARD
 
     removed = RuntimeStateManager.from_templates().delete_orphans(
         child_mapping,
@@ -688,9 +690,11 @@ def delete_orphans(**kwargs: str) -> None:
         f"{'y' if removed == 1 else 'ies'} from '{child_mapping}'"
     )
     if removed:
-        if infolabel("Window(home).Property(active_editor_name)"):
-            # The live editor's close-time diff sees these; a reload now lands under it.
-            log.info("delete_orphans: editor session live — rebuild deferred")
+        if infolabel("Window(home).Property(active_editor_name)") or infolabel(
+            f"Window(home).Property({WIZARD})"
+        ):
+            # The live editor's or wizard's end sees these; a reload now would end it.
+            log.info("delete_orphans: editor or wizard live — rebuild deferred")
         elif _rebuild():
             _reload_skin()
         else:
