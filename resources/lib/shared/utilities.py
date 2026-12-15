@@ -87,9 +87,6 @@ DETAILS = {
     "song": "AudioLibrary.GetSongDetails",
 }
 
-# The one user of the runtime state and resolver cache while every skin shared them.
-SHARED_STATE_OWNER = "skin.copacetic2"
-
 # Relative to the active skin: resolve with skin_path() when used, never at import.
 SKINXML = "16x9"
 TEMPLATES = "extras/templates"
@@ -199,20 +196,6 @@ def _skin_file(name: str) -> str:
     :return: Absolute path, ``<name>_<skin id>.json``.
     """
     return str(Path(ADDONDATA, f"{name}_{skin_id(skin_path())}.json"))
-
-
-def adopt_shared_state() -> None:
-    """
-    Move the runtime state and resolver cache every skin once shared to Copacetic 2's
-    names while it is active with no state of its own: no other skin inherits them,
-    and a shared file an older helper writes later never replaces its choices.
-    """
-    own = Path(runtime_state_path())
-    if skin_id(skin_path()) == SHARED_STATE_OWNER and not own.exists():
-        for name in ("runtime_state", "resolver_cache"):
-            with suppress(FileNotFoundError):
-                os.replace(Path(ADDONDATA, f"{name}.json"), _skin_file(name))
-                log.info(f"adopt_shared_state → {name}.json moved")
 
 
 def notify_build_failed() -> None:
