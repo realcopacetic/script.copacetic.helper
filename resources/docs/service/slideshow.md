@@ -19,7 +19,7 @@ All properties on this page are on the Home window (`10000`).
 - Whenever the active skin changes, and when the service stops, every property below
   is cleared. If the new skin opts in, its first slide follows at once.
 - When the source settings change, the next slide is published at once from the new
-  source.
+  source, unless the slideshow is paused or held; then it waits until it resumes.
 - When `slideshow_artwork_params` changes, the current slide's darken is published
   again at once (see [Processing options](#processing-options)).
 - The slideshow pauses while `fullscreenvideo` or `visualisation` is visible. Under
@@ -27,7 +27,9 @@ All properties on this page are on the Home window (`10000`).
   current slide.
 - It also pauses while `Window(home).Property(slideshow_hold)` is set, so a skin can
   hold it where nothing shows it (Copacetic 2 holds it away from Home when its
-  backdrop is plain). Clear the property to let it run again.
+  backdrop is plain). Clear the property to let it run again. As under
+  `visualisation`, a change of `slideshow_artwork_params` still republishes the
+  current slide while it is held.
 
 There is no setting to turn it off. If your skin doesn't show the properties, they
 have no visible effect.
@@ -37,7 +39,7 @@ have no visible effect.
 | Property | Value | Notes |
 |---|---|---|
 | `slideshow_fanart` | Path to the original fanart; a typed wrapper (`image://music@…/`, `image://video_…@…/`) stays wrapped | Replaced by each slide. |
-| `slideshow_blur` | Path to the blurred fanart (JPEG); with `background_plain=true` and no blur, the fanart's own path, as `slideshow_fanart` | Replaced by each slide. |
+| `slideshow_blur` | Path to the blurred fanart (PNG); with `background_plain=true` and no blur, the fanart's own path, as `slideshow_fanart` | Replaced by each slide. |
 | `slideshow_darken` | Darken percentage, `0`–`100` | Cleared when the slide has no darken value. Written again, with `slideshow_blur`, when `slideshow_artwork_params` changes. Only set when `slideshow_artwork_params` has `background_darken=true` (see [Processing options](#processing-options)). |
 | `slideshow_clearlogo` | Path to the cropped clearlogo (PNG) | Cleared when the item has no `clearlogo` art. |
 | `slideshow_title` | The item's label | Cleared when the item has no label. |
