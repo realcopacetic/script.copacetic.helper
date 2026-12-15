@@ -815,8 +815,8 @@ Commas inside a builtin's brackets are safe — Kodi does not split there.
 
 Opens a builder settings window as a dialog. The left-hand list shows the entries of
 one mapping; the controls on the right edit the highlighted entry. Every change is
-saved at once. The window loads the controls declared for `mapping` (plus any from
-`controls_from`). When the window closes, the builder output is rebuilt if something
+saved at once. The window loads the controls declared for `mapping`, or for `controls`
+in its place, plus any from `controls_from`. When the window closes, the builder output is rebuilt if something
 changed, and the skin reloads only if that changed an output file. A setting no output
 file reads (one only mirrored to a skin setting, say) closes without a reload: see
 [On close](../builders/09-runtime-state.md#on-close).
@@ -829,7 +829,9 @@ editable lists and hosting — is in
 |---|---|---|---|
 | `mapping` | mapping name | required | The mapping this window edits. Without it, nothing opens. |
 | `name` | window file name, without `.xml` | `dynamic_window` | Opens `<name>.xml` from your skin |
+| `controls` | mapping names, comma separated | `mapping` | Load these mappings' controls in place of `mapping`'s own. They edit the `mapping` above. |
 | `controls_from` | mapping names, comma separated | none | Also load these mappings' controls. They edit the `mapping` above. |
+| `item` | a mapping item name | none | List only this mapping item's entries |
 | `parent` | an entry's `runtime_id` | none | Show only the children of this entry; new entries get it as their parent |
 | `focus_item` | a mapping item name | first entry | Select the first entry of this mapping item when the window opens |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |

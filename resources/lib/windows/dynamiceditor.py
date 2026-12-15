@@ -51,6 +51,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.host_focus = None
         self.first_focus = None
         self.focus_item = None
+        self.item = None
+        self.controls = []
         self.controls_from = []
         self.ring = None
         self.optional_buttons = {"reset", "close"}
@@ -238,13 +240,13 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
     def _scan_controls(self) -> None:
         """
-        One-time scan of resolved controls for this window. Rebrands
-        borrowed controls to the session mapping and preserves their
-        original mapping on ``source_mapping`` for native-vs-borrowed checks.
+        One-time scan of resolved controls for this window: ``controls`` in place of
+        the mapping's own, plus ``controls_from``. Rebrands borrowed controls to the
+        session mapping, keeping their own on ``source_mapping``.
         """
         self._runtime_tpls = {}
 
-        sources = [self.mapping] + list(self.controls_from)
+        sources = (self.controls or [self.mapping]) + list(self.controls_from)
         filtered = self.runtime_manager.controls.for_mappings(sources)
         for cid, ctrl in filtered.items():
             ctrl = {
@@ -259,7 +261,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
     def _build_dicts(self) -> None:
         """
-        Rebuild listitem entries from runtime state, optionally filtered by parent.
+        Rebuild listitem entries from runtime state, optionally filtered by parent
+        and to one mapping item (``item``).
         """
         # Blank stored values before **tpl: they reach the row only through {tokens}.
         self.listitems = {
@@ -273,6 +276,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             for tpl in self._runtime_tpls.values()
             for source_idx, entry in self.runtime_manager.live_rows(tpl["mapping"])
             if not self.parent_filter or entry.get("parent") == self.parent_filter
+            if not self.item or entry["mapping_item"] == self.item
         }
 
     def _apply_row_visuals(
@@ -827,8 +831,9 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
 
     def _on_reset(self) -> None:
         """
-        Reset entries to defaults after user confirmation. Scoped to
-        parent_filter when set; otherwise resets the whole mapping.
+        Reset entries to defaults after user confirmation: under ``controls`` or
+        ``item`` only the shown rows' fields, under parent_filter that parent's
+        entries, otherwise the whole mapping.
         """
         confirmed = xbmcgui.Dialog().yesno(
             ADDON.getLocalizedString(32833), ADDON.getLocalizedString(32834)
@@ -848,7 +853,16 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             if not mk:
                 return
 
-        if self.parent_filter:
+        if self.controls or self.item:
+            # A window over part of an entry resets only the fields it shows.
+            fields = tuple(
+                f for ctrl in self.dynamic_controls.values() if (f := ctrl.get("field"))
+            )
+            for item in self.listitems.values():
+                self.runtime_manager.update_runtime_settings(
+                    mk, item["runtime_index"], {}, unset=fields
+                )
+        elif self.parent_filter:
             parent_item = self.runtime_manager.mapping_item_for_runtime_id(
                 self.parent_filter
             )

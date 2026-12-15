@@ -297,6 +297,13 @@ class BaseControlHandler:
 
         if not self.field and not self.control.get("role"):
             return raw_label, ""
+        if template := self.config_field_template:
+            preset_fields, custom_label = self.runtime_manager.configs.preset(
+                self.mapping_key, template
+            )
+            stored = self.runtime_manager.runtime_state[self.mapping_key]
+            if any(f in stored[self.source_index] for f in preset_fields):
+                return raw_label, custom_label
 
         cfg_labels = link.get("config", {}).get("labels", {})
         separator = link.get("config", {}).get("separator")
