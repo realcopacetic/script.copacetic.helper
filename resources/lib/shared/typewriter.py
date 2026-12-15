@@ -30,6 +30,9 @@ _TYPE_MAX_LINES = 3
 # Steps a run waits for its clear to land before it shows the box anyway, as an older
 # run's late text can refill it.
 _REVEAL_STEPS = 8
+# Skin pixels a fitted box gets past its measured text: Kodi shapes with HarfBuzz, and a
+# font's contextual alternates (Onest's "st") draw wider than the glyphs measured.
+_SHAPING_HEADROOM = 4
 # Kodi wraps only at a plain space, so a no-break space (the skin's " • ") is in a word.
 _WORD_REST = re.compile(r"[^ \n]+")
 # Control id to the token this process's last run took for it.
@@ -214,7 +217,7 @@ def type_line(
     if fit_font:
         label, fit_w = _fit(label, fit_font, width, max_lines or _TYPE_MAX_LINES)
         posx = align_x(posx, width, fit_w, align=opts.halign)
-        width = fit_w
+        width = fit_w + _SHAPING_HEADROOM
 
     if _superseded():
         return _abort("superseded")
