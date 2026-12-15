@@ -130,7 +130,8 @@ def type_line(
 ) -> None:
     """
     Type label into a text control a character at a time, placed by compute_rect;
-    the box grows a line at a time up to max_lines unless opts.track_h is set.
+    the box grows a line at a time up to max_lines; opts.track_h sets the line
+    height and aligns the box by that one line rather than by max_lines.
 
     :param window_id: Window that holds the control.
     :param control_id: Text control id to animate.
