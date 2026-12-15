@@ -129,7 +129,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`trailer_fullscreen`](#trailer_fullscreen) | Takes a window's trailer full screen without restarting it |
 | [`trailer_return`](#trailer_return) | Reopens the info dialog a full-screen trailer came from |
 | [`unpin`](#unpin) | Unpins a speed dial entry |
-| [`waveform_background`](#waveform_background) | Makes Waveform the music visualiser, styled for a blurred background, or switches back |
+| [`waveform_background`](#waveform_background) | Makes Waveform (or Shadertoy running a skin's shader) the music visualiser, styled for a blurred background, or switches back |
 | [`when_settled`](#when_settled) | Runs builtins once Home has settled after a start, a build or a reload, and any clash question |
 | [`wizard`](#wizard) | Runs a skin's wizard: one yes/no question after another, read from a JSON file |
 
@@ -835,7 +835,7 @@ editable lists and hosting — is in
 | `parent` | an entry's `runtime_id` | none | Show only the children of this entry; new entries get it as their parent |
 | `focus_item` | a mapping item name | first entry | Select the first entry of this mapping item when the window opens |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
-| `host` | window name | none | The real window this editor stands in for. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
+| `host` | window name | none | The real window this editor stands in for. If it is no longer active when the script runs (closed during a skin build, say), nothing opens. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
 | `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. |
 | `optional_buttons` | `reset`, `close` (lower case, comma separated) or `none` | `reset,close` | The optional buttons your window has: Reset (414) and Close (415). Only these are looked up, as Kodi logs an `EXCEPTION: Non-Existent Control` line for each one it can't find. A button left out does nothing when pressed, even if the window has it. Any other name is ignored. |
@@ -856,7 +856,7 @@ editable lists and hosting — is in
 | Property | While the window is open |
 |---|---|
 | `active_editor_name` | The `name` of the open window. Cleared on close (or set back to the outer window's name for a window opened from inside another). |
-| `current_mapping` | The `mapping`. With `parent`, the name becomes `current_mapping_<parent>`. Cleared on close. |
+| `current_mapping` | The `mapping`. With `parent`, the name becomes `current_mapping_<parent>`. Set back to its earlier value on close: cleared, or the outer window's mapping for a window opened from inside another. |
 | `editor_label` | The window's `System.CurrentWindow` label when it opened. Set back to its earlier value on close. |
 | `host_exit_target` | You set this (to a window name) to leave a hosted window. The helper clears it. |
 | `helper_reloading` | `rebuild` while the builder outputs rebuild on close, then `reload` as the skin reload is sent (also in `rebuild` and `delete_orphans`, in the service's build check on a start, a switch into the skin or a helper restart when it builds, and `reload` alone when the service reloads for a skin update; never while a full-screen window is active: `fullscreenvideo`, `fullscreengame`, `visualisation`, `slideshow`), so the skin can cover both, for example with its splash. The skin clears it, once its window is ready after the reload; the helper clears it only when no reload follows: a failed rebuild, a rebuild on close, in `delete_orphans` or in the service's check that changed no output file (unless the editor's host window was opened again meanwhile, which still reloads), or a dropped or postponed reload. |
@@ -1813,7 +1813,9 @@ Example: like and unlike the playing song from a button in the music OSD:
 ## rebuild
 
 Rebuilds all builder output (includes, variables, expressions), adds entries for any
-new mappings, refreshes the resolver cache and reloads the skin. User settings are
+new mappings, refreshes the resolver cache and reloads the skin. Every template is
+built again: unlike a settings window's rebuild or the service's checks, which reuse
+the template groups that haven't changed, it reuses nothing from the last build. User settings are
 kept unless you ask for a reset. A notification confirms it, or says the build failed,
 with no reload; the next start tries again. The rebuild sets
 [`helper_reloading`](#dynamic_settings_window), so the skin can cover it. See [Runtime State →
@@ -1946,13 +1948,17 @@ Carries on with the library video played last that has more to watch, through
 [`play_item`](#play_item):
 
 - A part-watched movie or episode resumes where it was left. Only part-watched
-  movies count, as a finished one has nothing to carry on with.
+  movies count, as a finished one has nothing to carry on with. An episode stopped
+  too early for Kodi to keep a resume point, and never finished, plays again from
+  the start.
 - A finished episode plays the first unwatched episode after it, else its show's
   first unwatched one (skipped earlier), specials left out. A show with none left
   gives way to the next newest video.
 
 While a video plays (Home open over it), it brings that video back full screen
-instead: Kodi records a play's resume point only once it stops. With nothing to
+instead: Kodi records a play's resume point only once it stops. A trailer that is
+playing (`Window(home).Property(trailer_file)`) is not brought back: it is replaced
+by the video carried on with. With nothing to
 carry on with, nothing changes. A skin can offer it as a "Resume last played"
 shortcut.
 
