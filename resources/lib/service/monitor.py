@@ -16,7 +16,7 @@ import xbmc
 
 from resources.lib.apis import commons
 from resources.lib.apis.tmdb.context import forget_tmdb_id
-from resources.lib.art.slideshow import Slideshow
+from resources.lib.art.slideshow import Slideshow, clear_slides
 from resources.lib.art.splash import bake_profiles
 from resources.lib.builders.build_elements import (
     BuildElements,
@@ -26,7 +26,7 @@ from resources.lib.builders.build_elements import (
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
 from resources.lib.service import clashes
-from resources.lib.service.player import PlayerMonitor
+from resources.lib.service.player import PlayerMonitor, clear_leftovers
 from resources.lib.service.serve import Server
 from resources.lib.shared import logger as log
 from resources.lib.shared.chips import GENRE_IDS, GENRE_LIBRARIES
@@ -152,6 +152,11 @@ class Monitor(xbmc.Monitor):
         # the skin: a number left set fetches twice.
         for name in SCAN_VERSIONS.values():
             window_property(name)
+        # Left by a service stopped on Kodi's abort, which makes no GUI calls.
+        window_property(ACTIVE_PROPERTY)
+        window_property(SPEED_DIAL_PROPERTY)
+        clear_leftovers()
+        clear_slides()
         # Home's properties go with Kodi's exit, the kept count of Clears doesn't.
         window_property(CACHE_VERSION, str(cache_version() or ""))
         log.info(f"{self.__class__.__name__} → Started, Python {sys.version}")
@@ -186,11 +191,12 @@ class Monitor(xbmc.Monitor):
             # Else helper_active sends the skin's rings to no one. Not on Kodi's kill
             # (SystemExit), which can land after a restarted service has set it again.
             if self.player_monitor:
-                self._deactivate()
+                self._deactivate(gui=not self.abortRequested())
             raise
-        # A profile switch keeps Home's properties, so release the active state too.
+        # A log off from a key press holds the GUI lock until this stop times
+        # out (M836): the next start clears Home's properties instead.
         if self.player_monitor:
-            self._deactivate()
+            self._deactivate(gui=False)
         log.info(f"{self.__class__.__name__} → Stopped")
 
     def _follow(self, skin: str, version: str) -> None:
@@ -253,15 +259,20 @@ class Monitor(xbmc.Monitor):
         if unasked and not answers:
             log.execute("RunScript(script.copacetic.helper,action=check_clashes)")
 
-    def _deactivate(self) -> None:
-        """Leaving the skin: hide the context items, release the monitors."""
-        window_property(ACTIVE_PROPERTY)
-        window_property(SPEED_DIAL_PROPERTY)
+    def _deactivate(self, gui: bool = True) -> None:
+        """
+        Leaving the skin: hide the context items, release the monitors.
+
+        :param gui: False on Kodi's abort: no GUI calls, the next start clears.
+        """
         for bump in (self.song_bump, self.video_bump):
             if bump:
                 bump.cancel()
-        self.player_monitor.release()
-        self.slideshow.clear()
+        if gui:
+            window_property(ACTIVE_PROPERTY)
+            window_property(SPEED_DIAL_PROPERTY)
+            self.player_monitor.release()
+            clear_slides()
         self.server.stop()
         self.player_monitor = self.slideshow = self.server = None
         log.info(f"{self.__class__.__name__} → Inactive, skin left")

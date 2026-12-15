@@ -32,8 +32,8 @@ sys.modules["xbmc"].Monitor = type(
     {"abortRequested": lambda self: True, "waitForAbort": lambda self, secs: False},
 )
 sys.modules["xbmc"].getSkinDir = lambda: "skin.test"
-_module("resources.lib.art.slideshow", Slideshow=Mock)
-_module("resources.lib.service.player", PlayerMonitor=Mock)
+_module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
+_module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.builders import runtime  # noqa: E402

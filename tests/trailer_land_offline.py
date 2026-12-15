@@ -3,7 +3,9 @@ Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) w
 Home's properties faked: a landing nobody waits for is stopped, a stale one parked,
 one with a newer request behind it paused while that starts; only a true
 trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed;
-a sleep cancels a pending request, and a wake stops the trailer it replays.
+a sleep cancels a pending request, and a wake stops the trailer it replays. A start
+clears what a service stopped on Kodi's abort left: the published player keys it
+recorded, the trailer session (its trailer rewound and stopped) and the rest.
 Run from the helper root: python tests/trailer_land_offline.py
 """
 
@@ -170,6 +172,83 @@ class SleepWakeTest(unittest.TestCase):
         self.monitor.wake()
         self.monitor._stop_replay("heat.mp4")  # its item asks for it again
         self.assertEqual(self.did, [])
+
+
+class LeftoversTest(unittest.TestCase):
+    """A service stopped on Kodi's abort leaves Home's properties to the next start."""
+
+    def setUp(self):
+        self.props, self.did, self.labels = {}, [], {}
+
+        def label(text):
+            if text.startswith(PROPERTY):
+                return self.props.get(text[len(PROPERTY) : -1], "")
+            return self.labels.get(text, "")
+
+        def prop(key, value=""):
+            if value:
+                self.props[key] = f"{value}"
+            else:
+                self.props.pop(key, None)
+
+        seeks = mock.Mock(seekTime=lambda t: self.did.append(f"seek {t}"))
+        for target, name, value in (
+            (player, "infolabel", label),
+            (player, "window_property", prop),
+            (player.log, "execute", self.did.append),
+            (player, "Player", lambda: seeks),
+            (player.segments, "window_property", prop),
+            (player.lyrics, "window_property", prop),
+            (player, "clear_properties", lambda: self.did.append("speed dial")),
+        ):
+            patcher = mock.patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def publish(self, props):
+        """A monitor's _publish of props over what it last published."""
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._published = set(
+            self.props.get(player.PUBLISHED_PROPERTY, "").split(",")
+        )
+        monitor._published.discard("")
+        monitor._publish(props)
+
+    def test_the_published_keys_are_recorded_and_cleared(self):
+        self.publish({"player_title_name": "Heat", "player_artist_1": "Moby"})
+        self.publish({"player_title_name": "Ronin", "player_set": "Frankenheimer"})
+        self.assertEqual(
+            self.props[player.PUBLISHED_PROPERTY], "player_title_name,player_set"
+        )
+        self.props["trailer_state"] = "playing"
+        player.clear_leftovers()
+        self.assertEqual(self.props, {})
+        self.assertEqual(self.did, ["speed dial"])
+
+    def test_a_publish_of_nothing_clears_the_record(self):
+        self.publish({"player_title_name": "Heat"})
+        self.publish({})
+        self.assertEqual(self.props, {})
+
+    def test_the_trailer_left_playing_is_rewound_and_stopped(self):
+        self.props["trailer_file"] = self.labels["Player.Filenameandpath"] = "heat.mp4"
+        player.clear_leftovers()
+        self.assertEqual(self.did, ["seek 0", "PlayerControl(Stop)", "speed dial"])
+
+    def test_a_flight_still_opening_is_stopped(self):
+        self.props["trailer_flight"] = self.labels["Player.Filenameandpath"] = "h.mp4"
+        player.clear_leftovers()
+        self.assertEqual(self.did, ["PlayerControl(Stop)", "speed dial"])
+
+    def test_someones_film_plays_on(self):
+        self.labels["Player.Filenameandpath"] = "heat.mkv"
+        self.props["trailer_file"] = "heat.mp4"
+        player.clear_leftovers()
+        self.assertEqual(self.did, ["speed dial"])
+        player.clear_leftovers()  # nothing stamped: "" never matches
+        self.labels["Player.Filenameandpath"] = ""
+        player.clear_leftovers()
+        self.assertEqual(self.did, ["speed dial"] * 3)
 
 
 if __name__ == "__main__":

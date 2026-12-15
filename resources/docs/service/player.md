@@ -7,7 +7,7 @@ album in any list, even when the list item is not the file that is playing.
 
 All properties are on the Home window (`10000`). They are set only while a skin that
 [opts in](index.md#opting-in) is active, and cleared whenever the active skin changes or
-the service stops.
+the service stops (by [its next start](index.md#when-the-active-skin-changes-or-the-service-stops)).
 
 ## When they update
 
