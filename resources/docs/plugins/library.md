@@ -80,7 +80,7 @@ offers Kodi's "last played" sort method.
 |---|---|---|---|
 | `type` | `movie`, `tvshow`, anything else | — | `movie`: movies only. `tvshow`: episodes only. Anything else, or none: both. |
 | `limit` | whole number | — | Most movies, and most episodes, to fetch. The limit applies to each on its own, so the list can hold up to twice this. |
-| `folders` | path fragments joined by `;` | — | Only items whose path holds one of them, for example `/kids/;/kids movies/` (Kodi's "path contains" rule, as in a smart playlist). Empty: every item. |
+| `folders` | path fragments joined by `;` | — | Only items whose path holds one of them, for example `/kids/;/kids movies/` (Kodi's "path contains" rule, as in a smart playlist; any case, and `_` and `%` match any character). A `|` would end the plugin path's options, so leave it out. Empty: every item. |
 | `folders_mode` | `hide` | — | `hide`: leave out the items under `folders` instead. |
 
 ```xml
