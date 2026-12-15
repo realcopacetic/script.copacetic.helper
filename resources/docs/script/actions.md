@@ -1470,6 +1470,8 @@ watches it:
 - If the user starts a film or song while the trailer is still on its way, that
   plays instead (a film full screen) and the request is dropped.
 - With `viewport`, the service zooms the video to fill that area.
+- With `measure`, the helper measures a YouTube trailer's painted-in black bars from
+  YouTube's still frames, so the zoom fits that trailer rather than the film's file.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -1482,6 +1484,7 @@ watches it:
 | `viewport` | `WxH`, in skin coordinates, with a lower-case `x` | none | Size of the area the trailer is shown in. Turns on zoom to fill it. Not checked: see [Zoom](../service/trailers.md#zoom). |
 | `window` | text | none | The window or page the trailer plays in, stored in `trailer_window` so the skin can show it only there. |
 | `fullscreen` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`) takes the trailer full screen as soon as it starts, as [`trailer_fullscreen`](#trailer_fullscreen) does. Each request sets this again, so a full-screen request that never started can't carry over to the next trailer. |
+| `measure` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`) measures a YouTube trailer's black bars from three still frames on `i.ytimg.com`, after the trailer is requested, and keeps the answer per video. Use it with `viewport`. Without it the helper asks YouTube's picture server for nothing. See [Zoom](../service/trailers.md#zoom). |
 
 **Sets** (while the trailer request is live):
 
@@ -1491,6 +1494,7 @@ watches it:
 | `trailer_item` | What `item_info` read when `trailer_info` read a value, else the `item` param |
 | `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen` | The values passed |
 | `trailer_request` | What `trailer_info` read, else the `trailer` param |
+| `trailer_matte_ar`, `trailer_content_ar` | Cleared; see [Zoom](../service/trailers.md#zoom) |
 | `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 5 seconds count from the new request |
 
 For example, show your `videowindow` only while
@@ -1503,7 +1507,7 @@ a `"` in a title or path, or a path ending in `\`, leaves the quote open, and Ko
 joins every later token into that one.
 
 ```xml
-<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,item_info=Container(3200).ListItem.Label,"focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080,"trailer=$INFO[Container(3200).ListItem.Trailer]","item=$INFO[Container(3200).ListItem.Label]")</onfocus>
+<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,item_info=Container(3200).ListItem.Label,"focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080,measure=true,"trailer=$INFO[Container(3200).ListItem.Trailer]","item=$INFO[Container(3200).ListItem.Label]")</onfocus>
 ```
 
 ---

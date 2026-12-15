@@ -181,14 +181,33 @@ When a trailer starts playing, the service sets the player's view mode:
   in both directions, so burned-in black bars are cropped. It adds a 4% overshoot.
   The content aspect ratio comes from, in order:
   1. the trailer itself (`Player.Process(VideoDAR)`), unless it reports 16:9;
-  2. `<source>.VideoAspect`;
-  3. the library's stream details, by `<source>.DBID`: a movie's or episode's own
+  2. the trailer's measured bars (`trailer_matte_ar`), when the request was made with
+     `measure`, the trailer is on YouTube and the measure was ready when it started;
+  3. `<source>.VideoAspect`;
+  4. the library's stream details, by `<source>.DBID`: a movie's or episode's own
      aspect ratio, or a TV show's first episode's. Plugin rails leave stream details
      out, so their items reach this step.
 
-  Steps 2 and 3 are read once per trailer and kept in `trailer_source_ar`, so the
+  Steps 3 and 4 are read once per trailer and kept in `trailer_source_ar`, so the
   zoom given back after full screen uses the item the trailer was asked for, not
-  whatever has focus once the info dialog has closed.
+  whatever has focus once the info dialog has closed. The chosen ratio is kept in
+  `trailer_content_ar`, so the zoom never changes while that trailer plays.
+
+  **Measured bars.** YouTube reports 16:9 for a trailer with black bars painted into
+  the picture, and the bars often differ from the film's file (an IMAX edition, a
+  full-frame trailer for a scope film). With `measure`, `play_trailer` fetches the
+  video's three still frames (`https://i.ytimg.com/vi/<id>/mq1.jpg` to `mq3.jpg`,
+  320×180) once the trailer is requested, and finds the black rows and columns at
+  their edges (brightest pixel below 24), the thinner side's of each, as a dark
+  shot or title card darkens one side only. Two of the three must agree within 2
+  pixels, and the thinnest bars of those count, so a trailer that changes shape
+  fills for its most common one. A shape outside 1.2 to 2.8, or no two agreeing,
+  is no measure, and the zoom falls back to steps 3 and 4. A trailer with no bars
+  measures 1.78, so it gets the 4% overshoot only. The answer is kept per video id
+  in `trailer_mattes.json` in the add-on's data folder (only when all three frames
+  arrived), so each trailer is measured once. A measure that is not ready when the
+  trailer starts is not used for that play, only kept for the next one. kodi.log's
+  `play_trailer → matte →` lines (debug) give each measure or kept answer.
 
   If no aspect ratio is found, no zoom is applied.
 - **`trailer_viewport` empty:** the view mode is set to normal. This overrides any
@@ -209,11 +228,14 @@ starts, and no zoom is set.
 | `trailer_state` | `fullscreen` | A request made with `fullscreen` starts and is still wanted | As above |
 | `trailer_file` | `Player.Filenameandpath` of the trailer | The flight's playback starts | As above |
 | `trailer_return` | `info_current` at the moment the trailer goes full screen | As `fullscreen` | By `trailer_return` |
-| `trailer_source_ar` | The source item's aspect ratio (steps 2 and 3 under [Zoom](#zoom)); `0.0` for none | The first zoom that reads it, or going full screen | Each `play_trailer` request; when the session is cleared |
+| `trailer_source_ar` | The source item's aspect ratio (steps 3 and 4 under [Zoom](#zoom)); `0.0` for none | The first zoom that reads it, or going full screen | Each `play_trailer` request; when the session is cleared |
+| `trailer_matte_ar` | The measured shape and the request it is for, e.g. `2.192\|plugin://…` (step 2 under [Zoom](#zoom)) | A `play_trailer` request with `measure` for a YouTube trailer, when the measure succeeds while that request is still the latest | As `trailer_source_ar` |
+| `trailer_content_ar` | The aspect ratio the zoom uses for this trailer; `0.0` for none | The first zoom in a viewport | As `trailer_source_ar` |
 | `info_hop` | `fullscreen` | As `fullscreen`, when `info_current` is set and is not a season | The info dialog's `<onload>`, or `trailer_return` when there is no dialog to reopen |
 
 When a session is cleared, the service clears `trailer_state`, `trailer_request`,
-`trailer_item`, `trailer_source`, `trailer_source_ar`, `trailer_focus_ids`,
+`trailer_item`, `trailer_source`, `trailer_source_ar`, `trailer_matte_ar`,
+`trailer_content_ar`, `trailer_focus_ids`,
 `trailer_window`, `trailer_fullscreen`, `trailer_viewport` and `trailer_file`. `trailer_return` is
 left for [`trailer_return`](../script/actions.md#trailer_return). A flight still
 resolving outlives the session: it is stopped when it lands.
