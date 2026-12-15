@@ -364,9 +364,15 @@ class ArtworkHandlers:
             # The service serves it again at the arrival's next ring (focus back).
             extra |= {"unsized": "true"}
 
-        if not covered() and (not snap.cursor_key or snap.cursor_held()):
+        # A plain background is no blur: a dialog's rail keeps the dialog's, others clear.
+        plain = art_opts["background"].plain
+        if (
+            not covered()
+            and not (plain and self.dialog)
+            and (not snap.cursor_key or snap.cursor_held())
+        ):
             for field, prop in self._bridge_props():
-                window_property(prop, art.get(field, ""))
+                window_property(prop, "" if plain else art.get(field, ""))
             window_property(self._scope_prop, snap.scope)
 
         return self._served_art(art, snap, extra, alive)
