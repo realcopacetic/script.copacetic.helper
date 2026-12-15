@@ -132,7 +132,8 @@ class ArtworkServe(unittest.TestCase):
                 labels[visit] = "v2"
             # A cropped logo's measure, 4:1, where the URL sizes one.
             logo = {"clearlogo_width": "400", "clearlogo_height": "100"}
-            return {"background": "blur.png"} | (logo if fit else {})
+            blur = {"background": "blur.png"} if "background" in jobs else {}
+            return blur | (logo if fit else {})
 
         def family(self, item, multiart_type):
             seen["family"] = item
@@ -337,6 +338,21 @@ class ArtworkServe(unittest.TestCase):
         served = self.serve({}, **self.SERVED)
         self.assertIs(served["aside"], self.SERVED["again"])
         self.assertIsNone(self.serve({})["aside"])
+
+    PLAIN = {"background_blur": None, "background_plain": "true"}
+
+    def test_a_plain_serve_clears_the_bridge(self):
+        out = self.serve(self.PLAIN)
+        self.assertEqual(out["items"][0]["art"]["background"], "fanart.jpg")
+        self.assertEqual(out["props"]["background_blur_9300"], "")
+
+    def test_a_dialogs_plain_serve_leaves_the_bridge(self):
+        on_top = mock.patch.object(
+            handlers.PluginHandlers, "_info_on_top", return_value=True
+        )
+        with on_top:
+            out = self.serve(self.PLAIN | {"dialog": "true"})
+        self.assertNotIn("background_blur_9300", out["props"])
 
     def test_a_served_settle_whose_cursor_moved_writes_no_bridge(self):
         cursor = {
