@@ -3,7 +3,8 @@ Offline checks for the background slideshow's rests (resources/lib/art/slideshow
 Kodi's conditions read from the active windows: a due slide waits under each of Kodi's
 full-screen windows (video, game, visualisation, picture slideshow) and the skin's
 hold; new darken params redarken the shown slide under a visualisation, whose blur
-shows, but wait under the other full-screen windows, which show no slide.
+shows, but wait under the other full-screen windows, which show no slide; the splash
+saves the slide's own blur only when the skin's params ask and the slide was blurred.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -76,6 +77,35 @@ class Rests(unittest.TestCase):
                     self.show._redarken.assert_called_once_with("darken=1")
                 else:
                     self.show._redarken.assert_not_called()
+
+
+class Splash(unittest.TestCase):
+    SLIDE = {"fanart": "fanart.jpg", "blur": "blurs/slide.png"}
+
+    def test_the_slide_blur_only_when_the_skin_asks(self):
+        own = "background_blur=true&splash_slide_blur=true"
+        self.assertEqual(
+            slideshow.Slideshow._splash_blur(self.SLIDE, own), "blurs/slide.png"
+        )
+        self.assertIsNone(
+            slideshow.Slideshow._splash_blur(self.SLIDE, "background_blur=true")
+        )
+
+    def test_a_plain_slide_gets_the_default_blur(self):
+        plain = {"fanart": "fanart.jpg", "blur": "fanart.jpg"}
+        query = "background_plain=true&splash_slide_blur=true"
+        self.assertIsNone(slideshow.Slideshow._splash_blur(plain, query))
+
+    def test_save_splash_saves_a_given_blur_without_blurring(self):
+        from resources.lib.art import splash
+
+        processor = Mock()
+        with patch.object(splash, "place", return_value=None) as place:
+            self.assertTrue(
+                splash.save_splash(processor, "fanart.jpg", "blurs/slide.png")
+            )
+        processor.assert_not_called()
+        place.assert_called_once_with("blurs/slide.png", splash.SPLASH_BLUR)
 
 
 if __name__ == "__main__":

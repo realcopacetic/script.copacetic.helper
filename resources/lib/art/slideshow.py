@@ -20,6 +20,7 @@ from resources.lib.shared.utilities import (
     condition,
     infolabel,
     json_call,
+    parse_bool,
     to_int,
     url_decode_path,
     window_property,
@@ -157,7 +158,9 @@ class Slideshow:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
                 if self.splash_due:
-                    self.splash_due = not save_splash(self.image_processor, fanart)
+                    self.splash_due = not save_splash(
+                        self.image_processor, fanart, self._splash_blur(slide, query)
+                    )
             elif (end := time.monotonic()) - start >= self.RETRY_WITHIN:
                 self.next_slide_at = end + interval
             elif self.art:
@@ -343,6 +346,19 @@ class Slideshow:
             "darken": str(darken) if darken is not None else None,
             "title": item.get("title", ""),
         }
+
+    @staticmethod
+    def _splash_blur(slide: dict, query: str) -> str | None:
+        """
+        The slide's own blur for the splash, when the skin's params ask for it
+        (``splash_slide_blur=true``) and the slide was blurred, not served plain.
+
+        :param slide: Slide dict from _process().
+        :param query: The skin's slideshow_artwork_params.
+        :return: The blur's path, or None for save_splash's own blur.
+        """
+        wanted = parse_bool(dict(parse_qsl(query)).get("splash_slide_blur"))
+        return slide["blur"] if wanted and slide["blur"] != slide["fanart"] else None
 
     @staticmethod
     def _fanart_url(item: dict) -> str | None:
