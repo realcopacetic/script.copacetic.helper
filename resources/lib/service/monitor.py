@@ -45,6 +45,7 @@ from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.text import load_font
 from resources.lib.shared.utilities import (
     ADDON,
+    FULL_SCREEN,
     cache_version,
     condition,
     dev_reset_due,
@@ -75,12 +76,6 @@ SETTLE_SECS = 60
 EDITOR_WAIT_SECS = 600
 # Time for the skin to draw helper_reloading's dots before ReloadSkin freezes the frame.
 RELOAD_COVER_SECS = 0.2
-# Windows the dots stay off, as custom_splash's do; a screensaver keeps them, for
-# the Home it wakes to.
-FULL_SCREEN = (
-    "Window.IsActive(fullscreenvideo) | Window.IsActive(fullscreengame) | "
-    "Window.IsActive(visualisation) | Window.IsActive(slideshow)"
-)
 # The id the helper's page asks a skin to give a plugin progress bar's container.
 PLUGIN_BAR = 9010
 # A video update's rebuilt listing rings in the same second, so re-serve this late.

@@ -57,6 +57,12 @@ LOOKUPS = str(Path(ADDONDATA) / "_lookup.db")
 DEV_RESET = Path(ADDONDATA, "dev_reset.txt")
 # The count of Clears (cache_version), kept outside the folders Clear empties.
 CACHE_VERSION_FILE = Path(ADDONDATA, "cache_version.txt")
+# Kodi's full-screen windows: video, game, the music visualisation and the picture
+# slideshow. A screensaver isn't one: the window it wakes to stays drawn behind it.
+FULL_SCREEN = (
+    "Window.IsActive(fullscreenvideo) | Window.IsActive(fullscreengame) | "
+    "Window.IsActive(visualisation) | Window.IsActive(slideshow)"
+)
 # A title's version part, dropped for matching: "(feat. …)", "[Remaster]", " - Live"
 VERSION = re.compile(r"(?<=\S)\s*[(\[].*|\s+-\s.*")
 # A song title's last (…), […] or " - …" naming a version, for song_version

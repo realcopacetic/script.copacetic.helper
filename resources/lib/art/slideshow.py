@@ -16,6 +16,7 @@ from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
+    FULL_SCREEN,
     condition,
     infolabel,
     json_call,
@@ -37,6 +38,8 @@ PROPS = (
     "slideshow_title_b",
     "slideshow_empty",
 )
+# The full-screen windows that show no slide: the visualisation shows its blur.
+UNSEEN = f"[{FULL_SCREEN}] + !Window.IsActive(visualisation)"
 
 
 def clear_slides() -> None:
@@ -107,24 +110,19 @@ class Slideshow:
         due = time.monotonic() >= self.next_slide_at or self._config() != self.profile
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
         # Home's exit params land under a paused visualisation too, as its floor
-        # shows; nothing shows under fullscreen video, so that waits.
+        # shows; nothing shows under the other full-screen windows, so that waits.
         if due and not self._paused():
             self._advance(query)
-        elif (
-            self.shown
-            and query != self.query
-            and not condition("Window.IsVisible(fullscreenvideo)")
-        ):
+        elif self.shown and query != self.query and not condition(UNSEEN):
             self._redarken(query)
 
     def _paused(self) -> bool:
         """
-        True while fullscreen playback should freeze the slideshow, or while the skin
+        True while a full-screen window should freeze the slideshow, or while the skin
         holds it (``Window(home).Property(slideshow_hold)`` set).
         """
         return condition(
-            "Window.IsVisible(fullscreenvideo) | Window.IsVisible(visualisation)"
-            " | !String.IsEmpty(Window(home).Property(slideshow_hold))"
+            f"{FULL_SCREEN} | !String.IsEmpty(Window(home).Property(slideshow_hold))"
         )
 
     def _advance(self, query: str) -> None:
