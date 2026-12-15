@@ -160,7 +160,11 @@ class TrailerZoomController:
 
         :return: Aspect ratio value or 0.0.
         """
-        if stored := infolabel("Window(home).Property(trailer_content_ar)"):
+        request = infolabel("Window(home).Property(trailer_request)")
+        stored, _, kept_for = infolabel(
+            "Window(home).Property(trailer_content_ar)"
+        ).partition("|")
+        if kept_for and kept_for == request:
             return to_float(stored)
         trailer_ar = self._get_trailer_dar()
         matte_ar = self._get_matte_ar()
@@ -170,7 +174,7 @@ class TrailerZoomController:
             content_ar = matte_ar
         else:
             content_ar = self._get_source_ar()
-        window_property("trailer_content_ar", value=str(content_ar))
+        window_property("trailer_content_ar", value=f"{content_ar}|{request}")
         log.debug(
             f"PlayerMonitor → AR select → {trailer_ar=}, {matte_ar=}, {content_ar=}"
         )
