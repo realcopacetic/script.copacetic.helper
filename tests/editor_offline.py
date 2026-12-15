@@ -226,7 +226,7 @@ class Repointed(unittest.TestCase):
 
     def test_a_repointed_entry_drops_the_old_condition(self):
         self.assertEqual(self.built(0)["visible"], "Library.HasContent(Movies)")
-        stored = self.pick(0, "ActivateWindow(TVGuide)")
+        stored = self.pick(0, "ActivateWindow(Weather)")
         self.assertEqual(stored["visible"], "")
         self.assertNotIn("visible", self.built(0))
 
