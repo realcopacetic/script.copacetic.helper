@@ -346,6 +346,10 @@ class ArtworkServe(unittest.TestCase):
         self.assertEqual(out["items"][0]["art"]["background"], "fanart.jpg")
         self.assertEqual(out["props"]["background_blur_9300"], "")
 
+    def test_a_plain_serve_that_blurs_publishes_its_blur(self):
+        out = self.serve({"background_plain": "true"})
+        self.assertEqual(out["props"]["background_blur_9300"], "blur.png")
+
     def test_a_dialogs_plain_serve_leaves_the_bridge(self):
         on_top = mock.patch.object(
             handlers.PluginHandlers, "_info_on_top", return_value=True
