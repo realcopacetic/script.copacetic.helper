@@ -80,7 +80,10 @@ blurred at the default radius, as
 `special://masterprofile/addon_data/script.copacetic.helper/splash.jpg`. With
 `splash_slide_blur=true` in `slideshow_artwork_params` the slide's own blur is saved
 instead, so the splash matches the slideshow's blur and nothing is blurred twice; a
-slide served plain (`background_plain`, no blur) still gets the default blur. Kodi shows a
+slide served plain (`background_plain`, no blur) still gets the default blur. Only that
+first slide is saved: when the skin's params change mid-session (another blur, or
+`splash_slide_blur` turned on or off), the splash keeps its old picture until the skin
+next becomes active, usually at Kodi's next start. Kodi shows a
 skin's startup window before the service runs, so a splash can show the last session's
 background there. If the file can't be written, the next slide tries again. The file is
 rewritten only when its picture changes, and this profile's cached copy of it is then
