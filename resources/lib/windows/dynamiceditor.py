@@ -854,11 +854,20 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
                 return
 
         if self.controls or self.item:
-            # A window over part of an entry resets only the fields it shows.
-            fields = tuple(
-                f for ctrl in self.dynamic_controls.values() if (f := ctrl.get("field"))
-            )
+            # A window over part of an entry resets only the fields it shows, and a
+            # preset keeps its value: only its overrides go.
             for item in self.listitems.values():
+                fields = tuple(
+                    f
+                    for ctrl in self.dynamic_controls.values()
+                    if (f := ctrl.get("field"))
+                    and not self.runtime_manager.configs.preset(
+                        mk,
+                        self.runtime_manager.field_template(
+                            mk, item["mapping_item"], f
+                        ),
+                    )[0]
+                )
                 self.runtime_manager.update_runtime_settings(
                     mk, item["runtime_index"], {}, unset=fields
                 )

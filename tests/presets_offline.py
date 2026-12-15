@@ -6,7 +6,8 @@ also through set_runtime_field, removes every override; a field written with the
 level in one write stays; the resolver gives a config's preset fields and label; the
 level's control shows the label while an override is stored; an editor given controls
 loads those in place of its mapping's own, and one given item lists only its rows and
-resets only its controls' fields there.
+resets only its controls' fields there, a preset's value kept; a press on the
+level from Custom goes back to the level, the next one on.
 Run from the helper root: python tests/presets_offline.py
 """
 
@@ -189,7 +190,7 @@ class PartEditor(unittest.TestCase):
         self.ed._refresh_list = self.ed._finalize_selection = lambda *_, **__: None
         self.ed._list_container, self.ed.container_position = Mock(), 0
         self.ed._on_reset()
-        self.assertEqual(self.stored(), {})
+        self.assertEqual(self.stored(), {"level": "light"})
         other = json.loads(self.manager.state_path.read_text())["settings"][1]
         self.assertEqual(other["other"], "b")
 
@@ -205,6 +206,18 @@ class PartEditor(unittest.TestCase):
         self.write(typing="true")
         self.manager.reload_state()
         self.assertEqual(handler._raw_labels(), ("Effects", "Custom"))
+
+    def test_a_press_from_custom_goes_back_to_the_level(self):
+        handler = CycleHandler(
+            self.ed.dynamic_controls["level"], None, runtime_manager=self.manager
+        )
+        handler.parent = self.ed
+        self.ed._refresh_ui = lambda *_, **__: None
+        self.write(level="light", typing="true")
+        handler._on_interact(200, 7)
+        self.assertEqual(self.stored(), {"level": "light"})
+        handler._on_interact(200, 7)
+        self.assertEqual(self.stored(), {"level": "full"})
 
 
 if __name__ == "__main__":

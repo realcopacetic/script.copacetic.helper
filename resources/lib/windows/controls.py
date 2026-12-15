@@ -280,6 +280,16 @@ class BaseControlHandler:
         except (IndexError, KeyError):
             return current
 
+    def _overridden(self) -> bool:
+        """Whether the entry stores an override of a field this control presets."""
+        if not (template := self.config_field_template):
+            return False
+        preset_fields = self.runtime_manager.configs.preset(self.mapping_key, template)[
+            0
+        ]
+        stored = self.runtime_manager.runtime_state[self.mapping_key][self.source_index]
+        return any(f in stored for f in preset_fields)
+
     def _raw_labels(self) -> tuple[str, str]:
         """
         Resolve raw label and label2 strings before token substitution.
@@ -297,13 +307,13 @@ class BaseControlHandler:
 
         if not self.field and not self.control.get("role"):
             return raw_label, ""
-        if template := self.config_field_template:
-            preset_fields, custom_label = self.runtime_manager.configs.preset(
-                self.mapping_key, template
+        if self._overridden():
+            return (
+                raw_label,
+                self.runtime_manager.configs.preset(
+                    self.mapping_key, self.config_field_template
+                )[1],
             )
-            stored = self.runtime_manager.runtime_state[self.mapping_key]
-            if any(f in stored[self.source_index] for f in preset_fields):
-                return raw_label, custom_label
 
         cfg_labels = link.get("config", {}).get("labels", {})
         separator = link.get("config", {}).get("separator")
@@ -778,6 +788,12 @@ class CycleHandler(BaseControlHandler):
             return
 
         current = self._get_setting_value()
+        if self._overridden():
+            # From Custom, the first press goes back to the preset itself.
+            self.runtime_manager.update_runtime_setting(
+                self.mapping_key, self.source_index, self.field, current
+            )
+            return self.parent._refresh_ui()
         try:
             idx = values.index(current)
         except ValueError:
