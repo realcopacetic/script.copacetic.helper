@@ -131,6 +131,10 @@ python tests/multiart_offline.py
 # of Clears (cache_version), unset at 0
 python tests/service_offline.py
 
+# ensure_addon's notification (script/actions.py): none once on; couldn't be switched
+# on, wasn't installed (Kodi asked), or no repository offers it (Kodi asked nothing)
+python tests/ensure_addon_offline.py
+
 # The background slideshow's rests (art/slideshow.py): a due slide waits under each
 # full-screen window and the skin's hold; new darken params redarken the shown slide
 # under the visualisation only
