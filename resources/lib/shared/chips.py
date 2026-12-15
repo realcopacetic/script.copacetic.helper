@@ -103,7 +103,8 @@ def fit_chips(
 def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
     """
     Each genre's listing in the item's library, as genre_{n}_path: its genre node, or
-    one not a library genre (an artist's own) lists what has a genre holding it.
+    for one not a library genre (an artist's own), the items of the item's type with
+    a genre holding it (ASCII only: SQLite's LIKE folds no other case).
 
     :param dbtype: The item's type; one GENRE_LIBRARIES lacks has none.
     :param names: The genres, in order (genre_1 …).
@@ -112,20 +113,18 @@ def genre_paths(dbtype: str, names: list[str]) -> dict[str, str]:
     if (kind := GENRE_LIBRARIES.get(dbtype)) is None:
         return {}
     ids = library_genres(kind)
-    root, listing = (
-        (f"videodb://{kind}s/genres", f"videodb://{kind}s/titles/")
+    root, listing, items = (
+        (f"videodb://{kind}s/genres", f"videodb://{kind}s/titles/", f"{kind}s")
         if kind
-        else ("musicdb://genres", "musicdb://artists/")
+        else ("musicdb://genres", f"musicdb://{dbtype}s/", f"{dbtype}s")
     )
     paths = {}
     for n, name in enumerate(names, 1):
         if (key := name.casefold()) in ids:
             paths[f"genre_{n}_path"] = f"{root}/{ids[key]}/"
-        elif any(key in genre for genre in ids):
+        elif key.isascii() and any(key in genre for genre in ids):
             rule = {"field": "genre", "operator": "contains", "value": [name]}
-            paths[f"genre_{n}_path"] = xsp_path(
-                listing, [rule], type=f"{kind or 'artist'}s"
-            )
+            paths[f"genre_{n}_path"] = xsp_path(listing, [rule], type=items)
     return paths
 
 
