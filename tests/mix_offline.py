@@ -787,6 +787,13 @@ class Heard(unittest.TestCase):
             self.play(songid, 40)
         self.assertEqual(self.heard(), [3, 4, 5])
 
+    def test_a_queue_s_last_song_counts_when_it_ends(self):
+        self.monitor._listening = [{"songid": 1}, 0.0, self.now]
+        self.now += 40
+        self.monitor._close_song = self.monitor._cleanup = lambda: None
+        self.monitor.onPlayBackEnded()
+        self.assertEqual(self.heard(), [1])
+
     def test_a_replay_moves_to_the_end_once(self):
         for songid in (1, 2, 1, 1):
             self.play(songid, 40)
