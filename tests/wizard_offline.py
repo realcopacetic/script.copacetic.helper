@@ -3,7 +3,8 @@ Offline checks for the wizard (script/wizard.py and its actions), Kodi stubbed:
 steps run in order, a false condition skips one; each answer runs its own entries,
 Back runs on_back alone; an exit or the helper's reload closing a dialog (a No) ends
 it, a real answer meanwhile still counts; a step waits out a reload that is under way
-(an exit then asks nothing), so a real No after it counts; end stops; a step with no buttons is an OK
+(an exit then asks nothing), so a real No after it counts; end stops; a step
+with no buttons is an OK
 dialog; labels and focus reach yesnocustom; an entry's condition gates it; wait
 polls the plugin's dialogs; a settings window entry that changed something counts
 earlier changes as built; a false when asks nothing; the progress counts a group

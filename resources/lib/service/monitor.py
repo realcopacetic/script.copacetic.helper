@@ -150,6 +150,7 @@ class Monitor(xbmc.Monitor):
         # Left by a service stopped on Kodi's abort, which makes no GUI calls.
         window_property(ACTIVE_PROPERTY)
         window_property(SPEED_DIAL_PROPERTY)
+        window_property(BUILDING)
         clear_leftovers()
         clear_slides()
         # Home's properties go with Kodi's exit, the kept count of Clears doesn't.
@@ -322,7 +323,7 @@ class Monitor(xbmc.Monitor):
         :param start: Entering the skin.
         """
         # Held from the plan through the reload, as helper_reloading misses a skin
-        # update's build; cleared by every check, so one a killed service left goes too.
+        # update's build. Not cleared on Kodi's abort (no GUI calls); start clears it.
         window_property(BUILDING, value="true")
         try:
             try:
@@ -345,7 +346,8 @@ class Monitor(xbmc.Monitor):
                 # The skin loaded before this build; reload so it reads the new outputs.
                 self._reload()
         finally:
-            window_property(BUILDING)
+            if not self.abortRequested():
+                window_property(BUILDING)
 
     def _planned_build(self) -> tuple[BuildElements | None, bool]:
         """

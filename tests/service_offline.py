@@ -5,9 +5,9 @@ still start; a start shows a slide before its build, unless asleep, and a slide 
 raises is logged and the start goes on; a start whose check builds raises
 helper_reloading=rebuild before that slide, moves it on to reload with the
 ReloadSkin and clears it if no reload follows; helper_building is up from each check's
-plan through its reload, cleared when planning raises; helper_speed_dial follows the skin naming
-info=speed_dial; each skin keeps its own runtime state; a script rebuild sets and
-clears helper_reloading, and the editor close and delete_orphans reload only when the
+plan through its reload, cleared when planning raises; helper_speed_dial follows
+the skin naming info=speed_dial; each skin keeps its own runtime state; a script
+rebuild sets and clears helper_reloading, and the editor close and delete_orphans reload only when the
 build wrote (or for a host open once the session has closed), else clear it; a
 script reload queues helper_reloading=reload just before its ReloadSkin; an
 editor that fails to open leaves no editor named; the service's reload waits while a
@@ -732,6 +732,7 @@ class StartRebuildDots(unittest.TestCase):
         self.service = monitor.Monitor()
         self.service._settle = Mock(return_value=True)
         self.service.waitForAbort = Mock(return_value=False)
+        self.service.abortRequested = Mock(return_value=False)
 
     def note(self, step: str) -> None:
         self.seen.append((step, self.reloading()))
