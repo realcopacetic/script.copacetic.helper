@@ -307,6 +307,18 @@ class Pieces(unittest.TestCase):
         self.assertIn(b">xred<", outputs["script-copacetic-helper_variables.xml"])
         path.write_text(json.dumps(self.TEMPLATES["variables/variables_colours.json"]))
 
+    def test_a_mapping_edit_rebuilds_only_the_groups_reading_it(self):
+        self.build()
+        path = STAGE / "extras" / "templates" / "mappings" / "mappings_test.json"
+        mappings = json.loads(path.read_text())
+        mappings["rows"]["items"] = ["a", "b"]
+        path.write_text(json.dumps(mappings))
+        build, _ = self.build()
+        self.assertEqual(
+            build.fresh, {"expressions/rows/rows/1", "variables/colours/colours/2"}
+        )
+        path.write_text(json.dumps(self.TEMPLATES["mappings/mappings_test.json"]))
+
     def test_an_overtaken_build_leaves_its_outputs_to_the_next(self):
         self.build()
         state = Path(runtime_state_path())
