@@ -365,7 +365,7 @@ class ProgressBarManager:
     def picture(self) -> dict[str, str]:
         """
         The focused picture's FileNameAndPath (first: see picture_path),
-        PictureResolution, Size, FileName and PictureOrientation, read once.
+        PictureResolution, Size, FileName, PictureOrientation and Art(thumb), read once.
 
         :return: Kodi's labels, e.g. "1920 x 1520" and "1.4 MB"; empty when unread.
         """
@@ -377,6 +377,7 @@ class ProgressBarManager:
                 "Size",
                 "FileName",
                 "PictureOrientation",
+                "Art(thumb)",
             ],
         )
 
