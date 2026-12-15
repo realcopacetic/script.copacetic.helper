@@ -51,8 +51,8 @@ PROGRESS, STEP, STEPS = (
 
 def run(path: str, when: str = "") -> bool:
     """
-    Ask each step whose condition holds, in order, and run its answer's entries; a
-    dialog closed by Kodi exiting or the helper's reload ends it.
+    Ask each step whose condition holds, in order, once no reload is under way, and run
+    its answer's entries; a dialog closed by Kodi exiting or the helper's reload ends it.
 
     :param path: The wizard's JSON file.
     :param when: A condition read just before the first dialog; false asks nothing.
@@ -68,6 +68,11 @@ def run(path: str, when: str = "") -> bool:
     home().setProperty(WIZARD, "asking")
     steps, counted = wizard.get("steps", []), []
     for index, step in enumerate(steps):
+        # An entry's reload holds this until the skin clears it: a real No asked
+        # meanwhile would read as the reload closing the dialog.
+        while infolabel(RELOADING):
+            if monitor.waitForAbort(0.1):
+                return False
         if step.get("condition") and not condition(step["condition"]):
             continue
         _progress(wizard.get("progress", ""), steps, index, counted)

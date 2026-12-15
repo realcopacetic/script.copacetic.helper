@@ -2,7 +2,8 @@
 Offline checks for the wizard (script/wizard.py and its actions), Kodi stubbed:
 steps run in order, a false condition skips one; each answer runs its own entries,
 Back runs on_back alone; an exit or the helper's reload closing a dialog (a No) ends
-it, a real answer meanwhile still counts; end stops; a step with no buttons is an OK
+it, a real answer meanwhile still counts; a step waits out a reload that is under way
+(an exit then asks nothing), so a real No after it counts; end stops; a step with no buttons is an OK
 dialog; labels and focus reach yesnocustom; an entry's condition gates it; wait
 polls the plugin's dialogs; a settings window entry that changed something counts
 earlier changes as built; a false when asks nothing; the progress counts a group
@@ -160,18 +161,48 @@ class Wizard(unittest.TestCase):
         steps = [self.step(on_yes=[ENTRY]), self.step(on_yes=[editor])]
         self.assertTrue(wizard.run(self.write(steps)))
 
+    def reload_then(self, result: int):
+        """A dialog answer that comes with the helper's reload starting."""
+
+        def answer(*args, **kwargs):
+            self.reloading = "reload"
+            return result
+
+        return answer
+
     def test_a_reload_closing_the_dialog_ends_it_without_its_entries(self):
-        self.answer(0, 0)
-        self.reloading = "reload"
+        self.dialog.return_value.yesnocustom.side_effect = self.reload_then(0)
         wizard.run(self.write([self.step(), self.step()]))
         self.assertEqual(self.ran, [])
         self.dialog.return_value.yesnocustom.assert_called_once()
 
     def test_a_real_answer_during_a_reload_still_counts(self):
-        self.answer(1)
-        self.reloading = "reload"
+        self.dialog.return_value.yesnocustom.side_effect = self.reload_then(1)
         wizard.run(self.write([self.step()]))
         self.assertEqual(self.actions(), ["yes"])
+
+    def test_a_step_waits_out_a_reload_so_a_real_no_counts(self):
+        self.answer(0)
+        self.reloading, waits = "reload", []
+
+        def wait(monitor, secs):
+            waits.append(secs)
+            if len(waits) == 3:  # the skin's reload splash clears it
+                self.reloading = ""
+            return False
+
+        with patch.object(sys.modules["xbmc"].Monitor, "waitForAbort", wait):
+            wizard.run(self.write([self.step()]))
+        self.assertEqual(waits[:3], [0.1] * 3)
+        self.assertEqual(self.actions(), ["no"])
+
+    def test_an_exit_while_waiting_out_a_reload_asks_nothing(self):
+        self.reloading = "reload"
+        with patch.object(
+            sys.modules["xbmc"].Monitor, "waitForAbort", lambda self, secs: True
+        ):
+            self.assertFalse(wizard.run(self.write([self.step()])))
+        self.dialog.return_value.yesnocustom.assert_not_called()
 
     def test_an_exit_ends_it_and_reports_no_change(self):
         self.answer(1)

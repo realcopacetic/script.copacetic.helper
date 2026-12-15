@@ -202,7 +202,8 @@ python tests/clashes_offline.py
 
 # The wizard (script/wizard.py, its actions) with Kodi stubbed: steps in order, a false
 # condition skipping one, each answer's entries and Back's, end, an OK step, labels and
-# focus, an entry's condition, wait's polls, a settings window's rebuild counted; the
+# focus, an entry's condition, wait's polls, a reload waited out before a step (a real
+# No after it counts), a settings window's rebuild counted; the
 # rebuild after a change unless an editor is open; clash_answer; input_setting
 python tests/wizard_offline.py
 
