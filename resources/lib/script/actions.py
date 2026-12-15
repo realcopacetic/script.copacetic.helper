@@ -2515,21 +2515,20 @@ def _ensure_addon(addon_id: str) -> bool | None:
     Install an add-on if it is missing (Kodi asks first) or switch it on if it is off.
 
     :param addon_id: Add-on id.
-    :return: True once it is on; None if no repository offers it (Kodi showed no
-        dialog); False if declined, failed, refused or Kodi exits.
+    :return: True once on; None if no repository has it; False if declined or failed.
     """
     enabled = f"System.AddonIsEnabled({addon_id})"
     if not condition(f"System.HasAddon({addon_id})"):
         log.execute(f"InstallAddon({addon_id})")
         # Polled, as wait=True holds the GIL through Kodi's question: done once enabled
-        # or its dialogs are gone for 2 s.
+        # or its dialogs are gone for 2 s (10 s before the first: a busy GUI is slow).
         asking = (
             "Window.IsActive(yesnodialog) | Window.IsActive(okdialog)"
             " | Window.IsActive(progressdialog) | Window.IsActive(numericinput)"
             " | Window.IsActive(virtualkeyboard) | Window.IsActive(gamepadinput)"
         )
         monitor, quiet, asked = xbmc.Monitor(), 0, False
-        while quiet < 10 and not condition(enabled):
+        while quiet < (10 if asked else 50) and not condition(enabled):
             if monitor.waitForAbort(0.2):
                 return False
             if condition(asking):

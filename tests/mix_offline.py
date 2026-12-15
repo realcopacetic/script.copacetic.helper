@@ -6,7 +6,8 @@ count for (their own albums), plays its familiar seeds first and keeps to keep;
 daily mixes: genre buckets by songs played, kept until midnight and replayed as kept,
 redrawn once a lead's similar artists answer otherwise; the cards name the list's
 artists in play order; a card's click plays its bucket, a genre node's its genre;
-a recent mix seeds from dated plays only and says so when there are none; the queue grows below ten songs left, only from the queue, kept to a mix's genres.
+a recent mix seeds from dated plays only and says so when there are none;
+the queue grows below ten songs left, only from the queue, kept to a mix's genres.
 Run from the helper root: python tests/mix_offline.py
 """
 
