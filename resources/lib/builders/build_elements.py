@@ -39,10 +39,6 @@ from resources.lib.shared.xml import XMLDictConverter, XMLMerger, write_xml
 GIL_SHARE_SECS = 0.05
 
 
-# Bump when a piece's key or shape changes.
-PIECES_VERSION = "2"
-
-
 def code_stamp() -> str:
     """
     Digest of the helper's Python files (paths, sizes, times), so a build reuses no
@@ -87,6 +83,26 @@ def output_stats() -> tuple[tuple[int, int] | None, ...]:
     return tuple(stats)
 
 
+class _Reads(dict):
+    """The mapping registry, noting each mapping a builder looks up in it."""
+
+    def __init__(self, mappings: dict) -> None:
+        super().__init__(mappings)
+        self.read = set()
+
+    def __getitem__(self, name: str):
+        self.read.add(name)
+        return super().__getitem__(name)
+
+    def __contains__(self, name: object) -> bool:
+        self.read.add(name)
+        return super().__contains__(name)
+
+    def get(self, name: str, default=None):
+        self.read.add(name)
+        return super().get(name, default)
+
+
 class BuildElements:
     """
     Builds and writes processed data for skin elements like expressions and settings.
@@ -112,15 +128,11 @@ class BuildElements:
             self.controls_data,
         ) = load_template_data_from_source(self.templates)
 
-        # Every group may read any mapping, config or control, so all of them key it.
-        self.inputs = short_hash(
-            json.dumps(
-                [self.all_mappings, self.configs_data, self.controls_data],
-                sort_keys=True,
-                default=str,
-            ),
-            16,
-        )
+        # Not key-sorted: builders loop over a mapping's dicts in file order.
+        self.mapping_digests = {
+            name: short_hash(json.dumps(mapping, default=str), 16)
+            for name, mapping in self.all_mappings.items()
+        }
         self.runtime_manager = RuntimeStateManager(
             mappings=self.all_mappings,
             configs_data=self.configs_data,
@@ -159,10 +171,10 @@ class BuildElements:
         """
         Run each selected builder against its inputs, partitioning template elements
         by their effective mapping (``templates_from`` override). A group whose
-        state, templates and template inputs are unchanged takes its output from
+        state, templates and the mappings it read are unchanged takes its output from
         ``pieces``.
 
-        :param pieces: {group: [key, output]} from the last build.
+        :param pieces: {group: [key, output, {mapping read: digest}]}, last build's.
         :return: Dict of {builder_name: {key: value}}; self.pieces holds the groups.
         """
         values_to_write, states = {}, {}
@@ -179,13 +191,11 @@ class BuildElements:
                     group += f"/{seen[group]}"
                     if effective not in states:
                         states[effective] = self._state_digest(effective)
-                    # Its templates too: an update rebuilds only what it edited.
-                    content = json.dumps(elements, sort_keys=True, default=str)
-                    state = (
-                        f"{states[effective]}/{short_hash(content, 16)}/{self.inputs}"
-                    )
+                    content = short_hash(json.dumps(elements, default=str), 16)
+                    own = self.mapping_digests.get(effective, "")
+                    state = f"{states[effective]}/{content}/{own}"
                     piece = pieces.get(group)
-                    if not piece or piece[0] != state:
+                    if not piece or piece[0] != state or self._moved(piece[2]):
                         self.fresh.add(group)
                         built = self._build_group(builder, effective, elements, state)
                         if not piece or built[1] != piece[1]:
@@ -205,15 +215,17 @@ class BuildElements:
         :param builder: A BUILDER_CONFIG key.
         :param mapping: The group's effective mapping.
         :param elements: {template_name: template_data}.
-        :param state: The mapping's _state_digest.
-        :return: [state, {key: value}]; state None if a filter asked Kodi.
+        :param state: The group's key: state digest, templates and mapping digests.
+        :return: [state, {key: value}, {mapping read: digest}]; state None if a
+            filter asked Kodi.
         """
         started = monotonic()
+        registry = _Reads(self.all_mappings)
         instance = BUILDER_CONFIG[builder]["module"](
             mapping,
             self.all_mappings.get(mapping, {}),
             self.runtime_manager,
-            registry=self.all_mappings,
+            registry=registry,
         )
         processed = {}
         for key, value in elements.items():
@@ -223,7 +235,17 @@ class BuildElements:
                 sleep(0.001)
                 self.paused = monotonic()
         self.spent[builder] += monotonic() - started
-        return [None if instance.rules.asked_kodi else state, processed]
+        reads = {name: self.mapping_digests.get(name, "") for name in registry.read}
+        return [None if instance.rules.asked_kodi else state, processed, reads]
+
+    def _moved(self, reads: dict[str, str]) -> bool:
+        """
+        Whether a mapping a group read from the registry changed since it was built.
+
+        :param reads: {mapping name: digest when built}.
+        :return: True when any differs (or is gone).
+        """
+        return any(self.mapping_digests.get(n, "") != d for n, d in reads.items())
 
     def _state_digest(self, mapping: str) -> str:
         """
@@ -287,9 +309,8 @@ class BuildElements:
         """
         xbmcvfs.delete(resolver_cache_path())
         self.runtime_manager.initialize_runtime_state()
-        # Not the stamp: its skin version and template times change at every update,
-        # while each group's key holds its own content.
-        key = f"{PIECES_VERSION}/{skin_id(skin_path())}/{code_stamp()}"
+        # Not the stamp, which every update changes (skin version, template times).
+        key = f"{skin_id(skin_path())}/{code_stamp()}"
         whole = len(self.selected) == len(BUILDER_CONFIG)
         last = read_json(build_pieces_path(), {}) if whole else {}
         if last.get("key") != key:
