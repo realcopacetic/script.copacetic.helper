@@ -10,7 +10,7 @@ metadata's tagline_quotes (shared/text.py single_quotes) and a show's TMDb tagli
 property (Omega's library keeps none), a season's plot by Kodi version (kodi_major),
 its random_pick=genre with
 every director kept and director_credits matching any of them, the plugin URL parser
-(shared/parser.py) with a focus guard cut at a "|".
+(shared/parser.py) with a focus guard cut at a "|", and in_progress's merged=true order.
 
 Network calls are replaced by recorded ListenBrainz answers
 (tests/fixtures/listenbrainz_*.json, Gorillaz, fetched Oct 2026), recorded Deezer
@@ -4402,6 +4402,7 @@ class FolderFilter(unittest.TestCase):
             sent.append((method, request["params"].get("filter")))
             kind = method.removeprefix("VideoLibrary.Get").lower()
             row = {f"{kind[:-1]}id": 1, "label": "A", "title": "A", "genre": ["Kids"]}
+            row["lastplayed"] = ""
             return json.dumps({"result": {kind: [row]}})
 
         patch(
@@ -4439,6 +4440,47 @@ class FolderFilter(unittest.TestCase):
         sent.clear()
         handlers.PluginHandlers({"info": "in_progress"}).in_progress()
         self.assertFalse(any(rule in query["and"] for _, query in sent))
+
+
+class InProgressMerged(unittest.TestCase):
+    """in_progress: movies then episodes; merged=true one list by last played (M840)."""
+
+    def setUp(self):
+        rows = {
+            "movie": [
+                {"label": "M1", "lastplayed": "2026-12-10 20:00:00"},
+                {"label": "M2", "lastplayed": "2026-12-01 20:00:00"},
+            ],
+            "episode": [
+                {"label": "E1", "lastplayed": "2026-12-12 20:00:00"},
+                {"label": "E2", "lastplayed": "2026-12-05 20:00:00"},
+            ],
+        }
+        patch(
+            self,
+            (video_library, "fetch_raw", lambda method, kind, *a, **k: rows[kind]),
+            (
+                video_library,
+                "build_items",
+                lambda raw, *a, **k: [(row["label"], None, False) for row in raw],
+            ),
+            *area_patches("enrich_with_tvshow", lambda *a, **k: None),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            (utilities.ADDON, "getLocalizedString", str),
+        )
+
+    def labels(self, **params):
+        """The labels in_progress lists for params."""
+        items = handlers.PluginHandlers({"info": "in_progress", **params}).in_progress()
+        return [path for path, _, _ in items]
+
+    def test_default_lists_movies_then_episodes(self):
+        self.assertEqual(self.labels(limit="3"), ["M1", "M2", "E1", "E2"])
+
+    def test_merged_orders_by_last_played_and_cuts_to_limit(self):
+        self.assertEqual(self.labels(merged="true", limit="3"), ["E1", "M1", "E2"])
+        self.assertEqual(self.labels(merged="true"), ["E1", "M1", "E2", "M2"])
+        self.assertEqual(self.labels(merged="true", type="movie"), ["M1", "M2"])
 
 
 class RollSeedGenres(unittest.TestCase):
