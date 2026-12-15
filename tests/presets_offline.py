@@ -7,7 +7,8 @@ level in one write stays; the resolver gives a config's preset fields and label;
 level's control shows the label while an override is stored; an editor given controls
 loads those in place of its mapping's own, and one given item lists only its rows and
 resets only its controls' fields there, a preset's value kept; a press on the
-level from Custom goes back to the level, the next one on.
+level from Custom goes back to the level, the next one on. Another mapping's config
+rule reading a part (``{@settings:general.typing}``) follows the level and overrides.
 Run from the helper root: python tests/presets_offline.py
 """
 
@@ -37,7 +38,30 @@ for folder, name, data in (
                     "general": {"level": "level", "typing": "typing", "delay": "delay"},
                     "player": {"other": "other"},
                 },
-            }
+            },
+            "rails": {
+                "mode": "dynamic",
+                "items": ["rail"],
+                "config_fields": {"rail": {"transition": "transition"}},
+            },
+        },
+    ),
+    (
+        "configs",
+        "configs_rails.json",
+        {
+            "mapping": "rails",
+            "configs": {
+                "transition": {
+                    "items": ["reel", "zoom"],
+                    "rules": [
+                        {
+                            "condition": "equals({@settings:general.typing}, false)",
+                            "value": ["reel"],
+                        }
+                    ],
+                }
+            },
         },
     ),
     (
@@ -154,6 +178,26 @@ class Presets(unittest.TestCase):
             (["typing", "delay"], "Custom"),
         )
         self.assertEqual(self.manager.configs.preset("settings", "typing"), ([], ""))
+
+
+class Reach(unittest.TestCase):
+    """A rail's transition config drops reel while settings' typing is off."""
+
+    def setUp(self):
+        self.manager = RuntimeStateManager.from_templates()
+        self.manager.state_path.unlink(missing_ok=True)
+        self.manager.initialize_runtime_state()
+
+    def transition(self) -> str:
+        return self.manager.resolved_entry("rails", 0)["transition"]
+
+    def test_the_rule_follows_the_level_and_an_override(self):
+        self.assertEqual(self.transition(), "reel")
+        self.manager.update_runtime_settings("rails", 0, {"transition": "reel"})
+        self.manager.update_runtime_settings("settings", 0, {"level": "light"})
+        self.assertEqual(self.transition(), "zoom")  # the stored reel is excluded
+        self.manager.update_runtime_settings("settings", 0, {"typing": "true"})
+        self.assertEqual(self.transition(), "reel")
 
 
 class PartEditor(unittest.TestCase):

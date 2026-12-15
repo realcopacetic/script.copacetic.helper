@@ -10,7 +10,8 @@ A rendered condition loses every identity true, a run of them closing it too. A
 build reuses the last build's template groups (builders/build_elements.py) whose
 mapping's rows are unchanged, writing what a cold build writes; a group whose filter
 asked Kodi is built every time; after a build another one's writes overtook, the
-resolver cache reads stale and the next build writes its outputs again.
+resolver cache reads stale and the next build writes its outputs again. A group
+reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -231,12 +232,32 @@ class ElideTrue(unittest.TestCase):
 
 
 class Pieces(unittest.TestCase):
-    """Two static groups (one with an xml() filter) and one dynamic group."""
+    """
+    Three static groups (one with an xml() filter, one reaching the dynamic
+    mapping's row) and one dynamic group.
+    """
 
     TEMPLATES = {
         "mappings/mappings_test.json": {
             "colours": {"items": ["red", "blue"], "placeholders": {"key": "colour"}},
-            "rows": {"mode": "dynamic", "items": ["a"], "placeholders": {"key": "row"}},
+            "rows": {
+                "mode": "dynamic",
+                "items": ["a"],
+                "placeholders": {"key": "row"},
+                "config_fields": {"a": {"size": "size"}},
+            },
+        },
+        "configs/configs_rows.json": {
+            "mapping": "rows",
+            "configs": {"size": {"items": ["small", "large"]}},
+        },
+        "expressions/expressions_colours.json": {
+            "mapping": "colours",
+            "expressions": {
+                "reach_{colour}": {
+                    "rules": [{"type": "assign", "value": "{@rows:a.size}"}]
+                }
+            },
         },
         "variables/variables_colours.json": {
             "mapping": "colours",
@@ -282,13 +303,19 @@ class Pieces(unittest.TestCase):
         build, outputs = self.build()
         self.assertEqual(
             build.fresh,
-            {"expressions/rows/rows/1", "variables/colours/colours/2"},
+            {
+                "expressions/colours/colours/1",  # reaches the row
+                "expressions/rows/rows/1",
+                "variables/colours/colours/2",
+            },
         )
         Path(build_pieces_path()).unlink()
         cold, cold_outputs = self.build()
-        self.assertEqual(len(cold.fresh), 3)
+        self.assertEqual(len(cold.fresh), 4)
         self.assertEqual(outputs, cold_outputs)
-        self.assertIn(b">large<", outputs["script-copacetic-helper_expressions.xml"])
+        expressions = outputs["script-copacetic-helper_expressions.xml"]
+        self.assertIn(b'"size_a">large<', expressions)
+        self.assertIn(b'"reach_red">large<', expressions)
 
     def test_an_update_rebuilds_only_the_groups_it_edited(self):
         self.build()
@@ -315,7 +342,12 @@ class Pieces(unittest.TestCase):
         path.write_text(json.dumps(mappings))
         build, _ = self.build()
         self.assertEqual(
-            build.fresh, {"expressions/rows/rows/1", "variables/colours/colours/2"}
+            build.fresh,
+            {
+                "expressions/colours/colours/1",
+                "expressions/rows/rows/1",
+                "variables/colours/colours/2",
+            },
         )
         path.write_text(json.dumps(self.TEMPLATES["mappings/mappings_test.json"]))
 

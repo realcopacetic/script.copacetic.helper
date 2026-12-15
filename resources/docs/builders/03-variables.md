@@ -184,7 +184,7 @@ Details:
 
 Each pass carries `{grid_layout}` (the grid mapping's declared key) alongside the file mapping's tokens. Like `items`, it multiplies: every existing pass repeats once per borrowed item. Dict rosters work too — both the key and value placeholders inject. One list, one owner: when the roster changes, every template borrowing it follows.
 
-**Reading the borrowed item's metadata.** `{@mapping:item.field}` pulls one string field from another mapping's `metadata`; the item part can itself be a placeholder, so `{@edges:{edge}.nowrap}` resolves per pass. The lookup is loud — unknown mapping, item, or field stops the build.
+**Reading the borrowed item's metadata.** `{@mapping:item.field}` pulls one string field from another mapping's `metadata` (for a dynamic mapping, its runtime row first: [Overview → Placeholders](01-overview.md#placeholders)); the item part can itself be a placeholder, so `{@edges:{edge}.nowrap}` resolves per pass. The lookup is loud — unknown mapping, item, or field stops the build.
 
 **The value comes back literal.** Substitution scans the *template text* once, innermost first; a value returned by a foreign lookup is pasted in and not rescanned. A `{placeholder}` inside the borrowed field is therefore dead text in the caller: `"range": "{slot_range}"` on an `edges` item stays `{slot_range}` wherever it lands, and a filter like `In({range}, {@edges:{edge}.range})` silently fails every pass. Keep borrowed fields to constants; anything that depends on the caller belongs in the caller's own tokens or metadata.
 

@@ -90,6 +90,27 @@ class TokenError(KeyError):
 _FOREIGN_PATTERN = re.compile(r"^@(\w+):(.+)\.(\w+)$")
 
 
+class Registry(dict):
+    """
+    Mapping registry for ``{@…}`` reaches; ``rows`` (the runtime manager's
+    ``item_fields``) lets a reach read a dynamic mapping's resolved row first.
+    """
+
+    def __init__(self, mappings: dict, rows=None) -> None:
+        super().__init__(mappings)
+        self.rows = rows
+
+    def fields(self, mapping: str, item: str) -> dict:
+        """
+        The resolved runtime fields of ``mapping``'s row for ``item``.
+
+        :param mapping: Mapping name.
+        :param item: Mapping item.
+        :return: Field dict; empty without runtime state or a row for the item.
+        """
+        return self.rows(mapping, item) if self.rows else {}
+
+
 def _match_brace(text: str, start: int) -> int:
     """
     Find the index of the brace matching ``text[start]``.
@@ -111,7 +132,8 @@ def _match_brace(text: str, start: int) -> int:
 
 def resolve_foreign(key: str, registry: dict | None, context: str = "") -> str:
     """
-    Resolve an ``@mapping:item.field`` metadata reference. Always loud.
+    Resolve an ``@mapping:item.field`` reference: the item's resolved runtime row
+    when a ``Registry`` has one with the field, else its metadata. Always loud.
 
     :param key: Token body including the leading ``@``.
     :param registry: Whole-mapping registry.
@@ -126,12 +148,16 @@ def resolve_foreign(key: str, registry: dict | None, context: str = "") -> str:
         raise TokenError(f"'{{{key}}}' used where no registry is available{context}")
     if mapping not in registry:
         raise TokenError(f"unknown mapping '{mapping}' in '{{{key}}}'{context}")
+    row = registry.fields(mapping, item) if isinstance(registry, Registry) else {}
     meta = registry[mapping].get("metadata", {})
-    if item not in meta:
+    if field in row:
+        value = row[field]
+    elif item not in meta:
         raise TokenError(f"unknown item '{item}' in '{{{key}}}'{context}")
-    if field not in meta[item]:
+    elif field not in meta[item]:
         raise TokenError(f"unknown field '{field}' in '{{{key}}}'{context}")
-    value = meta[item][field]
+    else:
+        value = meta[item][field]
     if not isinstance(value, str):
         raise TokenError(f"non-string field '{field}' in '{{{key}}}'{context}")
     return value
