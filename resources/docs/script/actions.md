@@ -2575,11 +2575,14 @@ those kept in `waveform_look` while Waveform is still installed and enabled, and
 visualiser too, and its settings come back from `shadertoy_look`.
 
 **With a shader** (`enabled=true`, `shader=<path>`): as above with Shadertoy in
-Waveform's place. Its settings are kept in the skin string `shadertoy_look`, then it
-is set to run the skin's shader (*Use own shader* on, the path, the first texture fed
-the audio, and its presets file marked as read: otherwise Shadertoy plays its first
-preset instead, as on a fresh install). Shadertoy draws every pixel opaque, so the skin
-covers it as it would Waveform's lines. If Shadertoy can't be switched on, Waveform is
+Waveform's place. The helper writes a presets file of its own,
+`addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is the skin's
+shader fed the audio. Shadertoy's *Use own shader* and *Presets file* settings are kept
+in the skin string `shadertoy_look`, then set to off and that file. *Use own shader*
+can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
+default with no `allowempty`), so every start plays preset 0 of the presets file
+instead (`src/main.cpp`, Omega and Piers). Shadertoy draws every pixel opaque, so
+the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, Waveform is
 tried as without a shader. Switching on again changes nothing while Shadertoy already
 runs the shader, or while Waveform stands in for it.
 
