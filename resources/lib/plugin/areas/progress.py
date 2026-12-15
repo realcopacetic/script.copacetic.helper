@@ -136,6 +136,7 @@ class ProgressHandlers:
                         round(1000 * width / height)
                     )
                 item["properties"]["picture_path"] = path
+                item["properties"]["picture_folder"] = path and pb.picture["Path"]
             # Only once the file is confirmed: thumb and labels are one picture's.
             if thumb and path:
                 item["art"] = {"thumb": pb.picture["Art(thumb)"]}

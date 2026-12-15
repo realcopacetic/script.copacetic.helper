@@ -201,11 +201,12 @@ class PictureBarTest(unittest.TestCase):
     def test_picture_path(self):
         # with picture_aspect, the file it measured, even one Kodi can't read
         path = "/pictures/Munch/Munch - 'Madonna' (1894).jpg"
-        self.labels["FileNameAndPath"] = path
+        self.labels["FileNameAndPath"], self.labels["Path"] = path, "/pictures/Munch/"
         for resolution in ("2000 x 1333", ""):
             self.labels["PictureResolution"] = resolution
             props = self.serve(resolution_span="3840", picture_aspect="true")
             self.assertEqual(props["properties"]["picture_path"], path)
+            self.assertEqual(props["properties"]["picture_folder"], "/pictures/Munch/")
         props = self.serve(resolution_span="3840")["properties"]
         self.assertNotIn("picture_path", props)
 
@@ -223,6 +224,7 @@ class PictureBarTest(unittest.TestCase):
         with mock.patch.object(progress, "get_infolabels", moved):
             props = self.serve(resolution_span="3840", picture_aspect="true")
         self.assertEqual(props["properties"]["picture_path"], "")
+        self.assertEqual(props["properties"]["picture_folder"], "")
 
     def test_picture_thumb(self):
         # with picture_thumb, the picture's own thumb, read with its other labels
