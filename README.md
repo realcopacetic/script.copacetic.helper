@@ -148,6 +148,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
 - [`paths.py`](resources/lib/shared/paths.py) — Folder paths as Kodi shows them: a folder's path with its separator, a path without its user details, and whether a folder's subfolders are named paths.
 - [`placement.py`](resources/lib/shared/placement.py) — Controls set in place from Python: a control's geometry on a window, and the player windows' identity logo fitted to the playing item's.
+- [`profiles.py`](resources/lib/shared/profiles.py) — The other profiles, for a skin's profile switcher: Home window properties other_profile.N.label and other_profile.N.thumb in Kodi's profile order, N from 1.
 - [`progress.py`](resources/lib/shared/progress.py) — The progress bar: an item's progress and its controls placed (ProgressBarManager), an album's part heard and where it resumes, a show's rewatch pass and this device's Stop rewatch marks, and durations as the bar's labels show them.
 - [`speed_dial.py`](resources/lib/shared/speed_dial.py) — Speed dial: the music a user pins and recently played (albums, artists, songs, playlists), kept in add-on data and published for the skin's widgets.
 - [`sqlite.py`](resources/lib/shared/sqlite.py) — The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped text and API answers, a handler per table, one connection per thread.

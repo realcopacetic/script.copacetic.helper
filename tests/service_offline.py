@@ -69,6 +69,7 @@ _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
 _module("resources.lib.art.slideshow", Slideshow=Mock)
 _module("resources.lib.service.player", PlayerMonitor=Mock)
 _module("resources.lib.service.serve", Server=Mock)
+_module("resources.lib.shared.profiles", publish_profiles=Mock())
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.builders import build_elements  # noqa: E402

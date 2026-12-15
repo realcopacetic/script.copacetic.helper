@@ -386,9 +386,14 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
 
 @action
 def bake_profiles(**kwargs: str) -> None:
-    """Bake the login screen's profile blurs again, as the Profiles window closes."""
+    """
+    Publish the other profiles and bake the login screen's profile blurs again, as
+    the Profiles window closes.
+    """
     from resources.lib.art.splash import bake_profiles as bake
+    from resources.lib.shared.profiles import publish_profiles
 
+    publish_profiles()
     bake()
 
 

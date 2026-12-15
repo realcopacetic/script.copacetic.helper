@@ -38,6 +38,7 @@ from resources.lib.shared.notices import (
     REWATCH_STOPPED,
     SCAN_VERSIONS,
 )
+from resources.lib.shared.profiles import publish_profiles
 from resources.lib.shared.settle import BUILDING
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
 from resources.lib.shared.sqlite import ApiCacheHandler
@@ -222,8 +223,8 @@ class Monitor(xbmc.Monitor):
     def _activate(self) -> None:
         """
         Entering an opted-in skin: check the builder outputs (a slide before any build;
-        reload if any changed), start the player monitor and server, bake the login
-        blurs, show the context items, then check add-ons that clash, behind any reload.
+        reload if any changed), start the player monitor and server, publish the other
+        profiles, bake login blurs, show context items, then check clashing add-ons.
         """
         path, version = self.skin
         log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
@@ -231,6 +232,7 @@ class Monitor(xbmc.Monitor):
         self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
+        publish_profiles()
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")
         window_property(ACTIVE_PROPERTY, value="true")
