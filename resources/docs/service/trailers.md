@@ -84,8 +84,9 @@ A trailer session moves through these states, stored in
    `fullscreen` is left to resume.
 
 The service only watches trailers while a skin that [opts in](index.md#opting-in) is
-active. When the active skin changes, or the service stops, it stops the trailer it
-started (rewound first) and clears the session.
+active. When the active skin changes, or the service stops (by
+[its next start](index.md#when-the-active-skin-changes-or-the-service-stops)), it stops
+the trailer it started (rewound first) and clears the session.
 
 If a video starts that the skin did not request as a trailer, any trailer session is
 cleared and the video is treated as normal playback.

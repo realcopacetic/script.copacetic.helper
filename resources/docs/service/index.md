@@ -157,9 +157,12 @@ interrupted. In order:
 ### When the active skin changes, or the service stops
 
 Whenever the active skin changes (to any skin, even another that opts in, or one whose
-`addon.xml` the helper can't read, which then stays inactive), and when
-the service stops (Kodi exits, the profile changes, the helper is updated or
-disabled), the service releases what it set. It clears `helper_active` and
+`addon.xml` the helper can't read, which then stays inactive), the service releases
+what it set. When the service stops (Kodi exits, the profile changes, the helper is
+updated or disabled), it makes no GUI calls, as Kodi may hold the GUI lock while it
+waits for scripts to stop (a log off from a key press does, which froze it for 10 s);
+the next start of the service releases the same things instead, before it does
+anything else. Releasing clears `helper_active` and
 `helper_speed_dial`, so the context menu items hide. It stops the trailer it started,
 whether it is playing, paused or full screen (rewound first, so nothing is marked
 watched), clears the trailer,
@@ -398,7 +401,8 @@ All window properties are on the Home window (`10000`). In XML, read them with
 
 ### Window properties the service sets
 
-Whenever the active skin changes, and when the service stops, the service also clears
+Whenever the active skin changes, and when the service starts (for what a stop left),
+the service also clears
 `helper_active`, `helper_speed_dial` and the trailer session, `player_*`, `lyrics_*`,
 `speed_dial_*` and `slideshow_*` properties below; `trailer_return`, `info_hop` and
 `trailer_played_item` are left. If the new skin opts in, `helper_active`,

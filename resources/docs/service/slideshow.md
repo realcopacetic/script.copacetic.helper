@@ -16,8 +16,9 @@ All properties on this page are on the Home window (`10000`).
 - The first slide is published as soon as the loop starts, including right after the
   user switches to your skin. After that, a new slide is published each time the
   interval passes.
-- Whenever the active skin changes, and when the service stops, every property below
-  is cleared. If the new skin opts in, its first slide follows at once.
+- Whenever the active skin changes, and when the service stops (by
+  [its next start](index.md#when-the-active-skin-changes-or-the-service-stops)), every
+  property below is cleared. If the new skin opts in, its first slide follows at once.
 - When the source settings change, the next slide is published at once from the new
   source, unless the slideshow is paused or held; then it waits until it resumes.
 - When `slideshow_artwork_params` changes, the current slide's darken is published

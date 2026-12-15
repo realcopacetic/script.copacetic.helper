@@ -69,6 +69,21 @@ QUEUE_LOW = 10
 QUEUE_GROWTH = 10
 # The endless queue seeds from its last SEEDS songs played HEARD seconds or more.
 HEARD = 30
+# The keys _publish set last, for the next start to clear if Kodi's abort left them.
+PUBLISHED_PROPERTY = "player_published"
+# A trailer session's properties; cleared, it is idle.
+TRAILER_PROPS = (
+    "trailer_state",
+    "trailer_request",
+    "trailer_item",
+    "trailer_source",
+    "trailer_source_ar",
+    "trailer_focus_ids",
+    "trailer_window",
+    "trailer_fullscreen",
+    "trailer_viewport",
+    "trailer_file",
+)
 
 
 def _videodb_path(path: str, rules: list[dict], **xsp: Any) -> str:
@@ -158,6 +173,33 @@ def _publish_seek(offset: str = "", chapter: str = "") -> None:
     """
     window_property("player_seek_offset", value=offset)
     window_property("player_seek_chapter", value=chapter)
+
+
+def clear_leftovers() -> None:
+    """
+    For a service start: stop the trailer and clear what release would have, as a
+    service stopped on Kodi's abort makes no GUI calls (M836).
+    """
+    playing = infolabel("Player.Filenameandpath")
+    if playing == infolabel("Window(home).Property(trailer_file)") != "":
+        # Rewound first, as release does, so the stop saves no watched state.
+        with suppress(RuntimeError):
+            Player().seekTime(0)
+        log.execute("PlayerControl(Stop)")
+    elif playing == infolabel("Window(home).Property(trailer_flight)") != "":
+        log.execute("PlayerControl(Stop)")
+    published = infolabel(f"Window(home).Property({PUBLISHED_PROPERTY})")
+    for key in (
+        *filter(None, published.split(",")),
+        PUBLISHED_PROPERTY,
+        "trailer_flight",
+        *TRAILER_PROPS,
+    ):
+        window_property(key)
+    _publish_seek()
+    segments.clear()
+    lyrics.clear()
+    clear_properties()
 
 
 class PlayerMonitor(Player):
@@ -867,6 +909,8 @@ class PlayerMonitor(Player):
             window_property(key, value=value)
         for key in stale:
             window_property(key)
+        if self._published != props.keys():
+            window_property(PUBLISHED_PROPERTY, value=",".join(props))
         self._published = set(props)
 
     def _trailer_is_stale(self) -> bool:
@@ -927,18 +971,7 @@ class PlayerMonitor(Player):
         Reset the trailer session to idle. A flight still resolving is kept: it
         is stopped when it lands, as nobody wants it.
         """
-        for key in (
-            "trailer_state",
-            "trailer_request",
-            "trailer_item",
-            "trailer_source",
-            "trailer_source_ar",
-            "trailer_focus_ids",
-            "trailer_window",
-            "trailer_fullscreen",
-            "trailer_viewport",
-            "trailer_file",
-        ):
+        for key in TRAILER_PROPS:
             window_property(key)
 
     def _pause_session(self) -> None:

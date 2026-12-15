@@ -39,6 +39,12 @@ PROPS = (
 )
 
 
+def clear_slides() -> None:
+    """Clear all published slideshow props."""
+    for key in PROPS:
+        window_property(key)
+
+
 class Slideshow:
     """
     Global background slideshow. Publishes one prop set per slide (fanart, blur,
@@ -110,11 +116,6 @@ class Slideshow:
             and not condition("Window.IsVisible(fullscreenvideo)")
         ):
             self._redarken(query)
-
-    def clear(self) -> None:
-        """Clear all published slideshow props."""
-        for key in PROPS:
-            window_property(key)
 
     def _paused(self) -> bool:
         """

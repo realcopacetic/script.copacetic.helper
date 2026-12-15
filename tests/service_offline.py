@@ -12,7 +12,8 @@ editor that fails to open leaves no editor named; the service's reload waits whi
 settings editor's session runs, ten minutes at most, and raises the dots again, with
 a frame, before a covered reload unless an editor's rebuild holds them. Under the
 screensaver only lyrics follow, while audio plays; the loop ending, or raising (the
-raise kept), releases the active state once, Kodi's kill (SystemExit) never; asleep or
+raise kept), releases the active state once, Kodi's kill (SystemExit) never, and on
+Kodi's abort with no GUI calls, left for the next start to clear (M836); asleep or
 with the display off (helper_asleep set either way), only the slideshow rests.
 played_version moves only for a counted play. Subtitles match the preferred languages as
 codes on Omega and Kodi 22, never prefer a commentary, and step through several
@@ -66,8 +67,8 @@ class Editor:
 
 
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
-_module("resources.lib.art.slideshow", Slideshow=Mock)
-_module("resources.lib.service.player", PlayerMonitor=Mock)
+_module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
+_module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
 _module("resources.lib.service.serve", Server=Mock)
 _module("resources.lib.shared.profiles", publish_profiles=Mock())
 sys.path.insert(0, str(HELPER))
@@ -1361,6 +1362,82 @@ class LoopRaises(unittest.TestCase):
     def test_kodis_kill_releases_nothing(self):
         # SystemExit can land after a restarted service set helper_active again.
         self._raise(SystemExit).assert_not_called()
+
+
+class AbortMakesNoGuiCalls(unittest.TestCase):
+    """M836: a log off from a key press holds the GUI lock while Kodi waits."""
+
+    def service(self) -> monitor.Monitor:
+        service = object.__new__(monitor.Monitor)
+        service.idle, service.skin = False, ("skin", "1")
+        service.player_monitor, service.slideshow = Mock(), Mock()
+        service.server = server = Mock()
+        service.song_bump, service.video_bump = Mock(), None
+        self.server, self.bump = server, service.song_bump
+        return service
+
+    def test_the_loop_ending_on_abort_releases_without_gui_calls(self):
+        service = self.service()
+        player_monitor = service.player_monitor
+        service.abortRequested = Mock(return_value=True)
+        with (
+            patch.object(monitor, "skin_path", lambda: "skin"),
+            patch.object(monitor, "window_property") as prop,
+            patch.object(monitor, "clear_slides") as slides,
+        ):
+            service._run()
+        prop.assert_not_called()
+        slides.assert_not_called()
+        player_monitor.release.assert_not_called()
+        self.bump.cancel.assert_called_once()
+        self.server.stop.assert_called_once()
+        self.assertIsNone(service.player_monitor)
+
+    def test_a_raise_on_abort_makes_no_gui_calls(self):
+        service = self.service()
+        player_monitor = service.player_monitor
+        service.abortRequested = Mock(side_effect=[False, True])
+        service.poller = Mock(side_effect=ValueError)
+        service._watch_outputs = Mock()
+        with (
+            patch.object(monitor, "skin_path", lambda: "skin"),
+            patch.object(monitor, "skin_version", lambda skin: "1"),
+            patch.object(monitor, "window_property") as prop,
+            patch.object(monitor, "clear_slides"),
+            self.assertRaises(ValueError),
+        ):
+            service._run()
+        prop.assert_not_called()
+        player_monitor.release.assert_not_called()
+
+    def test_a_skin_switch_still_releases(self):
+        service = self.service()
+        player_monitor = service.player_monitor
+        with (
+            patch.object(monitor, "window_property") as prop,
+            patch.object(monitor, "clear_slides") as slides,
+        ):
+            service._deactivate()
+        self.assertEqual(
+            [c.args for c in prop.call_args_list],
+            [(monitor.ACTIVE_PROPERTY,), (monitor.SPEED_DIAL_PROPERTY,)],
+        )
+        player_monitor.release.assert_called_once()
+        slides.assert_called_once()
+
+    def test_a_start_clears_what_an_abort_left(self):
+        home = sys.modules["xbmcgui"].Window()
+        home.setProperty(monitor.ACTIVE_PROPERTY, "true")
+        home.setProperty(monitor.SPEED_DIAL_PROPERTY, "true")
+        with (
+            patch.object(monitor, "clear_leftovers") as leftovers,
+            patch.object(monitor, "clear_slides") as slides,
+        ):
+            monitor.Monitor()  # Kodi's abort is already requested: it stops at once
+        self.assertEqual(home.getProperty(monitor.ACTIVE_PROPERTY), "")
+        self.assertEqual(home.getProperty(monitor.SPEED_DIAL_PROPERTY), "")
+        leftovers.assert_called_once()
+        slides.assert_called_once()
 
 
 @contextmanager
