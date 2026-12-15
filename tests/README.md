@@ -25,7 +25,7 @@ python tests/comment_lint.py
 # each; the skin's includes, variables and expressions no build reaches (about an hour)
 python tests/skin_reach.py ../skin.copacetic2 [--json reach.json] [--list]
 
-# Artwork prepare + compose on synthetic posters: label rects, element step, colour, band alpha and ratio, palette PNG transparency, measure version, RGB PNG tRNS resize, a blur per darken frame and edge trim (and the sweep of a radius-only blur), a web source fetched through Kodi's texture cache (aside when served, a failure news too), timings (needs Pillow; reads the skin's fonts)
+# Artwork prepare + compose on synthetic posters: label rects, element step, colour, band alpha and ratio, palette PNG transparency, measure version, RGB PNG tRNS resize, a blur per darken frame and edge trim, a web source fetched through Kodi's texture cache (aside when served, a failure news too), timings (needs Pillow; reads the skin's fonts)
 python tests/artwork_check.py ../skin.copacetic2
 
 # Web API layer (http, api_cache, ListenBrainz, Deezer, TheIntroDB, LRCLIB, the top_songs/discography blend, music info's popularity words, TMDB (a show's entry stale past its airing, once a day, a fetch that dies not counted as the day's ask) and creator_credits, metadata's tagline_quotes) against recorded answers, no network; and info=progressbar's context values with JSON-RPC stubbed: a show's or season's next episode, a special next, new_kind, the airing and aired rows, a rewatch's pass and its end after rewatch_days
@@ -101,8 +101,8 @@ python tests/multiart_offline.py
 # Service build boundary (service/monitor.py): a build that raises is logged, the
 # player monitor, slideshow and helper_active still start, helper_speed_dial follows
 # the skin naming info=speed_dial, a failure after a seed (builders/runtime.py)
-# is retried next start, each skin keeps its own runtime state (Copacetic 2 adopts
-# the old shared files only while it has none; a dev reset clears one skin), an
+# is retried next start, each skin keeps its own runtime state (a dev reset clears
+# one skin), an
 # output another profile wrote is rebuilt, as is a template edited without a version
 # bump, and a deleted output is built alone; a start shows a slide before its build,
 # unless asleep, and a slide that raises is logged and the start goes on; a start
@@ -125,9 +125,9 @@ python tests/multiart_offline.py
 # first, falling back to trailer and item when they read empty (then a drop unstamps,
 # and with item_info an empty item is dropped); from System.OnSleep to OnWake
 # (helper_asleep set, and taken up by a service that starts with it set) and with the
-# display off only the slideshow rests; the daily prune (API rows, the radius-only
-# blur sweep on a daemon thread, Commons pictures) runs once a day, again in an hour
-# when the API cache is locked; a locked sweep logs; a start publishes the kept count
+# display off only the slideshow rests; the daily prune (API rows, Commons pictures)
+# runs once a day, again in an hour when the API cache is locked; a start publishes
+# the kept count
 # of Clears (cache_version), unset at 0
 python tests/service_offline.py
 

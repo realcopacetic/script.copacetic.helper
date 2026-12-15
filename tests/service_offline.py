@@ -70,7 +70,6 @@ _module("resources.lib.service.player", PlayerMonitor=Mock)
 _module("resources.lib.service.serve", Server=Mock)
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.art import cache as art_cache  # noqa: E402
 from resources.lib.builders import build_elements  # noqa: E402
 from resources.lib.builders.runtime import RuntimeStateManager  # noqa: E402
 from resources.lib.builders.substitution import TokenError  # noqa: E402
@@ -389,35 +388,6 @@ class BuildBoundary(unittest.TestCase):
         self.assertTrue(other_state.exists() and other_cache.exists())
         self.assertEqual(STATE.read_bytes(), before)
         self.assertEqual(self.builds_on_start(), 0)
-
-    def test_only_copacetic2_adopts_the_shared_state(self):
-        self.current_cache()
-        shared = [STAGE / "runtime_state.json", STAGE / "resolver_cache.json"]
-        for path, own in zip(shared, (STATE, CACHE)):
-            path.write_bytes(own.read_bytes())
-            self.addCleanup(path.unlink, missing_ok=True)
-        before = [path.read_bytes() for path in shared]
-        self.assertEqual(self.builds_on_start(), 0)
-        self.assertTrue(all(path.exists() for path in shared))
-        adopted = self.other_skin(utilities.SHARED_STATE_OWNER)
-        with as_skin(utilities.SHARED_STATE_OWNER):
-            self.assertEqual(self.builds_on_start(), 0)
-        self.assertFalse(any(path.exists() for path in shared))
-        self.assertEqual([path.read_bytes() for path in adopted], before)
-
-    def test_a_later_shared_file_never_replaces_copacetic2s_own(self):
-        self.current_cache()
-        own_state, _ = self.other_skin(utilities.SHARED_STATE_OWNER)
-        with as_skin(utilities.SHARED_STATE_OWNER):
-            self.builds_on_start()
-        before = own_state.read_bytes()
-        shared = STAGE / "runtime_state.json"  # a downgrade's fresh seed
-        shared.write_text('{"test": [], "shared": []}')
-        self.addCleanup(shared.unlink, missing_ok=True)
-        with as_skin(utilities.SHARED_STATE_OWNER):
-            self.assertEqual(self.builds_on_start(), 0)
-        self.assertTrue(shared.exists())
-        self.assertEqual(own_state.read_bytes(), before)
 
     def dev_reset_on(self, skin_id: str) -> Path:
         """Both skins built, states marked; Reset on next start on in ``skin_id``."""
@@ -818,7 +788,7 @@ class StartRebuildDots(unittest.TestCase):
         self.assertTrue(self.service.player_monitor)
 
     def test_a_check_that_raises_still_shows_the_slide(self):
-        with patch.object(monitor, "adopt_shared_state", side_effect=OSError):
+        with patch.object(monitor, "validate_path", side_effect=OSError):
             self.check(written=True)
         self.assertEqual(self.seen, [("slide", "")])
         self.assertEqual(self.reloading(), "")
@@ -1753,9 +1723,8 @@ class ClashesFollowTheFeatures(unittest.TestCase):
 
 class DailyPrune(unittest.TestCase):
     """
-    The poll's daily prune: the API cache's expired rows, the artwork sweep started on
-    a daemon thread (the poll doesn't wait for it), then Commons' pictures; a locked
-    API cache retries in an hour, sweeping nothing meanwhile.
+    The poll's daily prune: the API cache's expired rows, then Commons' pictures; a
+    locked API cache retries in an hour, pruning nothing meanwhile.
     """
 
     def setUp(self):
@@ -1769,7 +1738,6 @@ class DailyPrune(unittest.TestCase):
         for target, name, value in (
             (monitor, "release_refresh", Mock()),
             (monitor, "ApiCacheHandler", self.parts.api),
-            (monitor, "Thread", self.parts.thread),
             (monitor, "commons", self.parts.commons),
         ):
             patcher = patch.object(target, name, value)
@@ -1785,8 +1753,6 @@ class DailyPrune(unittest.TestCase):
             [
                 call.api(),
                 call.api().prune(),
-                call.thread(target=monitor.sweep_artwork, daemon=True),
-                call.thread().start(),
                 call.commons.prune(),
             ],
         )
@@ -1796,20 +1762,8 @@ class DailyPrune(unittest.TestCase):
         self.parts.api.return_value.prune.side_effect = sqlite3.OperationalError
         with patch.object(monitor.time, "time", return_value=1000.0):
             self.service.poller()
-        self.parts.thread.assert_not_called()
         self.parts.commons.prune.assert_not_called()
         self.assertEqual(self.service.prune_due, 4600.0)
-
-    def test_the_sweep_logs_a_busy_database(self):
-        manager = Mock()
-        manager.return_value.sweep_unkeyed.side_effect = sqlite3.OperationalError
-        with (
-            patch.object(art_cache.log, "warning") as warn,
-            patch.object(art_cache, "ArtworkCacheManager", manager),
-            patch.object(art_cache, "ArtworkCacheHandler", Mock()),
-        ):
-            art_cache.sweep()  # raises nothing out of its thread
-        warn.assert_called_once()
 
 
 class SlideshowRestsAsleep(unittest.TestCase):

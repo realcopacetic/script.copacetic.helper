@@ -39,9 +39,6 @@ from resources.lib.shared.utilities import (
 # Seconds a failed web source is not asked for again.
 DEAD_SOURCE_TTL = 900
 WEB = ("http://", "https://")
-# A process's rows with all of these unset are keyed without them: no read matches
-# them, and no write makes one (a blur always sets edge_trim).
-UNKEYED = {"blur": ("edge_trim", "darken_frame")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,23 +255,6 @@ class ArtworkCacheManager:
 
         self.sqlite.add_entry(meta)
 
-    def sweep_unkeyed(self) -> int:
-        """
-        Evict every row keyed without its process's UNKEYED fields, and its file: a
-        source never processed again would keep them. Files first, then the rows in
-        one transaction; a file Kodi can't delete keeps its row for the next sweep.
-
-        :return: How many rows went.
-        """
-        gone = [
-            row["cache_key"]
-            for process, fields in UNKEYED.items()
-            for row in self.sqlite.find_unset(process, fields)
-            if self._delete_file(row)
-        ]
-        self.sqlite.delete_entries(gone)
-        return len(gone)
-
     def _delete_file(self, row: Mapping[str, Any], keep: str | None = None) -> bool:
         """
         Delete a stale row's file.
@@ -403,14 +383,3 @@ def _dead_key(url: str) -> str:
 
 # Web sources of served calls, fetched aside: each asker is served again when it lands.
 FETCHES = Asides(kodi_copy, workers=2)
-
-
-def sweep() -> None:
-    """
-    The daily sweep of rows keyed without their UNKEYED fields, for a thread of its
-    own; a busy database is logged and left for the next day's.
-    """
-    try:
-        ArtworkCacheManager(ArtworkCacheHandler()).sweep_unkeyed()
-    except sqlite3.OperationalError as e:
-        log.warning(f"artwork cache → sweep: {e}")
