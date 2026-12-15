@@ -17,7 +17,8 @@ SETTLED = (
 )
 # Set by the service through each build it runs and the reload that may follow.
 BUILDING = "helper_building"
-# Set while a skin's wizard runs (script/actions.py), so no clash question joins it.
+# Set while a skin's wizard runs (script/actions.py), so no clash question joins it:
+# "loading" until its first dialog, then "asking", which a skin may cover the screen.
 WIZARD = "helper_wizard"
 
 

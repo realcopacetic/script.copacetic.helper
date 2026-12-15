@@ -2584,10 +2584,11 @@ with arguments need no quotes. Don't quote the value alone (`then="…"`): Kodi 
 Copacetic runs its set-up [wizard](#wizard) once after install. Home's onload calls
 this while the skin string `setup_revision` is behind, and the wizard's first answer
 (Later and Back included) writes it, so `when` stops a call whose wizard ran meanwhile,
-from the settings button say. The splash is waited out with `quiet`:
+from the settings button say. The splash is waited out with `quiet`, and the wizard's
+own `when` stops it if Home was left while it loaded:
 
 ```xml
-<onload condition="!String.IsEqual(Skin.String(setup_revision),2)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEqual(Skin.String(setup_revision),2),quiet=String.IsEmpty(Window(home).Property(splash)),then=RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json))</onload>
+<onload condition="!String.IsEqual(Skin.String(setup_revision),2)">RunScript(script.copacetic.helper,action=when_settled,when=!String.IsEqual(Skin.String(setup_revision),2),quiet=String.IsEmpty(Window(home).Property(splash)),then=RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json,when=Window.IsActive(home) + !System.HasActiveModalDialog))</onload>
 ```
 
 ---
@@ -2603,20 +2604,29 @@ step. A dialog closed as Kodi exits or the helper reloads the skin
 other close with no button (a `ReloadSkin` or `Dialog.Close` from elsewhere) reads as
 No, as Kodi reports it so.
 
-One wizard runs at a time: a second call while one runs does nothing. While it runs,
-`Window(home).Property(helper_wizard)` is set, and the [clash question](#check_clashes)
-waits for it to clear, and for any reload.
+One wizard runs at a time. While it runs, `Window(home).Property(helper_wizard)` is
+set: `loading` until its first dialog, then `asking`, so a skin can cover the screen
+from then on (Copacetic's `custom_wizard.xml`). A second call waits up to 5 seconds for
+one to finish (one still loading may give up on its `when`), then does nothing. The
+[clash question](#check_clashes) waits for it to clear, and for any reload.
 
 When it ends, if it changed the [runtime state](../builders/09-runtime-state.md), the
-builder output is rebuilt and the skin reloads, as a settings window does on close.
-Run from inside a settings window, it leaves that to the window, which rebuilds as it
-closes.
+builder output is rebuilt and the skin reloads, as a settings window does on close;
+`helper_wizard` clears only once `helper_reloading` is set, so one cover hands over to
+the other. Run from inside a settings window, it leaves that to the window, which
+rebuilds as it closes.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `file` | path | required | The wizard's JSON file, relative to the skin's folder |
+| `when` | condition | none | Read once loaded, just before the first dialog: false asks nothing, e.g. Home left meanwhile |
 
-The file holds a `steps` list. Each step:
+The file holds a `steps` list, and optionally `progress`: text with `{step}` and
+`{steps}` (`$LOCALIZE[id]` is expanded), published before each step as
+`Window(home).Property(helper_wizard_progress)`, e.g. "Step 2 of 7", for the skin's
+dialog to show. It is set once the last dialog has closed, so the label never changes
+on screen. The total counts the steps asked so far and those still to come whose
+condition holds now, so it can grow when a step's condition turns true. Each step:
 
 | Key | What it does |
 |---|---|
@@ -2626,6 +2636,8 @@ The file holds a `steps` list. Each step:
 | `focus` | `no` (default), `yes` or `custom`: the button focused as it opens |
 | `on_no`, `on_yes`, `on_custom`, `on_back` | Entries run in order for that answer |
 | `end` | Answers that end the wizard once their entries have run, e.g. `["no", "back"]` |
+| `group` | Steps with the same group share one number in `progress`, e.g. an add-on's install, switch-on and sign-in |
+| `counted` | `false` leaves the step out of `progress` (the property is cleared for it), e.g. a welcome |
 
 An entry is a `custom` builtin (`action`) or a `runtime_script` action (`action` and
 `kwargs`), run in the wizard's own script, so it returns once a window or dialog it

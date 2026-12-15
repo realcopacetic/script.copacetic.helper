@@ -13,7 +13,14 @@ import xbmcgui
 from resources.lib.builders.runtime import RuntimeStateManager
 from resources.lib.shared import logger as log
 from resources.lib.shared.json import read_json
-from resources.lib.shared.utilities import condition, expand_localize, infolabel
+from resources.lib.shared.settle import WIZARD
+from resources.lib.shared.utilities import (
+    condition,
+    expand_localize,
+    home,
+    infolabel,
+    window_property,
+)
 from resources.lib.windows import onclick_actions
 
 # yesnocustom's results: Back is -1; a close with no button (an exit) is 0.
@@ -33,21 +40,32 @@ EDITORS = {"dynamic_settings_window"}
 APPEAR_POLLS, QUIET_POLLS = 50, 10
 YESNO_DIALOG = 10100
 RELOADING = "Window(home).Property(helper_reloading)"
+# The step's place, e.g. "Step 2 of 7", for the skin's dialog to show.
+PROGRESS = "helper_wizard_progress"
 
 
-def run(path: str) -> bool:
+def run(path: str, when: str = "") -> bool:
     """
     Ask each step whose condition holds, in order, and run its answer's entries; a
     dialog closed by Kodi exiting or the helper's reload ends it.
 
     :param path: The wizard's JSON file.
+    :param when: A condition read just before the first dialog; false asks nothing.
     :return: True when the runtime state changed since the last editor rebuilt it.
     """
     manager, monitor = RuntimeStateManager.from_templates(), xbmc.Monitor()
     built = copy.deepcopy(manager.runtime_state)
-    for step in read_json(path, {}).get("steps", []):
+    wizard = read_json(path, {})
+    # Loading takes a moment, so e.g. Home may no longer be on top.
+    if when and not condition(when):
+        log.debug(f"wizard → not run: {when} is false")
+        return False
+    home().setProperty(WIZARD, "asking")
+    steps, counted = wizard.get("steps", []), []
+    for index, step in enumerate(steps):
         if step.get("condition") and not condition(step["condition"]):
             continue
+        _progress(wizard.get("progress", ""), steps, index, counted)
         answer = _ask(step)
         # Such a close answers no, not back: only Back sets the dialog's cancel.
         if answer == "no" and (monitor.abortRequested() or infolabel(RELOADING)):
@@ -70,6 +88,36 @@ def run(path: str) -> bool:
             break
     manager.reload_state()
     return not monitor.abortRequested() and manager.runtime_state != built
+
+
+def _progress(label: str, steps: list, index: int, counted: list) -> None:
+    """
+    Publish the step's place once the last dialog has closed: steps sharing a group
+    count once, the total is those asked plus those whose condition holds now.
+
+    :param label: The skin's text with {step} and {steps}; empty publishes nothing.
+    :param steps: The wizard's steps.
+    :param index: The step about to be asked.
+    :param counted: The groups asked so far, in order; this step's is added.
+    """
+    _below()
+    step = steps[index]
+    if not label or not step.get("counted", True):
+        window_property(PROGRESS)
+        return
+    if (group := step.get("group", index)) not in counted:
+        counted.append(group)
+    later = {
+        s.get("group", i): None
+        for i, s in enumerate(steps[index + 1 :], index + 1)
+        if s.get("counted", True)
+        and (not s.get("condition") or condition(s["condition"]))
+        and s.get("group", i) not in counted
+    }
+    text = expand_localize(label).format(
+        step=counted.index(group) + 1, steps=len(counted) + len(later)
+    )
+    window_property(PROGRESS, value=text)
 
 
 def _ask(step: dict) -> str:

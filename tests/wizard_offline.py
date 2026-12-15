@@ -5,8 +5,9 @@ Back runs on_back alone; an exit or the helper's reload closing a dialog (a No) 
 it, a real answer meanwhile still counts; end stops; a step with no buttons is an OK
 dialog; labels and focus reach yesnocustom; an entry's condition gates it; wait
 polls the plugin's dialogs; a settings window entry that changed something counts
-earlier changes as built; one wizard at a time; the action rebuilds after a change
-unless an editor is open; clash_answer hands the service its answer; input_setting
+earlier changes as built; a false when asks nothing; the progress counts a group
+once and a step that turns true; one wizard at a time, one still loading waited for;
+the action rebuilds, before the guard clears, after a change unless an editor is open; clash_answer hands the service its answer; input_setting
 writes a trimmed entry and ignores an empty one.
 Run from the helper root: python tests/wizard_offline.py
 """
@@ -83,9 +84,9 @@ class Wizard(unittest.TestCase):
     def answer(self, *results: int) -> None:
         self.dialog.return_value.yesnocustom.side_effect = results
 
-    def write(self, steps: list) -> str:
+    def write(self, steps: list, **keys) -> str:
         path = STAGE / "wizard.json"
-        path.write_text(json.dumps({"steps": steps}))
+        path.write_text(json.dumps({"steps": steps} | keys))
         return str(path)
 
     def step(self, **keys) -> dict:
@@ -195,13 +196,55 @@ class Wizard(unittest.TestCase):
         self.assertEqual(tops.call_count, wizard.APPEAR_POLLS)
 
     def test_a_waited_entry_measures_beneath_once_the_yes_no_has_gone(self):
-        tops = iter([wizard.YESNO_DIALOG] * 2 + [9999] + [13000] + [9999] * 20)
+        # The first read is the step's own wait, before its dialog.
+        tops = iter([9999] + [wizard.YESNO_DIALOG] * 2 + [9999] + [13000] + [9999] * 20)
         wait = {**ENTRY, "wait": True}
         self.answer(1)
         with patch.object(wizard.xbmcgui, "getCurrentWindowDialogId", tops.__next__):
             wizard.run(self.write([self.step(on_yes=[wait])]))
         self.assertEqual(self.ran, [wait])
         self.assertEqual(len(list(tops)), 20 - wizard.QUIET_POLLS)
+
+    def test_a_false_when_asks_nothing(self):
+        from resources.lib.shared.settle import WIZARD
+
+        wizard.home().clearProperty(WIZARD)
+        self.assertFalse(wizard.run(self.write([self.step()]), when="w"))
+        self.dialog.return_value.yesnocustom.assert_not_called()
+        self.assertEqual(wizard.home().getProperty(WIZARD), "")
+        self.true.add("w")
+        self.answer(1)
+        wizard.run(self.write([self.step()]), when="w")
+        self.assertEqual(wizard.home().getProperty(WIZARD), "asking")
+
+    def test_progress_counts_groups_once_and_steps_that_turn_true(self):
+        seen = []
+
+        def answer(*args, **kwargs):
+            seen.append(wizard.home().getProperty(wizard.PROGRESS))
+            return 1
+
+        self.dialog.return_value.yesnocustom.side_effect = answer
+        self.effect = lambda entry: self.true.add("installed")
+        steps = [
+            self.step(counted=False),
+            self.step(group="yt"),
+            self.step(group="yt", condition="installed"),
+            self.step(),
+            self.step(condition="never"),
+            self.step(counted=False),
+        ]
+        with patch.object(wizard, "expand_localize", lambda text: text):
+            wizard.run(self.write(steps, progress="{step}/{steps}"))
+        self.assertEqual(seen, ["", "1/2", "1/2", "2/2", ""])
+
+    def test_no_progress_label_publishes_nothing(self):
+        seen = []
+        self.dialog.return_value.yesnocustom.side_effect = (
+            lambda *a, **k: seen.append(wizard.home().getProperty(wizard.PROGRESS)) or 1
+        )
+        wizard.run(self.write([self.step(), self.step()]))
+        self.assertEqual(seen, ["", ""])
 
 
 class Actions(unittest.TestCase):
@@ -239,8 +282,35 @@ class Actions(unittest.TestCase):
         run.assert_not_called()
         window.clearProperty(WIZARD)
         with patch.object(
-            wizard, "run", side_effect=lambda path: window.getProperty(WIZARD) == "true"
+            wizard,
+            "run",
+            side_effect=lambda path, when: window.getProperty(WIZARD) == "loading",
         ):
+            actions.wizard(file="w.json")
+        actions._reload_skin.assert_called_once()
+        self.assertEqual(window.getProperty(WIZARD), "")
+
+    def test_a_wizard_still_loading_is_waited_for(self):
+        from resources.lib.shared.settle import WIZARD
+
+        window = actions.home()
+        window.setProperty(WIZARD, "loading")
+        monitor = Mock()
+        monitor.return_value.waitForAbort.side_effect = lambda secs: bool(
+            window.clearProperty(WIZARD)
+        )
+        with patch.object(actions.xbmc, "Monitor", monitor), patch.object(
+            wizard, "run", return_value=False
+        ) as run:
+            actions.wizard(file="w.json")
+        run.assert_called_once()
+
+    def test_the_rebuild_runs_before_the_guard_clears(self):
+        from resources.lib.shared.settle import WIZARD
+
+        window = actions.home()
+        actions._rebuild.side_effect = lambda: window.getProperty(WIZARD) != ""
+        with patch.object(wizard, "run", return_value=True):
             actions.wizard(file="w.json")
         actions._reload_skin.assert_called_once()
         self.assertEqual(window.getProperty(WIZARD), "")
