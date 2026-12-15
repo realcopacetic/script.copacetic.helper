@@ -451,7 +451,7 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
     img.putdata([(x % 256, 0, 0) for x in range(1920)] * 1080)
     img.save(path := str(tmp / "frames.jpg"), quality=90)
     base = {"background_url": path, "background_blur": "true"}
-    # No frame: a row whose darken_frame is unset too, which must stay.
+    # No frame: a row whose darken_frame is unset too.
     kept = serve(base)[0]["background"]
     variants = (  # extra params, the blur's size
         ({"background_darken_frame": "1088,612"}, (1088, 612)),

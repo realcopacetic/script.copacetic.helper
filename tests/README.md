@@ -279,7 +279,7 @@ python tests/picture_bar_offline.py
 # the rails (a work with no label Untitled), the Back history, quick presses'
 # steps all taken, in turn, by the service. The search (info=art_search): kept verdicts
 # in marked folders only, ranked title, artist, details (an artist's movement from its
-# page, else the unversioned one), file name, never a request
+# kept page), file name, never a request
 # (Wikidata's and Wikipedia's answers stubbed from tests/fixtures)
 python tests/art_details_offline.py
 

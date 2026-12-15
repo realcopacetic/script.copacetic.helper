@@ -184,9 +184,7 @@ per palette entry, or one RGB or grey value, which Pillow matches against 8-bit 
 by its low byte) or a GIF's transparent index.
 
 A blurred image is cached by its source, radius, `_edge_trim` and `_darken_frame`:
-the same art blurred for two frames is two files, each made once. A blur an older
-helper cached by source and radius alone is never read again: the service deletes it,
-file and row, in its daily prune (the first one when Kodi starts).
+the same art blurred for two frames is two files, each made once.
 
 ### Darken (background and icon)
 

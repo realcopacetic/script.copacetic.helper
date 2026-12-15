@@ -237,6 +237,10 @@ ACCEPTED = {  # (rule, file, message start): why it stands
             ),
             ("nowplaying_shown_false_primary_square_", "a strip view shows squares"),
             (
+                "nowplaying_shown_false_secondary_poster_base_",
+                "a content type with the secondary row shows posters",
+            ),
+            (
                 "nowplaying_shown_false_secondary_square_base_",
                 "a showcase shows squares",
             ),
