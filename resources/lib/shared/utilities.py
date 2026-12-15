@@ -1324,3 +1324,17 @@ def evaluate_expression(expr: str, names: Mapping[str, Any]) -> str | None:
     if isinstance(result, float) and result.is_integer():
         result = int(result)
     return str(result)
+
+
+def xsp_path(path: str, rules: list[dict], **xsp: Any) -> str:
+    """
+    A library URL filtered by a smart playlist, its JSON quoted so a name's "&" or
+    "#" can't cut the URL.
+
+    :param path: The videodb or musicdb node, with or without options.
+    :param rules: Filter rules, ANDed.
+    :param xsp: The playlist's other fields: type, and order or limit if wanted.
+    :return: The URL.
+    """
+    query = json.dumps(xsp | {"rules": {"and": rules}}, ensure_ascii=False)
+    return f"{path}{'&' if '?' in path else '?'}xsp={urllib.quote(query, safe='')}"

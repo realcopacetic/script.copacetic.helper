@@ -12,8 +12,7 @@ import time
 from collections import deque
 from contextlib import suppress
 from functools import cached_property
-from typing import Any, Callable
-from urllib.parse import quote
+from typing import Callable
 
 from xbmc import PLAYLIST_MUSIC, InfoTagVideo, Monitor, Player, PlayList
 from xbmcgui import getCurrentWindowDialogId
@@ -58,6 +57,7 @@ from resources.lib.shared.utilities import (
     to_float,
     to_int,
     window_property,
+    xsp_path,
 )
 
 # A trailer resolve shows a busy dialog.
@@ -84,20 +84,6 @@ TRAILER_PROPS = (
     "trailer_viewport",
     "trailer_file",
 )
-
-
-def _videodb_path(path: str, rules: list[dict], **xsp: Any) -> str:
-    """
-    A videodb URL filtered by a smart playlist, its JSON quoted so a name's "&" or
-    "#" can't cut the URL.
-
-    :param path: The videodb node, with or without options.
-    :param rules: Filter rules, ANDed.
-    :param xsp: The playlist's other fields: type, and order or limit if wanted.
-    :return: The URL.
-    """
-    query = json.dumps(xsp | {"rules": {"and": rules}}, ensure_ascii=False)
-    return f"{path}{'&' if '?' in path else '?'}xsp={quote(query, safe='')}"
 
 
 def _not_file(file: str) -> dict:
@@ -144,10 +130,10 @@ def _episode_paths(tvshowid: int, season: int, episode: int, other: dict) -> dic
     }
     unwatched = {"field": "playcount", "operator": "is", "value": "0"}
     return {
-        "player_next_path": _videodb_path(
+        "player_next_path": xsp_path(
             f"{show}/-1/", [other, later], type="episodes", order=order, limit=20
         ),
-        "player_season_path": _videodb_path(
+        "player_season_path": xsp_path(
             f"{show}/{season}/", [other, unwatched], type="episodes", order=order
         ),
     }
@@ -596,7 +582,7 @@ class PlayerMonitor(Player):
                 library = ("movie", dbid)
             if setid := details.get("setid"):
                 props["player_set"] = details["set"]
-                props["player_set_path"] = _videodb_path(
+                props["player_set_path"] = xsp_path(
                     f"videodb://movies/titles/?setid={setid}",
                     [_not_file(details["file"])],
                     type="movies",
