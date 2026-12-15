@@ -280,7 +280,7 @@ Options the dialogs read, beyond `heading`:
 | `autoclose`, `useDetails` | `select`, `multiselect` | Passed to Kodi's select dialog |
 | `empty` | `multiselect` | A value left out of the list and stored when nothing is ticked, e.g. `none` |
 | `default` | `input`, `numeric`, `colorpicker`, browse types | Starting value |
-| `clearable` | `browse_single`, `browse_content`, `input` | `true` puts **None** at the top of the picker, which writes an empty value, as if never set (siblings keep theirs). The cursor starts below it. `browse_single` then shows a two-row list, None and Browse…, before Kodi's browser; `input` shows None and Edit, and Edit opens the keyboard filled with the current value. Cancel still writes nothing. |
+| `clearable` | `browse_single`, `browse_content`, `input` | `true` puts **None** at the top of the picker, which writes an empty value, as if never set (siblings keep theirs). The cursor starts below it. `browse_single` then shows a two-row list, None and Browse…, before Kodi's browser; `input` shows None and Edit, and Edit opens the keyboard filled with the current value (an emptied keyboard writes nothing, as Kodi's cancel also returns empty: None clears). Cancel still writes nothing. |
 | `shares`, `mask`, `useThumbs`, `treatAsFolder`, `enableMultiple` | browse types | Passed to Kodi's browse dialog (`shares` default `files`) |
 | `folder` | `browse_image` | Folder the browser opens in |
 | `mode`, `pictures`, `pvr`, `depth`, `db_paths`, `result_field`, `sibling_fields` | `browse_content` | See above and below |
