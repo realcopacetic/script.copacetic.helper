@@ -9,17 +9,18 @@ kept per video, so the trailer zoom fills its berth. Called by script/actions.py
 import io
 import re
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
 from resources.lib.shared import logger as log
-from resources.lib.shared.json import read_json, write_json
-from resources.lib.shared.utilities import ADDONDATA, infolabel, window_property
+from resources.lib.shared.sqlite import ApiCacheHandler
+from resources.lib.shared.utilities import infolabel, window_property
 
 # Frames from the video itself at about 25, 50 and 75 %, 320x180, bars and all.
 STILL = "https://i.ytimg.com/vi/{}/mq{}.jpg"
-KEPT = Path(ADDONDATA, "trailer_mattes.json")
+# Kept in _lookup.db's api_cache as "youtube:matte:<id>"; a painted matte never
+# changes, and an inconclusive one is tried again after a month.
+KEPT, RETRY = 365 * 86400, 30 * 86400
 # A row or column whose brightest pixel is below this is bar (JPEG keeps black low).
 BLACK = 24
 # Two stills agree when their bars differ by this many pixels at most.
@@ -129,7 +130,9 @@ def measure(trailer: str) -> None:
     """
     if not (vid := video_id(trailer)):
         return
-    if (shape := read_json(KEPT, {}).get(vid)) is not None:
+    cache, key = ApiCacheHandler(), f"youtube:matte:{vid}"
+    if (kept := cache.get(key)) and kept[1]:
+        shape = kept[0]
         log.debug(f"play_trailer → matte → {vid} kept → {shape=}")
     else:
         stills = [STILL.format(vid, n) for n in (1, 2, 3)]
@@ -147,7 +150,6 @@ def measure(trailer: str) -> None:
         bars = [still and (still.rows, still.cols) for still in measured]
         log.debug(f"play_trailer → matte → {vid} measured → {bars=}, {shape=}")
         if len(measured) == len(stills):
-            # Read again: another trailer's measure may have kept one meanwhile.
-            write_json(KEPT, read_json(KEPT, {}) | {vid: shape}, indent=None)
+            cache.put(key, shape, KEPT if shape else RETRY)
     if shape and infolabel("Window(home).Property(trailer_request)") == trailer:
         window_property("trailer_matte_ar", value=f"{shape}|{trailer}")
