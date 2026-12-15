@@ -81,6 +81,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`clashes.py`](resources/lib/service/clashes.py) — Add-ons that clash with a helper feature: once Home settles, the service asks once per add-on whether to switch it off, and applies the answers.
 - [`games.py`](resources/lib/service/games.py) — Game playback for service/player.py: an emulator's display name and system from the skin's mapping, and a blurred picture of the latest autosave for the OSD.
 - [`lyrics.py`](resources/lib/service/lyrics.py) — Lyrics for the playing song: the file beside it, its tags or LRCLIB, published line by line to Home properties while the service keeps the skin's lyric lists in step.
+- [`matte.py`](resources/lib/service/matte.py) — A YouTube trailer's painted-in bars, measured from YouTube's three still frames and kept per video, so the trailer zoom fills its berth. Called by script/actions.py (play_trailer); service/trailer.py reads the trailer_matte_ar it sets.
 - [`monitor.py`](resources/lib/service/monitor.py) — The helper's service: watches Kodi's notifications and settings, builds and reloads an opted-in skin, and runs the player monitor and the serve worker.
 - [`player.py`](resources/lib/service/player.py) — The player monitor: publishes the playing item's properties, runs trailer flights, the endless music queue, skip segments, lyrics and Play next.
 - [`playnext.py`](resources/lib/service/playnext.py) — Play next: queues the next episode after the playing one and withdraws it again.

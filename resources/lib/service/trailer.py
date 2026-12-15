@@ -154,18 +154,39 @@ class TrailerZoomController:
 
     def _get_content_ar(self) -> float:
         """
-        Select the most reliable content aspect ratio: the trailer's own unless
-        it reports 16:9, else the source item's.
+        Select the most reliable content aspect ratio: the trailer's own unless it
+        reports 16:9, else its measured matte, else the source item's. Chosen once
+        per trailer and kept in trailer_content_ar, so a late measure never rezooms.
 
         :return: Aspect ratio value or 0.0.
         """
+        if stored := infolabel("Window(home).Property(trailer_content_ar)"):
+            return to_float(stored)
         trailer_ar = self._get_trailer_dar()
+        matte_ar = self._get_matte_ar()
         if trailer_ar and abs(trailer_ar - 1.78) > 0.05:
             content_ar = trailer_ar
+        elif matte_ar:
+            content_ar = matte_ar
         else:
             content_ar = self._get_source_ar()
-        log.debug(f"PlayerMonitor → AR select → {trailer_ar=}, {content_ar=}")
+        window_property("trailer_content_ar", value=str(content_ar))
+        log.debug(
+            f"PlayerMonitor → AR select → {trailer_ar=}, {matte_ar=}, {content_ar=}"
+        )
         return content_ar
+
+    def _get_matte_ar(self) -> float:
+        """
+        The trailer's matte as service/matte.py measured it, when it is this request's.
+
+        :return: Aspect ratio value or 0.0.
+        """
+        matte = infolabel("Window(home).Property(trailer_matte_ar)")
+        shape, _, request = matte.partition("|")
+        if request and request == infolabel("Window(home).Property(trailer_request)"):
+            return to_float(shape)
+        return 0.0
 
     def _get_source_ar(self) -> float:
         """

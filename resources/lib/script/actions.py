@@ -1215,6 +1215,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     :param source_prefix: Optional container id or infolabel prefix of the item.
     :param window: Optional name of the window or page the trailer plays in.
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
+    :param measure: "true" to measure a YouTube trailer's bars for the viewport zoom.
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     # Read as a pair, clear of RunScript and parser decoding; an empty read keeps both.
@@ -1257,11 +1258,18 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     window_property("trailer_viewport", value=kwargs.get("viewport", ""))
     window_property("trailer_source", value=kwargs.get("source_prefix", ""))
     window_property("trailer_source_ar")
+    window_property("trailer_matte_ar")
+    window_property("trailer_content_ar")
     window_property("trailer_item", value=item)
     window_property("trailer_focus_ids", value=kwargs.get("focus_ids", ""))
     window_property("trailer_window", value=window)
     window_property("trailer_fullscreen", value=kwargs.get("fullscreen", ""))
     start_flight(trailer)
+    if parse_bool(kwargs.get("measure")):
+        from resources.lib.service.matte import measure
+
+        # After the play request, so the stills' fetch never holds the trailer up.
+        measure(trailer)
 
 
 @action

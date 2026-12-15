@@ -398,6 +398,14 @@ python tests/rails_reset_offline.py
 # sleep cancels a pending request, a wake stops the trailer it replays
 python tests/trailer_land_offline.py
 
+# A YouTube trailer's measured bars (service/matte.py) on real still frames
+# (fixtures/trailer_stills): both play URLs' video ids; a dark shot, a title card and
+# an all-black frame outvoted; two of three agreeing, else none; a measure kept per
+# video and not fetched again; the zoom's order (the trailer's own shape, the
+# measure for this request, the film's file), a no-bars measure only the overscan,
+# the ratio chosen once per play (needs Pillow)
+python tests/trailer_matte_offline.py
+
 # Builder passes (builders/modules.py): an item's `also` metadata gives a pass more per
 # row, so one settings entry feeds a second window's expressions (append, assign, the
 # inverted fallback) and variables, in static and dynamic mappings. Skin mirrors
