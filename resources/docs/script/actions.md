@@ -2670,9 +2670,11 @@ order, each answer running a list of [onclick](../builders/06-controls.md#onclic
 entries. Kodi's own dialogs draw it, so the skin's `DialogConfirm.xml` styles it. Back
 answers `back` (no entries unless the step has `on_back`); there is no going back a
 step. A dialog closed as Kodi exits or the helper reloads the skin
-(`helper_reloading` set) ends the wizard without running that answer's entries. Any
-other close with no button (a `ReloadSkin` or `Dialog.Close` from elsewhere) reads as
-No, as Kodi reports it so.
+(`helper_reloading` set) ends the wizard without running that answer's entries. So
+that a real No isn't read that way, each step waits until `helper_reloading` is empty
+(after an entry's reload, until your skin clears it) before it is asked. Any other
+close with no button (a `ReloadSkin` or `Dialog.Close` from elsewhere) reads as No, as
+Kodi reports it so.
 
 One wizard runs at a time. While it runs, `Window(home).Property(helper_wizard)` is
 set: `loading` until its first dialog, then `asking`, so a skin can cover the screen
