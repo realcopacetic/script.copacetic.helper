@@ -96,7 +96,7 @@ class WidgetHandlers:
             def keep(rows: list[dict[str, Any]]) -> None:
                 if media_type == "episode":
                     enrich_with_tvshow(rows, parent="in_progress")
-                played.extend(row["lastplayed"] for row in rows)
+                played.extend(row.get("lastplayed", "") for row in rows)
 
             items = fetch_and_add(
                 method=f"VideoLibrary.Get{media_type.title()}s",

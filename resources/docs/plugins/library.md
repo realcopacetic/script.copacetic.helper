@@ -79,8 +79,11 @@ you add `merged=true`. The list offers Kodi's "last played" sort method.
 With `merged=true` the list is already in last-played order, so the container can use
 `sortby="userpreference"` instead of `lastplayed`. Kodi reloads a list sorted by none,
 last played, play count or last used whenever any playback starts, resumes or stops,
-a trailer included; a `userpreference` list skips those and still reloads when a stop
-updates the library (a new resume point or a watched item).
+a trailer included; a `userpreference` list skips those. While it holds items it still
+reloads when a stop updates the library (a new resume point or a watched item), but Kodi
+skips library updates for a list that came back empty. So sort by `lastplayed` while the
+list is empty, for example `Integer.IsEqual(Container(id).NumItems,0)` in a variable,
+and the next stop fills it; the switch to `userpreference` then costs one more call.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
