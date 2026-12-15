@@ -61,6 +61,26 @@ class RuleEngine:
 
         return result
 
+    @staticmethod
+    def _split_top(condition_str: str, operator: str) -> list[str]:
+        """
+        Split on operator where it sits outside every bracket.
+
+        :param condition_str: Condition to split.
+        :param operator: ``|`` or ``+``.
+        :return: The operands; one when operator isn't at depth zero.
+        """
+        parts, depth, start = [], 0, 0
+        for i, ch in enumerate(condition_str):
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth -= 1
+            elif ch == operator and depth == 0:
+                parts.append(condition_str[start:i])
+                start = i + 1
+        return [*parts, condition_str[start:]]
+
     def _evaluate_condition(self, condition_str: str) -> bool:
         """
         Parses and evaluates a condition string using regex and evaluators.
@@ -92,13 +112,16 @@ class RuleEngine:
             # Non-numeric focused() args are resolved at runtime by the dynamic editor.
             return False
 
-        # '|' (OR) binds looser than '+' (AND).
+        # '|' (OR) binds looser than '+' (AND); a bracketed group is one operand.
         for operator, combine in (("|", any), ("+", all)):
-            if operator in condition_str:
-                return combine(
-                    self._evaluate_condition(part.strip())
-                    for part in condition_str.split(operator)
-                )
+            if len(parts := self._split_top(condition_str, operator)) > 1:
+                return combine(self._evaluate_condition(part.strip()) for part in parts)
+
+        # A token wrapped by the builder's _delimit, bare or negated.
+        negated = condition_str.startswith("not [")
+        group = condition_str[4:] if negated else condition_str
+        if group.startswith("[") and group.endswith("]"):
+            return negated != self._evaluate_condition(group[1:-1].strip())
 
         if match := self.CONDITION_PATTERN.match(condition_str):
             is_negative = match.group(1) is not None

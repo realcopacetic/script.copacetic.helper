@@ -34,6 +34,7 @@ from resources.lib.builders.build_elements import (  # noqa: E402
     BuildElements,
     output_digests,
 )
+from resources.lib.builders.logic import RuleEngine  # noqa: E402
 from resources.lib.builders.modules import (  # noqa: E402
     ExpressionsBuilder,
     VariablesBuilder,
@@ -229,6 +230,23 @@ class ElideTrue(unittest.TestCase):
         self.assertEqual(elide_true("[true + b] | a + true + c"), "[b] | a + c")
         self.assertEqual(elide_true("true + true"), "")
         self.assertEqual(elide_true("!true + a"), "!true + a")  # not an identity
+
+
+class DelimitedTokens(unittest.TestCase):
+    """A token _delimit bracketed is one operand of a filter (M820)."""
+
+    def setUp(self):
+        self.rules = RuleEngine()
+
+    def test_a_bracketed_pair_reads_as_one_operand(self):
+        pair = "[equals(a, a) + equals(b, b)]"
+        self.assertTrue(self.rules.evaluate(f"{pair} + equals(c, c)"))
+        self.assertFalse(self.rules.evaluate(f"not {pair} + equals(c, c)"))
+        self.assertTrue(self.rules.evaluate("[equals(a, b) | equals(c, c)]"))
+
+    def test_list_brackets_still_split_outside(self):
+        self.assertTrue(self.rules.evaluate("In(b, [a, b]) | equals(a, b)"))
+        self.assertFalse(self.rules.evaluate("In(c, [a, b]) + equals(a, a)"))
 
 
 class Pieces(unittest.TestCase):
