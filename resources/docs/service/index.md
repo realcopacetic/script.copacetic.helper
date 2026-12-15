@@ -105,9 +105,10 @@ interrupted. In order:
      `visualisation`, `slideshow`; a screensaver doesn't count), nor over a settings
      window's own rebuild: a skin that shows it should stay off those windows too. If
      nothing was written, the skin is not reloaded. The output files are generated, not for editing: a hand
-     edit lasts until the next check or rebuild. Reinstalling the same version brings
-     back the zip's factory files, and they stay until the next start, a switch back
-     into the skin, `action=rebuild` or a settings change.
+     edit lasts until the next check or rebuild. Output files replaced or removed
+     from outside while the skin is active, as reinstalling a zip of the same
+     version does (its factory files, or none in a zip made by `git archive`), are
+     checked too: see [Outputs changed from outside](#outputs-changed-from-outside).
    - **Dev mode on:** the service rebuilds every output, then runs `ReloadSkin()`,
      waiting, dropped or postponed as above, with the same `helper_reloading`. If *Reset on next start* is also on for this skin, it
      first deletes the skin's outputs, runtime state and resolver cache, then turns
@@ -208,6 +209,19 @@ When the screensaver starts, the loop pauses; when it stops, the loop resumes. W
 paused, only lyrics carry on, while a song plays (a dim screensaver leaves them in
 view). Otherwise, while paused or while the skin doesn't opt in, the service checks
 again every 2 seconds.
+
+### Outputs changed from outside
+
+On every pass, paused or not, while a skin that opts in is active, the service reads
+the size and modified time of each builder output file. When they differ from what
+the last check left, and two passes in a row agree (so a file still being written is
+not read), it runs the build check as a skin update does (step 1 of
+[When a skin that opts in becomes active](#when-a-skin-that-opts-in-becomes-active)):
+it rebuilds and reloads, with `helper_reloading` set to `reload`. Files written by a
+settings window's own rebuild are on record in the resolver cache, so they start no
+check; a missing output file always does. Nothing is read while `helper_reloading` is
+set, as a script's rebuild (`rebuild`, a settings window) records what it wrote only
+when it ends.
 
 ### Asleep
 
