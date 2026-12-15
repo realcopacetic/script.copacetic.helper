@@ -83,6 +83,7 @@ class RuntimeStateManager:
         self._runtime_state_cache = None
         self._resolved_cache = {}
         self._substitutions_cache = {}
+        self._reaching = set()
         self.state_version = 0
 
     @classmethod
@@ -521,10 +522,16 @@ class RuntimeStateManager:
         """
         if self.mappings[mapping_key].get("mode") != "dynamic":
             return {}
-        for index, entry in enumerate(self.runtime_state.get(mapping_key, [])):
-            if entry.get("mapping_item") == item:
-                return self.resolved_entry(mapping_key, index)
-        return {}
+        if (mapping_key, item) in self._reaching:
+            raise TokenError(f"'{{@{mapping_key}:{item}.…}}' reaches back into itself")
+        self._reaching.add((mapping_key, item))
+        try:
+            for index, entry in enumerate(self.runtime_state.get(mapping_key, [])):
+                if entry.get("mapping_item") == item:
+                    return self.resolved_entry(mapping_key, index)
+            return {}
+        finally:
+            self._reaching.discard((mapping_key, item))
 
     def _resolve_parent_refs(self, state: dict) -> None:
         """

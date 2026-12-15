@@ -95,11 +95,10 @@ class _Reads(Registry):
         self.read = set()
 
     def fields(self, mapping: str, item: str) -> dict:
-        """Registry.fields, noting a reach that found a runtime row."""
-        row = super().fields(mapping, item)
-        if row:
+        """Registry.fields, noting a reach into a dynamic mapping's rows."""
+        if self[mapping].get("mode") == "dynamic":
             self.read.add(f"{mapping}#state")
-        return row
+        return super().fields(mapping, item)
 
     def __getitem__(self, name: str):
         self.read.add(name)
