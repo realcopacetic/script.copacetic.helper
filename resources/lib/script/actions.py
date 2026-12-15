@@ -2465,7 +2465,7 @@ def wizard(file: str, when: str = "", **kwargs: str) -> None:
     :param file: The wizard's JSON file, relative to the skin's folder.
     :param when: A condition read just before the first dialog; false runs nothing.
     """
-    from resources.lib.script.wizard import PROGRESS, run
+    from resources.lib.script.wizard import PROGRESS, STEP, STEPS, run
     from resources.lib.shared.settle import WIZARD
 
     window, monitor = home(), xbmc.Monitor()
@@ -2488,8 +2488,8 @@ def wizard(file: str, when: str = "", **kwargs: str) -> None:
             else:
                 window_property("helper_reloading")
     finally:
-        window.clearProperty(WIZARD)
-        window.clearProperty(PROGRESS)
+        for name in (WIZARD, PROGRESS, STEP, STEPS):
+            window.clearProperty(name)
 
 
 @action

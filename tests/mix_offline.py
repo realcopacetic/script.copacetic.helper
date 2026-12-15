@@ -12,7 +12,7 @@ Run from the helper root: python tests/mix_offline.py
 
 import random
 import sys
-from collections import Counter
+from collections import Counter, deque
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 import tempfile
@@ -666,6 +666,7 @@ class EndlessQueue(unittest.TestCase):
         genres: str = "",
         draw=None,
         song: dict = PLAYING,
+        heard: tuple = (),
     ) -> tuple[Playlist, object, mock.Mock]:
         playlist = self.playlist = Playlist(size)
         grown = [{"songid": 100 + n, "file": f"/m/{n}"} for n in range(10)]
@@ -673,6 +674,7 @@ class EndlessQueue(unittest.TestCase):
         monitor._queue_songs = (player._queue_key(playlist), set(range(size)))
         monitor._dial_queue = player._queue_key(playlist)
         monitor._growing = False
+        monitor._heard = ("/q/0.flac", deque(heard, maxlen=player.SEEDS))
         answer = {"result": {"position": position}}
         with (
             mock.patch.object(player, "PlayList", lambda kind: playlist),
@@ -724,6 +726,15 @@ class EndlessQueue(unittest.TestCase):
         self.assertEqual(mixed.call_args.kwargs["similar"], [])
         self.assertEqual(playlist.size(), 30)
 
+    def test_seeds_are_the_songs_heard_latest_first(self):
+        older = PLAYING | {"songid": 2, "artist": ["Sleep"], "artistid": [7]}
+        newer = PLAYING | {"songid": 3, "artist": ["Kyuss", "Om"], "artistid": [8]}
+        with mock.patch.object(player, "lead_id", wraps=player.lead_id) as lead:
+            playlist, _, mixed = self.grow(20, 10, heard=(older, newer))
+        self.assertEqual(mixed.call_args.args[0], [newer, older])
+        lead.assert_called_once_with(newer)
+        self.assertEqual(playlist.properties["added_from"], "Kyuss / Om / Sleep")
+
     def test_ten_left_holds(self):
         playlist, _, mixed = self.grow(20, 9)
         self.assertEqual(playlist.size(), 20)
@@ -733,6 +744,58 @@ class EndlessQueue(unittest.TestCase):
         playlist, _, mixed = self.grow(1, -1)
         self.assertEqual(playlist.size(), 1)
         mixed.assert_not_called()
+
+
+class Heard(unittest.TestCase):
+    def setUp(self):
+        self.playlist = Playlist(20)
+        self.now = 1000.0
+        for target, name, value in (
+            (player, "PlayList", lambda kind: self.playlist),
+            (player.time, "monotonic", lambda: self.now),
+        ):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.monitor = object.__new__(player.PlayerMonitor)
+        self.monitor._heard = ("/q/0.flac", deque(maxlen=player.SEEDS))
+        self.monitor._listening = None
+
+    def play(self, songid: int, seconds: float, pause: float = 0) -> None:
+        song = {"songid": songid}
+        self.monitor._listening = [song, player._first_path(), 0.0, self.now]
+        self.now += seconds / 2
+        self.monitor.onPlayBackPaused()
+        self.now += pause
+        self.monitor.onPlayBackResumed()
+        self.now += seconds / 2
+        self.monitor._end_listen()
+
+    def heard(self) -> list:
+        return [song["songid"] for song in self.monitor._heard[1]]
+
+    def test_a_song_played_thirty_seconds_is_heard_a_skip_is_not(self):
+        self.play(1, 30)
+        self.play(2, 10)
+        self.assertEqual(self.heard(), [1])
+
+    def test_a_pause_does_not_count(self):
+        self.play(1, 20, pause=60)
+        self.assertEqual(self.heard(), [])
+
+    def test_the_last_three_are_kept(self):
+        for songid in range(1, 6):
+            self.play(songid, 40)
+        self.assertEqual(self.heard(), [3, 4, 5])
+
+    def test_a_new_queue_starts_over(self):
+        self.play(1, 40)
+        self.monitor._listening = [{"songid": 2}, player._first_path(), 0.0, self.now]
+        self.now += 40
+        self.playlist.paths[0] = "/album/1.flac"  # an album replaced the queue
+        self.monitor._end_listen()
+        self.assertEqual(self.heard(), [])
+        self.assertEqual(self.monitor._heard[0], "/album/1.flac")
 
 
 if __name__ == "__main__":

@@ -71,23 +71,27 @@ def lookup(
     dbid: int,
     season: int | None = None,
     episode: int | None = None,
+    ids: dict[str, str] | None = None,
 ) -> "Segments | None":
     """
     A new video's segments, with the skin's skip setting on: TheIntroDB's answer for
-    a library film or episode while it is on, the rest built on the first tick.
+    a library film or episode, or an add-on's film by its ids, while it is on.
 
     :param total: The file's length in seconds.
     :param media: movie, or tvshow for an episode.
     :param dbid: Library id of the film or the episode's show; 0 for any other video.
     :param season: An episode's season number.
     :param episode: An episode's number.
+    :param ids: A film's own uniqueids by type, read when dbid is 0 (an add-on's).
     :return: Segments; None with the setting off.
     """
     if not condition(ENABLED):
         return None
     found = {}
-    if dbid and theintrodb.enabled():
-        ids = library_details(media, dbid, ["uniqueid"], "skip_segments")["uniqueid"]
+    if (dbid or ids) and theintrodb.enabled():
+        if dbid:
+            ids = library_details(media, dbid, ["uniqueid"], "skip_segments")
+            ids = ids["uniqueid"]
         found = theintrodb.segments(ids, round(total * 1000), season, episode)
     return Segments(found, total, TAIL if media == "movie" else 0.0)
 

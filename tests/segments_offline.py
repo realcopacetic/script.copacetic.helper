@@ -2,7 +2,8 @@
 Offline checks for skip segments (resources/lib/service/segments.py): chapter starts
 from Player.Chapters, TheIntroDB's times snapped to chapter marks (another cut only
 on marks), the tick pattern, named chapters taking over on entry, and what is
-published as the playhead moves. Infolabels are a dict; nothing reaches the network.
+published as the playhead moves; whose ids TheIntroDB is asked by (a library item's,
+an add-on film's own). Infolabels are a dict; nothing reaches the network.
 Run from the helper root: python tests/segments_offline.py
 """
 
@@ -201,6 +202,37 @@ class SegmentsTest(unittest.TestCase):
     def test_short_and_chapterless(self):
         self.assertEqual(self.play({}), {})
         self.assertEqual(self.segments.starts, [])
+
+
+class Lookup(unittest.TestCase):
+    def setUp(self):
+        for target, name, value in (
+            (segments, "condition", lambda text: True),
+            (segments.theintrodb, "enabled", lambda: True),
+            (segments.theintrodb, "segments", self.ask),
+            (segments, "library_details", lambda *a: {"uniqueid": {"tmdb": "9"}}),
+        ):
+            patcher = patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.asked = []
+
+    def ask(self, ids, duration_ms, season, episode):
+        self.asked.append(ids)
+        return {}
+
+    def test_an_add_on_film_is_asked_by_its_own_ids(self):
+        segments.lookup(LENGTH, "movie", 0, ids={"tmdb": "603"})
+        self.assertEqual(self.asked, [{"tmdb": "603"}])
+
+    def test_a_library_film_by_the_library_s(self):
+        segments.lookup(LENGTH, "movie", 7, ids={"tmdb": "603"})
+        self.assertEqual(self.asked, [{"tmdb": "9"}])
+
+    def test_no_ids_asks_nothing(self):
+        segments.lookup(LENGTH, "movie", 0, ids={})
+        segments.lookup(LENGTH, "movie", 0)
+        self.assertEqual(self.asked, [])
 
 
 if __name__ == "__main__":

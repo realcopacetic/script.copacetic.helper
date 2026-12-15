@@ -221,7 +221,13 @@ class Wizard(unittest.TestCase):
         seen = []
 
         def answer(*args, **kwargs):
-            seen.append(wizard.home().getProperty(wizard.PROGRESS))
+            window = wizard.home()
+            seen.append(
+                "|".join(
+                    window.getProperty(name)
+                    for name in (wizard.PROGRESS, wizard.STEP, wizard.STEPS)
+                )
+            )
             return 1
 
         self.dialog.return_value.yesnocustom.side_effect = answer
@@ -236,7 +242,7 @@ class Wizard(unittest.TestCase):
         ]
         with patch.object(wizard, "expand_localize", lambda text: text):
             wizard.run(self.write(steps, progress="{step}/{steps}"))
-        self.assertEqual(seen, ["", "1/2", "1/2", "2/2", ""])
+        self.assertEqual(seen, ["||", "1/2|1|2", "1/2|1|2", "2/2|2|2", "||"])
 
     def test_no_progress_label_publishes_nothing(self):
         seen = []

@@ -2623,8 +2623,9 @@ rebuilds as it closes.
 
 The file holds a `steps` list, and optionally `progress`: text with `{step}` and
 `{steps}` (`$LOCALIZE[id]` is expanded), published before each step as
-`Window(home).Property(helper_wizard_progress)`, e.g. "Step 2 of 7", for the skin's
-dialog to show. It is set once the last dialog has closed, so the label never changes
+`Window(home).Property(helper_wizard_progress)`, e.g. "Step 2 of 7", with the numbers
+alone in `helper_wizard_step` and `helper_wizard_steps` (for a track, say), for the
+skin's dialog to show. It is set once the last dialog has closed, so the label never changes
 on screen. The total counts the steps asked so far and those still to come whose
 condition holds now, so it can grow when a step's condition turns true. Each step:
 

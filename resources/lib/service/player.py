@@ -9,6 +9,7 @@ Made by service/monitor.py.
 import json
 import random
 import time
+from collections import deque
 from contextlib import suppress
 from functools import cached_property
 from typing import Any, Callable
@@ -24,6 +25,7 @@ from resources.lib.shared.placement import (
     INFO_LOGO_BOX,
     size_identity,
 )
+from resources.lib.apis import theintrodb
 from resources.lib.service import games, lyrics, playnext, segments
 from resources.lib.service.trailer import (
     TrailerZoomController,
@@ -65,6 +67,8 @@ ENDLESS_QUEUE = (
 )
 QUEUE_LOW = 10
 QUEUE_GROWTH = 10
+# The endless queue seeds from the queue's last songs played this long, not skipped.
+HEARD, SEEDS = 30, 3
 
 
 def _videodb_path(path: str, rules: list[dict], **xsp: Any) -> str:
@@ -144,6 +148,14 @@ def _queue_key(playlist: PlayList) -> tuple[int, str] | None:
     return (playlist.size(), playlist[0].getPath()) if playlist.size() else None
 
 
+def _first_path() -> str:
+    """
+    The music queue's first path, which stays as it grows; empty while it is empty.
+    """
+    playlist = PlayList(PLAYLIST_MUSIC)
+    return playlist[0].getPath() if playlist.size() else ""
+
+
 def _publish_seek(offset: str = "", chapter: str = "") -> None:
     """
     Publish the last seek: its jump, or the chapter a chapter jump went to.
@@ -194,6 +206,10 @@ class PlayerMonitor(Player):
         self._queue_songs = (None, set())
         self._growing = False
         self._album_queue = (None, False)
+        # The queue's songs heard (its first path, latest last); the song playing,
+        # its queue's first path, seconds played before its last resume, resumed at.
+        self._heard = ("", deque(maxlen=SEEDS))
+        self._listening = None
         SpeedDial().publish()
         if self.isPlaying():
             self.onAVStarted()
@@ -294,6 +310,7 @@ class PlayerMonitor(Player):
         # Next or a new item sends no stop.
         _publish_seek()
         self._close_song()
+        self._end_listen()
         self._segments, self._starts = None, self._starts + 1
         segments.clear()
         self._lyrics = False
@@ -400,9 +417,37 @@ class PlayerMonitor(Player):
             return 1
         return self._lyrics.tick(now)
 
+    def onPlayBackPaused(self) -> None:
+        """A pause stops the playing song's listening clock."""
+        if (listening := self._listening) and listening[3] is not None:
+            listening[2] += time.monotonic() - listening[3]
+            listening[3] = None
+
+    def onPlayBackResumed(self) -> None:
+        """A resume starts the playing song's listening clock again."""
+        if (listening := self._listening) and listening[3] is None:
+            listening[3] = time.monotonic()
+
+    def _end_listen(self) -> None:
+        """
+        Count the song that was playing as heard, a seed for the endless queue, if it
+        played HEARD seconds or more and its queue still plays; a new queue starts over.
+        """
+        listening, self._listening = self._listening, None
+        if (first := _first_path()) != self._heard[0]:
+            self._heard = (first, deque(maxlen=SEEDS))
+        if not listening or listening[1] != first:
+            return
+        played = listening[2] + (
+            time.monotonic() - listening[3] if listening[3] is not None else 0
+        )
+        if played >= HEARD:
+            self._heard[1].append(listening[0])
+
     def onPlayBackStopped(self) -> None:
         """Clean up managed properties when playback is stopped by the user."""
         self._close_song()
+        self._end_listen()
         self._cleanup()
 
     def onPlayBackEnded(self) -> None:
@@ -527,9 +572,13 @@ class PlayerMonitor(Player):
                 size_identity(window)
         # After the props, so a lookup's wait never holds them back.
         segments.clear()
+        # An add-on's film by its own ids; not episodes, often the episode's own.
+        ids = {}
+        if library == ("movie", 0) and media_type == "movie":
+            ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
         # The lookup's wait runs queued callbacks: land only if no other file started.
         started = self._starts
-        found = segments.lookup(total, *library)
+        found = segments.lookup(total, *library, ids=ids)
         if started == self._starts:
             self._segments = found
 
@@ -641,6 +690,9 @@ class PlayerMonitor(Player):
         )
         item = query.get("result", {}).get("item", {})
         self._song = (songid, item.get("playcount")) if songid > 0 else None
+        if songid > 0:
+            song = item | {"songid": songid}
+            self._listening = [song, _first_path(), 0.0, time.monotonic()]
         artists = item.get("artist", [])
         artistids = item.get("artistid", [])
         self._publish(
@@ -733,8 +785,8 @@ class PlayerMonitor(Player):
     def _extend_queue(self, song: dict) -> bool:
         """
         Endless queue: once fewer than QUEUE_LOW songs follow the playing one, append
-        QUEUE_GROWTH from a mix seeded by it, none queued, kept to a genre mix's genre,
-        each with ListItem.Property(added_from) naming its artists ("why this song").
+        QUEUE_GROWTH from a mix seeded by the queue's last SEEDS songs heard (else the
+        playing one), none queued, kept to a genre mix's genre; added_from names them.
 
         :param song: The playing song: songid, artist, artistid, albumartist, genre.
         :return: True when the queue grew.
@@ -756,22 +808,24 @@ class PlayerMonitor(Player):
 
         queued, queue = self._queue_ids(), _queue_key(playlist)
         genres = infolabel("MusicPlayer.Property(mix_genres)")
+        # Latest first; the heard songs are this queue's, as a new one starts afresh.
+        seeds = [*reversed(self._heard[1])] or [song]
         # A ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here.
         self._growing = True
         try:
-            if artistid := lead_id(song):
+            if artistid := lead_id(seeds[0]):
                 owned = artist_names("endless_queue", album_artists=True)
                 similar = similar_artists(artistid, "endless_queue", owned)
             else:
                 similar = []
             keep = genre_rule(json.loads(genres)) if genres else None
-            songs = mix_songs([song], QUEUE_GROWTH, queued, similar=similar, keep=keep)
+            songs = mix_songs(seeds, QUEUE_GROWTH, queued, similar=similar, keep=keep)
         finally:
             self._growing = False
         # Another queue started meanwhile (a mix, an album), so these aren't its songs.
         if not songs or _queue_key(playlist) != queue:
             return False
-        added_from = " / ".join(song["artist"])
+        added_from = " / ".join(dict.fromkeys(a for s in seeds for a in s["artist"]))
         add_songs(playlist, songs, added_from=added_from, mix_genres=genres)
         if condition("Window.IsActive(musicplaylist)"):
             # A Python add sends no GUI_MSG_PLAYLIST_CHANGED, unlike Kodi's own add.
