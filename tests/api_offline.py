@@ -4416,26 +4416,26 @@ class FolderFilter(unittest.TestCase):
             *area_patches("build_items", lambda *a, **k: []),
             (video_library, "set_items", lambda *a, **k: []),
         )
-        for info in ("in_progress", "next_up", "random_movies", "random_genre"):
+        infos = ("in_progress", "next_up", "random_movies", "random_tvshows")
+        for info in (*infos, "random_genre"):
             sent.clear()
             params = {"info": info, "folders": "/kids/", "randomise": "1"}
             params |= {"type": "movie", "min_items": "1"}
             getattr(handlers.PluginHandlers(params), info)()
-            self.assertTrue(sent, info)
             # A details fetch by title (a random row's, next_up's episodes) is the
             # pool's or shows' own slice, so it carries no rule of its own.
+            titled = [
+                query
+                for _, query in sent
+                if query
+                and any(r["field"] in ("title", "tvshow") for r in query["and"])
+            ]
+            if info != "in_progress":
+                self.assertTrue(titled, info)
             for method, query in sent:
-                titled = (
-                    any(
-                        "value" in r and r["field"] in ("title", "tvshow")
-                        for r in query["and"]
-                    )
-                    if query
-                    else False
-                )
-                if not titled:
+                self.assertIsNotNone(query, f"{info} {method}")
+                if query not in titled:
                     self.assertIn(rule, query["and"], f"{info} {method}")
-        self.assertGreater(len(sent), 2)
         sent.clear()
         handlers.PluginHandlers({"info": "in_progress"}).in_progress()
         self.assertFalse(any(rule in query["and"] for _, query in sent))
