@@ -76,8 +76,11 @@ on every slide, with no other trigger (see [Showing the slideshow](#showing-the-
 ## A picture for the next start
 
 The first slide published each time a skin that opts in becomes active is also saved,
-with the same blur, as
-`special://masterprofile/addon_data/script.copacetic.helper/splash.jpg`. Kodi shows a
+blurred at the default radius, as
+`special://masterprofile/addon_data/script.copacetic.helper/splash.jpg`. With
+`splash_slide_blur=true` in `slideshow_artwork_params` the slide's own blur is saved
+instead, so the splash matches the slideshow's blur and nothing is blurred twice; a
+slide served plain (`background_plain`, no blur) still gets the default blur. Kodi shows a
 skin's startup window before the service runs, so a splash can show the last session's
 background there. If the file can't be written, the next slide tries again. The file is
 rewritten only when its picture changes, and this profile's cached copy of it is then
@@ -164,6 +167,7 @@ menu shows and for the slide's clearlogo in its idle mode.
 | `background_darken_rects` | One or more `x,y,w,h` rectangles | the whole frame | Areas where text sits. |
 | `background_darken_surface` | `art` / `blur` | `art` | Which image the darken is measured on: the fanart or its blur. |
 | `background_ratio` | decimal | `3` | Contrast ratio the darken aims for. |
+| `splash_slide_blur` | `true` / `false` | `false` | Save the first slide's own blur as the next start's splash (see [A picture for the next start](#a-picture-for-the-next-start)). |
 
 `background_darken_frame`, `background_darken_max`, `background_darken_label`,
 `background_darken_label_font` and `background_darken_label_pitch` work too, as in the

@@ -112,15 +112,17 @@ def bake_profiles() -> None:
     refresh(changed)
 
 
-def save_splash(processor: Callable, fanart: str) -> bool:
+def save_splash(processor: Callable, fanart: str, blurred: str | None = None) -> bool:
     """
-    Blur a slide's fanart into SPLASH_BLUR, the splash's picture at the next start.
+    Save a slide's blur as SPLASH_BLUR, the splash's picture at the next start: the
+    blur given, else the fanart blurred at the default radius.
 
     :param processor: An ImageEditor's image_processor.
     :param fanart: The slide's fanart URL.
+    :param blurred: The slide's own blur file, saved as it is.
     :return: Whether SPLASH_BLUR holds it.
     """
-    if not (blurred := blur(processor, fanart)):
+    if not (blurred := blurred or blur(processor, fanart)):
         return False
     if written := place(blurred, SPLASH_BLUR):
         refresh([SPLASH_BLUR])
