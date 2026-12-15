@@ -783,6 +783,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
 
     previous_editor = infolabel("Window(home).Property(active_editor_name)")
     previous_label = infolabel("Window(home).Property(editor_label)")
+    previous_mapping = infolabel(f"Window(home).Property({mapping_slot})")
 
     myWindow = DynamicEditor(f"{name}.xml", skin_path(SKINXML), "Default", "")
     myWindow.parent_filter = parent_filter
@@ -833,7 +834,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
                 written = _rebuild()
     finally:
         # active_editor_name goes last, as it reopens the host's onload gate.
-        window_property(mapping_slot)
+        window_property(mapping_slot, value=previous_mapping)
         window_property("editor_label", value=previous_label)
         window_property("active_editor_name", value=previous_editor)
         del myWindow

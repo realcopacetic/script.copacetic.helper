@@ -171,6 +171,10 @@ each still open to change. The sibling configs take their defaults from the leve
   is stored. Writing the level's own value back removes the override.
 - Writing the level, from its control or `set_runtime_field`, removes every override,
   so all of `preset_fields` follow the new level again.
+- A cycle on the level, pressed while it shows `custom_label`, first writes the level
+  it already holds, so the overrides go; the next press moves on.
+- An editor's scoped Reset (`controls` or `item`) keeps the level and removes the
+  overrides.
 
 Each field must be in the same entry as the level (one item's `config_fields`), as
 defaults read only their own entry.
