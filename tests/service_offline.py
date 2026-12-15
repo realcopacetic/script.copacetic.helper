@@ -1073,6 +1073,10 @@ class ReplacedOutputs(unittest.TestCase):
         check = self.polls([("zip, half",), ("zip",), ("zip",), ("zip",)])
         check.assert_called_once_with()
 
+    def test_removed_outputs_are_checked(self):
+        check = self.polls([(None,), (None,)], current=True)
+        check.assert_called_once_with()
+
     def test_an_editors_recorded_build_is_not_checked_again(self):
         self.polls([("edit",), ("edit",)], current=True).assert_not_called()
 
