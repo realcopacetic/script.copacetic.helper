@@ -123,8 +123,11 @@ class ProgressHandlers:
                 item["properties"] |= dict(
                     zip(("picture_width", "picture_height"), edges)
                 )
+            aspect = parse_bool(self.params.get("picture_aspect"))
+            thumb = parse_bool(self.params.get("picture_thumb"))
+            path = pb.picture_path() if aspect or thumb else ""
             # EXIF orientations 5-8 are quarter turns, which swap the picture's edges.
-            if parse_bool(self.params.get("picture_aspect")):
+            if aspect:
                 width, height = map(to_int, edges)
                 if pb.picture["PictureOrientation"].startswith(("Left", "Right")):
                     width, height = height, width
@@ -132,7 +135,10 @@ class ProgressHandlers:
                     item["properties"]["picture_aspect"] = str(
                         round(1000 * width / height)
                     )
-                item["properties"]["picture_path"] = pb.picture_path()
+                item["properties"]["picture_path"] = path
+            # Only once the file is confirmed: thumb and labels are one picture's.
+            if thumb and path:
+                item["art"] = {"thumb": pb.picture["Art(thumb)"]}
             if room := to_int(self.params.get("picture_name_chars")):
                 room -= sum(map(len, edges)) + len(pb.picture["Size"])
                 item["properties"]["picture_name"] = clipped(

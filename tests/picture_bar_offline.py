@@ -4,7 +4,8 @@ ProgressBarManager.calculate with resolution_span): the long edge against the sp
 capped at 100; no resolution, no bar; without the param, the usual rules; the served
 item carries the picture's resolution and size, and with picture_name_chars its edges
 apart and its file's name cut to the line's characters, with picture_aspect its
-width over its height in thousandths as drawn and its file. Run from the helper root:
+width over its height in thousandths as drawn and its file, with picture_thumb its
+own Art(thumb) once the file is confirmed. Run from the helper root:
 python tests/picture_bar_offline.py
 """
 
@@ -222,6 +223,32 @@ class PictureBarTest(unittest.TestCase):
         with mock.patch.object(progress, "get_infolabels", moved):
             props = self.serve(resolution_span="3840", picture_aspect="true")
         self.assertEqual(props["properties"]["picture_path"], "")
+
+    def test_picture_thumb(self):
+        # with picture_thumb, the picture's own thumb, read with its other labels
+        self.labels |= {
+            "FileNameAndPath": "/pictures/Munch/Madonna.jpg",
+            "Art(thumb)": "image://%2fpictures%2fMunch%2fMadonna.jpg/",
+        }
+        item = self.serve(resolution_span="3840", picture_thumb="true")
+        self.assertEqual(item["art"], {"thumb": self.labels["Art(thumb)"]})
+        self.assertNotIn("picture_path", item["properties"])  # that is picture_aspect's
+        self.assertNotIn("art", self.serve(resolution_span="3840"))
+
+    def test_picture_thumb_after_a_move(self):
+        # focus moved between the reads: no thumb, as it may be the next picture's
+        self.labels["FileNameAndPath"] = "/pictures/Munch/Madonna.jpg"
+        read = progress.get_infolabels
+
+        def moved(target, keys):
+            values = read(target, keys)
+            if "Art(thumb)" in keys:
+                self.labels["FileNameAndPath"] = "/pictures/Munch/The Scream.jpg"
+            return values
+
+        with mock.patch.object(progress, "get_infolabels", moved):
+            item = self.serve(resolution_span="3840", picture_thumb="true")
+        self.assertNotIn("art", item)
 
 
 class CentreTest(unittest.TestCase):
