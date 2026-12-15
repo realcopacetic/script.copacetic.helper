@@ -67,7 +67,7 @@ ENDLESS_QUEUE = (
 )
 QUEUE_LOW = 10
 QUEUE_GROWTH = 10
-# The endless queue seeds from the queue's last songs played this long, not skipped.
+# The endless queue seeds from its last SEEDS songs played HEARD seconds or more.
 HEARD, SEEDS = 30, 3
 
 
@@ -148,14 +148,6 @@ def _queue_key(playlist: PlayList) -> tuple[int, str] | None:
     return (playlist.size(), playlist[0].getPath()) if playlist.size() else None
 
 
-def _first_path() -> str:
-    """
-    The music queue's first path, which stays as it grows; empty while it is empty.
-    """
-    playlist = PlayList(PLAYLIST_MUSIC)
-    return playlist[0].getPath() if playlist.size() else ""
-
-
 def _publish_seek(offset: str = "", chapter: str = "") -> None:
     """
     Publish the last seek: its jump, or the chapter a chapter jump went to.
@@ -206,9 +198,9 @@ class PlayerMonitor(Player):
         self._queue_songs = (None, set())
         self._growing = False
         self._album_queue = (None, False)
-        # The queue's songs heard (its first path, latest last); the song playing,
-        # its queue's first path, seconds played before its last resume, resumed at.
-        self._heard = ("", deque(maxlen=SEEDS))
+        # Songs heard, latest last; the song playing, seconds played before its last
+        # resume, and when it resumed (None while paused).
+        self._heard = deque(maxlen=SEEDS)
         self._listening = None
         SpeedDial().publish()
         if self.isPlaying():
@@ -419,30 +411,29 @@ class PlayerMonitor(Player):
 
     def onPlayBackPaused(self) -> None:
         """A pause stops the playing song's listening clock."""
-        if (listening := self._listening) and listening[3] is not None:
-            listening[2] += time.monotonic() - listening[3]
-            listening[3] = None
+        if (listening := self._listening) and listening[2] is not None:
+            listening[1] += time.monotonic() - listening[2]
+            listening[2] = None
 
     def onPlayBackResumed(self) -> None:
         """A resume starts the playing song's listening clock again."""
-        if (listening := self._listening) and listening[3] is None:
-            listening[3] = time.monotonic()
+        if (listening := self._listening) and listening[2] is None:
+            listening[2] = time.monotonic()
 
     def _end_listen(self) -> None:
         """
         Count the song that was playing as heard, a seed for the endless queue, if it
-        played HEARD seconds or more and its queue still plays; a new queue starts over.
+        played HEARD seconds or more; a replay moves it to the end, not in twice.
         """
-        listening, self._listening = self._listening, None
-        if (first := _first_path()) != self._heard[0]:
-            self._heard = (first, deque(maxlen=SEEDS))
-        if not listening or listening[1] != first:
+        if not (listening := self._listening):
             return
-        played = listening[2] + (
-            time.monotonic() - listening[3] if listening[3] is not None else 0
-        )
-        if played >= HEARD:
-            self._heard[1].append(listening[0])
+        self._listening = None
+        song, played, resumed = listening
+        if played + (time.monotonic() - resumed if resumed is not None else 0) < HEARD:
+            return
+        for heard in [h for h in self._heard if h["songid"] == song["songid"]]:
+            self._heard.remove(heard)
+        self._heard.append(song)
 
     def onPlayBackStopped(self) -> None:
         """Clean up managed properties when playback is stopped by the user."""
@@ -572,9 +563,14 @@ class PlayerMonitor(Player):
                 size_identity(window)
         # After the props, so a lookup's wait never holds them back.
         segments.clear()
-        # An add-on's film by its own ids; not episodes, often the episode's own.
+        # An add-on's film by its own ids; not episodes, often the episode's own, nor
+        # Kodi's Play trailer, which copies its film's tag.
         ids = {}
-        if library == ("movie", 0) and media_type == "movie":
+        if (
+            library == ("movie", 0)
+            and media_type == "movie"
+            and path != tag.getTrailer()
+        ):
             ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
         # The lookup's wait runs queued callbacks: land only if no other file started.
         started = self._starts
@@ -690,9 +686,8 @@ class PlayerMonitor(Player):
         )
         item = query.get("result", {}).get("item", {})
         self._song = (songid, item.get("playcount")) if songid > 0 else None
-        if songid > 0:
-            song = item | {"songid": songid}
-            self._listening = [song, _first_path(), 0.0, time.monotonic()]
+        if songid > 0 and item:
+            self._listening = [item | {"songid": songid}, 0.0, time.monotonic()]
         artists = item.get("artist", [])
         artistids = item.get("artistid", [])
         self._publish(
@@ -808,8 +803,8 @@ class PlayerMonitor(Player):
 
         queued, queue = self._queue_ids(), _queue_key(playlist)
         genres = infolabel("MusicPlayer.Property(mix_genres)")
-        # Latest first; the heard songs are this queue's, as a new one starts afresh.
-        seeds = [*reversed(self._heard[1])] or [song]
+        # Latest first, only those in this queue: a new queue starts over.
+        seeds = [h for h in reversed(self._heard) if h["songid"] in queued] or [song]
         # A ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here.
         self._growing = True
         try:

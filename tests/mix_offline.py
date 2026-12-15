@@ -674,7 +674,7 @@ class EndlessQueue(unittest.TestCase):
         monitor._queue_songs = (player._queue_key(playlist), set(range(size)))
         monitor._dial_queue = player._queue_key(playlist)
         monitor._growing = False
-        monitor._heard = ("/q/0.flac", deque(heard, maxlen=player.SEEDS))
+        monitor._heard = deque(heard, maxlen=player.SEEDS)
         answer = {"result": {"position": position}}
         with (
             mock.patch.object(player, "PlayList", lambda kind: playlist),
@@ -735,6 +735,11 @@ class EndlessQueue(unittest.TestCase):
         lead.assert_called_once_with(newer)
         self.assertEqual(playlist.properties["added_from"], "Kyuss / Om / Sleep")
 
+    def test_songs_heard_outside_this_queue_are_left_out(self):
+        gone = PLAYING | {"songid": 99}  # an earlier queue's, or shuffled away
+        _, _, mixed = self.grow(20, 10, heard=(gone,))
+        self.assertEqual(mixed.call_args.args[0], [PLAYING])
+
     def test_ten_left_holds(self):
         playlist, _, mixed = self.grow(20, 9)
         self.assertEqual(playlist.size(), 20)
@@ -748,22 +753,16 @@ class EndlessQueue(unittest.TestCase):
 
 class Heard(unittest.TestCase):
     def setUp(self):
-        self.playlist = Playlist(20)
         self.now = 1000.0
-        for target, name, value in (
-            (player, "PlayList", lambda kind: self.playlist),
-            (player.time, "monotonic", lambda: self.now),
-        ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(player.time, "monotonic", lambda: self.now)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.monitor = object.__new__(player.PlayerMonitor)
-        self.monitor._heard = ("/q/0.flac", deque(maxlen=player.SEEDS))
+        self.monitor._heard = deque(maxlen=player.SEEDS)
         self.monitor._listening = None
 
     def play(self, songid: int, seconds: float, pause: float = 0) -> None:
-        song = {"songid": songid}
-        self.monitor._listening = [song, player._first_path(), 0.0, self.now]
+        self.monitor._listening = [{"songid": songid}, 0.0, self.now]
         self.now += seconds / 2
         self.monitor.onPlayBackPaused()
         self.now += pause
@@ -772,7 +771,7 @@ class Heard(unittest.TestCase):
         self.monitor._end_listen()
 
     def heard(self) -> list:
-        return [song["songid"] for song in self.monitor._heard[1]]
+        return [song["songid"] for song in self.monitor._heard]
 
     def test_a_song_played_thirty_seconds_is_heard_a_skip_is_not(self):
         self.play(1, 30)
@@ -788,14 +787,10 @@ class Heard(unittest.TestCase):
             self.play(songid, 40)
         self.assertEqual(self.heard(), [3, 4, 5])
 
-    def test_a_new_queue_starts_over(self):
-        self.play(1, 40)
-        self.monitor._listening = [{"songid": 2}, player._first_path(), 0.0, self.now]
-        self.now += 40
-        self.playlist.paths[0] = "/album/1.flac"  # an album replaced the queue
-        self.monitor._end_listen()
-        self.assertEqual(self.heard(), [])
-        self.assertEqual(self.monitor._heard[0], "/album/1.flac")
+    def test_a_replay_moves_to_the_end_once(self):
+        for songid in (1, 2, 1, 1):
+            self.play(songid, 40)
+        self.assertEqual(self.heard(), [2, 1])
 
 
 if __name__ == "__main__":
