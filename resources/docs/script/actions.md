@@ -95,6 +95,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`play_item`](#play_item) | Plays one library video from its resume point |
 | [`play_items`](#play_items) | Plays every item in a container |
 | [`play_radio`](#play_radio) | Old name for `start_mix` |
+| [`play_random`](#play_random) | Plays a random unwatched movie or episode |
 | [`play_trailer`](#play_trailer) | Plays a trailer in a window, with clean-up when focus moves on |
 | [`player_stream`](#player_stream) | Steps the playing video's subtitle, audio or video stream, with no notification |
 | [`player_stream_refresh`](#player_stream_refresh) | Updates `player_subtitle_kind` after Kodi changed the subtitle itself |
@@ -107,6 +108,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`refresh_cached`](#refresh_cached) | Makes one library item's web answers and cached images come again |
 | [`remove_broken_art`](#remove_broken_art) | Removes artwork links that are gone (web images and files) from the library |
 | [`reset_clashes`](#reset_clashes) | Switches back on the add-ons switched off for clashing, and asks about each again |
+| [`resume_last`](#resume_last) | Carries on with the video played last: resumes it, or plays the next episode |
 | [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property, and random genre picks |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
@@ -117,7 +119,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`shuffle_artist`](#shuffle_artist) | Plays all of an artist's songs, shuffled |
 | [`size_identity`](#size_identity) | Sizes the video OSD's, seek bar dialog's or full-screen info's logo control to the playing item's logo |
 | [`skip_segment`](#skip_segment) | Seeks past the intro, recap or credits in play |
-| [`start_mix`](#start_mix) | Plays a random mix built around a song, album, artist, genre or year, or a daily mix card's |
+| [`start_mix`](#start_mix) | Plays a random mix built around a song, album, artist, genre or year, the songs heard last, or a daily mix card's |
 | [`stop_rewatch`](#stop_rewatch) | Hides a TV show's rewatch on this device until its next play |
 | [`subtitle_limiter`](#subtitle_limiter) | Switches to a preferred subtitle language |
 | [`tmdb_test`](#tmdb_test) | Checks the TMDB token |
@@ -1414,6 +1416,26 @@ the same parameters. Without `type`, it starts a mix from a song.
 
 ---
 
+## play_random
+
+Plays one random unwatched library movie or episode, through
+[`play_item`](#play_item), so a part-watched one resumes. A skin can offer it as a
+"Play something random" shortcut. With nothing unwatched, nothing changes.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `type` | `movie`, `episode` | `movie` | What to pick |
+| `folders` | path fragments split on `;` | none | Picks only videos whose path holds one of them, as the [library rows' `folders`](../plugins/library.md) do |
+| `folders_mode` | `hide` | none | `hide` leaves those folders out instead |
+
+Example from Copacetic, a menu shortcut that keeps to a profile's Home row folders:
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=play_random,type=movie,"folders=$INFO[Skin.String(library_folders)]",folders_mode=$INFO[Skin.String(library_folders_mode)])</onclick>
+```
+
+---
+
 ## play_trailer
 
 Plays a trailer without switching to full screen, so the skin can show it inside a
@@ -1916,6 +1938,29 @@ No parameters.
 
 ---
 
+## resume_last
+
+Carries on with the library video played last, through [`play_item`](#play_item):
+
+- A part-watched movie or episode resumes where it was left. Only part-watched
+  movies count, as a finished one has nothing to carry on with.
+- A finished episode plays its show's first unwatched episode, specials left out.
+  With none left, nothing changes.
+
+With nothing played, nothing changes. A skin can offer it as a "Resume last played"
+shortcut.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `folders` | path fragments split on `;` | none | Looks only at videos whose path holds one of them |
+| `folders_mode` | `hide` | none | `hide` leaves those folders out instead |
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=resume_last,"folders=$INFO[Skin.String(library_folders)]",folders_mode=$INFO[Skin.String(library_folders_mode)])</onclick>
+```
+
+---
+
 ## roll_seed
 
 Writes a new random whole number (0 to 2147483647) to a window property. Use it to
@@ -2218,6 +2263,11 @@ while Deezer and ListenBrainz answer; later ones read the saved answers.
   `mix_genres`.
 - **Year:** 50 random songs of that year, at most three by any one artist while
   others have songs.
+- **Recent:** the seeds are the three library songs played last, the ones the
+  [endless queue](../service/player.md#endless-queue) grows from, and they aren't
+  played again. About a third of the mix is by their artists, and the similar
+  artists are those of the song played last. It takes no `id`, and doesn't add to
+  the speed dial. With no song ever played, nothing changes.
 
 A genre or daily mix starts playing from the saved similar artists alone; Deezer and
 ListenBrainz are asked once it plays, for the next mix. A genre gone from the library
@@ -2229,8 +2279,8 @@ was playing carries on. A genre, year or daily mix with no songs changes nothing
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `type` | `song`, `album`, `artist`, `genre`, `year`, `daily` | `song` | What the mix is built around |
-| `id` | database id (a genre's for `daily`), or the year itself for `year` | `ListItem.DBID` (not for `genre`, `year` or `daily`) | The item |
+| `type` | `song`, `album`, `artist`, `recent`, `genre`, `year`, `daily` | `song` | What the mix is built around |
+| `id` | database id (a genre's for `daily`), or the year itself for `year` | `ListItem.DBID` (not for `recent`, `genre`, `year` or `daily`) | The item |
 
 A mix from a song, album or artist adds that item to the
 [speed dial](../plugins/speed_dial.md) recent list.

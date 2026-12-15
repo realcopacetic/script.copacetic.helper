@@ -34,7 +34,7 @@ from resources.lib.service.trailer import (
     trailer_source,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.mix import genre_rule, lead_id, mix_songs
+from resources.lib.shared.mix import SEEDS, genre_rule, lead_id, mix_songs
 from resources.lib.shared.speed_dial import (
     SpeedDial,
     clear_properties,
@@ -68,7 +68,7 @@ ENDLESS_QUEUE = (
 QUEUE_LOW = 10
 QUEUE_GROWTH = 10
 # The endless queue seeds from its last SEEDS songs played HEARD seconds or more.
-HEARD, SEEDS = 30, 3
+HEARD = 30
 
 
 def _videodb_path(path: str, rules: list[dict], **xsp: Any) -> str:
