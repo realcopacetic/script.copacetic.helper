@@ -25,6 +25,9 @@ All properties on this page are on the Home window (`10000`).
 - The slideshow pauses while `fullscreenvideo` or `visualisation` is visible. Under
   `visualisation` a change of `slideshow_artwork_params` still republishes the
   current slide.
+- It also pauses while `Window(home).Property(slideshow_hold)` is set, so a skin can
+  hold it where nothing shows it (Copacetic 2 holds it away from Home when its
+  backdrop is plain). Clear the property to let it run again.
 
 There is no setting to turn it off. If your skin doesn't show the properties, they
 have no visible effect.

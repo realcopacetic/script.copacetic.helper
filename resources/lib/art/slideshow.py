@@ -117,9 +117,13 @@ class Slideshow:
             window_property(key)
 
     def _paused(self) -> bool:
-        """True while fullscreen playback should freeze the slideshow."""
+        """
+        True while fullscreen playback should freeze the slideshow, or while the skin
+        holds it (``Window(home).Property(slideshow_hold)`` set).
+        """
         return condition(
             "Window.IsVisible(fullscreenvideo) | Window.IsVisible(visualisation)"
+            " | !String.IsEmpty(Window(home).Property(slideshow_hold))"
         )
 
     def _advance(self, query: str) -> None:
