@@ -2457,29 +2457,39 @@ def input_setting(id: str, setting: str, heading: str, **kwargs: str) -> None:
 
 
 @action
-def wizard(file: str, **kwargs: str) -> None:
+def wizard(file: str, when: str = "", **kwargs: str) -> None:
     """
     Run a skin's wizard (script/wizard.py), one at a time, then rebuild and reload if
     it changed the runtime state, unless a settings window beneath does on its close.
 
     :param file: The wizard's JSON file, relative to the skin's folder.
+    :param when: A condition read just before the first dialog; false runs nothing.
     """
-    from resources.lib.script.wizard import run
+    from resources.lib.script.wizard import PROGRESS, run
     from resources.lib.shared.settle import WIZARD
 
-    window = home()
-    if window.getProperty(WIZARD):
+    window, monitor = home(), xbmc.Monitor()
+    # One still loading may be about to give up (its when false): wait up to 5 s.
+    for _ in range(25):
+        if not window.getProperty(WIZARD):
+            break
+        if monitor.waitForAbort(0.2):
+            return
+    else:
         return
-    window.setProperty(WIZARD, "true")
+    window.setProperty(WIZARD, "loading")
     try:
-        changed = run(skin_path(file))
+        # Inside, so a skin's cover stays up until the rebuild's own takes over.
+        if run(skin_path(file), when) and not infolabel(
+            "Window(home).Property(active_editor_name)"
+        ):
+            if _rebuild():
+                _reload_skin()
+            else:
+                window_property("helper_reloading")
     finally:
         window.clearProperty(WIZARD)
-    if changed and not infolabel("Window(home).Property(active_editor_name)"):
-        if _rebuild():
-            _reload_skin()
-        else:
-            window_property("helper_reloading")
+        window.clearProperty(PROGRESS)
 
 
 @action
