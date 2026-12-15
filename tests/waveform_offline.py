@@ -1,7 +1,7 @@
 """
 Offline checks for waveform_background (script/actions.py) with a skin's shader:
-on keeps Shadertoy's own settings and the user's visualiser, then runs the shader
-(its presets file marked read, or preset 0 plays); off gives both back; a repeated on
+on keeps Shadertoy's own settings and the user's visualiser, then plays the shader
+as the only preset of a presets file of ours; off gives both back; a repeated on
 keeps nothing; no Shadertoy falls back to Waveform, and on again asks nothing. Run
 from the helper root:
 python tests/waveform_offline.py
@@ -25,14 +25,8 @@ from resources.lib.script import actions  # noqa: E402
 
 SHADER = "special://skin/extras/shaders/waveform.glsl"
 OURS = "/k/skin/extras/shaders/waveform.glsl"
-PRESETS = os.sep.join(("/k/addons/visualization.shadertoy", "resources/presets.json"))
-USERS = {
-    "ownshader": False,
-    "shader": "/mine.glsl",
-    "texture0-sound": False,
-    "lastpresetfile": "",
-    "presetfile": "",
-}
+PRESETS = os.path.join(actions.ADDONDATA, "shadertoy.json")
+USERS = {"ownshader": True, "presetfile": "/mine.json"}
 
 
 class FakeAddon:
@@ -51,9 +45,6 @@ class FakeAddon:
 
     getSettingNumber = getSettingInt
 
-    def getAddonInfo(self, key):
-        return "/k/addons/visualization.shadertoy"
-
     def setSettingBool(self, key, value):
         assert isinstance(value, bool), key
         self.store[key] = value
@@ -69,6 +60,7 @@ class ShaderTest(unittest.TestCase):
     ):
         """Run the action; return the visualisers it set and Waveform's look writes."""
         sets, looks = [], []
+        written = self.written = {}
 
         def json_call(method, params=None, parent=None):
             if method == "Settings.SetSettingValue":
@@ -86,12 +78,11 @@ class ShaderTest(unittest.TestCase):
             condition=lambda expr: True,
             _ensure_addon=lambda addon_id: addon_id in have,
             _waveform_look=looks.append,
+            write_json=lambda path, content: written.update({path: content}),
         ), mock.patch.object(
             actions.xbmcaddon, "Addon", lambda addon_id: FakeAddon(store)
         ), mock.patch.object(
             actions.xbmcvfs, "translatePath", lambda p: p.replace("special://", "/k/")
-        ), mock.patch.object(
-            actions.xbmcvfs, "exists", lambda p: False
         ):
             actions.waveform_background(enabled=enabled, shader=SHADER)
         return sets, looks
@@ -101,17 +92,12 @@ class ShaderTest(unittest.TestCase):
         sets, _ = self.run_action("true", "visualization.goom", strings, store)
         self.assertEqual(sets, [actions.SHADERTOY])
         self.assertEqual(strings["waveform_restore"], "visualization.goom")
+        self.assertEqual(store, {"ownshader": False, "presetfile": PRESETS})
         self.assertEqual(
-            store,
-            USERS
-            | {
-                "ownshader": True,
-                "shader": OURS,
-                "texture0-sound": True,
-                "lastpresetfile": PRESETS,
-            },
+            self.written[PRESETS],
+            {"presets": [["waveform", OURS, "audio", "", "", ""]]},
         )
-        self.assertEqual(json.loads(strings["shadertoy_look"])["shader"], "/mine.glsl")
+        self.assertEqual(json.loads(strings["shadertoy_look"]), USERS)
         sets, _ = self.run_action("false", actions.SHADERTOY, strings, store)
         self.assertEqual(sets, ["visualization.goom"])
         self.assertEqual(store, USERS)
@@ -119,7 +105,7 @@ class ShaderTest(unittest.TestCase):
 
     def test_repeated_on_keeps_nothing(self):
         strings = {"waveform_restore": "visualization.goom", "shadertoy_look": "{}"}
-        store = dict(USERS, shader=OURS)
+        store = {"ownshader": False, "presetfile": PRESETS}
         sets, _ = self.run_action("true", actions.SHADERTOY, strings, store)
         self.assertEqual(sets, [])
         self.assertEqual(strings["waveform_restore"], "visualization.goom")

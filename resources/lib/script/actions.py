@@ -26,6 +26,7 @@ from resources.lib.service.trailer import (
     start_flight,
 )
 from resources.lib.shared import logger as log
+from resources.lib.shared.json import write_json
 from resources.lib.shared.mix import (
     MIX_SIZE,
     SEED_SHARE,
@@ -57,6 +58,7 @@ from resources.lib.shared.streams import (
 )
 from resources.lib.shared.utilities import (
     ADDON,
+    ADDONDATA,
     DETAILS,
     HOME_WINDOW,
     INFO_DIALOGS,
@@ -2840,8 +2842,8 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
 
 def _shadertoy_background(shader: str, current: str) -> bool:
     """
-    The on half of waveform_background for a skin's shader: Shadertoy runs it on the
-    audio, its own settings kept in the skin string shadertoy_look.
+    The on half of waveform_background for a skin's shader: Shadertoy plays it as the
+    only preset of a presets file of ours, its own settings kept in shadertoy_look.
 
     :param shader: The shader file, special:// paths included.
     :param current: The visualiser in use, kept to switch back to.
@@ -2849,34 +2851,20 @@ def _shadertoy_background(shader: str, current: str) -> bool:
     """
     if not _ensure_addon(SHADERTOY):
         return False
-    shadertoy = xbmcaddon.Addon(SHADERTOY)
+    # Not "Use own shader": Kodi drops Shadertoy's lastpresetfile (no allowempty), so
+    # every start differs from the presets file and plays its preset 0 (main.cpp).
+    presets = os.path.join(ADDONDATA, "shadertoy.json")
     path = xbmcvfs.translatePath(shader)
+    name = os.path.splitext(os.path.basename(path))[0]
+    write_json(presets, {"presets": [[name, path, "audio", "", "", ""]]})
+    shadertoy = xbmcaddon.Addon(SHADERTOY)
     # Already running it (a repeated on): keeping it now would keep the skin's look.
-    if current == SHADERTOY and shadertoy.getSettingString("shader") == path:
+    if current == SHADERTOY and shadertoy.getSettingString("presetfile") == presets:
         return True
-    # Shadertoy plays preset 0 over its own shader while this differs from the
-    # presets file it reads (main.cpp), as on a fresh install.
-    presets = shadertoy.getSettingString("presetfile")
-    if not presets or not xbmcvfs.exists(presets):
-        presets = os.sep.join(
-            (
-                xbmcvfs.translatePath(shadertoy.getAddonInfo("path")),
-                "resources/presets.json",
-            )
-        )
-    look = {
-        "ownshader": True,
-        "shader": path,
-        "texture0-sound": True,
-        "lastpresetfile": presets,
-    }
+    look = {"ownshader": False, "presetfile": presets}
     kept = {
-        key: (
-            shadertoy.getSettingBool(key)
-            if isinstance(value, bool)
-            else shadertoy.getSettingString(key)
-        )
-        for key, value in look.items()
+        "ownshader": shadertoy.getSettingBool("ownshader"),
+        "presetfile": shadertoy.getSettingString("presetfile"),
     }
     skin_string("shadertoy_look", json.dumps(kept))
     _shadertoy_look(look)
