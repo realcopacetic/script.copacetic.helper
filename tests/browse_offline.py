@@ -12,7 +12,8 @@ and db_paths: a library node that only groups saved as the database list it read
 and item_type: mixed when the rows hold more than one type;
 and TV and Radio (pvr): PVR windows gated on a PVR client, rows with target and sort;
 and a protocol or playlist extension tested in any case, the path kept as it is;
-and shortcuts: the skin's own Common rows first, labels resolved, saved as commands.
+and shortcuts: the skin's own Common rows first, labels resolved, saved as commands;
+Common's Profiles logs off, shown only with a second profile.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -1088,6 +1089,14 @@ class SkinShortcuts(Browser):
             ("command", "ActivateWindow(1180)", "137", "icons/MagnifyingGlass.png"),
         )
         self.assertEqual((result["window"], result["visible"]), ("", ""))
+
+    def test_profiles_logs_off_shown_only_with_a_second_profile(self):
+        rows = self.run_common({"mode": "menu"}, -1)[1]
+        result = self.run_common({"mode": "menu"}, rows.index("13200"))[0]
+        self.assertEqual(
+            (result["action"], result["visible"]),
+            ("System.LogOff", "Integer.IsGreater(System.ProfileCount,1)"),
+        )
 
     def test_without_the_option_common_is_kodis_own(self):
         rows = self.run_common({"mode": "menu"}, -1)[1]

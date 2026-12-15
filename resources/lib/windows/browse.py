@@ -249,7 +249,9 @@ def _get_common_shortcuts() -> list[tuple[str, str, str]]:
         ),
         (
             xbmc.getLocalizedString(13200),
-            "ActivateWindow(LoginScreen)",
+            # Kodi's login screen picking the profile that is loaded stops the
+            # services and has no way back (CProfileManager::LoadProfile).
+            "System.LogOff",
             "DefaultUser.png",
         ),
         (
@@ -815,13 +817,15 @@ def _pvr_window(path: str) -> tuple[str, str] | None:
     return ("TV" if kind.lower() == "tv" else "Radio"), name
 
 
-def _pvr_gate(action: str) -> str:
+def _command_gate(action: str) -> str:
     """
     A menu command's visible condition: one opening a PVR window shows only with a
-    PVR client and outside that window; any other command shows always (empty).
+    PVR client and outside that window, a log off with a second profile; else empty.
     """
     if match := _PVR_ACTION.match(action):
         return f"System.HasPVRAddon + !Window.IsActive({match[1]})"
+    if action.lower() == "system.logoff":
+        return "Integer.IsGreater(System.ProfileCount,1)"
     return ""
 
 
@@ -966,7 +970,7 @@ def _build_result(
             "action": action,
             "update": "",
             # Stored over a built-in entry, it drops the condition its old target set
-            "visible": _pvr_gate(path),
+            "visible": _command_gate(path),
         }
 
     content_type, icons = _derive_type(path), _TYPE_ICON
