@@ -4402,7 +4402,6 @@ class FolderFilter(unittest.TestCase):
             sent.append((method, request["params"].get("filter")))
             kind = method.removeprefix("VideoLibrary.Get").lower()
             row = {f"{kind[:-1]}id": 1, "label": "A", "title": "A", "genre": ["Kids"]}
-            row["lastplayed"] = ""
             return json.dumps({"result": {kind: [row]}})
 
         patch(
