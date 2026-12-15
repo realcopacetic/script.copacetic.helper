@@ -326,6 +326,8 @@ class ArtworkHandlers:
         )
         if art is None or not alive():
             return self._artwork_held(guard.lost_to)
+        # A plain background is no blur: a dialog rail keeps the dialog's, others clear.
+        plain = art_opts["background"].plain and "background" not in art
         art |= {
             art_type: opts.url
             for art_type, opts in art_opts.items()
@@ -364,8 +366,6 @@ class ArtworkHandlers:
             # The service serves it again at the arrival's next ring (focus back).
             extra |= {"unsized": "true"}
 
-        # A plain background is no blur: a dialog's rail keeps the dialog's, others clear.
-        plain = art_opts["background"].plain
         if (
             not covered()
             and not (plain and self.dialog)

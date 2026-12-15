@@ -286,8 +286,10 @@ item's or another window's. A window's call (not `dialog=true`, `target=item` or
 an info dialog is open (`movieinformation`, `musicinformation`, `songinformation` or
 `addoninformation` visible, its close included) writes none of them and reads no
 `multiart` family: Python's container reads can answer for the info dialog's rails,
-which share the window's ids. Its art is still returned. A call with `background_plain=true` publishes no blur: it clears them, or with
-`dialog=true` leaves them alone, so an info dialog's blur stays under its rails.
+which share the window's ids. Its art is still returned.
+A call whose background is served plain (`background_plain=true`, nothing processed)
+publishes no blur: it clears them, or with `dialog=true` or `target=item` leaves them
+alone, so an info dialog's blur stays under its rails.
 
 | Property | Value |
 |---|---|
