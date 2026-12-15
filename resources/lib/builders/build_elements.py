@@ -29,6 +29,7 @@ from resources.lib.shared.utilities import (
     build_pieces_path,
     resolver_cache_path,
     runtime_state_path,
+    skin_id,
     skin_path,
 )
 from resources.lib.shared.xml import XMLDictConverter, XMLMerger, write_xml
@@ -36,6 +37,10 @@ from resources.lib.shared.xml import XMLDictConverter, XMLMerger, write_xml
 # Seconds between the build's 1 ms sleeps: on Python 3.11 a thread of another
 # interpreter (a new script's start) waits for the GIL until this one blocks.
 GIL_SHARE_SECS = 0.05
+
+
+# Bump when a piece's key or shape changes.
+PIECES_VERSION = "2"
 
 
 def code_stamp() -> str:
@@ -107,6 +112,15 @@ class BuildElements:
             self.controls_data,
         ) = load_template_data_from_source(self.templates)
 
+        # Every group may read any mapping, config or control, so all of them key it.
+        self.inputs = short_hash(
+            json.dumps(
+                [self.all_mappings, self.configs_data, self.controls_data],
+                sort_keys=True,
+                default=str,
+            ),
+            16,
+        )
         self.runtime_manager = RuntimeStateManager(
             mappings=self.all_mappings,
             configs_data=self.configs_data,
@@ -145,9 +159,10 @@ class BuildElements:
         """
         Run each selected builder against its inputs, partitioning template elements
         by their effective mapping (``templates_from`` override). A group whose
-        mapping state is unchanged takes its output from ``pieces``.
+        state, templates and template inputs are unchanged takes its output from
+        ``pieces``.
 
-        :param pieces: {group: [state digest, output]} from the last build.
+        :param pieces: {group: [key, output]} from the last build.
         :return: Dict of {builder_name: {key: value}}; self.pieces holds the groups.
         """
         values_to_write, states = {}, {}
@@ -164,7 +179,11 @@ class BuildElements:
                     group += f"/{seen[group]}"
                     if effective not in states:
                         states[effective] = self._state_digest(effective)
-                    state = states[effective]
+                    # Its templates too: an update rebuilds only what it edited.
+                    content = json.dumps(elements, sort_keys=True, default=str)
+                    state = (
+                        f"{states[effective]}/{short_hash(content, 16)}/{self.inputs}"
+                    )
                     piece = pieces.get(group)
                     if not piece or piece[0] != state:
                         self.fresh.add(group)
@@ -268,7 +287,9 @@ class BuildElements:
         """
         xbmcvfs.delete(resolver_cache_path())
         self.runtime_manager.initialize_runtime_state()
-        key = f"{self.stamp}/{code_stamp()}"
+        # Not the stamp: its skin version and template times change at every update,
+        # while each group's key holds its own content.
+        key = f"{PIECES_VERSION}/{skin_id(skin_path())}/{code_stamp()}"
         whole = len(self.selected) == len(BUILDER_CONFIG)
         last = read_json(build_pieces_path(), {}) if whole else {}
         if last.get("key") != key:
