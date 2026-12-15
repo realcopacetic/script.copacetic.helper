@@ -966,15 +966,18 @@ _LIBRARY_VIDEOS = {
     "movie": "VideoLibrary.GetMovies",
     "episode": "VideoLibrary.GetEpisodes",
 }
+# The played episodes resume_last looks through for a show with more to watch.
+_PLAYED_EPISODES = 10
 
 
-def _latest(type: str, rules: list[dict]) -> dict | None:
+def _latest(type: str, rules: list[dict], limit: int = 1) -> list[dict]:
     """
-    The library video of a type meeting rules that was played last.
+    The library videos of a type meeting rules that were played last, latest first.
 
     :param type: movie or episode.
     :param rules: Filter rules, ANDed.
-    :return: Item dict with lastplayed and resume (an episode's show and number too).
+    :param limit: How many to ask for.
+    :return: Item dicts with lastplayed and resume (an episode's show and number too).
     """
     from resources.lib.library.library import fetch_raw
 
@@ -987,10 +990,10 @@ def _latest(type: str, rules: list[dict]) -> dict | None:
         rules,
         {"order": "descending", "method": "lastplayed"},
         "resume_last",
-        limit=1,
+        limit=limit,
         properties=["lastplayed", "resume", *episode],
     )
-    return found[0] if found and found[0]["lastplayed"] else None
+    return [item for item in found if item["lastplayed"]]
 
 
 @action
@@ -1013,14 +1016,14 @@ def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> Non
 
     rules = folder_rules(folders, folders_mode)
     inprogress = {"field": "inprogress", "operator": "true", "value": ""}
+    # Each show's latest among the last few played, so a show watched to its end
+    # leaves the next show's next episode in reach.
+    played = _latest("episode", rules, _PLAYED_EPISODES)
+    shows = {item["tvshowid"]: item for item in played[::-1]}.values()
     found = [
-        (type, item)
-        for type, item in (
-            ("movie", _latest("movie", [inprogress, *rules])),
-            ("episode", _latest("episode", rules)),
-            ("episode", _latest("episode", [inprogress, *rules])),
-        )
-        if item
+        *(("movie", item) for item in _latest("movie", [inprogress, *rules])),
+        *(("episode", item) for item in shows),
+        *(("episode", item) for item in _latest("episode", [inprogress, *rules])),
     ]
     # Newest first: a finished show's last episode gives way to the next newest.
     for type, item in sorted(found, key=lambda pair: pair[1]["lastplayed"])[::-1]:
@@ -1031,6 +1034,9 @@ def resume_last(folders: str = "", folders_mode: str = "", **kwargs: str) -> Non
         if upcoming := _next_episode(item, rules):
             play_item(type, upcoming["episodeid"])
             return
+    xbmcgui.Dialog().notification(
+        ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32253)
+    )
 
 
 def _next_episode(finished: dict, rules: list[dict]) -> dict | None:
@@ -1099,6 +1105,10 @@ def play_random(
     )
     if found:
         play_item(type, found[0][f"{type}id"])
+    else:
+        xbmcgui.Dialog().notification(
+            ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32254)
+        )
 
 
 def _select_first(id: str, path: str) -> None:
@@ -2221,6 +2231,11 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
         seeds = first = [seed] if (seed := _mix_seed(type, dbid)) else []
         mark = dial_entry(type, dbid)
     if not seeds:
+        # Only recent says why: the others start from an item the user can see.
+        if type == "recent":
+            xbmcgui.Dialog().notification(
+                ADDON.getLocalizedString(32000), ADDON.getLocalizedString(32255)
+            )
         return
     from resources.lib.library.music import artist_names, similar_artists
 
@@ -2239,17 +2254,19 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
 def _recent_songs() -> list[dict]:
     """
     The SEEDS library songs played last, latest first: an Endless queue's seeds.
+    A song with plays but no last played date (imported) sorts after them and is left.
 
-    :return: Song dicts (file, artist, artistid, albumartist, genre).
+    :return: Song dicts (file, artist, artistid, albumartist, genre, lastplayed).
     """
-    return json_call(
+    songs = json_call(
         "AudioLibrary.GetSongs",
-        properties=["file", "artist", "artistid", "albumartist", "genre"],
+        properties=["file", "artist", "artistid", "albumartist", "genre", "lastplayed"],
         sort={"method": "lastplayed", "order": "descending"},
         limit=SEEDS,
         query_filter={"field": "playcount", "operator": "greaterthan", "value": "0"},
         parent="start_mix",
     )["result"].get("songs", [])
+    return [song for song in songs if song["lastplayed"]]
 
 
 # Former name, kept for skins that call it.

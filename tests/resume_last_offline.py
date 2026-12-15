@@ -1,7 +1,8 @@
 """
 Offline checks for the shortcut actions resume_last and play_random
-(script/actions.py): which video each plays, the rules they ask Kodi for, and
-nothing played when nothing fits. JSON-RPC answers are hand-written in
+(script/actions.py): which video each plays, the rules they ask Kodi for, a
+finished show giving way to another's next episode, and a toast when nothing
+fits. JSON-RPC answers are hand-written in
 VideoLibrary's shape (Omega). Run from the helper root:
 python tests/resume_last_offline.py
 """
@@ -28,7 +29,7 @@ class Library:
     """A fake json_call: answers per method (and tvshowid), records every call."""
 
     def __init__(self, answers: dict) -> None:
-        self.answers, self.calls = answers, []
+        self.answers, self.calls, self.toasts = answers, [], []
 
     def __call__(self, method: str, **kwargs) -> dict:
         self.calls.append((method, kwargs))
@@ -36,7 +37,16 @@ class Library:
         key = f"{method}:{show}" if show else method
         if method == "Player.Open":
             return {"result": "OK"}
-        return {"result": self.answers.get(key, {})}
+        answer = self.answers.get(key, {})
+        rules = (kwargs.get("query_filter") or {}).get("and", [])
+        if {"field": "inprogress", "operator": "true", "value": ""} in rules:
+            answer = {
+                kind: [item for item in items if item["resume"]["position"]]
+                for kind, items in answer.items()
+            }
+        if limit := kwargs.get("limit"):
+            answer = {kind: items[:limit] for kind, items in answer.items()}
+        return {"result": answer}
 
     def opened(self) -> dict | None:
         found = [k["item"] for m, k in self.calls if m == "Player.Open"]
@@ -55,14 +65,21 @@ def run(
 ) -> Library:
     trailer = trailer or {"Player.Filenameandpath": "/films/a.mkv"}
     calls = Library(answers)
+    dialog = mock.Mock()
     with (
         mock.patch.object(library, "json_call", calls),
         mock.patch.object(actions, "json_call", calls),
         mock.patch.object(actions, "condition", lambda expression: playing),
         mock.patch.object(actions, "infolabel", lambda label: trailer.get(label, "")),
+        mock.patch.object(actions.xbmcgui, "Dialog", lambda: dialog),
     ):
         getattr(actions, action)(**params)
+    calls.toasts = [c.args[1] for c in dialog.notification.call_args_list]
     return calls
+
+
+def said(id: int) -> list[str]:
+    return [actions.ADDON.getLocalizedString(id)]
 
 
 def movie(id: int, lastplayed: str, position: float = 600.0) -> dict:
@@ -97,6 +114,7 @@ class ResumeLast(unittest.TestCase):
         self.assertEqual(calls.opened(), {"movieid": 1})
         resume = [k["options"] for m, k in calls.calls if m == "Player.Open"]
         self.assertEqual(resume, [{"resume": True}])
+        self.assertEqual(calls.toasts, [])
 
     def test_only_part_watched_movies_count(self):
         calls = run({}, "resume_last")
@@ -179,18 +197,41 @@ class ResumeLast(unittest.TestCase):
         )
         self.assertEqual(calls.opened(), {"movieid": 1})
 
-    def test_a_finished_show_plays_nothing(self):
+    def test_a_finished_show_plays_nothing_and_says_so(self):
         calls = run(
             {"VideoLibrary.GetEpisodes": {"episodes": [episode(9, "2026-12-15")]}},
             "resume_last",
         )
         self.assertIsNone(calls.opened())
+        self.assertEqual(calls.toasts, said(32253))
+
+    def test_a_finished_show_gives_way_to_another_shows_next_episode(self):
+        calls = run(
+            {
+                "VideoLibrary.GetEpisodes": {
+                    "episodes": [
+                        episode(9, "2026-12-15", show=7),  # the finale
+                        episode(8, "2026-12-14", show=7),
+                        episode(5, "2026-12-13", show=8),
+                    ]
+                },
+                "VideoLibrary.GetEpisodes:8": {"episodes": [{"episodeid": 6}]},
+            },
+            "resume_last",
+        )
+        self.assertEqual(calls.opened(), {"episodeid": 6})
+        limits = [k["limit"] for m, k in calls.calls if m.endswith("GetEpisodes")]
+        self.assertIn(actions._PLAYED_EPISODES, limits)
+        # Show 7 is asked about once, for its latest: after it, then from the start.
+        asked = [k["params"]["tvshowid"] for _, k in calls.calls if k.get("params")]
+        self.assertEqual(asked, [7, 7, 8])
 
     def test_an_episode_never_played_is_not_the_last(self):
         calls = run(
             {"VideoLibrary.GetEpisodes": {"episodes": [episode(9, "")]}}, "resume_last"
         )
         self.assertIsNone(calls.opened())
+        self.assertEqual(calls.toasts, said(32253))
 
     def test_folders_reach_every_query(self):
         calls = run(
@@ -227,6 +268,13 @@ class PlayRandom(unittest.TestCase):
         calls = run({}, "play_random", type="episode")
         self.assertEqual(calls.calls[0][0], "VideoLibrary.GetEpisodes")
         self.assertIsNone(calls.opened())
+        self.assertEqual(calls.toasts, said(32254))
+
+    def test_a_pick_plays_quietly(self):
+        calls = run(
+            {"VideoLibrary.GetMovies": {"movies": [{"movieid": 4}]}}, "play_random"
+        )
+        self.assertEqual(calls.toasts, [])
 
 
 if __name__ == "__main__":
