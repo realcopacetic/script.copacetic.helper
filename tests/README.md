@@ -131,6 +131,10 @@ python tests/multiart_offline.py
 # of Clears (cache_version), unset at 0
 python tests/service_offline.py
 
+# The other profiles (shared/profiles.py) with Kodi stubbed: published in Kodi's order
+# without the current one; a profile gone since the last publish is cleared
+python tests/profiles_offline.py
+
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;
 # a probe's params handled and bound with the request's current, none one blank item,
 # an empty probe nothing, wait read again; under a dialog the request waits, and a
