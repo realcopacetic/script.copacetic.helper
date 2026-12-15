@@ -8,7 +8,8 @@ ReloadSkin and clears it if no reload follows; helper_building is up from each c
 plan through its reload, cleared when planning raises; helper_speed_dial follows the skin naming
 info=speed_dial; each skin keeps its own runtime state; a script rebuild sets and
 clears helper_reloading, and the editor close and delete_orphans reload only when the
-build wrote (or for a host open once the session has closed), else clear it; an
+build wrote (or for a host open once the session has closed), else clear it; a
+script reload queues helper_reloading=reload just before its ReloadSkin; an
 editor that fails to open leaves no editor named; the service's reload waits while a
 settings editor's session runs, ten minutes at most, and raises the dots again, with
 a frame, before a covered reload unless an editor's rebuild holds them. Under the
@@ -965,18 +966,20 @@ class RebuildSplash(unittest.TestCase):
 
 
 class ReloadSkinAction(unittest.TestCase):
-    def test_clears_the_scan_versions_first(self):
+    def test_clears_the_scan_versions_then_queues_reload_before_the_reload(self):
         home = sys.modules["xbmcgui"].Window()
-        self.addCleanup(window_property, "helper_reloading")
         for name in ("scan_version_video", "scan_version_music"):
             home.setProperty(name, "7")
             self.addCleanup(window_property, name)
         with patch.object(actions.log, "execute") as execute:
             actions._reload_skin()
-        execute.assert_called_once_with("ReloadSkin()")
+        # Queued with the reload, so no tick of reload_splash falls between them.
+        self.assertEqual(
+            execute.call_args_list,
+            [call("SetProperty(helper_reloading,reload,home)"), call("ReloadSkin()")],
+        )
         self.assertEqual(home.getProperty("scan_version_video"), "")
         self.assertEqual(home.getProperty("scan_version_music"), "")
-        self.assertEqual(home.getProperty("helper_reloading"), "reload")
 
 
 class ReloadGate(unittest.TestCase):

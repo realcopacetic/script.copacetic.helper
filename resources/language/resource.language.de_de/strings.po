@@ -789,6 +789,24 @@ msgctxt "#32252"
 msgid "Use %(addon)s instead"
 msgstr "Stattdessen %(addon)s nutzen"
 
+#. A toast (one line, cut if long): keep it short. A "resume last played" shortcut found no part-watched video and no next episode.
+#: /resources/lib/script/actions.py
+msgctxt "#32253"
+msgid "Nothing to carry on with"
+msgstr "Nichts zum Weiterschauen"
+
+#. A toast (one line, cut if long): keep it short. A "play something random" shortcut found no unwatched movie or episode.
+#: /resources/lib/script/actions.py
+msgctxt "#32254"
+msgid "Nothing unwatched to play"
+msgstr "Nichts Ungesehenes zum Abspielen"
+
+#. A toast (one line, cut if long): keep it short. A mix grown from the songs played last found no song ever played.
+#: /resources/lib/script/actions.py
+msgctxt "#32255"
+msgid "No songs played yet"
+msgstr "Noch keine Songs gespielt"
+
 
 
 
