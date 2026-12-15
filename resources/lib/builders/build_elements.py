@@ -66,6 +66,19 @@ def output_digests() -> dict[str, str]:
     }
 
 
+def output_stats() -> tuple[tuple[int, int] | None, ...]:
+    """
+    Size and modified time of each builder output (None when missing): a cheap poll
+    for outputs replaced from outside, as by a zip of the same skin version.
+    """
+    stats = []
+    for config in BUILDER_CONFIG.values():
+        path = Path(skin_path(config["write_path"]))
+        stat = path.stat() if path.is_file() else None
+        stats.append(stat and (stat.st_size, stat.st_mtime_ns))
+    return tuple(stats)
+
+
 class BuildElements:
     """
     Builds and writes processed data for skin elements like expressions and settings.

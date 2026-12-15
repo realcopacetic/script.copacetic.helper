@@ -22,7 +22,8 @@ whole, and read empty leave trailer and item. A clashing add-on's feature turned
 off queues the clashes check. Clear add-on cache's word has the server serve its lists
 again and the slideshow move on at once; a start publishes the kept count of Clears
 (cache_version), unset at 0. A skin switch, update or reload drops the loaded fonts. A
-template edited without a version bump rebuilds on the next start. Run from the helper
+template edited without a version bump rebuilds on the next start, and outputs
+replaced from outside (a same-version zip) are checked once settled. Run from the helper
 root: python tests/service_offline.py
 """
 
@@ -1047,6 +1048,35 @@ class ReloadGate(unittest.TestCase):
         self.assertFalse(pieces.exists())
 
 
+class ReplacedOutputs(unittest.TestCase):
+    """Outputs a same-version zip replaced are checked once two polls agree."""
+
+    def polls(self, stats: list, current: bool = False) -> Mock:
+        service = object.__new__(monitor.Monitor)
+        service.outputs = service.outputs_polled = ("built",)
+        check = Mock()
+        with (
+            patch.object(monitor, "output_stats", Mock(side_effect=stats)),
+            patch.object(monitor, "cache_is_current", lambda stamp, digests: current),
+            patch.object(monitor, "cache_stamp", lambda: "stamp"),
+            patch.object(monitor, "output_digests", dict),
+            patch.object(service, "_builder_elements", check, create=True),
+        ):
+            for _ in stats:
+                service._watch_outputs()
+        return check
+
+    def test_unchanged_outputs_are_left(self):
+        self.polls([("built",)] * 3).assert_not_called()
+
+    def test_replaced_outputs_are_checked_once_settled(self):
+        check = self.polls([("zip, half",), ("zip",), ("zip",), ("zip",)])
+        check.assert_called_once_with()
+
+    def test_an_editors_recorded_build_is_not_checked_again(self):
+        self.polls([("edit",), ("edit",)], current=True).assert_not_called()
+
+
 class PlayedVersion(unittest.TestCase):
     """played_version moves only when a closed song's play count changed."""
 
@@ -1286,6 +1316,7 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
         service.waitForAbort = waits.append
         service.abortRequested = Mock(side_effect=[False, False, True])
         service.poller, service._deactivate = Mock(), Mock()
+        service._watch_outputs = Mock()
         with (
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda skin: "1"),
@@ -1304,7 +1335,7 @@ class LoopRaises(unittest.TestCase):
         service.player_monitor = Mock()
         service.abortRequested = Mock(return_value=False)
         service.poller = Mock(side_effect=error)
-        service._deactivate = Mock()
+        service._deactivate, service._watch_outputs = Mock(), Mock()
         with (
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda skin: "1"),

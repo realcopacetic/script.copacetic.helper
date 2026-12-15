@@ -18,9 +18,13 @@ from resources.lib.apis import commons
 from resources.lib.apis.tmdb.context import forget_tmdb_id
 from resources.lib.art.slideshow import Slideshow
 from resources.lib.art.splash import bake_profiles
-from resources.lib.builders.build_elements import BuildElements, output_digests
+from resources.lib.builders.build_elements import (
+    BuildElements,
+    output_digests,
+    output_stats,
+)
 from resources.lib.builders.builder_config import BUILDER_CONFIG
-from resources.lib.builders.templates import cache_is_current
+from resources.lib.builders.templates import cache_is_current, cache_stamp
 from resources.lib.service import clashes
 from resources.lib.service.player import PlayerMonitor
 from resources.lib.service.serve import Server
@@ -133,6 +137,8 @@ class Monitor(xbmc.Monitor):
         self.reload_due = False
         # The start-up check raised helper_reloading's rebuild dots, not yet handed on.
         self.rebuilding = False
+        # The outputs' stats after the last check, and at the last poll.
+        self.outputs = self.outputs_polled = ()
         self.prune_due = 0.0
         self.player_monitor = None
         self.slideshow = None
@@ -166,6 +172,8 @@ class Monitor(xbmc.Monitor):
                 version = skin_version(skin)
                 if skin != self.skin[0] or version and version != self.skin[1]:
                     self._follow(skin, version)
+                elif self.player_monitor and version:
+                    self._watch_outputs()
                 if self.player_monitor and not self.idle:
                     self.poller()
                 elif self.player_monitor and self.player_monitor.isPlayingAudio():
@@ -269,9 +277,28 @@ class Monitor(xbmc.Monitor):
             log.exception(f"{self.__class__.__name__} → Build failed, no reload")
             notify_build_failed()
         finally:
+            self.outputs = self.outputs_polled = output_stats()
             if self.rebuilding:
                 self.rebuilding = False
                 window_property("helper_reloading")
+
+    def _watch_outputs(self) -> None:
+        """
+        Outputs replaced from outside, as a zip of the same version does, aren't an
+        update: once two polls agree, check them unless their build is on record.
+        """
+        polled = output_stats()
+        if polled == self.outputs:
+            return
+        settled, self.outputs_polled = polled == self.outputs_polled, polled
+        if not settled:
+            return
+        self.outputs = polled
+        # An editor's build records what it wrote, so its outputs need no check.
+        if cache_is_current(cache_stamp(), output_digests()):
+            return
+        log.info(f"{self.__class__.__name__} → Outputs replaced, checking them")
+        self._builder_elements()
 
     def _check_outputs(self, start: bool) -> None:
         """
