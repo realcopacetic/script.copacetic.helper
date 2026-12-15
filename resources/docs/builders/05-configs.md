@@ -153,7 +153,9 @@ locks Reel to Zoom with Effects' *Slide in Reel* part, on the copacetic mapping'
 ```
 
 No `dependent_fields` entry is needed (the other mapping's row resolves on its own), and a
-stored `reel` gives way to the default while the part is off, and comes back with it.
+stored `reel` gives way to the default while the part is off, and comes back with it. A
+reach that leads back to the row being resolved (its own mapping's row, or two mappings
+reaching each other) stops the build with an error naming it.
 
 ---
 
