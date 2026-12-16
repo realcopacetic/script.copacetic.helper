@@ -340,7 +340,12 @@ class BuildElements:
         last = read_json(build_pieces_path(), {}) if whole else {}
         if last.get("key") != key:
             last = {}
-        values_to_write = self._process_builders(last.get("pieces", {}))
+        values_to_write = {
+            builder: BUILDER_CONFIG[builder].get("finish", dict)(output)
+            for builder, output in self._process_builders(
+                last.get("pieces", {})
+            ).items()
+        }
         log.info(
             f"{self.__class__.__name__} → built {len(self.fresh)} of "
             f"{len(self.pieces)} template groups"
