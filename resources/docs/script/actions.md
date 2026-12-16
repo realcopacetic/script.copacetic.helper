@@ -1012,15 +1012,16 @@ Commas split a builtin's params, so a ring's values can't hold one.
 ## import_timing
 
 A tool for comparing devices. Times every module a plugin call imports before its
-handler runs (`plugin.py`'s imports, then the handlers the lookup loads), as a new
-plugin interpreter loads them, and writes the twenty slowest to the Kodi log at info
-level. Each line gives the module's own time (self), its time with what it imports
-(cumulative, as `python -X importtime` counts them), its name and the module that
-imported it, under a line with the count, the total and the Python version:
+handler runs (`plugin.py`'s imports, then the one handler area its `info` needs, as
+the lookup loads it), as a new plugin interpreter loads them, and writes the twenty
+slowest to the Kodi log at info level. Each line gives the module's own time (self),
+its time with what it imports (cumulative, as `python -X importtime` counts them), its
+name and the module that imported it, under a line with the info, the count, the total
+and the Python version:
 
 ```
-Import timing: 140 modules in 390ms (Python 3.11.9); the 20 slowest by self time (self, cumulative, module, imported by):
-    41.2ms     88.0ms  resources.lib.plugin.areas.artwork  < resources.lib.plugin.handlers
+Import timing, info=next_up: 120 modules in 330ms (Python 3.11.9); the 20 slowest by self time (self, cumulative, module, imported by):
+    30.4ms     62.0ms  resources.lib.plugin.areas.widgets  < next_up lookup
 ```
 
 The modules this script loaded for itself are dropped first and loaded again, so they
@@ -1033,10 +1034,14 @@ here than the first time Kodi loaded it, as it does in a plugin call. Times vary
 run to run: run it two or three times.
 
 Also in the helper's settings, under *Troubleshooting → Logs*, shown while *Enable
-extra debug logs* is on. No parameters.
+extra debug logs* is on, timing `next_up`.
+
+| Param | Description |
+|---|---|
+| `info` | The plugin call to time, by its `info=` (`cast`, `artwork` …). Default `next_up`. |
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=import_timing)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=import_timing,info=cast)</onclick>
 ```
 
 ---

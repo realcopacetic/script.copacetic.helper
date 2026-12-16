@@ -2761,14 +2761,16 @@ def when_settled(then: str, when: str = "", quiet: str = "", **kwargs: str) -> N
 
 
 @action
-def import_timing(**kwargs: str) -> None:
+def import_timing(info: str = "next_up", **kwargs: str) -> None:
     """
     Log how long each module a plugin call imports takes to load, the twenty slowest,
     timed as a fresh plugin interpreter loads them.
+
+    :param info: The plugin call's info, which picks the handler area it imports.
     """
     from resources.lib.script.import_timing import time_plugin_imports
 
-    time_plugin_imports()
+    time_plugin_imports(info)
 
 
 @action

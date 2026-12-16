@@ -9,10 +9,8 @@ from dataclasses import dataclass
 from typing import Callable, Mapping
 
 from resources.lib.art import policy
+from resources.lib.art.names import ART_TYPES, ART_URLS  # noqa: F401 re-exported
 from resources.lib.shared.utilities import parse_bool, to_float, to_int
-
-ART_TYPES = ("clearlogo", "background", "icon")
-ART_URLS = frozenset(f"{art}_url" for art in ART_TYPES)
 
 
 def art_reads(params: Mapping[str, str]) -> dict[str, str]:

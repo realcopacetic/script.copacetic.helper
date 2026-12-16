@@ -10,7 +10,7 @@ import time
 
 import xbmcplugin
 
-from resources.lib.art.opts import ART_URLS
+from resources.lib.art.names import ART_URLS
 from resources.lib.plugin.listing import PluginListing
 from resources.lib.plugin.registry import LOG_TAG, info_handler
 from resources.lib.shared import logger as log
@@ -42,7 +42,7 @@ class Main:
 
     def run_handler(self) -> None:
         """Dispatch a plugin handler (from ?info=...) and emit its items."""
-        fn = info_handler(self.params, query=sys.argv[2])
+        fn = info_handler(self.params, query=sys.argv[2], lean=True)
         if not fn:
             log.debug(f"Ignoring unknown info: {self.info}")
             # An empty listing, not Kodi's "Error getting".

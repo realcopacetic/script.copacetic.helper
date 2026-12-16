@@ -16,15 +16,13 @@ from types import ModuleType
 from resources.lib.shared import logger as log
 
 PLUGIN = Path(__file__).resolve().parents[3] / "plugin.py"
-# registry.info_handler imports it on a plugin call's first handler lookup.
-HANDLERS = "resources.lib.plugin.handlers"
 TOP = 20
 
 
-def time_plugin_imports() -> None:
+def time_plugin_imports(info: str) -> None:
     """
-    Import what plugin.py and its handler lookup import, each module timed with what
-    it imports (cumulative) and without (self), and log the slowest by self time.
+    Import what plugin.py and the lookup of one info's handler import, each module timed
+    with (cumulative) and without (self) what it imports; log the slowest by self time.
     """
     before = dict(sys.modules)
     loaded = list(before)
@@ -34,7 +32,7 @@ def time_plugin_imports() -> None:
         del sys.modules[name]
 
     rows = {}
-    roots = [["plugin.py", 0.0], ["registry.py", 0.0]]
+    roots = [["plugin.py", 0.0], [f"{info} lookup", 0.0]]
     stack = [roots[0]]
     find_and_load = _bootstrap._find_and_load_unlocked
 
@@ -59,7 +57,9 @@ def time_plugin_imports() -> None:
     try:
         exec(code, {"__name__": "plugin"})
         stack[:] = [roots[1]]
-        importlib.import_module(HANDLERS)
+        # What registry.info_handler imports for a plugin call (lean).
+        registry = importlib.import_module("resources.lib.plugin.registry")
+        registry.area_handlers(registry.ROUTES[info])
     finally:
         _bootstrap._find_and_load_unlocked = find_and_load
         # Back to the modules this interpreter ran, so it ends on its own copies.
@@ -69,8 +69,8 @@ def time_plugin_imports() -> None:
 
     total = sum(spent for _, spent in roots)
     lines = [
-        f"Import timing: {len(rows)} modules in {total * 1000:.0f}ms (Python "
-        f"{sys.version.split()[0]}); the {TOP} slowest by self time "
+        f"Import timing, info={info}: {len(rows)} modules in {total * 1000:.0f}ms "
+        f"(Python {sys.version.split()[0]}); the {TOP} slowest by self time "
         "(self, cumulative, module, imported by):"
     ]
     slowest = sorted(rows.items(), key=lambda row: row[1][0], reverse=True)[:TOP]
