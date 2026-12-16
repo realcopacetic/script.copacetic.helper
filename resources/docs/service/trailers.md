@@ -203,13 +203,14 @@ When a trailer starts playing, the service sets the player's view mode:
   full-frame trailer for a scope film). With `measure`, `play_trailer` fetches the
   video's three still frames (`https://i.ytimg.com/vi/<id>/mq1.jpg` to `mq3.jpg`,
   320×180) once the trailer is requested, and finds the black rows and columns at
-  their edges (brightest pixel below 24), the thinner side's of each, as a dark
-  shot or title card darkens one side only. Two of the three must agree within 2
-  pixels, and the thinnest bars of those count, so a trailer that changes shape
-  fills for its most common one. A shape outside 1.2 to 2.8, or no two agreeing,
-  is no measure, and the zoom falls back to steps 3 and 4. A trailer with no bars
+  their edges (brightest pixel below 24). The six top and bottom edges vote (the
+  side edges likewise): the largest group within 2 pixels of each other wins if it
+  holds at least as many edges as there are stills, and its thinnest bar counts. So a
+  title burned into one bar, a dark shot or a title card is outvoted, and a trailer
+  that changes shape fills for its most common one. A shape outside 1.2 to 2.8, or no
+  winning group, is no measure, and the zoom falls back to steps 3 and 4. A trailer with no bars
   measures 1.78, so it gets the 4% overshoot only. The answer is kept per video id
-  in `_lookup.db`'s `api_cache` as `youtube:matte:<id>` (only when all three frames
+  in `_lookup.db`'s `api_cache` as `youtube:matte2:<id>` (only when all three frames
   arrived), so each trailer is measured once. A measure that is not ready when the
   trailer starts is not used for that play, only kept for the next one. kodi.log's
   `play_trailer → matte →` lines (debug) give each measure or kept answer.
