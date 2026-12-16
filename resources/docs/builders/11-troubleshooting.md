@@ -84,7 +84,7 @@ Editor labels, descriptions, `visible` conditions and onclick actions use plain 
 
 ## "A whole family of variables vanished after I touched a mapping"
 
-A filter on those templates is failing every pass — usually a condition that's well-formed but always false: a typo'd operator (`!equals`), a token that rendered to something the rule never matches, a `+` or `|` in the value of a token that isn't a mapping token (the builder brackets only mapping tokens; write `[{name}]` to keep the value one operand). The engine doesn't log these. Diff the generated output against the last good build; the missing names tell you which template's filter to check. (An unresolved `{placeholder}` in a filter *does* stop the build, naming the template, or the variable for a row filter.)
+A filter on those templates is failing every pass — usually a condition that's well-formed but always false: a typo'd operator (`!equals`), a token that rendered to something the rule never matches, a non-mapping token standing on its own as an operand whose value has a `+` or `|` outside brackets (the engine splits there, and the builder brackets only mapping tokens; write `[{name}]`), or a mapping token used inside a comparison whose value got bracketed (see [Rule Engine → Combining](08-rule-engine.md#combining)). The engine doesn't log these. Diff the generated output against the last good build; the missing names tell you which template's filter to check. (An unresolved `{placeholder}` in a filter *does* stop the build, naming the template, or the variable for a row filter.)
 
 ---
 

@@ -47,11 +47,11 @@ In({widget_preset}, [custom, drilldown]) + not equals({layout}, marquee)
 
 The middle one is the filter trick from [Includes → Filtering](07-includes.md#filtering-skipping-loop-passes): two ways to survive, OR'd together.
 
-Square brackets group: a bracketed group is one operand, so `[a | b] + c` means "a or b, and c", and `not [a | b]` flips the whole group. Round brackets don't group on their own. The condition is split only at a `+` or `|` outside every bracket, so a value inside a comparison's brackets can hold either. The builder wraps a mapping token whose value has a `+` or `|` outside brackets in `[...]`, so the token stays one operand in a rule or filter.
+Square brackets group: a bracketed group is one operand, so `[a | b] + c` means "a or b, and c", and `not [a | b]` flips the whole group. Round brackets don't make a group: `(a | b)` isn't a form the engine knows, so it is false. The condition is split only at a `+` or `|` outside every bracket, so a value inside a comparison's brackets can hold either. The builder wraps a mapping token whose value has a `+` or `|` outside brackets in `[...]`, so the token stays one operand in a rule or filter. Inside a comparison the brackets stay as text, so `equals({token}, a+b)` compares `[a+b]` and is false.
 
 ### Live Kodi state: `xml(...)`
 
-Hands the condition to Kodi's own `getCondVisibility()` — checked against whatever's true right now. A condition that starts with `xml(` and ends with `)` goes to Kodi whole, so to combine `xml(...)` with other parts, put it in square brackets: `[xml(Skin.HasSetting(widgets_per_menu))] + equals({layout}, poster)`. On its own:
+Hands the condition to Kodi's own `getCondVisibility()` — checked against whatever's true right now. A condition that starts with `xml(` goes to Kodi whole (or is false if it doesn't end with `)`), so to combine `xml(...)` with other parts, put it in square brackets: `[xml(Skin.HasSetting(widgets_per_menu))] + equals({layout}, poster)`. On its own:
 
 ```
 xml(!Skin.HasSetting(widgets_per_menu))
