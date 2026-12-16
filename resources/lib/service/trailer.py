@@ -150,10 +150,10 @@ class TrailerZoomController:
         """
         coarse, fine = ladder_steps(zoom)
         log.debug(f"PlayerMonitor → Trailer zoom ladder → {zoom=}, {coarse=}, {fine=}")
-        window_property(
-            "trailer_zoom_coarse", value=str(coarse) if coarse > 100 else ""
-        )
-        window_property("trailer_zoom_fine", value=str(fine) if fine > 100 else "")
+        for name, step in (("coarse", coarse), ("fine", fine)):
+            window_property(
+                f"trailer_zoom_{name}", value=str(step) if step > 100 else ""
+            )
 
     def _get_trailer_dar(self) -> float:
         """
