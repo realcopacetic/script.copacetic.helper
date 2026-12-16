@@ -1019,7 +1019,7 @@ class PlayerMonitor(Player):
                 log.execute("PlayerControl(Stop)")
 
     def _watch_flight(
-        self, state: str, retire: float = 5.0, cancel: float = 15.0
+        self, state: str, retire: float = 10.0, cancel: float = 15.0
     ) -> None:
         """
         Retire the flight's request once its trailer is ``retire`` s late, but let

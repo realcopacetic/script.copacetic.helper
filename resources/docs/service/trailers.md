@@ -56,9 +56,9 @@ A trailer session moves through these states, stored in
    - Still wanted otherwise: the zoom is applied, then `trailer_state` becomes
      `playing`, so a skin that shows the video on `playing` never shows it unzoomed.
 3. Once a second, the poll loop checks the session:
-   - The flight is 5 seconds old and hasn't started, and it is the request's own
+   - The flight is 10 seconds old and hasn't started, and it is the request's own
      trailer, still `pending` or `cancelled`: the request is retired, so a trailer
-     slower than 5 seconds doesn't play. The resolve is left to finish and is stopped
+     slower than 10 seconds doesn't play (a YouTube resolve on a Shield can take 5). The resolve is left to finish and is stopped
      when it lands. If an older paused trailer is still playing, it goes back to
      `orphaned`; otherwise the session is cleared.
    - The flight is 15 seconds old and hasn't started: the resolve is taken to be hung
