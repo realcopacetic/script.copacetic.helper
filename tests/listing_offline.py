@@ -229,15 +229,17 @@ class Areas(unittest.TestCase):
             self.assertEqual(own, set(infos), area)
 
     def test_each_lean_class_holds_every_method_its_areas_call(self):
+        # The handler decorators outside plugin/areas/ read the handler too.
+        decorators = [HELPER / "resources/lib/library/library.py"]
         for area, (_, leans, _) in AREAS.items():
             lean = area_handlers(area)
             for name in (area, *leans):
-                source = Path(
-                    import_module(f"resources.lib.plugin.areas.{name}").__file__
-                )
-                for called in set(re.findall(r"self\.(\w+)", source.read_text())):
-                    if hasattr(PluginHandlers, called):
-                        self.assertTrue(hasattr(lean, called), f"{area}: {called}")
+                module = import_module(f"resources.lib.plugin.areas.{name}")
+                for source in (Path(module.__file__), *decorators):
+                    calls = set(re.findall(r"self\.(\w+)", source.read_text()))
+                    for called in calls:
+                        if hasattr(PluginHandlers, called):
+                            self.assertTrue(hasattr(lean, called), f"{area}: {called}")
 
 
 class Seed(unittest.TestCase):

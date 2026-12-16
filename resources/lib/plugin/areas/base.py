@@ -280,6 +280,15 @@ class BaseHandlers:
             self.params.get("folders", ""), self.params.get("folders_mode", "")
         )
 
+    @cached_property
+    def randomise(self) -> str:
+        """
+        The order seed: randomise= (empty for a fresh order), else Copacetic's live
+        one, so a path saved without it follows the rails' seed.
+        """
+        seed = self.params.get("randomise")
+        return infolabel("Window(home).Property(random_seed)") if seed is None else seed
+
     def _guard(self, through_info: bool = False) -> _FocusGuard:
         """
         Focus/identity guard for the running handler, logged under its info name.
