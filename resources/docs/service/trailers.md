@@ -260,10 +260,10 @@ once:
 The steps are set before `trailer_state` becomes `playing`, once per trailer (from
 `trailer_content_ar`), and full screen leaves them set, so
 [`trailer_return`](../script/actions.md#trailer_return) gives back the same ones. The
-enlarged video draws past the window's rect: draw a mask over the overflow, or put the
-`videowindow` in a `grouplist` of the window's size, which clips it where Kodi honours
-clipping for video. Without `zoom`, the helper zooms with `Player.SetViewMode` as
-before, ready for when Kodi fixes the Surface renderer.
+enlarged video draws past the window's rect on every renderer (a grouplist's clip
+doesn't reach video): draw an opaque mask over the overflow, after the `videowindow`.
+Without `zoom`, the helper zooms with `Player.SetViewMode` as before, ready for when
+Kodi fixes the Surface renderer.
 
 ## Window properties set
 
