@@ -47,11 +47,11 @@ In({widget_preset}, [custom, drilldown]) + not equals({layout}, marquee)
 
 The middle one is the filter trick from [Includes → Filtering](07-includes.md#filtering-skipping-loop-passes): two ways to survive, OR'd together.
 
-There is no grouping: square brackets don't group, and the condition is split at *every* `+` and `|`, even one inside a value. So a token whose value contains `+` or `|` breaks a rule — and the builder wraps such mapping tokens in `[...]`, which this language doesn't understand. Keep tokens used in rules and filters to single comparisons, or write the OR at the top level.
+Square brackets group: a bracketed group is one operand, so `[a | b] + c` means "a or b, and c", and `not [a | b]` flips the whole group. Round brackets don't group on their own. The condition is split only at a `+` or `|` outside every bracket, so a value inside a comparison's brackets can hold either. The builder wraps a mapping token whose value has a `+` or `|` outside brackets in `[...]`, so the token stays one operand in a rule or filter.
 
 ### Live Kodi state: `xml(...)`
 
-Hands the condition to Kodi's own `getCondVisibility()` — checked against whatever's true right now. `xml(...)` must be the whole condition; it can't be combined with other parts using `+` or `|` outside the brackets:
+Hands the condition to Kodi's own `getCondVisibility()` — checked against whatever's true right now. A condition that starts with `xml(` and ends with `)` goes to Kodi whole, so to combine `xml(...)` with other parts, put it in square brackets: `[xml(Skin.HasSetting(widgets_per_menu))] + equals({layout}, poster)`. On its own:
 
 ```
 xml(!Skin.HasSetting(widgets_per_menu))
@@ -64,7 +64,7 @@ Inside the brackets you write normal Kodi condition syntax: `+`, `|`, `!`, brack
 
 ### Focus: `focused(...)`
 
-`focused(123)` = `Control.HasFocus(123)`. Like `xml(...)`, it must be the whole condition. The id must be a number; anything else is false.
+`focused(123)` = `Control.HasFocus(123)`. Like `xml(...)`, put it in square brackets to combine it with other parts. The id must be a number; anything else is false.
 
 ---
 

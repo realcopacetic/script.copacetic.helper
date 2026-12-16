@@ -323,7 +323,7 @@ Picking `custom` while adding runs the `widget_content` browse dialog before the
 "visible": "In({widget_preset}, [custom, drilldown]) + not equals({layout}, marquee)"
 ```
 
-Tokens fill in as described in [Tokens in the editor](#tokens-in-the-editor). Use `xml(...)` for live Kodi state — it must be the whole condition. For example, only showing a control when the window is editing a particular mapping:
+Tokens fill in as described in [Tokens in the editor](#tokens-in-the-editor). Use `xml(...)` for live Kodi state — on its own, or in square brackets to combine it with other parts ([Rule Engine → Live Kodi state](08-rule-engine.md#live-kodi-state-xml)). For example, only showing a control when the window is editing a particular mapping:
 
 ```json
 "visible": "xml(String.IsEqual(Window(home).Property(current_mapping),mainmenu))"
