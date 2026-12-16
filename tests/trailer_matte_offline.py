@@ -97,10 +97,12 @@ class ShapeTest(unittest.TestCase):
             ("mNd1gb19A-c", [23, 23, 23], 2.388),
             # 3 rows; mq3 a title card black above it only.
             ("E_sjoa8aHpc", [3, 3, 0], 1.839),
+            # MaXXXine: titles in the top bar of mq1 and mq2 (8 rows), 23 elsewhere.
+            ("qGxKjwAnn5I", [8, 8, 23], 2.388),
         ):
             with self.subTest(vid=vid):
                 measured = [matte.still_bars(body) for body in stills(vid)]
-                self.assertEqual([s.rows for s in measured], rows)
+                self.assertEqual([min(s.top, s.bottom) for s in measured], rows)
                 self.assertEqual(matte.matte_shape(measured), shape)
 
     def test_no_bars_is_16x9(self):
@@ -156,20 +158,20 @@ class MeasureTest(Faked):
         matte.measure(JOKER)
         # The two that came agree, so this play uses them; the next measures again.
         self.assertEqual(self.props["trailer_matte_ar"], f"2.192|{JOKER}")
-        self.assertIsNone(self.cache.get("youtube:matte:fiqqAI0e4Nc"))
+        self.assertIsNone(self.cache.get("youtube:matte2:fiqqAI0e4Nc"))
 
     def test_an_unreadable_still_is_not_arrived(self):
         self.bodies[matte.STILL.format("fiqqAI0e4Nc", 3)] = b"<html>portal</html>"
         self.props["trailer_request"] = JOKER
         matte.measure(JOKER)
         self.assertEqual(self.props["trailer_matte_ar"], f"2.192|{JOKER}")
-        self.assertIsNone(self.cache.get("youtube:matte:fiqqAI0e4Nc"))
+        self.assertIsNone(self.cache.get("youtube:matte2:fiqqAI0e4Nc"))
 
     def test_a_newer_request_gets_no_property(self):
         self.props["trailer_request"] = "/films/heat-trailer.mp4"
         matte.measure(JOKER)
         self.assertNotIn("trailer_matte_ar", self.props)
-        self.assertEqual(self.cache.get("youtube:matte:fiqqAI0e4Nc"), (2.192, True))
+        self.assertEqual(self.cache.get("youtube:matte2:fiqqAI0e4Nc"), (2.192, True))
 
     def test_not_youtube_fetches_nothing(self):
         matte.measure("/films/heat-trailer.mp4")

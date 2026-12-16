@@ -18,12 +18,12 @@ from resources.lib.shared.utilities import infolabel, window_property
 
 # Frames from the video itself at about 25, 50 and 75 %, 320x180, bars and all.
 STILL = "https://i.ytimg.com/vi/{}/mq{}.jpg"
-# Kept in _lookup.db's api_cache as "youtube:matte:<id>"; a painted matte never
+# Kept in _lookup.db's api_cache as "youtube:matte2:<id>"; a painted matte never
 # changes, and an inconclusive one is tried again after a month.
 KEPT, RETRY = 365 * 86400, 30 * 86400
 # A row or column whose brightest pixel is below this is bar (JPEG keeps black low).
 BLACK = 24
-# Two stills agree when their bars differ by this many pixels at most.
+# Two edges agree when their bars differ by this many pixels at most.
 AGREE = 2
 # A shape outside these is a dark shot or a title on black, not a matte.
 NARROWEST, WIDEST = 1.2, 2.8
@@ -33,19 +33,16 @@ _VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 
 class Still(NamedTuple):
     """
-    A still's size and its bars in pixels: rows at the top and bottom, columns at
-    each side, each the thinner side's, as a dark shot darkens one side only.
+    A still's size and its bars in pixels: black rows at the top and bottom,
+    black columns at the left and right.
     """
 
     width: int
     height: int
-    rows: int
-    cols: int
-
-    @property
-    def shape(self) -> float:
-        """The picture's aspect ratio inside the bars (the still has square pixels)."""
-        return (self.width - 2 * self.cols) / (self.height - 2 * self.rows)
+    top: int
+    bottom: int
+    left: int
+    right: int
 
 
 def video_id(trailer: str) -> str:
@@ -79,31 +76,39 @@ def still_bars(body: bytes) -> Still | None:
         return None
     left, top, right, bottom = box
     return Still(
-        lit.width,
-        lit.height,
-        min(top, lit.height - bottom),
-        min(left, lit.width - right),
+        lit.width, lit.height, top, lit.height - bottom, left, lit.width - right
     )
+
+
+def _common_bar(edges: list[int], needed: int) -> int | None:
+    """
+    The thinnest bar of the largest group of edges within AGREE pixels of each
+    other, the thinner group on a tie; None when no group has needed edges.
+
+    :param edges: Bars in pixels, one per still edge.
+    :param needed: Edges a group must hold to count.
+    :return: The bar in pixels, or None.
+    """
+    groups = [[e for e in edges if 0 <= e - low <= AGREE] for low in sorted(edges)]
+    best = max(groups, key=len, default=[])
+    return min(best) if len(best) >= needed else None
 
 
 def matte_shape(stills: list[Still | None]) -> float:
     """
-    The shape at least two stills agree on (within AGREE pixels), the thinnest
-    bars of them, so a shot that changes shape fills for its most common one.
+    The shape most still edges agree on, so a title in one bar, a dark shot or a
+    shot that changes shape is outvoted and the trailer fills for its usual matte.
 
     :param stills: The measured stills; None for an all-black one.
-    :return: The aspect ratio inside the bars, or 0.0 when none agree.
+    :return: The aspect ratio inside the bars, or 0.0 when the edges don't agree.
     """
-    usable = [s for s in stills if s and NARROWEST <= s.shape <= WIDEST]
-    for still in sorted(usable, key=lambda s: (s.rows, s.cols)):
-        agreeing = [
-            s
-            for s in usable
-            if abs(s.rows - still.rows) <= AGREE and abs(s.cols - still.cols) <= AGREE
-        ]
-        if len(agreeing) >= 2:
-            return round(still.shape, 3)
-    return 0.0
+    lit = [s for s in stills if s]
+    rows = _common_bar([e for s in lit for e in (s.top, s.bottom)], len(lit))
+    cols = _common_bar([e for s in lit for e in (s.left, s.right)], len(lit))
+    if len(lit) < 2 or rows is None or cols is None:
+        return 0.0
+    shape = (lit[0].width - 2 * cols) / (lit[0].height - 2 * rows)
+    return round(shape, 3) if NARROWEST <= shape <= WIDEST else 0.0
 
 
 def _fetch(still: str) -> bytes | None:
@@ -130,7 +135,7 @@ def measure(trailer: str) -> None:
     """
     if not (vid := video_id(trailer)):
         return
-    cache, key = ApiCacheHandler(), f"youtube:matte:{vid}"
+    cache, key = ApiCacheHandler(), f"youtube:matte2:{vid}"
     if (kept := cache.get(key)) and kept[1]:
         shape = kept[0]
         log.debug(f"play_trailer → matte → {vid} kept → {shape=}")
@@ -146,8 +151,8 @@ def measure(trailer: str) -> None:
                 # Not a picture (a truncated body, a captive portal): not arrived.
                 log.debug(f"play_trailer → matte → {vid} unreadable still")
         shape = matte_shape(measured)
-        # Rows and columns per still; None for an all-black one.
-        bars = [still and (still.rows, still.cols) for still in measured]
+        # Top, bottom, left and right bars per still; None for an all-black one.
+        bars = [still and still[2:] for still in measured]
         log.debug(f"play_trailer → matte → {vid} measured → {bars=}, {shape=}")
         if len(measured) == len(stills):
             cache.put(key, shape, KEPT if shape else RETRY)
