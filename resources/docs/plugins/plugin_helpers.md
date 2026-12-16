@@ -106,7 +106,9 @@ With the helper's debug logging on, each plugin call logs its steps:
 - **imports**: from `plugin.py`'s first line to the handler's start. Kodi starts a new
   Python interpreter for every plugin call before that; with Kodi's own debug log on,
   its `CPythonInvoker(<id>, …/plugin.py): start processing` line marks that start, so
-  the gap to the helper's `initialized` line, less the imports, is the interpreter's.
+  the gap to the helper's `initialized` line, less the imports, is the interpreter's. A
+  call imports only the handler area its `info` lives in (`plugin/areas/`), not all
+  of them.
 - **handler**: the handler's own run, JSON-RPC included. JSON-RPC is the time spent
   on Kodi's library answers, parsing included, summed over the handler's threads, so
   a handler that asks several at once (speed dial) can show more than its own time.

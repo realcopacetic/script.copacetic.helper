@@ -35,7 +35,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`handlers.py`](resources/lib/plugin/handlers.py) — The plugin's info handlers: PluginHandlers, one method per info= request, built from the area classes in plugin/areas/ and looked up by registry.py for plugin.py and for the service's served lists.
 - [`listing.py`](resources/lib/plugin/listing.py) — The add-on's own directory, shown when the helper opens with no info=: group folders leading to its Home rails' listings.
 - [`main.py`](resources/lib/plugin/main.py) — The plugin entry behind plugin.py: parses the URL, runs the handler its info= names or lists the add-on's own directory, and hands the items to Kodi.
-- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: PluginHandlers' public methods, looked up for plugin/main.py and service/serve.py, and the ongoing mark.
+- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: PluginHandlers' public methods, looked up for plugin/main.py and service/serve.py, the area each info lives in (a plugin call imports only that area), and the ongoing mark.
 
 **`plugin/areas/`**
 
@@ -92,7 +92,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 **`script/`**
 
 - [`actions.py`](resources/lib/script/actions.py) — Every RunScript action the skin and context menu call, registered in REGISTRY by @action.
-- [`import_timing.py`](resources/lib/script/import_timing.py) — The debug action import_timing: times each module a plugin call imports, as a fresh plugin interpreter loads it, and logs the twenty slowest, to set devices side by side.
+- [`import_timing.py`](resources/lib/script/import_timing.py) — The debug action import_timing: times each module a plugin call imports, as a fresh plugin interpreter loads it, and logs the twenty slowest, for one info=, to set devices side by side.
 - [`library.py`](resources/lib/script/library.py) — Library art upkeep for script/actions.py: lists items' art, checks links for broken ones, removes Kodi's cached textures and refreshes an item's API answers.
 - [`main.py`](resources/lib/script/main.py) — Parses a RunScript call and runs the action it names from the registry script.py passes in.
 - [`wizard.py`](resources/lib/script/wizard.py) — A skin's wizard: a run of Kodi's yes/no dialogs read from a JSON file in the skin, each answer running onclick entries.
@@ -115,6 +115,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`editor.py`](resources/lib/art/editor.py) — Runs an artwork serve: prepares each art (crop, blur, measure) through the cache, then composes its darken, element steps and palette.
 - [`io.py`](resources/lib/art/io.py) — Saves a PIL image to a local path as JPEG or PNG with ColorConfig's settings.
 - [`multiart.py`](resources/lib/art/multiart.py) — Multiart: builds each item's slide sequence from library art and TMDb extras, and fills the skin's FadeLabel controls that rotate it.
+- [`names.py`](resources/lib/art/names.py) — The art types an artwork serve handles and their URL params, with no imports, so plugin.py reads them without opts.py.
 - [`opts.py`](resources/lib/art/opts.py) — Artwork options from plugin params: which art URLs are read whole and what each art type runs (crop, blur, darken, palette).
 - [`policy.py`](resources/lib/art/policy.py) — Artwork policy: database field names, which art types each process reads, and ColorConfig, the tuning numbers for colour analysis and contrast.
 - [`processor.py`](resources/lib/art/processor.py) — PIL transforms for one art: crop, blur and the darken measurement compose reads.

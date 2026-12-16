@@ -7,7 +7,8 @@ plugin/main.py and service/serve.py, and the ongoing mark.
 
 from __future__ import annotations
 
-from inspect import isfunction
+from importlib import import_module
+from types import FunctionType
 from typing import TYPE_CHECKING, Callable
 
 if TYPE_CHECKING:
@@ -15,6 +16,97 @@ if TYPE_CHECKING:
 
 LOG_TAG = "plugin"
 _ONGOING_TAG = "__plugin_ongoing__"
+
+# Each area module in plugin/areas/: its class, the areas its methods call into, and its
+# handlers, so a plugin call imports one area, not all eight. tests/listing_offline.py
+# holds it to PluginHandlers.
+AREAS = {
+    "artwork": (
+        "ArtworkHandlers",
+        ("metadata",),
+        ("artwork", "favourite", "multiart_family", "multiart_tiles"),
+    ),
+    "credits": (
+        "CreditHandlers",
+        (),
+        (
+            "actor_credits",
+            "artist_credits",
+            "cast",
+            "creator_credits",
+            "director_credits",
+            "genre_credits",
+            "studio_credits",
+            "writer_credits",
+        ),
+    ),
+    "labels": (
+        "LabelHandlers",
+        (),
+        (
+            "clean_name",
+            "epg_time_left",
+            "folder_trail",
+            "reposition",
+            "text",
+            "typewriter",
+        ),
+    ),
+    "metadata": (
+        "MetadataHandlers",
+        (),
+        ("art_artist", "art_details", "art_rail", "art_search", "metadata"),
+    ),
+    "music": (
+        "MusicHandlers",
+        ("widgets",),
+        (
+            "discography",
+            "genre_music",
+            "lyrics",
+            "lyrics_plain",
+            "popularity_label",
+            "similar_music",
+            "soundtracks",
+            "top_songs",
+        ),
+    ),
+    "progress": ("ProgressHandlers", (), ("progressbar",)),
+    "widgets": (
+        "WidgetHandlers",
+        (),
+        (
+            "broadcasts",
+            "daily_mixes",
+            "in_progress",
+            "next_up",
+            "random_albums",
+            "random_genre",
+            "random_movies",
+            "random_tvshows",
+            "rediscover",
+            "seasons",
+            "speed_dial",
+        ),
+    ),
+}
+ROUTES = {info: area for area, (*_, infos) in AREAS.items() for info in infos}
+
+
+def area_handlers(area: str) -> type:
+    """
+    PluginHandlers cut to one area and the areas it calls into, over BaseHandlers.
+
+    :param area: An AREAS key.
+    :return: The class, importing only those areas.
+    """
+    names = (area, *AREAS[area][1])
+    mixins = [
+        getattr(import_module(f"resources.lib.plugin.areas.{name}"), AREAS[name][0])
+        for name in names
+    ]
+    base = import_module("resources.lib.plugin.areas.base").BaseHandlers
+    return type("PluginHandlers", (*mixins, base), {})
 
 
 def ongoing(fn: Callable) -> Callable:
@@ -47,6 +139,7 @@ def info_handler(
     query: str = "",
     cursors: dict[str, str] | None = None,
     window: int = 0,
+    lean: bool = False,
 ) -> Callable | None:
     """
     The handler a request's `info` names, bound to a new PluginHandlers: the one
@@ -58,13 +151,18 @@ def info_handler(
     :param query: The raw query params were parsed from, for a handler that rereads it.
     :param cursors: A served arrival's mark, its value by name; None for a plugin.
     :param window: The dialog a served ring named (window=), its dialog serve's; 0: none.
+    :param lean: A plugin call: import only the info's area (area_handlers).
     :return: Bound handler, or None for an unknown info.
     """
-    # Imported here, as handlers imports this module.
-    from resources.lib.plugin.handlers import PluginHandlers
-
     info = (params.get("info") or "").strip().lower()
-    if info.startswith("_") or not isfunction(getattr(PluginHandlers, info, None)):
+    if lean:
+        if info not in ROUTES:
+            return None
+        cls = area_handlers(ROUTES[info])
+    else:
+        # Imported here, as handlers imports this module.
+        from resources.lib.plugin.handlers import PluginHandlers as cls
+    if info.startswith("_") or not isinstance(getattr(cls, info, None), FunctionType):
         return None
-    handlers = PluginHandlers(params, superseded, again, query, cursors, window)
+    handlers = cls(params, superseded, again, query, cursors, window)
     return getattr(handlers, info)

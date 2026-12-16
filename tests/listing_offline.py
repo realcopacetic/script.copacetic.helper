@@ -7,9 +7,11 @@ Copacetic's live seed.
 Run from the helper root: python tests/listing_offline.py
 """
 
+import re
 import sys
 import tempfile
 import unittest
+from importlib import import_module
 from inspect import getmembers, isfunction
 from pathlib import Path
 from unittest import mock
@@ -34,6 +36,7 @@ from resources.lib.plugin import listing  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.handlers import PluginHandlers  # noqa: E402
+from resources.lib.plugin.registry import AREAS, ROUTES, area_handlers  # noqa: E402
 
 BASE = "plugin://script.copacetic.helper/"
 KODI = {2: "Music", 3: "Videos"}
@@ -208,6 +211,33 @@ class Directory(unittest.TestCase):
         self.assertFalse(infos & EXCLUDED)
         # every handler is either offered or excluded on purpose
         self.assertEqual(handlers - infos - EXCLUDED, set())
+
+
+class Areas(unittest.TestCase):
+    """registry.AREAS: a plugin call's lean class serves what PluginHandlers does."""
+
+    def test_routes_name_every_handler_in_its_own_area(self):
+        handlers = {
+            name
+            for name, _ in getmembers(PluginHandlers, isfunction)
+            if not name.startswith("_")
+        }
+        self.assertEqual(set(ROUTES), handlers)
+        for area, (cls, _, infos) in AREAS.items():
+            module = import_module(f"resources.lib.plugin.areas.{area}")
+            own = {name for name in vars(getattr(module, cls)) if name in handlers}
+            self.assertEqual(own, set(infos), area)
+
+    def test_each_lean_class_holds_every_method_its_areas_call(self):
+        for area, (_, leans, _) in AREAS.items():
+            lean = area_handlers(area)
+            for name in (area, *leans):
+                source = Path(
+                    import_module(f"resources.lib.plugin.areas.{name}").__file__
+                )
+                for called in set(re.findall(r"self\.(\w+)", source.read_text())):
+                    if hasattr(PluginHandlers, called):
+                        self.assertTrue(hasattr(lean, called), f"{area}: {called}")
 
 
 class Seed(unittest.TestCase):
