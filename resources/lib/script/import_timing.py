@@ -2,7 +2,8 @@
 
 """
 The debug action import_timing: times each module a plugin call imports, as a fresh
-plugin interpreter loads it, and logs the twenty slowest, to set devices side by side.
+plugin interpreter loads it, and logs the twenty slowest, for one info=, to set devices
+side by side.
 """
 
 import importlib
@@ -59,7 +60,7 @@ def time_plugin_imports(info: str) -> None:
         stack[:] = [roots[1]]
         # What registry.info_handler imports for a plugin call (lean).
         registry = importlib.import_module("resources.lib.plugin.registry")
-        registry.area_handlers(registry.ROUTES[info])
+        registry.area_handlers(registry.ROUTES[info.strip().lower()])
     finally:
         _bootstrap._find_and_load_unlocked = find_and_load
         # Back to the modules this interpreter ran, so it ends on its own copies.

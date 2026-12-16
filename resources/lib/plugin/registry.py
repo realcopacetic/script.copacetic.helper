@@ -2,7 +2,8 @@
 
 """
 Plugin handlers by info= name: PluginHandlers' public methods, looked up for
-plugin/main.py and service/serve.py, and the ongoing mark.
+plugin/main.py and service/serve.py, the area each info lives in (a plugin call imports
+only that area), and the ongoing mark.
 """
 
 from __future__ import annotations
@@ -17,9 +18,8 @@ if TYPE_CHECKING:
 LOG_TAG = "plugin"
 _ONGOING_TAG = "__plugin_ongoing__"
 
-# Each area module in plugin/areas/: its class, the areas its methods call into, and its
-# handlers, so a plugin call imports one area, not all eight. tests/listing_offline.py
-# holds it to PluginHandlers.
+# Each plugin/areas/ module: its class, the areas its methods call into, its handlers.
+# A plugin call imports only its info's; tests/listing_offline.py checks the table.
 AREAS = {
     "artwork": (
         "ArtworkHandlers",
