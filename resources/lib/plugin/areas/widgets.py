@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from datetime import datetime, timezone
-from functools import cache, cached_property, partial
+from functools import cache, partial
 from heapq import merge
 from itertools import chain, islice
 from operator import itemgetter
@@ -63,15 +63,6 @@ class WidgetHandlers:
     """
     The home screen's and library's widget rails.
     """
-
-    @cached_property
-    def randomise(self) -> str:
-        """
-        The order seed: randomise= (empty for a fresh order), else Copacetic's live
-        one, so a path saved without it follows the rails' seed.
-        """
-        seed = self.params.get("randomise")
-        return infolabel("Window(home).Property(random_seed)") if seed is None else seed
 
     @log.duration
     def in_progress(self) -> list[DirectoryItem] | None:
