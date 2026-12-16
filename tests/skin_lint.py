@@ -1087,7 +1087,7 @@ class Skin:
         """
         Report generated variables and expressions that no linted window reaches,
         through its values or include conditions, unless another window's (or scope's)
-        copy is reached: the builder writes one for each, mounted reader or not.
+        copy is reached, or it is a constant the builder folded into its readers.
 
         :param reach: (kind, name) pairs another setting's build reaches: not reported.
         """
@@ -1100,6 +1100,7 @@ class Skin:
                     and not name.endswith(UNMIGRATED)
                     and (kind, name) not in reached
                     and self.family(kind, name) not in mounted
+                    and (node.text or "").strip() not in ("true", "false")
                 ):
                     self.report("unreferenced-definition", node.src, f"{kind} {name}")
 

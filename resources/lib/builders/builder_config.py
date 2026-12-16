@@ -11,6 +11,7 @@ from resources.lib.builders.modules import (
     ExpressionsBuilder,
     IncludesBuilder,
     VariablesBuilder,
+    fold_constants,
 )
 from resources.lib.shared.utilities import (
     EXPRESSIONS,
@@ -41,6 +42,8 @@ BUILDER_CONFIG = {
         "module": ExpressionsBuilder,
         "write_path": EXPRESSIONS,
         "to_xml": partial(simple_dict_to_xml, element_tag="expression"),
+        # Whole-file pass over the merged output, before it is written.
+        "finish": fold_constants,
     },
 }
 

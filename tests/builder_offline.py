@@ -39,6 +39,7 @@ from resources.lib.builders.modules import (  # noqa: E402
     ExpressionsBuilder,
     VariablesBuilder,
     elide_true,
+    fold_constants,
 )
 from resources.lib.builders.templates import cache_is_current  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
@@ -230,6 +231,38 @@ class ElideTrue(unittest.TestCase):
         self.assertEqual(elide_true("[true + b] | a + true + c"), "[b] | a + c")
         self.assertEqual(elide_true("true + true"), "")
         self.assertEqual(elide_true("!true + a"), "!true + a")  # not an identity
+
+
+class FoldConstants(unittest.TestCase):
+    def test_constants_fold_into_readers(self):
+        folded = fold_constants(
+            {
+                "off": "false",
+                "on": "$EXP[off] | true",
+                "reader": "$EXP[off] + a | !$EXP[on] + b | c",
+                "chained": "$EXP[reader] + [d | $EXP[on]]",
+                "kept": "Window.Is(home) + $EXP[elsewhere]",
+            }
+        )
+        self.assertEqual(folded["on"], "true")
+        self.assertEqual(folded["reader"], "c")
+        self.assertEqual(folded["chained"], "$EXP[reader]")
+        self.assertEqual(folded["kept"], "Window.Is(home) + $EXP[elsewhere]")
+
+    def test_brackets_and_labels(self):
+        folded = fold_constants(
+            {
+                "on": "true",
+                "not": "![$EXP[on] + a | b] + c",
+                "label": "String.IsEqual(ListItem.Label,$LOCALIZE[1]) + $EXP[on]",
+                "info": "String.IsEqual(x,$INFO[y]) + $EXP[on]",
+                "broken": "[$EXP[on] + a",
+            }
+        )
+        self.assertEqual(folded["not"], "![a | b] + c")
+        self.assertEqual(folded["label"], "String.IsEqual(ListItem.Label,$LOCALIZE[1])")
+        self.assertEqual(folded["info"], "String.IsEqual(x,$INFO[y]) + $EXP[on]")
+        self.assertEqual(folded["broken"], "[$EXP[on] + a")
 
 
 class DelimitedTokens(unittest.TestCase):

@@ -49,6 +49,138 @@ def elide_true(condition: str) -> str:
     return "" if condition == "true" else condition
 
 
+# Kodi's InfoExpression::Parse reads every one of these as an operator, even inside
+# a test's parentheses. A $EXP reference is flattened bracketed, so it is one operand,
+# and Register resolves $LOCALIZE before parsing, so its brackets are no operators.
+_OPERAND_SPLIT = re.compile(r"((?:[^\[\]!+|$]|\$LOCALIZE\[\d+\])+|\$EXP\[[^\[\]]*\]|.)")
+_EXP_REF = re.compile(r"\$EXP\[([^\[\]]*)\]")
+_OPAQUE = re.compile(r"\$(?!EXP\[|LOCALIZE\[\d+\])")
+_LITERALS = {"true": True, "yes": True, "false": False, "no": False}
+_HAS_LITERAL = re.compile(r"(?i)(?:^|[\[!+|])\s*(?:true|yes|false|no)\s*(?=$|[\]+|])")
+
+
+def _fold(condition: str):
+    """
+    Parse a Kodi condition, folding its literals: binding ``!`` > ``+`` > ``|``.
+
+    :param condition: Condition text whose only ``$`` are $EXP and $LOCALIZE.
+    :return: True, False, a test string, or an (operator, operands) tuple.
+    :raises ValueError: On text Kodi can't parse either.
+    """
+    tokens = [t.strip() for t in _OPERAND_SPLIT.findall(condition) if t.strip()]
+    pos = 0
+
+    def group(op, items):
+        absorb = op == "|"
+        if absorb in items:
+            return absorb
+        items = [item for item in items if item is not (not absorb)]
+        if not items:
+            return not absorb
+        return items[0] if len(items) == 1 else (op, items)
+
+    def binary(op, lower):
+        nonlocal pos
+        items = [lower()]
+        while pos < len(tokens) and tokens[pos] == op:
+            pos += 1
+            items.append(lower())
+        return group(op, items)
+
+    def unary():
+        nonlocal pos
+        if pos == len(tokens):
+            raise ValueError(f"missing operand in {condition}")
+        token = tokens[pos]
+        pos += 1
+        if token in "]+|":
+            raise ValueError(f"misplaced {token} in {condition}")
+        if token == "!":
+            node = unary()
+            return (not node) if isinstance(node, bool) else ("!", node)
+        if token == "[":
+            node = binary("|", lambda: binary("+", unary))
+            if tokens[pos : pos + 1] != ["]"]:
+                raise ValueError(f"unmatched [ in {condition}")
+            pos += 1
+            return node
+        return _LITERALS.get(token.lower(), token)
+
+    node = binary("|", lambda: binary("+", unary))
+    if pos != len(tokens):
+        raise ValueError(f"unmatched ] in {condition}")
+    return node
+
+
+def _render(node, parent: str = "") -> str:
+    """
+    Write a folded condition back as text, bracketing only where binding needs it.
+
+    :param node: As _fold returns it.
+    :param parent: The enclosing operator, if any.
+    :return: Kodi condition text.
+    """
+    if isinstance(node, bool):
+        return str(node).lower()
+    if isinstance(node, str):
+        return node
+    op, body = node
+    if op == "!":
+        return f"!{_render(body, op)}"
+    text = f" {op} ".join(_render(item, op) for item in body)
+    return f"[{text}]" if parent == "!" or (parent == "+" and op == "|") else text
+
+
+def fold_constants(expressions: dict[str, str]) -> dict[str, str]:
+    """
+    Fold expressions that are always true or false into the expressions reading
+    them, so Kodi never registers the dead tests; every runtime test stays.
+
+    :param expressions: {name: body}, as the build writes them.
+    :return: The same names; a body reading a constant or a literal, folded.
+    """
+    opaque = set()
+    for name, body in expressions.items():
+        try:
+            if not _OPAQUE.search(body):
+                _fold(body)
+                continue
+        except ValueError as error:
+            log.warning(f"fold_constants → {name} left as written: {error}")
+        opaque.add(name)
+    readers = defaultdict(set)
+    for name, body in expressions.items():
+        if name not in opaque:
+            for ref in _EXP_REF.findall(body):
+                readers[ref].add(name)
+
+    def substituted(body):
+        return _EXP_REF.sub(lambda m: constants.get(m[1], m[0]), body)
+
+    constants = {}
+    pending = set(expressions) - opaque
+    while pending:
+        found = {}
+        for name in pending - constants.keys():
+            node = _fold(substituted(expressions[name]))
+            if isinstance(node, bool):
+                found[name] = str(node).lower()
+        constants.update(found)
+        pending = {reader for name in found for reader in readers[name]}
+
+    folded = {}
+    for name, body in expressions.items():
+        if name in constants:
+            folded[name] = constants[name]
+        elif name in opaque:
+            folded[name] = body
+        elif (text := substituted(body)) != body or _HAS_LITERAL.search(body):
+            folded[name] = _render(_fold(text))
+        else:
+            folded[name] = body
+    return folded
+
+
 class BaseBuilder:
     """
     Base class for all builders that handles loop expansion and substitution logic.
