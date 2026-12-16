@@ -394,7 +394,7 @@ python tests/rails_reset_offline.py
 
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
 # faked: stopped when nobody waits, parked when stale, paused while a newer request
-# starts; full screen only for a true trailer_fullscreen, else played and zoomed; a
+# starts; full screen only for a true trailer_fullscreen, else zoomed, then played; a
 # sleep cancels a pending request, a wake stops the trailer it replays
 python tests/trailer_land_offline.py
 
@@ -405,6 +405,11 @@ python tests/trailer_land_offline.py
 # measure for this request, the film's file), a no-bars measure only the overscan,
 # the ratio chosen once per play (needs Pillow)
 python tests/trailer_matte_offline.py
+
+# The skin's trailer zoom ladder (service/trailer.py ladder_steps, zoom=ladder): the
+# smallest coarse x fine product at or above the zoom, within 1%, none at 1.0 or less;
+# the steps published with a normal view mode and left set by full screen
+python tests/trailer_ladder_offline.py
 
 # Builder passes (builders/modules.py): an item's `also` metadata gives a pass more per
 # row, so one settings entry feeds a second window's expressions (append, assign, the

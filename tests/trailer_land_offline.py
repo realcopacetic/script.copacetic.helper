@@ -2,10 +2,11 @@
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
 Home's properties faked: a landing nobody waits for is stopped, a stale one parked,
 one with a newer request behind it paused while that starts; only a true
-trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed;
-a sleep cancels a pending request, and a wake stops the trailer it replays. A start
-clears what a service stopped on Kodi's abort left: the published player keys it
-recorded, the trailer session (its trailer rewound and stopped) and the rest.
+trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed
+before it shows; a sleep cancels a pending request, and a wake stops the trailer it
+replays. A start clears what a service stopped on Kodi's abort left: the published
+player keys it recorded, the trailer session (its trailer rewound and stopped) and
+the rest.
 Run from the helper root: python tests/trailer_land_offline.py
 """
 
@@ -46,7 +47,11 @@ class LandTest(unittest.TestCase):
         did = []
         monitor = object.__new__(player.PlayerMonitor)
         monitor._resume_waiting = True
-        monitor.zoom = mock.Mock(apply_zoom_if_needed=lambda: did.append("zoom"))
+        # The state the zoom saw, so a test can check it came before playing.
+        monitor.zoom = mock.Mock(
+            apply_zoom_if_needed=lambda: did.append("zoom")
+            or setattr(self, "zoomed_in", self.props["trailer_state"])
+        )
         for target, name, value in (
             (
                 player,
@@ -98,6 +103,7 @@ class LandTest(unittest.TestCase):
             with self.subTest(value=value):
                 did = self.land(trailer_state="pending", trailer_fullscreen=value)
                 self.assertEqual(did, ["zoom"])
+                self.assertEqual(self.zoomed_in, "pending")
                 self.assertEqual(self.props["trailer_state"], "playing")
 
 

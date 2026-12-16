@@ -1477,6 +1477,8 @@ watches it:
 - With `viewport`, the service zooms the video to fill that area.
 - With `measure`, the helper measures a YouTube trailer's painted-in black bars from
   YouTube's still frames, so the zoom fits that trailer rather than the film's file.
+- With `zoom=ladder`, the zoom is left to your skin: the helper publishes two zoom
+  steps for animations on your `videowindow` and sets Kodi's view mode to normal.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -1490,6 +1492,7 @@ watches it:
 | `window` | text | none | The window or page the trailer plays in, stored in `trailer_window` so the skin can show it only there. |
 | `fullscreen` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`) takes the trailer full screen as soon as it starts, as [`trailer_fullscreen`](#trailer_fullscreen) does. Each request sets this again, so a full-screen request that never started can't carry over to the next trailer. |
 | `measure` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`) measures a YouTube trailer's black bars from three still frames on `i.ytimg.com`, after the trailer is requested, and keeps the answer per video. Use it with `viewport`. Without it the helper asks YouTube's picture server for nothing. See [Zoom](../service/trailers.md#zoom). |
+| `zoom` | `ladder`, or empty | empty | Empty zooms with Kodi's `Player.SetViewMode`. `ladder` publishes `trailer_zoom_coarse` and `trailer_zoom_fine` instead, for zoom animations on your `videowindow`, because Kodi's own zoom doesn't reach an inset video on Android's Surface renderer (NVIDIA Shield). Use it with `viewport`. See [Zoom ladder](../service/trailers.md#zoom-ladder). |
 
 **Sets** (while the trailer request is live):
 
@@ -1497,9 +1500,9 @@ watches it:
 |---|---|
 | `trailer_state` | `pending` when requested. The service changes it to `playing`, `fullscreen`, or `orphaned` once paused and hidden. Cleared when playback stops. |
 | `trailer_item` | What `item_info` read when `trailer_info` read a value, else the `item` param |
-| `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen` | The values passed |
+| `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen`, `trailer_zoom` | The values passed (`trailer_zoom` from `zoom`) |
 | `trailer_request` | What `trailer_info` read, else the `trailer` param |
-| `trailer_matte_ar`, `trailer_content_ar` | Cleared; see [Zoom](../service/trailers.md#zoom) |
+| `trailer_matte_ar`, `trailer_content_ar`, `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared; see [Zoom](../service/trailers.md#zoom) |
 | `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 5 seconds count from the new request |
 
 For example, show your `videowindow` only while
@@ -1512,7 +1515,7 @@ a `"` in a title or path, or a path ending in `\`, leaves the quote open, and Ko
 joins every later token into that one.
 
 ```xml
-<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,item_info=Container(3200).ListItem.Label,"focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080,measure=true,"trailer=$INFO[Container(3200).ListItem.Trailer]","item=$INFO[Container(3200).ListItem.Label]")</onfocus>
+<onfocus>RunScript(script.copacetic.helper,action=play_trailer,trailer_info=Container(3200).ListItem.Trailer,item_info=Container(3200).ListItem.Label,"focus_ids=3200,3201",source_prefix=3200,viewport=1920x1080,measure=true,zoom=ladder,"trailer=$INFO[Container(3200).ListItem.Trailer]","item=$INFO[Container(3200).ListItem.Label]")</onfocus>
 ```
 
 ---
@@ -2539,7 +2542,8 @@ the service rewinds and stops a full-screen trailer.
 Run it once full screen has closed on a trailer that
 [`trailer_fullscreen`](#trailer_fullscreen) took there. It clears `trailer_return`
 and reopens the info dialog it names, as [`info`](#info) does. If the trailer is
-still playing, it gets its zoom back first; your skin's `<onload>` sets
+still playing, it gets its zoom back first (the same zoom, or with `zoom=ladder` the
+same two steps, which full screen leaves set); your skin's `<onload>` sets
 `trailer_state` back to `playing`. With no dialog to reopen, `info_hop` is cleared and
 the trailer is stopped.
 

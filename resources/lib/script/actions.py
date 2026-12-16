@@ -1216,6 +1216,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     :param window: Optional name of the window or page the trailer plays in.
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
     :param measure: "true" to measure a YouTube trailer's bars for the viewport zoom.
+    :param zoom: "ladder" to zoom by the skin's videowindow animations, not Kodi's.
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     # Read as a pair, clear of RunScript and parser decoding; an empty read keeps both.
@@ -1256,6 +1257,9 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     window_property("trailer_state", value="pending")
     window_property("trailer_request", value=trailer)
     window_property("trailer_viewport", value=kwargs.get("viewport", ""))
+    window_property("trailer_zoom", value=kwargs.get("zoom", ""))
+    window_property("trailer_zoom_coarse")
+    window_property("trailer_zoom_fine")
     window_property("trailer_source", value=kwargs.get("source_prefix", ""))
     window_property("trailer_source_ar")
     window_property("trailer_matte_ar")

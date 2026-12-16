@@ -53,7 +53,8 @@ A trailer session moves through these states, stored in
      paused and the waiting one flies, replacing it in the same player.
    - Still wanted and `trailer_fullscreen` on (`true`, `1`, `yes` or `on`): the trailer
      goes full screen (see [Full screen](#full-screen)).
-   - Still wanted otherwise: `trailer_state` becomes `playing` and the zoom is applied.
+   - Still wanted otherwise: the zoom is applied, then `trailer_state` becomes
+     `playing`, so a skin that shows the video on `playing` never shows it unzoomed.
 3. Once a second, the poll loop checks the session:
    - The flight is 5 seconds old and hasn't started, and it is the request's own
      trailer, still `pending` or `cancelled`: the request is retired, so a trailer
@@ -113,6 +114,7 @@ full action reference.
 | `viewport` | `WxH` in skin coordinates, e.g. `1088x612` | empty | Size of the video window the trailer plays in. Turns on zoom. |
 | `window` | Any name, e.g. `home` | empty | The window or page the trailer plays in, so your skin can show it only there. |
 | `fullscreen` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`): the trailer goes full screen as soon as it starts. |
+| `zoom` | `ladder`, or empty | empty | `ladder`: the skin zooms the inset video itself, from two steps the helper publishes. See [Zoom ladder](#zoom-ladder). |
 
 Quote any `key=value` token whose value can contain a comma, such as titles and paths,
 and put those last: a `"` in the value, or a path ending in `\`, leaves the quote open
@@ -136,6 +138,8 @@ The action sets these properties, which the service reads:
 | `trailer_viewport` | The `viewport` param |
 | `trailer_window` | The `window` param |
 | `trailer_fullscreen` | The `fullscreen` param |
+| `trailer_zoom` | The `zoom` param |
+| `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared |
 
 ## Full screen
 
@@ -149,7 +153,8 @@ trailer full screen without restarting it, or a requested one as soon as it star
   (a season can't be reopened);
 - reads the content aspect ratio of the item (see [Zoom](#zoom)) while the info dialog
   is still open, when `trailer_viewport` is set;
-- sets the view mode to normal, then runs `Action(FullScreen)`.
+- sets the view mode to normal, then runs `Action(FullScreen)`. With `zoom=ladder` the
+  ladder's steps stay set: they only scale your inset `videowindow`, not full screen.
 
 Kodi closes the info dialog when it goes full screen. Because `info_hop` is set, the
 close is a hop: the trail is kept, and the window underneath stays covered.
@@ -213,11 +218,52 @@ When a trailer starts playing, the service sets the player's view mode:
 - **`trailer_viewport` empty:** the view mode is set to normal. This overrides any
   zoom Kodi stored for the file.
 - **Full screen:** the view mode is set to normal, whatever `trailer_viewport` says.
+- **`trailer_zoom` is `ladder`:** the zoom is worked out the same way, but the view mode
+  is set to normal and the zoom goes to your skin as two steps (see
+  [Zoom ladder](#zoom-ladder)).
 
 `trailer_viewport` must be two numbers joined by a lower-case `x`, e.g. `1088x612`.
 Only the ratio counts, so `16x9` works too. The value is not checked: anything else
 (an upper-case `X`, a missing number) puts an error in kodi.log when the trailer
 starts, and no zoom is set.
+
+### Zoom ladder
+
+On Android's Surface renderer (`CRendererMediaCodecSurface`, e.g. the NVIDIA Shield)
+Kodi ignores the view mode's zoom for a video in a `videowindow`:
+`CBaseRenderer::CalcNormalRenderRect` clips the destination rect to the window and
+crops the source rect to match, but the Surface renderer only uses the destination
+rect, so the whole frame, bars and all, is drawn into the window. Kodi does apply a
+control's animations to the video window (`CGraphicContext::SetViewWindow` scales by
+the control's transform), so a `zoom` animation on the `videowindow` enlarges the
+video on every platform.
+
+With `zoom=ladder` the service rounds the zoom up to the next step of a two-part
+ladder and publishes the parts, so the skin needs only 12 fixed animations:
+
+| Property | Values (percent) |
+|---|---|
+| `trailer_zoom_coarse` | `109`, `118`, `127` or `136`; empty for 100 |
+| `trailer_zoom_fine` | `101` to `108`; empty for 100 |
+
+Their product is the smallest at or above the zoom, in steps of at most 1%, up to
+×1.469 (136 × 108); a larger zoom gets ×1.469. A zoom of 1.0 or less publishes
+neither. Stack one conditional zoom animation per value on the `videowindow`, with
+`center="auto"`; Kodi multiplies stacked animations, and one with no `time` applies at
+once:
+
+```xml
+<animation effect="zoom" end="109" center="auto" condition="String.IsEqual(Window(home).Property(trailer_zoom_coarse),109)">Conditional</animation>
+<animation effect="zoom" end="101" center="auto" condition="String.IsEqual(Window(home).Property(trailer_zoom_fine),101)">Conditional</animation>
+```
+
+The steps are set before `trailer_state` becomes `playing`, once per trailer (from
+`trailer_content_ar`), and full screen leaves them set, so
+[`trailer_return`](../script/actions.md#trailer_return) gives back the same ones. The
+enlarged video draws past the window's rect: draw a mask over the overflow, or put the
+`videowindow` in a `grouplist` of the window's size, which clips it where Kodi honours
+clipping for video. Without `zoom`, the helper zooms with `Player.SetViewMode` as
+before, ready for when Kodi fixes the Surface renderer.
 
 ## Window properties set
 
@@ -231,12 +277,14 @@ starts, and no zoom is set.
 | `trailer_source_ar` | The source item's aspect ratio (steps 3 and 4 under [Zoom](#zoom)); `0.0` for none | The first zoom that reads it, or going full screen | Each `play_trailer` request; when the session is cleared |
 | `trailer_matte_ar` | The measured shape and the request it is for, e.g. `2.192\|plugin://…` (step 2 under [Zoom](#zoom)) | A `play_trailer` request with `measure` for a YouTube trailer, when the measure succeeds while that request is still the latest | As `trailer_source_ar` |
 | `trailer_content_ar` | The aspect ratio the zoom uses and the request it is for, e.g. `2.192\|plugin://…`; `0.0` for none | The first zoom in a viewport | As `trailer_source_ar` |
+| `trailer_zoom_coarse`, `trailer_zoom_fine` | The zoom ladder's steps (see [Zoom ladder](#zoom-ladder)) | The zoom in a viewport, with `zoom=ladder` | As `trailer_source_ar` |
 | `info_hop` | `fullscreen` | As `fullscreen`, when `info_current` is set and is not a season | The info dialog's `<onload>`, or `trailer_return` when there is no dialog to reopen |
 
 When a session is cleared, the service clears `trailer_state`, `trailer_request`,
 `trailer_item`, `trailer_source`, `trailer_source_ar`, `trailer_matte_ar`,
 `trailer_content_ar`, `trailer_focus_ids`,
-`trailer_window`, `trailer_fullscreen`, `trailer_viewport` and `trailer_file`. `trailer_return` is
+`trailer_window`, `trailer_fullscreen`, `trailer_viewport`, `trailer_zoom`,
+`trailer_zoom_coarse`, `trailer_zoom_fine` and `trailer_file`. `trailer_return` is
 left for [`trailer_return`](../script/actions.md#trailer_return). A flight still
 resolving outlives the session: it is stopped when it lands.
 

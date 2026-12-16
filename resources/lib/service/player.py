@@ -84,6 +84,9 @@ TRAILER_PROPS = (
     "trailer_window",
     "trailer_fullscreen",
     "trailer_viewport",
+    "trailer_zoom",
+    "trailer_zoom_coarse",
+    "trailer_zoom_fine",
     "trailer_file",
 )
 
@@ -945,8 +948,9 @@ class PlayerMonitor(Player):
         elif parse_bool(infolabel("Window(home).Property(trailer_fullscreen)")):
             enter_fullscreen()
         else:
-            window_property("trailer_state", value="playing")
+            # Zoomed before playing reveals it, so the berth never fades in unzoomed.
             self.zoom.apply_zoom_if_needed()
+            window_property("trailer_state", value="playing")
 
     def _orphan_trailer(self) -> None:
         """
