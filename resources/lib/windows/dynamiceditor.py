@@ -585,7 +585,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             if self.host_focus and str(current_focus) == str(self.host_focus):
                 return self._on_close()
             list_id = self._list_container.getId()
-            if current_focus != list_id:
+            # With the list hidden (a single-list window), Back leaves from a row.
+            if current_focus != list_id and self._list_container.isVisible():
                 log.execute(f"Control.SetFocus({list_id})")
                 # SetFocus is queued; getFocusId() still gives the row: name the list.
                 self._refresh_ui(update_row=False, focus_id=list_id)

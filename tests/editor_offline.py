@@ -9,12 +9,12 @@ own condition when the entry is pointed elsewhere, and a pick of its own target
 a new rail page is flagged for the rail's Right only once its rows are up, and
 cleared at a row, and a page with no row to focus is locked for it; a mouse click
 acts as Select, and a click on a sliderex's slider keeps the value it moved to
-before focus flips to the button; Back from a row
-refreshes its controls for the list (a sliderex's button loses its focused colours)
-when a row is selected, and Back or Previous Menu on an edit row saves what was
-typed; a slider step isn't put back by the refresh it triggers, a move not stored is;
-a move sends the ring the skin passed (ring) once, in the editor's own window, a
-changed row too, and no
+before focus flips to the button; Back from a row closes a window whose skin hides
+the list, and otherwise refreshes its controls for the list (a sliderex's button
+loses its focused colours) when a row is selected, and Back or Previous Menu on an
+edit row saves what was typed; a slider step isn't put back by the refresh it
+triggers, a move not stored is; a move sends the ring the skin passed (ring) once,
+in the editor's own window, a changed row too, and no
 editor without it rings; the rows a refresh shows or hides are written in one burst
 inside page_turning with the labels, cleared even if a label fails, and a refresh
 that changes no row's visibility writes no flag, as evaluating one writes nothing;
@@ -784,6 +784,27 @@ class Back(unittest.TestCase):
             handler._set_setting_value.assert_called_once_with("typed")
             # Shown again as stored: a cleared row gets its metadata fallback back
             handler.update_value.assert_called_once_with()
+
+    def test_back_from_a_row_closes_when_the_list_is_hidden(self):
+        ed = editor(
+            host=None,
+            host_focus=None,
+            _prev_focus_id=201,
+            _mgmt_ids=set(),
+            _mgmt_map={},
+            _handler_by_focus_id={},
+            handlers={},
+            current_listitem="a",
+            listitems={"a": {}},
+            _list_container=Mock(
+                **{"getId.return_value": 100, "isVisible.return_value": False}
+            ),
+            getFocusId=lambda: 201,
+            _set_description=Mock(),
+            _on_close=Mock(),
+        )
+        ed.onAction(Mock(**{"getId.return_value": xbmcgui.ACTION_NAV_BACK}))
+        ed._on_close.assert_called_once_with()
 
 
 class HeldSlider(unittest.TestCase):

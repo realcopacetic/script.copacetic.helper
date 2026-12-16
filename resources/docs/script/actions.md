@@ -844,7 +844,7 @@ editable lists and hosting — is in
 
 | Control | Id | Notes |
 |---|---|---|
-| List | 100 | Required. Filled automatically. |
+| List | 100 | Required. Filled automatically. Hide it (`<visible>false</visible>` on the list itself) for a single-list window: Back from a control then closes the window, or goes to `host_focus` first, instead of moving to the list. Pass `first_focus` too, as focus can't land on the hidden list. |
 | Textbox or label | 6 | Required. Shows the description of the focused control. |
 | Your controls | as declared in the control templates | Missing ones are skipped |
 | Add, Move up, Move down, Delete | 410, 411, 412, 413 | Required when a control has `role` `item_picker` or `add_action`. Otherwise never attached, and not hidden for you. |
