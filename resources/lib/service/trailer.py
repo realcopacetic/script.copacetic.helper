@@ -18,6 +18,11 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
+# zoom=ladder: Android's Surface renderer ignores Kodi's zoom for an inset video, so the
+# skin stacks zoom animations instead (percent), coarse x fine: 1% steps to x1.47.
+LADDER_COARSE = (100, 109, 118, 127, 136)
+LADDER_FINE = tuple(range(100, 109))
+
 
 def enter_fullscreen() -> None:
     """
@@ -54,6 +59,20 @@ def start_flight(trailer: str) -> None:
     log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
 
 
+def ladder_steps(zoom: float) -> tuple[int, int]:
+    """
+    The coarse and fine percents of the skin's zoom ladder whose product is the
+    smallest at or above zoom, else the largest; (100, 100) for 1.0 or less.
+
+    :param zoom: Zoom factor wanted.
+    :return: Coarse and fine percents, 100 meaning that step is off.
+    """
+    wanted = round(zoom * 10000)
+    pairs = sorted((c * f, c, f) for c in LADDER_COARSE for f in LADDER_FINE)
+    _, coarse, fine = next((p for p in pairs if p[0] >= wanted), pairs[-1])
+    return coarse, fine
+
+
 def trailer_source() -> str:
     """
     Infolabel prefix of the item the trailer was requested for, or "".
@@ -75,12 +94,14 @@ class TrailerZoomController:
 
     def apply_zoom_if_needed(self, fullscreen: bool = False) -> None:
         """
-        Set a trailer's view mode: zoomed past burned-in bars when an inset
-        trailer viewport is active, else normal.
+        Zoom a trailer past burned-in bars when an inset viewport is active, by
+        Kodi's view mode or, for trailer_zoom ladder, the skin's ladder, which full
+        screen leaves set for the return.
 
         :param fullscreen: The trailer has left its viewport for full screen.
         """
         zoom = 1.0
+        ladder = infolabel("Window(home).Property(trailer_zoom)") == "ladder"
         ar_window = self._get_viewport_ar()
         if fullscreen and ar_window > 0.0:
             # A bare ListItem source reads another item once its dialog closes.
@@ -91,7 +112,9 @@ class TrailerZoomController:
             log.debug(
                 f"PlayerMonitor → Trailer zoom → {content_ar=}, {ar_window=}, {zoom=}"
             )
-        self._set_zoom(zoom)
+        if ladder and not fullscreen:
+            self._set_ladder(zoom)
+        self._set_zoom(1.0 if ladder else zoom)
 
     def _get_viewport_ar(self) -> float:
         """
@@ -117,6 +140,20 @@ class TrailerZoomController:
             params={"viewmode": {"zoom": zoom} if zoom > 1.0 else "normal"},
             parent="TrailerZoom",
         )
+
+    def _set_ladder(self, zoom: float) -> None:
+        """
+        Publish the ladder's steps for the skin's videowindow zoom animations,
+        clearing a step that is off, so 1.0 or less publishes none.
+
+        :param zoom: Zoom factor; rounded up to the next step.
+        """
+        coarse, fine = ladder_steps(zoom)
+        log.debug(f"PlayerMonitor → Trailer zoom ladder → {zoom=}, {coarse=}, {fine=}")
+        window_property(
+            "trailer_zoom_coarse", value=str(coarse) if coarse > 100 else ""
+        )
+        window_property("trailer_zoom_fine", value=str(fine) if fine > 100 else "")
 
     def _get_trailer_dar(self) -> float:
         """
