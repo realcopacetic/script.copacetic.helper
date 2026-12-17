@@ -1179,7 +1179,8 @@ def play_items(id: str, **kwargs: str) -> None:
         songs = []
         for i in indices:
             if url := infolabel(f"{prefix}({i}).FileNameAndPath"):
-                song = {"file": url}
+                # The playlist rail shows it (add_songs): Title, not the view mask.
+                song = {"file": url, "label": infolabel(f"{prefix}({i}).Title")}
                 if infolabel(f"{prefix}({i}).DBType") == "song" and (
                     (songid := to_int(infolabel(f"{prefix}({i}).DBID"))) > 0
                 ):
