@@ -1,10 +1,12 @@
 """
 Offline checks for shared/profiles.py with Kodi stubbed: the other profiles are
 published in Kodi's order without the current one, and a profile gone since the
-last publish has its properties cleared.
+last publish has its properties cleared; a profile's folder comes from profiles.xml,
+and its kept copy of the outputs is put back whole or not at all.
 Run from the helper root: python tests/profiles_offline.py
 """
 
+import json
 import sys
 import tempfile
 import unittest
@@ -76,6 +78,92 @@ class Publish(unittest.TestCase):
                 "other_profile.1.thumb": "Master user.png",
             },
         )
+
+
+PROFILES_XML = """<profiles>
+<profile><name>Master user</name><directory pathversion="1">special://masterprofile/</directory></profile>
+<profile><name>Kids</name><directory pathversion="1">profiles/kids/</directory></profile>
+</profiles>"""
+
+
+class Outputs(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.master = self.root / "master"
+        self.skin = self.root / "skin"
+        self.master.mkdir()
+        self.skin.mkdir()
+        (self.master / "profiles.xml").write_text(PROFILES_XML)
+        self.outputs = [self.skin / f"out{n}.xml" for n in range(3)]
+        roots = {"special://masterprofile/": self.master, "special://skin/": self.skin}
+
+        def translate(path):
+            prefix = next(p for p in roots if path.startswith(p))
+            return str(roots[prefix] / path.removeprefix(prefix))
+
+        for target, value in (
+            ("_outputs", lambda: self.outputs),
+            ("skin_id", lambda folder: "skin.test"),
+        ):
+            patcher = patch.object(profiles, target, side_effect=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        patcher = patch.object(profiles.xbmcvfs, "translatePath", side_effect=translate)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        patcher = patch(
+            "resources.lib.builders.templates.cache_stamp", return_value="stamp"
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def kids_copies(self, stamp: str = "stamp") -> Path:
+        """Kids's copies folder, its resolver cache stamped as given."""
+        addon_data = self.master / "profiles/kids/addon_data" / profiles.ADDON_ID
+        addon_data.mkdir(parents=True, exist_ok=True)
+        cache = addon_data / Path(profiles.resolver_cache_path()).name
+        cache.write_text(json.dumps({"stamp": stamp}))
+        return profiles._copies(addon_data)
+
+    def test_folders(self):
+        self.assertEqual(profiles.profile_folder("Master user"), self.master)
+        self.assertEqual(profiles.profile_folder("Kids"), self.master / "profiles/kids")
+        self.assertIsNone(profiles.profile_folder("Guest"))
+
+    def test_save_then_restore(self):
+        for n, output in enumerate(self.outputs):
+            output.write_text(f"kids {n}")
+        with patch.object(profiles, "ADDONDATA", self.kids_copies().parent):
+            profiles.save_outputs()
+        for output in self.outputs:
+            output.write_text("master")
+        self.assertTrue(profiles.restore_outputs("Kids"))
+        self.assertEqual(
+            [o.read_text() for o in self.outputs], ["kids 0", "kids 1", "kids 2"]
+        )
+        self.assertEqual(
+            sorted(p.name for p in self.skin.iterdir()), [o.name for o in self.outputs]
+        )
+
+    def test_a_partial_copy_is_not_restored(self):
+        copies = self.kids_copies()
+        copies.mkdir(parents=True)
+        (copies / self.outputs[0].name).write_text("kids")
+        for output in self.outputs:
+            output.write_text("master")
+        self.assertFalse(profiles.restore_outputs("Kids"))
+        self.assertFalse(profiles.restore_outputs("Guest"))
+
+    def test_a_copy_from_another_build_is_not_restored(self):
+        for output in self.outputs:
+            output.write_text("kids")
+        with patch.object(profiles, "ADDONDATA", self.kids_copies("old").parent):
+            profiles.save_outputs()
+        for output in self.outputs:
+            output.write_text("master")
+        self.assertFalse(profiles.restore_outputs("Kids"))
+        self.assertEqual({o.read_text() for o in self.outputs}, {"master"})
+        self.assertEqual({o.read_text() for o in self.outputs}, {"master"})
 
 
 if __name__ == "__main__":

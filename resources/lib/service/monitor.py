@@ -38,7 +38,7 @@ from resources.lib.shared.notices import (
     REWATCH_STOPPED,
     SCAN_VERSIONS,
 )
-from resources.lib.shared.profiles import publish_profiles
+from resources.lib.shared.profiles import SWITCHING, publish_profiles, save_outputs
 from resources.lib.shared.settle import BUILDING
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
 from resources.lib.shared.sqlite import ApiCacheHandler
@@ -152,6 +152,8 @@ class Monitor(xbmc.Monitor):
         window_property(ACTIVE_PROPERTY)
         window_property(SPEED_DIAL_PROPERTY)
         window_property(BUILDING)
+        # Left by a switch that loaded this profile, or one that never did.
+        window_property(SWITCHING)
         clear_leftovers()
         clear_slides()
         move_lookups()
@@ -299,8 +301,11 @@ class Monitor(xbmc.Monitor):
         aren't an update: once two polls agree, check them unless their build is on
         record.
         """
-        # A script's rebuild holds this until its cache records what it wrote.
-        if infolabel("Window(home).Property(helper_reloading)"):
+        # A script's rebuild holds this until its cache records what it wrote; a switch,
+        # until the profile it put back the outputs for has loaded.
+        if infolabel("Window(home).Property(helper_reloading)") or home().getProperty(
+            SWITCHING
+        ):
             return
         polled = output_stats()
         if polled == self.outputs:
@@ -344,6 +349,9 @@ class Monitor(xbmc.Monitor):
                 if start:
                     self._first_slide()
             written = build and build.run()
+            if not build:
+                # A profile from before copies were kept, or one whose copy is old.
+                save_outputs()
             if written or dev or self.reload_due:
                 # The skin loaded before this build; reload so it reads the new outputs.
                 self._reload()

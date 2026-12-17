@@ -25,6 +25,7 @@ from resources.lib.builders.templates import (
 from resources.lib.shared import logger as log
 from resources.lib.shared.hash import file_hash, short_hash
 from resources.lib.shared.json import JSONMerger, read_json, write_json
+from resources.lib.shared.profiles import save_outputs
 from resources.lib.shared.utilities import (
     TEMPLATES,
     build_pieces_path,
@@ -328,7 +329,8 @@ class BuildElements:
         """
         Execute the build pipeline. Drops the template cache, so a failed build
         retries next start; seeds missing state mappings, runs the selected builders
-        (reusing the last build's unchanged groups), writes the outputs that changed.
+        (reusing the last build's unchanged groups), writes the outputs that changed and
+        keeps this profile's copy of them.
 
         :return: True when any output file was written.
         """
@@ -375,6 +377,7 @@ class BuildElements:
             self.stamp,
             {**on_disk, **made},
         )
+        save_outputs()
         if whole and (self.fresh or made != kept):
             content = {"key": key, "outputs": made, "pieces": self.pieces}
             write_json(build_pieces_path(), content, indent=None)
