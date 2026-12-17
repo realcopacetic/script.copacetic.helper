@@ -168,6 +168,9 @@ python tests/profiles_offline.py
 # probe moved meanwhile quiets nothing; a slide bound by slide_check=open
 python tests/serve_offline.py
 
+# The GUI-lock meter (shared/guimeter.py): metered calls, per-thread counts, take() resets
+python tests/guimeter_offline.py
+
 # Settings editor edges (builders/runtime.py, windows/dynamiceditor.py, controls.py) with
 # Kodi stubbed: a new or re-preset parent gets a seed_with_parent mapping's default
 # children once (a group widget's tabs); a removed parent's children's children go too;

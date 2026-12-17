@@ -9,6 +9,10 @@ import time
 
 _T0 = time.perf_counter()
 
+from resources.lib.shared import guimeter
+
+guimeter.install()
+
 from resources.lib.plugin.main import Main
 
 if __name__ == "__main__":

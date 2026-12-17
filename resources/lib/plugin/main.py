@@ -13,6 +13,7 @@ import xbmcplugin
 from resources.lib.art.names import ART_URLS
 from resources.lib.plugin.listing import PluginListing
 from resources.lib.plugin.registry import LOG_TAG, info_handler
+from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.utilities import JSON_RPC
@@ -63,7 +64,8 @@ class Main:
             f"{(handled - started) * 1000:.0f}ms handler (JSON-RPC "
             f"{JSON_RPC['seconds'] * 1000:.0f}ms over {calls} "
             f"{'call' if calls == 1 else 'calls'}), "
-            f"{(time.perf_counter() - handled) * 1000:.0f}ms hand-back"
+            f"{(time.perf_counter() - handled) * 1000:.0f}ms hand-back, "
+            f"{guimeter.take()}"
         )
 
     def run_listing(self) -> None:
