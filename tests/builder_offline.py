@@ -12,6 +12,7 @@ mapping's rows are unchanged, writing what a cold build writes; a group whose fi
 asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
 reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes.
+An unknown token stops the build, naming the template; ``{name?}`` empties instead.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -41,6 +42,7 @@ from resources.lib.builders.modules import (  # noqa: E402
     elide_true,
     fold_constants,
 )
+from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.builders.templates import cache_is_current  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     build_pieces_path,
@@ -165,6 +167,22 @@ class Also(unittest.TestCase):
         )
         self.assertEqual(visible["layout_grid_visible_programs"], "false")
         self.assertEqual(visible["layout_list_visible_programs"], "true")
+
+
+class OptionalTokens(unittest.TestCase):
+    """No row carries ``size``: unmarked it stops the build, marked it empties."""
+
+    def test_a_marked_token_empties_only_where_missing(self):
+        template = {"rules": [{"type": "append", "value": "{layout?}{size?}"}]}
+        seen = built(ExpressionsBuilder, TYPES, "seen_{window}", template)
+        self.assertEqual(seen, {"seen_programs": "list | grid", "seen_games": "grid"})
+
+    def test_an_unknown_token_names_its_template(self):
+        template = {"rules": [{"type": "append", "value": "{layout}{size}"}]}
+        with self.assertRaisesRegex(
+            TokenError, r"'\{size\}' in 'seen_\{window\}' \(mapping 'content_types'\)"
+        ):
+            built(ExpressionsBuilder, TYPES, "seen_{window}", template)
 
 
 class MirrorDefault(unittest.TestCase):

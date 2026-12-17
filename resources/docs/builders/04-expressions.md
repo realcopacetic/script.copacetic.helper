@@ -62,7 +62,7 @@ Note the split: a rule's `condition` is checked **by the builder at build time**
 | `type` | Yes | `assign` or `append`. Anything else stops the build. |
 | `value` | Yes | The Kodi condition written into the output |
 
-For each expression, the builder walks its passes in order and, for each pass, its rules in order. Unknown tokens in `condition` and `value` become empty strings.
+For each expression, the builder walks its passes in order and, for each pass, its rules in order. An unknown token in `condition` or `value` stops the build; mark one that some passes lack as `{name?}` (empty there).
 
 **`assign`** — the first rule that fires with `assign` ends the walk; its value becomes the whole expression, replacing anything `append` rules collected before it:
 

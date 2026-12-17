@@ -66,7 +66,7 @@ Fix the cause, then run `action=rebuild`. Otherwise the next start tries again a
 
 ## "My expression is always false"
 
-No rule matched and there's no fallback. Either a rule should have matched (check the condition's tokens — a misspelt token in a rule becomes an empty string, so the comparison quietly fails) or you want a fallback so one item catches the leftovers. See [Expressions → Fallbacks](04-expressions.md#fallbacks).
+No rule matched and there's no fallback. Either a rule should have matched (check the condition's tokens, an optional `{name?}` above all: it is empty where the pass lacks it, so the comparison fails) or you want a fallback so one item catches the leftovers. See [Expressions → Fallbacks](04-expressions.md#fallbacks).
 
 If the expression *file* doesn't contain your expression at all, the whole loop pass may have been filtered out, or the mapping name in the template doesn't match.
 
@@ -74,7 +74,7 @@ If the expression *file* doesn't contain your expression at all, the whole loop 
 
 ## "A `{token}` came out empty in my output"
 
-In values — variable rows, expression rules, include bodies — a token that matches nothing on that loop pass becomes an empty string (and an include param or attribute that ends up empty is dropped). Check the name against [Overview → Placeholders](01-overview.md#placeholders), and remember: entry fields only exist when the mapping is `dynamic`. In template names, filters and mapping `tokens` the same mistake stops the build instead, with the token named in the error.
+Only an optional token, `{name?}`, can come out empty: it is empty on every loop pass that lacks it (and an include param or attribute that ends up empty is dropped). Check the name against [Overview → Placeholders](01-overview.md#placeholders), and remember: entry fields only exist when the mapping is `dynamic`. An unmarked token that matches nothing stops the build, with the token, template and mapping named in the error.
 
 ## "A `{token}` shows literally in the settings window"
 

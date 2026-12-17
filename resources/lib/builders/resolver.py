@@ -59,7 +59,7 @@ class ConfigsResolver(_TemplateResolver):
         :return: Resolved entry dict, or empty dict if no match.
         """
         try:
-            formatted = render(tpl_name, sub, mode="name", registry=self._mappings)
+            formatted = render(tpl_name, sub, registry=self._mappings)
         except TokenError:
             pass
         else:
@@ -95,7 +95,6 @@ class ConfigsResolver(_TemplateResolver):
         return render(
             default,
             sub,
-            mode="name",
             registry=self._mappings,
             context=f" in config default ('{mapping_name}/{tpl_name}')",
         )
@@ -161,7 +160,6 @@ class ConfigsResolver(_TemplateResolver):
                 render(
                     rule["condition"],
                     sub,
-                    mode="name",
                     registry=self._mappings,
                     context=f" in config rule (mapping '{mapping_name}')",
                 )

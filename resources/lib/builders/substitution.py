@@ -171,34 +171,36 @@ def _resolve_key(
     context: str,
 ) -> str:
     """
-    Resolve one flat token body per the strictness policy.
+    Resolve one flat token body; an unknown one raises unless the body ends
+    ``?`` (optional: ``''``), and in 'leave' mode either is kept intact.
 
     :param key: Token body with inner tokens already rendered.
     :param tokens: Local substitution values.
-    :param mode: 'value' (unknown → ''), 'name' (loud), 'leave' (kept intact).
+    :param mode: 'loud' or 'leave'.
     :param registry: Registry for foreign references.
     :param context: Error-message suffix.
     :return: Resolved text.
     """
     if key.startswith("@"):
         return resolve_foreign(key, registry, context)
-    if key in tokens:
-        return tokens[key]
-    result = evaluate_expression(key, tokens)
+    name = key.removesuffix("?")
+    if name in tokens:
+        return tokens[name]
+    result = evaluate_expression(name, tokens)
     if result is not None:
         return result
-    if mode == "name":
-        raise TokenError(f"unknown token '{{{key}}}'{context}")
     if mode == "leave":
         return "{" + key + "}"
-    return ""
+    if name != key:
+        return ""
+    raise TokenError(f"unknown token '{{{key}}}'{context}")
 
 
 def render(
     text: str,
     tokens: Mapping[str, Any],
     *,
-    mode: str = "value",
+    mode: str = "loud",
     registry: dict | None = None,
     context: str = "",
 ) -> str:
@@ -207,7 +209,7 @@ def render(
 
     :param text: Template text.
     :param tokens: Local substitution values.
-    :param mode: Strictness for unknown tokens — see ``_resolve_key``.
+    :param mode: 'loud' (unknown tokens raise) or 'leave' — see ``_resolve_key``.
     :param registry: Registry for ``@`` foreign references (always loud).
     :param context: Error-message suffix identifying the caller.
     :return: Rendered text.
