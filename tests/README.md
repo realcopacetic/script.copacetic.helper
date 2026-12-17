@@ -398,8 +398,9 @@ python tests/rails_reset_offline.py
 
 # The end of an info hop (script/actions.py _show_info) with Home's properties faked:
 # a declined hop clears info_hop, a declined reopen of the same item too (by the
-# info_stamp the onload flips); an open a newer hop closed keeps that hop's info_hop;
-# with no stamp, judged by info_current
+# info_stamp the onload sets anew); an open a newer hop closed keeps that hop's
+# info_hop, two opens in one call (refresh, then full screen) too; with no stamp, judged
+# by info_current
 python tests/info_hop_offline.py
 
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
