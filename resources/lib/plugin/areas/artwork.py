@@ -370,6 +370,7 @@ class ArtworkHandlers:
             not covered()
             and not (plain and self.dialog)
             and (not snap.cursor_key or snap.cursor_held())
+            and alive()
         ):
             for field, prop in self._bridge_props():
                 window_property(prop, "" if plain else art.get(field, ""))
