@@ -27,6 +27,7 @@ from resources.lib.shared.placement import (
 from resources.lib.apis import theintrodb
 from resources.lib.service import games, lyrics, playnext, segments
 from resources.lib.service.trailer import (
+    TRAILER_PENDING,
     TrailerZoomController,
     enter_fullscreen,
     start_flight,
@@ -1135,6 +1136,6 @@ class PlayerMonitor(Player):
                 self._landed = None
                 self._next_request(landed)
         # A pending state belongs to a newer request, so leave its props intact.
-        if condition("String.IsEqual(Window(home).Property(trailer_state),pending)"):
+        if condition(TRAILER_PENDING):
             return
         self._clear_trailer_props()

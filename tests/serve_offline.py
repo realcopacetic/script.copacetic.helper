@@ -3009,6 +3009,51 @@ class RotateTest(unittest.TestCase):
         self.assertEqual(len(bound), 3)
         self.assertGreaterEqual(min(b - a for a, b in zip(bound, bound[1:])), 0.04)
 
+    def test_a_held_turn_waits_out_a_pending_trailer_then_a_dwell(self) -> None:
+        server = _server()
+        server.request, server.turn = SETTLE, TURN._replace(hold=True)
+        bound, landed = [], []
+
+        def bind(*args) -> None:
+            bound.append(time.monotonic())
+            if len(bound) == 2:
+                server.stopped = True
+                server.handed.set()
+
+        server._bind.side_effect = bind
+        server._turning = lambda turn: not server.stopped
+        server._slide = Mock(return_value=([("s", "b.jpg", False)], "q"))
+        pending = iter((True, True, True))  # asked once, then twice while held
+
+        def trailer(query: str) -> bool:
+            if (going := next(pending, False)) is False and not landed:
+                landed.append(time.monotonic())
+            return going
+
+        with (
+            patch.object(serve, "DWELL", 0.05),
+            patch.object(serve, "LEAD", 0.02),
+            patch.object(serve, "HOLD_POLL", 0.01),
+            patch.object(serve, "condition", side_effect=trailer),
+            patch.object(serve, "topmost_window_id", return_value=10025),
+            patch.object(serve, "infolabel", return_value="q"),
+        ):
+            server.handed.set()
+            server._rotate()
+        self.assertEqual(len(bound), 2)
+        self.assertGreaterEqual(bound[0] - landed[0], 0.04)
+
+    def test_an_unheld_turn_never_asks_about_a_trailer(self) -> None:
+        server = _server()
+        server.request, server.turn = SETTLE, TURN
+        with (
+            patch.object(serve, "DWELL", 0),
+            patch.object(serve, "condition", return_value=True) as pending,
+        ):
+            self.turn(server, 2)
+        pending.assert_not_called()
+        self.assertEqual(server._bind.call_count, 2)
+
     def test_a_move_during_the_beats_read_on_top_binds_nothing(self) -> None:
         server = _server()
         _kept(server, 10025, SETTLE._replace(lists=ART))
