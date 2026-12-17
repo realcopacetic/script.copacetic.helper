@@ -229,6 +229,7 @@ class ArtworkHandlers:
         )
         window_property("artwork_holds_unstamped", unstamped + 1)
 
+    @log.duration
     def _multiart_dict(self, item: str, multiart_type: str | None) -> dict[str, str]:
         """
         The multiart family of an item, led by multiart_first and extended by TMDb's
@@ -485,6 +486,7 @@ class ArtworkHandlers:
             else []
         )
 
+    @log.duration
     def _fit_clearlogo(
         self, art: dict, window_id: int, focus: int, alive: Callable[[], bool]
     ) -> bool:
@@ -517,6 +519,7 @@ class ArtworkHandlers:
             reposition_control(int(control_id), h=h)
         return True
 
+    @log.duration
     def _served_art(
         self,
         art: dict,

@@ -213,6 +213,7 @@ class ImageEditor:
             drafts[opts.url] = 0 if whole or not wanted else max(side, wanted)
         return drafts
 
+    @log.duration
     def _handle_jobs(
         self,
         *,
@@ -327,6 +328,7 @@ class ImageEditor:
 
         return attrs
 
+    @log.duration
     def _compose(
         self,
         records: Mapping[str, dict[str, Any]],
@@ -402,6 +404,7 @@ class ImageEditor:
                     )
                 attrs["element_color"] = color
 
+    @log.duration
     def _band(
         self,
         attrs: Mapping[str, Any],

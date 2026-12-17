@@ -168,7 +168,8 @@ python tests/profiles_offline.py
 # probe moved meanwhile quiets nothing; a slide bound by slide_check=open
 python tests/serve_offline.py
 
-# The GUI-lock meter (shared/guimeter.py): metered calls, per-thread counts, take() resets
+# The GUI-lock meter (shared/guimeter.py): metered calls, per-thread counts, take() resets,
+# slow calls named
 python tests/guimeter_offline.py
 
 # Settings editor edges (builders/runtime.py, windows/dynamiceditor.py, controls.py) with
