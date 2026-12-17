@@ -176,7 +176,12 @@ class ImageProcessor:
 
     @log.duration
     def darken(
-        self, image: Image.Image, opts: ArtOpts, attrs: dict[str, Any], **_: Any
+        self,
+        image: Image.Image,
+        opts: ArtOpts,
+        attrs: dict[str, Any],
+        blur: Image.Image | None = None,
+        **_: Any,
     ) -> dict[str, Any] | None:
         """
         Measure the art for compose: colours from the area the rects cover (a
@@ -186,6 +191,7 @@ class ImageProcessor:
         :param image: Input PIL image.
         :param opts: Parsed ArtOpts for this art_type.
         :param attrs: This art's attributes so far (the blur's processed_path).
+        :param blur: The blur made this serve, else it's read from processed_path.
         :return: Dict with "metadata" or None on failure.
         """
         try:
@@ -206,10 +212,12 @@ class ImageProcessor:
                 seen = cover.crop((min(x0), min(y0), max(x1), max(y1)))
             measure = self.color_analyzer.colors(seen)
             if opts.darken:
-                blur = attrs.get("processed_path") if opts.blur else None
+                path = attrs.get("processed_path") if opts.blur else None
+                if path and blur is None:
+                    blur = Image.open(path)
                 measure |= self.darken_engine.measure(
                     self._flatten(cover),
-                    Image.open(blur).convert("RGB") if blur else None,
+                    blur.convert("RGB") if path else None,
                     opts.darken,
                 )
             return {

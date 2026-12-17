@@ -148,6 +148,8 @@ class ImageEditor:
                 "images": images,
                 "drafts": self._drafts(jobs, art_opts),
                 "results": {k: {} for k in art_types},
+                # Each art's fresh blur, so darken and band needn't reread its file.
+                "blurs": {},
                 "contexts": {},
                 "alive": alive,
                 "aside": aside,
@@ -175,7 +177,7 @@ class ImageEditor:
                     )
                 )
             }
-            self._compose(records, art_opts, shared["contexts"])
+            self._compose(records, art_opts, shared)
             return policy.flatten_art_attributes(records.items())
         except _Stopped:
             return None
@@ -333,7 +335,7 @@ class ImageEditor:
         self,
         records: Mapping[str, dict[str, Any]],
         art_opts: Mapping[str, ArtOpts],
-        contexts: Mapping[str, CacheContext],
+        shared: dict[str, Any],
     ) -> None:
         """
         Second pass, once every art is prepared: each art's darken, element step
@@ -341,7 +343,7 @@ class ImageEditor:
 
         :param records: Prepared attributes per art_type, updated in place.
         :param art_opts: Parsed ArtOpts per art_type.
-        :param contexts: Each art's source cache context, for the band copy.
+        :param shared: The serve's shared context (source contexts, blurs, alive).
         """
         measures = {
             art_type: json.loads(attrs["measure"])
@@ -400,7 +402,7 @@ class ImageEditor:
                         else {}
                     )
                     color, attrs["band"] = self._band(
-                        attrs, opts, contexts[art_type], tints, color
+                        attrs, opts, art_type, shared, tints, color
                     )
                 attrs["element_color"] = color
 
@@ -409,7 +411,8 @@ class ImageEditor:
         self,
         attrs: Mapping[str, Any],
         opts: ArtOpts,
-        base_ctx: CacheContext,
+        art_type: str,
+        shared: dict[str, Any],
         tints: dict[str, str],
         color: str,
     ) -> tuple[str, str]:
@@ -419,12 +422,14 @@ class ImageEditor:
 
         :param attrs: The art's prepared attributes (the blur's processed_path).
         :param opts: Parsed ArtOpts for this art_type.
-        :param base_ctx: The art's source cache context.
+        :param art_type: Artwork type key.
+        :param shared: The serve's shared context (source contexts, blurs, alive).
         :param tints: Tint (hex) per candidate (hex) at step 3; empty at step 2.
         :param color: The step's element colour, kept when there are no tints.
         :return: (element colour, path of the band).
         """
         spec = PROCESS_SPEC["band"]
+        base_ctx = shared["contexts"][art_type]
         # Fade and version are in the token, so a new band is a new file Kodi loads.
         expected = {
             **self._expected_from_spec(spec, opts=opts),
@@ -444,13 +449,17 @@ class ImageEditor:
                 cached["processed_path"],
             )
 
+        # The band is the serve's slowest step: none for an item scrolled past.
+        if not shared["alive"]():
+            raise _Stopped
         # Imported here, as only a cache miss needs PIL.
         from resources.lib.art.io import write_image
 
+        blur = shared["blurs"].get(art_type) or self._image_open(
+            attrs["processed_path"]
+        )
         text, image = self.processor.darken_engine.band(
-            self._image_open(attrs["processed_path"]).convert("RGB"),
-            opts,
-            tints,
+            blur.convert("RGB"), opts, tints
         )
         color = text or color
         path = str(Path(spec["folder"]) / ctx.dest_thumb)
@@ -573,9 +582,12 @@ class ImageEditor:
                 image,
                 opts=opts,
                 attrs=shared["results"][art_type],
+                blur=shared["blurs"].get(art_type),
             )
             if result is None:
                 return None
+            if process == "blur" and "image" in result:
+                shared["blurs"][art_type] = result["image"]
 
             if folder and "image" in result:
                 processed_path = str(Path(folder) / ctx.dest_thumb)
