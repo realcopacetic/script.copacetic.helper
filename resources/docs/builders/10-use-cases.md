@@ -232,7 +232,7 @@ Note `dependent_fields`: the art options react to the chosen layout ([Configs â†
   <include name="widget_containers">
     <include content="ctn_{layout}">
       <param name="id" value="{index}" />
-      <param name="target" value="{target}" />
+      <param name="target" value="{target?}" />
       <param name="sortby" value="{sortby}" />
       <param name="content" value="{content}{xsp?}" />
       <param name="label" value="{label}" />
