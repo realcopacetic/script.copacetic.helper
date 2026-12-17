@@ -1071,9 +1071,12 @@ Albums and artists are opened by their `musicdb://` path without a lookup.
 - **The item can't be opened** (another type, or a video item or song not in the
   library): nothing is closed, and `info_hop` is cleared.
 - **Kodi doesn't open the item** (it declines it, or the user cancels the busy dialog
-  while music info loads): when `Dialog().info()` returns and `info_current` is not
-  this item's key, the helper clears `info_hop`. The info dialogs are already closed
-  by then, so the user is back on the window underneath.
+  while music info loads): when `Dialog().info()` returns and no `<onload>` flipped
+  `info_stamp` (see [The trail](#the-trail)), the helper clears `info_hop`. The info
+  dialogs are already closed by then, so the user is back on the window underneath.
+  The closed dialog's `<onunload>` ran while `info_hop` was set, so none of the skin's
+  leave steps for a real close ran: run them from a skin timer that starts once
+  `info_hop` is empty with no info dialog visible.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -1100,17 +1103,25 @@ step back through them. Keys are `<dbtype>:<dbid>`.
 |---|---|---|
 | `info_current` | Key of the item showing | the skin, in the info dialogs' `<onload>` |
 | `info_trail` | Keys of the items before it, newest first, joined by `\|` | pushed by the skin's `<onload>`, popped by `info_back` |
+| `info_stamp` | `1` or `2`, flipped by every open | the skin, in the info dialogs' `<onload>` |
 | `info_hop` | `forward` or `back` while a hop runs; `fullscreen` while the dialog is closed for its trailer's full screen | the skin, before `info` or `info_back`; the [metadata plugin](../plugins/metadata.md#in-an-info-dialog-targetitem) before `info_swap`; `info_swap`; going full screen (see [`trailer_fullscreen`](#trailer_fullscreen)); cleared by `<onload>` |
 
 The skin's `<onunload>` clears `info_current` and `info_trail` only while `info_hop`
-is empty, so a hop keeps the trail. The helper reads `info_current` after the dialog
-it opened closes, to tell whether Kodi opened the item (see above).
+is empty, so a hop keeps the trail. The helper reads `info_stamp` before it opens an
+item and again once that dialog closes: unchanged, Kodi never opened the item (see
+above). A reopen of the same item (`trailer_return`, `info_swap`'s fallback) leaves
+`info_current` as it was, so only the stamp tells. In a skin that never sets
+`info_stamp`, the helper tests `info_current` against the item's key instead, which
+misses a declined reopen of the same item. Kodi reads every `<onload>` condition
+before it runs any row, so only one of the two `info_stamp` rows below runs.
 
 Example (from Copacetic), in both info dialogs:
 
 ```xml
 <onload condition="!String.IsEmpty(Window(home).Property(info_current)) + [String.IsEmpty(Window(home).Property(info_hop)) | String.IsEqual(Window(home).Property(info_hop),forward)]">SetProperty(info_trail,$INFO[Window(home).Property(info_current)]$INFO[Window(home).Property(info_trail),|,],home)</onload>
 <onload>SetProperty(info_current,$VAR[info_key],home)</onload>
+<onload condition="String.IsEqual(Window(home).Property(info_stamp),1)">SetProperty(info_stamp,2,home)</onload>
+<onload condition="!String.IsEqual(Window(home).Property(info_stamp),1)">SetProperty(info_stamp,1,home)</onload>
 <onload>ClearProperty(info_hop,home)</onload>
 <onunload condition="String.IsEmpty(Window(home).Property(info_hop))">ClearProperty(info_current,home)</onunload>
 <onunload condition="String.IsEmpty(Window(home).Property(info_hop))">ClearProperty(info_trail,home)</onunload>
