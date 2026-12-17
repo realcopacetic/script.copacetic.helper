@@ -15,7 +15,7 @@ import struct
 import time
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator
 
 import xbmcvfs
 
@@ -54,18 +54,14 @@ _FONTSETS = re.compile(
     r"<fontset\b[^>]*?\bid=[\"']([^\"']*)[\"'][^>]*>(.*?)</fontset>", re.S
 )
 
-# Where Kodi looks for a font file before the font add-ons (CGUIFontManager::LoadTTF).
-_FONT_DIRS = (
-    "special://skin/fonts/",
-    "special://home/media/Fonts/",
-    "special://xbmc/media/Fonts/",
-)
+# font_file's found paths by filename: a font add-on found once stays put.
+_FONT_FILES = {}
 
 # Rendered pixels Kodi's last-glyph ink extent can add past its advance.
 _INK_OVERHANG = 2
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
-_CLAMP_VERSION = "5"
+_CLAMP_VERSION = "6"
 
 # Skin authoring resolution; Kodi rasterises fonts at size * ScreenHeight / height.
 _SKIN_WIDTH = 1920
@@ -129,11 +125,24 @@ DEFAULT_ABBREV = {
 def skin_font(name: str) -> tuple[str, int] | None:
     """
     File and size of a font in the skin's Font.xml, in the fontset Kodi has loaded
-    (Skin.Font), as Kodi loads it for a control that names it; read once per version
-    of the file and fontset. None, with a warning, for an unknown name.
+    (Skin.Font), as Kodi loads it for a control that names it. None, with a warning,
+    for an unknown name.
 
     :param name: Kodi font name, e.g. "description_l".
     :return: (path Kodi loads it from, size in skin px), or None.
+    """
+    if (entry := _font_entry(name)) is None:
+        return None
+    return font_file(entry[0]), entry[1]
+
+
+def _font_entry(name: str) -> tuple[str, int] | None:
+    """
+    A font's <filename> and size in the loaded fontset; Font.xml is read once per
+    version of the file and fontset.
+
+    :param name: Kodi font name.
+    :return: (filename as Font.xml names it, size in skin px), or None.
     """
     path = skin_path(f"{SKINXML}/Font.xml")
     mtime_ns = Path(path).stat().st_mtime_ns
@@ -145,14 +154,14 @@ def _font_spec(
     path: str, mtime_ns: int, fontset: str, name: str
 ) -> tuple[str, int] | None:
     """
-    skin_font's answer from one version of a Font.xml: the fontset whose id is
+    _font_entry's answer from one version of a Font.xml: the fontset whose id is
     fontset, any case, else the first, as CGUIFontManager::LoadFonts.
 
     :param path: The skin's Font.xml.
     :param mtime_ns: Its modification time: the version, a cache key only.
     :param fontset: The fontset setting's value (Skin.Font).
     :param name: Kodi font name.
-    :return: (path Kodi loads it from, size in skin px), or None.
+    :return: (filename as Font.xml names it, size in skin px), or None.
     """
     sets = _FONTSETS.findall(Path(path).read_text("utf-8"))
     xml = next((b for i, b in sets if i.lower() == fontset.lower()), sets[0][1])
@@ -164,20 +173,36 @@ def _font_spec(
         re.search(rf"<{tag}>\s*(.+?)\s*</{tag}>", font)[1]
         for tag in ("filename", "size")
     )
-    return font_file(filename), int(size)
+    return filename, int(size)
 
 
 def font_file(filename: str) -> str:
     """
-    Where Kodi finds a Font.xml filename (CGUIFontManager::LoadTTF): the skin's
-    fonts/, Kodi's media/Fonts, then each enabled font add-on's resources/.
+    Where Kodi finds a Font.xml filename (CGUIFontManager::LoadTTF). A found path
+    is kept; a miss is looked for again next time.
 
     :param filename: The font's <filename>, e.g. "Onest-SemiBold.ttf".
-    :return: The first path that has it; the skin's fonts/ when none does.
+    :return: The path that has it; the skin's fonts/ when none does.
     """
-    for folder in _FONT_DIRS:
-        if xbmcvfs.exists(path := f"{folder}{filename}"):
-            return path
+    if path := _FONT_FILES.get(filename):
+        return path
+    if path := next(filter(xbmcvfs.exists, _font_paths(filename)), None):
+        _FONT_FILES[filename] = path
+        return path
+    log.warning(f"font_file → not found: {filename}")
+    return f"special://skin/fonts/{filename}"
+
+
+def _font_paths(filename: str) -> Iterator[str]:
+    """
+    Kodi's places for a font file, in its order: the skin's fonts/, home's
+    media/Fonts, each enabled font add-on's resources/, xbmc's media/Fonts.
+
+    :param filename: The font's <filename>.
+    :return: Candidate paths.
+    """
+    yield f"special://skin/fonts/{filename}"
+    yield f"special://home/media/Fonts/{filename}"
     addons = json_call(
         "Addons.GetAddons",
         properties=["path"],
@@ -185,9 +210,8 @@ def font_file(filename: str) -> str:
         parent="font_file",
     )
     for addon in addons.get("result", {}).get("addons", []):
-        if xbmcvfs.exists(path := str(Path(addon["path"], "resources", filename))):
-            return path
-    return f"{_FONT_DIRS[0]}{filename}"
+        yield str(Path(addon["path"], "resources", filename))
+    yield f"special://xbmc/media/Fonts/{filename}"
 
 
 def units_per_em(data: bytes) -> int:
@@ -392,7 +416,9 @@ def sentence_cap(text: str, abbrev: set[str] | None = None) -> str | None:
     end = None
     for i, ch in enumerate(text):
         if ch in "。！？":
-            end = i
+            end = i  # a closing quote or bracket after it stays with it
+            while text[end + 1 : end + 2] in ("”", "’", "」", "』", "）"):
+                end += 1
             continue
         if ch not in ".!?":
             continue
@@ -492,7 +518,8 @@ def fit_lines(
     lines = lines[:max_lines]
     last = lines[-1]
     while last and text_width(font, f"{last}{ellipsis}", tracking) > max_width:
-        last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
+        latin = " " in last and last[-1] < "\u2e80"
+        last = last.rsplit(" ", 1)[0] if latin else last[:-1]
     last = last.rstrip(".,;:!?…-–—，。、；：！？").rstrip("\"')]}»”’")
     lines[-1] = f"{last}{ellipsis}"
     return lines
@@ -561,7 +588,7 @@ def clamp_text(
     from resources.lib.shared.sqlite import TruncateCacheHandler
 
     # Keyed by the font's file and size, so a skin's new font for the name re-clamps
-    if (spec := skin_font(font)) is None:
+    if (spec := _font_entry(font)) is None:
         return text
     scale_x = to_int(infolabel("System.ScreenWidth")) / _SKIN_WIDTH
     scale_y = to_int(infolabel("System.ScreenHeight")) / _SKIN_HEIGHT
@@ -584,7 +611,7 @@ def clamp_text(
     if (cached := cache.get_entry(key)) is not None:
         return cached
 
-    if (face := load_font(spec[0])) is None:
+    if (face := load_font(font_file(spec[0]))) is None:
         return text
     metric = KodiMetric(face, spec[1], scale_x, scale_y)
     lines = fit_lines(metric, text, max_width, max_lines, sentences=sentences)
