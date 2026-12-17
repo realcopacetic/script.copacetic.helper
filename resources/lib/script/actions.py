@@ -1418,9 +1418,14 @@ def _show_info(item: xbmcgui.ListItem | None, key: str = "") -> None:
         if condition(f"Window.IsVisible({dialog})"):
             log.execute(f"Dialog.Close({dialog},true)", wait=True)
     if item:
+        stamp = infolabel("Window(home).Property(info_stamp)")
         xbmcgui.Dialog().info(item)
-        # No onload recorded the key, so Kodi declined the item: uncover the window.
-        if infolabel("Window(home).Property(info_current)") != key:
+        # No onload flipped the stamp (or, with none, recorded the key): Kodi declined.
+        if after := infolabel("Window(home).Property(info_stamp)"):
+            declined = after == stamp
+        else:
+            declined = infolabel("Window(home).Property(info_current)") != key
+        if declined:
             window_property("info_hop")
 
 
