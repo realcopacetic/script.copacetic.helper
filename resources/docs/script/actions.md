@@ -681,7 +681,7 @@ gives Kodi as a plugin path shows its new images when its path next changes: put
 `cache_version` in the path to have it change at once
 ([Artwork](../plugins/artwork.md#plugin-path)).
 
-Each Clear also adds one to a count the helper keeps in its `addon_data` folder
+Each Clear also adds one to a count the helper keeps beside the images
 (`cache_version.txt`), once the images are gone and before the lookup database is
 emptied, and every artwork blur, crop, band and text mask made after it has the count
 in its file name. Kodi doesn't try a file again while a control that failed to load it
@@ -690,6 +690,15 @@ path it loads. One a serve named before the count went up isn't kept in the look
 database: that serve uses it, and the next Clear deletes it.
 Until the first Clear the names carry no count, and a restart keeps it. The count is
 published as Home's `cache_version` once the database is emptied.
+
+The lookup database (`_lookup.db`) and the count sit beside the images, so profiles
+that share media info, and so share Kodi's Thumbnails folder, share them too; a
+profile with its own media info has its own. Older helpers kept both in each
+profile's `addon_data` folder. The first time the service starts after the update,
+it treats those as a Clear: it empties the image folders, sets the count one higher
+than the old one and deletes the old files, so every image is made again once and
+the web services' answers are fetched again. A profile that shares the images and
+starts later only deletes its own old files.
 
 No parameters.
 

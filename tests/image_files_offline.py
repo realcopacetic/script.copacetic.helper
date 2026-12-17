@@ -9,7 +9,10 @@ size is counted stop the clear. Each Clear raises the kept count of Clears
 (cache_version) once the images are gone, before the rows go, and publishes it on
 Home; a blur, crop or text mask made after one has a new path and key, none changes
 before any; a row named at a lower count is dropped, its file left to its serve,
-never evicting a newer one; an empty or garbled count reads 0. Kodi's cache box
+never evicting a newer one; an empty or garbled count reads 0. A count or lookup
+database an older helper kept in addon_data (move_lookups): the first start empties
+the images, counts one higher and deletes the old files; a profile sharing images
+already moved deletes only its own. Kodi's cache box
 (art/policy.py cache_box, Picture.cpp CacheTexture): 1280x720, 1920x1080 for 16:9; a
 logo crop kept within it (art/processor.py crop).
 Run from the helper root: python tests/image_files_offline.py
@@ -152,6 +155,54 @@ class ClearCache(unittest.TestCase):
         self.clear()
         self.assertEqual(utilities.CACHE_VERSION_FILE.read_text(), "2")
         self.assertEqual(home.getProperty("cache_version"), "2")
+
+
+class MoveLookups(unittest.TestCase):
+    """Lookups an older helper kept in add-on data: the first start treats them as a Clear."""
+
+    def setUp(self):
+        self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)
+        utilities.CACHE_VERSION_FILE.unlink(missing_ok=True)
+        Path(utilities.ADDONDATA).mkdir(parents=True, exist_ok=True)
+        self.blur = Path(utilities.BLURS, "x.jpg")
+        self.blur.parent.mkdir(parents=True, exist_ok=True)
+        self.blur.write_bytes(bytes(10))
+        self.addCleanup(self.blur.unlink, missing_ok=True)
+
+    def old_files(self, count="4"):
+        """This profile's old count and database files."""
+        old_count, *old_db = utilities.OLD_LOOKUPS
+        old_count.write_text(count)
+        for path in old_db:
+            path.write_bytes(b"x")
+
+    def test_old_files_cleared_counted_higher_and_deleted(self):
+        self.old_files()
+        utilities.move_lookups()
+        self.assertFalse(self.blur.exists())
+        self.assertTrue(Path(utilities.BLURS).is_dir())
+        self.assertEqual(utilities.cache_version(), 5)
+        self.assertFalse(any(path.exists() for path in utilities.OLD_LOOKUPS))
+
+    def test_never_cleared_profile_counts_1(self):
+        self.old_files(count="")
+        utilities.OLD_LOOKUPS[0].unlink()
+        utilities.move_lookups()
+        self.assertEqual(utilities.cache_version(), 1)
+        self.assertFalse(any(path.exists() for path in utilities.OLD_LOOKUPS))
+
+    def test_a_profile_sharing_moved_images_deletes_only_its_own(self):
+        utilities.CACHE_VERSION_FILE.write_text("2")
+        self.old_files(count="9")
+        utilities.move_lookups()
+        self.assertTrue(self.blur.exists())
+        self.assertEqual(utilities.cache_version(), 2)
+        self.assertFalse(any(path.exists() for path in utilities.OLD_LOOKUPS))
+
+    def test_nothing_old_changes_nothing(self):
+        utilities.move_lookups()
+        self.assertTrue(self.blur.exists())
+        self.assertFalse(utilities.CACHE_VERSION_FILE.exists())
 
 
 class CacheVersionNames(unittest.TestCase):

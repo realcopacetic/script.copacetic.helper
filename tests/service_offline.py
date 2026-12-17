@@ -602,10 +602,11 @@ class ServiceReload(unittest.TestCase):
         home = sys.modules["xbmcgui"].Window()
         self.addCleanup(window_property, "cache_version")
         self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)
+        utilities.CACHE_VERSION_FILE.parent.mkdir(parents=True, exist_ok=True)
         utilities.CACHE_VERSION_FILE.write_text("3")  # three Clears, before a restart
         monitor.Monitor()
         self.assertEqual(home.getProperty("cache_version"), "3")
-        utilities.CACHE_VERSION_FILE.unlink()  # another profile, never cleared
+        utilities.CACHE_VERSION_FILE.unlink()  # images never cleared
         monitor.Monitor()
         self.assertEqual(home.getProperty("cache_version"), "")
 

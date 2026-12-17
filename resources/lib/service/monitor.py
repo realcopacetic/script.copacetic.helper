@@ -53,6 +53,7 @@ from resources.lib.shared.utilities import (
     infolabel,
     json_call,
     library_details,
+    move_lookups,
     notify_build_failed,
     pin_dev_reset,
     reset_dev_state,
@@ -153,6 +154,7 @@ class Monitor(xbmc.Monitor):
         window_property(BUILDING)
         clear_leftovers()
         clear_slides()
+        move_lookups()
         # Home's properties go with Kodi's exit, the kept count of Clears doesn't.
         window_property(CACHE_VERSION, str(cache_version() or ""))
         log.info(f"{self.__class__.__name__} → Started, Python {sys.version}")

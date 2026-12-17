@@ -85,6 +85,8 @@ def install_stubs(
         "special://thumbnails": out / "profile" / "Thumbnails",
         "special://skin/": stage,
     }
+    # Kodi makes the Thumbnails folder at start; the lookup database sits under it.
+    roots["special://thumbnails"].mkdir(parents=True, exist_ok=True)
     counts = dict.fromkeys(LEVELS, 0)
     properties = {}
 

@@ -52,11 +52,17 @@ COMMONS = str(Path(IMAGES, "commons"))
 
 ADDONDATA = xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}/")
 TEMPS = str(Path(ADDONDATA) / "temp")
-LOOKUPS = str(Path(ADDONDATA) / "_lookup.db")
+# Kept with the images, which profiles that share media info also share.
+LOOKUPS = str(Path(IMAGES, "_lookup.db"))
 # The id of the skin a pending "Reset on next start" is for (pin_dev_reset).
 DEV_RESET = Path(ADDONDATA, "dev_reset.txt")
 # The count of Clears (cache_version), kept outside the folders Clear empties.
-CACHE_VERSION_FILE = Path(ADDONDATA, "cache_version.txt")
+CACHE_VERSION_FILE = Path(IMAGES, "cache_version.txt")
+# Where older helpers kept the count and the lookup database, per profile.
+OLD_LOOKUPS = tuple(
+    Path(ADDONDATA, name)
+    for name in ("cache_version.txt", "_lookup.db", "_lookup.db-wal", "_lookup.db-shm")
+)
 # Kodi's full-screen windows: video, game, the music visualisation and the picture
 # slideshow. A screensaver isn't one: the window it wakes to stays drawn behind it.
 FULL_SCREEN = (
@@ -494,10 +500,42 @@ def cache_version() -> int:
 
     :return: The count; 0 with no file, or one a power cut left empty or garbled.
     """
+    return _read_count(CACHE_VERSION_FILE)
+
+
+def _read_count(path: Path) -> int:
+    """
+    A count of Clears kept in a file.
+
+    :param path: The count's file.
+    :return: The count; 0 with no file, or one a power cut left empty or garbled.
+    """
     try:
-        return int(CACHE_VERSION_FILE.read_text())
+        return int(path.read_text())
     except (FileNotFoundError, ValueError):
         return 0
+
+
+def move_lookups() -> None:
+    """
+    Treat a count or lookup database that an older helper kept in this profile's add-on
+    data as a Clear: empty the images, count one more, then delete the old files. A
+    profile that shares the images and finds the count moved deletes only its own.
+    """
+    if not any(path.exists() for path in OLD_LOOKUPS):
+        return
+    if not CACHE_VERSION_FILE.exists():
+        for folder in [BLURS, CROPS, TEXTS, COMMONS]:
+            _empty(folder)
+        # Higher than the old count: a new image never takes a path Kodi failed on.
+        create_dir(IMAGES)
+        version = _read_count(OLD_LOOKUPS[0]) + 1
+        replace_file(CACHE_VERSION_FILE, str(version).encode())
+        log.info("Lookups moved beside the images; the images are made again.")
+    for path in OLD_LOOKUPS:
+        # One another process holds open (Windows) goes at the next start.
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
 
 
 def clear_cache(**kwargs: str) -> None:
@@ -519,7 +557,7 @@ def clear_cache(**kwargs: str) -> None:
     # After the delete, which would take a new-count image made meanwhile; before the
     # rows go, so an old-count row written later is dropped (write_lookup).
     version = cache_version() + 1
-    create_dir(ADDONDATA)
+    create_dir(IMAGES)
     replace_file(CACHE_VERSION_FILE, str(version).encode())
 
     from resources.lib.shared.sqlite import (
