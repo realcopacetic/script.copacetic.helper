@@ -9,7 +9,8 @@ costing only the details); multiart_first read from the serve's own item, not
 multiart_target's; the parser keeps art URLs raw and url_decode_path leaves a bare
 URL; a held serve names its position only for a move that stamped no visit; served,
 the cursor and visit come from the request, nothing is stamped or held and every
-serve names its identity, and a menu opening during the reads stops it; a family
+serve names its identity, and a menu opening during the reads stops it; a guard
+dead by the bridge write (a dialog closed) leaves the bridge alone; a family
 lands only with two images or more; under Kodi's slideshow a run stops once its
 picture has moved on;
 the TV guide's time left (epg_time_left) from the programme's start and runtime,
@@ -74,6 +75,7 @@ class ArtworkServe(unittest.TestCase):
         own: dict | None = None,
         tops: tuple[int, ...] = (),
         focus: tuple[int, ...] = (),
+        guard_dies: bool = False,
         **served,
     ) -> dict:
         """
@@ -87,11 +89,14 @@ class ArtworkServe(unittest.TestCase):
         :param own: The family read from the serve's own item; none by default.
         :param tops: The topmost window the first on-top tests see, then on_top's.
         :param focus: The focused control each read sees, then view 50.
+        :param guard_dies: Whether the guard dies once the seed is done (a dialog
+            closing before the bridge write).
         :param served: A served run's superseded, again and cursors.
         :return: What it saw, by logo, icon, label, family, seeded, register, sized
             (each clearlogo_fit_ids control's height) and items.
         """
         seen = {"props": {}, "sized": {}}
+        life = {"alive": True}
         visit = "Window(home).Property(artwork_visit)"
         labels = {
             visit: "v1",
@@ -145,7 +150,9 @@ class ArtworkServe(unittest.TestCase):
             seen["seed_item"] = kwargs["seed_item"]
             if visit_ends == "seed":
                 labels[visit] = "v2"
-            return kwargs["art"] if kwargs["alive"]() else None
+            art = kwargs["art"] if kwargs["alive"]() else None
+            life["alive"] = not guard_dies
+            return art
 
         tops, focus = iter(tops), iter(focus)
         fit = "clearlogo_fit" in params
@@ -168,7 +175,7 @@ class ArtworkServe(unittest.TestCase):
                 handlers.PluginHandlers,
                 "_guard",
                 lambda self, through_info=False: SimpleNamespace(
-                    alive=lambda: True, lost_to=""
+                    alive=lambda: life["alive"], lost_to=""
                 ),
             ),
             mock.patch.object(handlers.PluginHandlers, "_multiart_dict", family),
@@ -365,6 +372,15 @@ class ArtworkServe(unittest.TestCase):
         out = self.serve({"cursor_key": "primary"}, **self.SERVED, **cursor)
         self.assertEqual(self.identity(out), "50/3/7/v9")
         self.assertNotIn("background_blur_9300", out["props"])
+
+    def test_a_dialog_closed_before_the_bridge_write_writes_no_bridge(self):
+        on_top = mock.patch.object(
+            handlers.PluginHandlers, "_info_on_top", return_value=True
+        )
+        with on_top:
+            out = self.serve({"dialog": "true"}, guard_dies=True, **self.SERVED)
+        self.assertNotIn("background_blur_9300", out["props"])
+        self.assertNotIn("background_darken_9300", out["props"])
 
     def test_a_served_settle_under_a_modal_names_its_cursor(self):
         cursor = {"cursors": {"artwork_cursor_primary": "50/3/7/v9"}}
