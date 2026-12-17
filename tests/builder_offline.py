@@ -13,6 +13,7 @@ asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
 reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
+A row whose item a skin update removed is skipped, keeping the others' indexes.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -183,6 +184,18 @@ class OptionalTokens(unittest.TestCase):
             TokenError, r"'\{size\}' in 'seen_\{window\}' \(mapping 'content_types'\)"
         ):
             built(ExpressionsBuilder, TYPES, "seen_{window}", template)
+
+
+class RemovedItem(unittest.TestCase):
+    """An editable list's row for an item the mapping no longer has."""
+
+    def test_its_row_is_skipped(self):
+        state = Path(tempfile.mkdtemp(dir=STAGE), "runtime_state.json")
+        rows = [{"mapping_item": item} for item in ("home", "gone", "music")]
+        state.write_text(json.dumps({"menu": rows}))
+        mappings = {"menu": {"mode": "dynamic", "items": ["home", "music"]}}
+        manager = runtime.RuntimeStateManager(mappings, {}, {}, str(state))
+        self.assertEqual(manager.live_rows("menu"), [(0, rows[0]), (2, rows[2])])
 
 
 class MirrorDefault(unittest.TestCase):
