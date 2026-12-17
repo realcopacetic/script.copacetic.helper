@@ -162,7 +162,7 @@ def _server(*probes: str) -> serve.Server:
     server.owed, server.lines, server.infos = {}, {}, {}
     server.binds, server.quiet = 0, {}
     server.turn, server.handed, server.kept = None, Event(), {}
-    server.focuses = SimpleQueue()
+    server.calls = SimpleQueue()
     blank = Mock(**{"getArt.return_value": ""})  # no family
     server._handle = Mock(return_value=[("plugin://x/1", blank, False)])
     server._bind = Mock()
@@ -269,7 +269,7 @@ class ServeTest(unittest.TestCase):
         from resources.lib.script import actions
 
         server, rings = _server(), Mock()
-        listener = serve._Listener(rings, server.focuses.put)
+        listener = serve._Listener(rings, server.calls.put)
         sender = "script.copacetic.helper"
         left = (
             "focus?target=3299&select_container=3299&select_property=runtime_id"
@@ -300,8 +300,8 @@ class ServeTest(unittest.TestCase):
             patch.object(serve.log, "exception") as failed,
         ):
             monitor.return_value.waitForAbort.return_value = False
-            server.focuses.put(None)  # as stop() does
-            server._focus()  # returns at stop
+            server.calls.put(None)  # as stop() does
+            server._call()  # returns at stop
         position.assert_called_with(
             "3299", "Property(runtime_id)", "e5694a4a-f591-5dd8"
         )
@@ -311,6 +311,27 @@ class ServeTest(unittest.TestCase):
         )
         failed.assert_called_once()  # the ring with no target; the thread runs on
         self.assertEqual(focused, ["3600"])
+
+    def test_a_container_reset_ring_selects_in_the_topmost_window(self) -> None:
+        from resources.lib.script import actions
+
+        server = _server()
+        listener = serve._Listener(Mock(), server.calls.put)
+        sender = "script.copacetic.helper"
+        listener.onNotification(sender, "Other.container_reset?id=3220&item=5", "null")
+        listener.onNotification(sender, "Other.container_reset?id=3200", "null")
+        server.calls.put(None)
+        with (
+            patch.object(actions, "topmost_window_id", return_value=12006),
+            patch.object(actions.xbmcgui, "Window", create=True) as window,
+        ):
+            server._call()
+        window.assert_called_with(12006)
+        get = window.return_value.getControl
+        self.assertEqual([c.args for c in get.call_args_list], [(3220,), (3200,)])
+        self.assertEqual(
+            [c.args for c in get.return_value.selectItem.call_args_list], [(4,), (0,)]
+        )
 
     def test_a_bind_names_the_arrival_and_its_item(self) -> None:
         self.assertEqual(serve.Server._item(SETTLE), "54/3/12/")  # a kept item's

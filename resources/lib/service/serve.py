@@ -3,8 +3,8 @@
 """
 Served focus calls: when an item settles the skin rings, naming lists and the
 probe labels holding their params, and the warm service fills each list in turn.
-Also runs the skin's focus rings (the focus action), turns slide families and typed
-lines. The ring: resources/docs/service/serve.md.
+Also runs the skin's action rings (focus, container_reset), turns slide families and
+typed lines. The ring: resources/docs/service/serve.md.
 """
 
 import math
@@ -33,7 +33,8 @@ from resources.lib.shared.utilities import (
 )
 
 VERB = "serve"
-FOCUS = "focus"
+# Script actions a ring runs in the service, skipping the interpreter start.
+CALLS = frozenset({"focus", "container_reset"})
 LOAD = "serve_load"
 LOAD_DIALOG = "serve_load_dialog"
 PLUGIN = "plugin://script.copacetic.helper/?"
@@ -306,17 +307,17 @@ class _Listener(xbmc.Monitor):
     def __init__(
         self,
         ring: Callable[[Request], None],
-        focus: Callable[[dict[str, str]], None],
+        call: Callable[[tuple[str, dict[str, str]]], None],
     ) -> None:
         super().__init__()
-        self.ring, self.focus = ring, focus
+        self.ring, self.call = ring, call
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
         Kodi event hook: a ring from the skin.
 
         :param sender: Announcement sender.
-        :param method: Other.serve?<fields>, Other.serve bare, or Other.focus?<params>.
+        :param method: Other.serve?<fields>, Other.serve bare, or Other.<call>?<params>.
         :param data: Unused.
         """
         verb, _, query = method.removeprefix("Other.").partition("?")
@@ -324,14 +325,14 @@ class _Listener(xbmc.Monitor):
             return
         if verb == VERB:
             self.ring(Request.parse(query))
-        elif verb == FOCUS:
-            self.focus(parse_plugin_argv(["", "", query]))
+        elif verb in CALLS:
+            self.call((verb, parse_plugin_argv(["", "", query])))
 
 
 class Server:
     """
     A listener thread, a pipeline thread (the newest request wins), a rotation
-    thread (the newest family turns) and a focus thread (each focus ring in turn).
+    thread (the newest family turns) and a call thread (each action ring in turn).
     """
 
     def __init__(self) -> None:
@@ -353,18 +354,18 @@ class Server:
         self.quiet = {}
         self.turn, self.handed = None, Event()
         self.kept = {}
-        self.focuses = SimpleQueue()
+        self.calls = SimpleQueue()
         Thread(target=self._listen, daemon=True).start()
         Thread(target=self._work, daemon=True).start()
         Thread(target=self._rotate, daemon=True).start()
-        Thread(target=self._focus, daemon=True).start()
+        Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
         """Release the threads: the listener within a second, the others at once."""
         self.stopped = True
         self.rung.set()
         self.handed.set()
-        self.focuses.put(None)
+        self.calls.put(None)
 
     def again(self, list_id: int, value: str = "", window_id: int = 0) -> None:
         """
@@ -601,24 +602,25 @@ class Server:
 
     def _listen(self) -> None:
         """Made here: Kodi calls a Monitor back on the thread that created it."""
-        listener = _Listener(self._ring, self.focuses.put)
+        listener = _Listener(self._ring, self.calls.put)
         # Once it hears, so a load after this rings it.
         self._load()
         while not self.stopped and not listener.waitForAbort(1):
             pass
 
-    def _focus(self) -> None:
+    def _call(self) -> None:
         """
-        The skin's focus rings, run by the focus action one at a time: a repeat finds
-        the first one's focus, so its from moves nothing. Until stop.
+        The skin's action rings, each run by its script action one at a time: a repeated
+        focus finds the first one's focus, so its from moves nothing. Until stop.
         """
-        from resources.lib.script.actions import focus
+        from resources.lib.script.actions import REGISTRY
 
-        while (params := self.focuses.get()) is not None:
+        while (call := self.calls.get()) is not None:
+            verb, params = call
             try:
-                focus(**params)
+                REGISTRY[verb](**params)
             except Exception:
-                log.exception(f"Server → focus ring {params}")
+                log.exception(f"Server → {verb} ring {params}")
 
     @staticmethod
     def _texts(requests: list[Request]) -> tuple[str, ...]:
