@@ -2194,14 +2194,71 @@ class FontsTest(unittest.TestCase):
         xml = STAGE / "fonts" / "16x9" / "Font.xml"
         xml.parent.mkdir(parents=True, exist_ok=True)
         xml.write_text(self.FONT.format("body", "a.ttf", 30))
-        with patch.object(text, "skin_path", return_value=str(xml)):
+        with (
+            patch.object(text, "skin_path", return_value=str(xml)),
+            patch.object(text, "font_file", side_effect=lambda name: name),
+        ):
             reads = text._font_spec.cache_info().misses
-            self.assertEqual(text.skin_font("body"), ("special://skin/fonts/a.ttf", 30))
-            self.assertEqual(text.skin_font("body"), ("special://skin/fonts/a.ttf", 30))
+            self.assertEqual(text.skin_font("body"), ("a.ttf", 30))
+            self.assertEqual(text.skin_font("body"), ("a.ttf", 30))
             self.assertEqual(text._font_spec.cache_info().misses, reads + 1)
             xml.write_text(self.FONT.format("body", "b.ttf", 32))  # a skin update
             os.utime(xml, ns=(1, xml.stat().st_mtime_ns + 1))
-            self.assertEqual(text.skin_font("body"), ("special://skin/fonts/b.ttf", 32))
+            self.assertEqual(text.skin_font("body"), ("b.ttf", 32))
+
+    def test_skin_font_reads_the_loaded_fontset_else_the_first(self) -> None:
+        xml = STAGE / "fontsets" / "16x9" / "Font.xml"
+        xml.parent.mkdir(parents=True, exist_ok=True)
+        xml.write_text(
+            "<fonts>"
+            + self.FONT.format("body", "a.ttf", 30)
+            + self.FONT.format("body", "sc.ttf", 30).replace("Default", "Noto Sans SC")
+            + "</fonts>"
+        )
+        with (
+            patch.object(text, "skin_path", return_value=str(xml)),
+            patch.object(text, "font_file", side_effect=lambda name: name),
+        ):
+            for fontset, expected in (
+                ("noto sans sc", "sc.ttf"),  # Kodi matches the id in any case
+                ("Default", "a.ttf"),
+                ("Gone", "a.ttf"),  # an unknown id loads the first fontset
+            ):
+                with patch.object(text, "infolabel", return_value=fontset):
+                    self.assertEqual(text.skin_font("body"), (expected, 30))
+
+    def test_font_file_looks_where_kodi_does(self) -> None:
+        addon = STAGE / "resource.fonts.x"
+        sc = str(addon / "resources" / "sc.ttf")
+        found = {"special://skin/fonts/a.ttf", sc, "special://xbmc/media/Fonts/sc.ttf"}
+        answer = {"result": {"addons": [{"path": str(addon)}]}}
+        text._FONT_FILES.clear()
+        with (
+            patch.object(text.xbmcvfs, "exists", side_effect=found.__contains__),
+            patch.object(text, "json_call", return_value=answer) as call_,
+        ):
+            self.assertEqual(text.font_file("a.ttf"), "special://skin/fonts/a.ttf")
+            call_.assert_not_called()  # the skin's own font needs no add-on list
+            self.assertEqual(text.font_file("sc.ttf"), sc)  # add-ons before xbmc's
+            self.assertEqual(
+                text.font_file("gone.ttf"), "special://skin/fonts/gone.ttf"
+            )
+            found.add("special://home/media/Fonts/gone.ttf")  # installed since
+            self.assertEqual(
+                text.font_file("gone.ttf"), "special://home/media/Fonts/gone.ttf"
+            )
+            calls = call_.call_count
+            text.font_file("sc.ttf")
+            self.assertEqual(call_.call_count, calls)  # a found path is kept
+
+    def test_sentence_cap_ends_at_a_cjk_full_stop(self) -> None:
+        self.assertEqual(text.sentence_cap("他来了。她走了。然后"), "他来了。她走了。")
+        self.assertEqual(text.sentence_cap("他说：“走吧。”然后"), "他说：“走吧。”")
+
+    def test_a_cjk_line_drops_a_character_for_the_ellipsis(self) -> None:
+        font = Mock(getlength=len)
+        lines = text.fit_lines(font, "一二三四 五六 七八九十", 9, 1, sentences=False)
+        self.assertEqual(lines, ["一二三四 五..."])
 
     def test_a_clamp_is_keyed_by_the_fonts_file_and_size(self) -> None:
         keys = []
@@ -2216,7 +2273,7 @@ class FontsTest(unittest.TestCase):
         ):
             cache.return_value.get_entry = hit
             for spec in (("a.ttf", 30), ("b.ttf", 30)):
-                with patch.object(text, "skin_font", return_value=spec):
+                with patch.object(text, "_font_entry", return_value=spec):
                     text.clamp_text(text="T", font="body", max_width=9, max_lines=1)
         self.assertNotEqual(*keys)
         self.assertNotIn("body", keys[0])
