@@ -43,6 +43,14 @@ def _lease_key(control_id: int | str) -> str:
     return f"typewriter_current_{control_id}"
 
 
+def _shown_key(control_id: int | str) -> str:
+    """
+    The Home property a run sets to its token once its box shows: equal to the lease
+    while that box is up, so a skin can fade the box in on the match.
+    """
+    return f"typewriter_shown_{control_id}"
+
+
 def reset_line(target_id: int) -> None:
     """
     Supersede any in-flight run and hide the control.
@@ -141,7 +149,7 @@ def type_line(
     :param start_delay: Seconds before typing begins; abort checks apply after it.
     :param alive: The guard: False aborts the run.
     :param token: The lease claim_line already took; empty claims it here.
-    :param whole: Show the label in one step instead of typing it.
+    :param whole: Show the label at once, laid out first, instead of typing it.
     :param fit_font: Font.xml font the label is drawn in: see _fit.
     """
     monitor = Monitor()
@@ -255,6 +263,35 @@ def type_line(
         # Resend: LABEL_SET resets the layout, so it re-wraps at the new height.
         control.setText(text)
 
+    def _show_whole() -> None:
+        """
+        Lay the whole label out in the hidden box, grow it to its lines, then show it
+        once at its final size; Kodi wraps a hidden control's text all the same.
+        """
+        control.setText(label)
+        grown = False
+        for _ in range(_REVEAL_STEPS):
+            if monitor.waitForAbort(_TYPE_STEP):
+                return
+            if reason := _stopped():
+                return _abort(reason)
+            # A step after a grow lets the resent text re-wrap at the new height.
+            if grown:
+                break
+            if pages := _pages(label):
+                if pages == 1:
+                    break
+                _grow(label, pages)
+                grown = True
+        control.setVisible(True)
+        if _superseded():
+            return _abort("superseded")
+        home().setProperty(_shown_key(control_id), my_token)
+        log.debug(f"typewriter → DONE → '{label}' whole (h={current_height})")
+
+    if whole:
+        return _show_whole()
+
     # setText is a thread message, setVisible is immediate: show the box once it reads
     # empty, as one main-loop pass can outlast any fixed wait.
     control.setText("")
@@ -270,8 +307,9 @@ def type_line(
     # first, and it shows again now, so nothing more may go into it.
     if _superseded():
         return _abort("superseded")
+    home().setProperty(_shown_key(control_id), my_token)
 
-    for i in (len(label),) if whole else range(1, len(label) + 1):
+    for i in range(1, len(label) + 1):
         sub = _typed(label, i)
         control.setText(sub)
 
