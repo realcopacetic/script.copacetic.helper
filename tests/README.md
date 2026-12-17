@@ -372,7 +372,10 @@ python tests/text_offline.py [../skin.copacetic2]
 # raises the kept count of Clears (cache_version) once the images are gone, before the
 # rows go, and publishes it; a blur, crop or text mask made after one gets a new path
 # and key, none before any; a row named at a lower count is dropped (its file left to
-# its serve), never evicting a newer one; an empty or garbled count reads 0. Kodi's cache box
+# its serve), never evicting a newer one; an empty or garbled count reads 0; a count or
+# lookup database an older helper kept in addon_data (move_lookups) cleared, counted one
+# higher and deleted at the first start, a profile sharing moved images deleting only
+# its own. Kodi's cache box
 # (art/policy.py cache_box): 1280x720, 1920x1080 for 16:9; a logo crop kept within it
 python tests/image_files_offline.py
 
