@@ -240,6 +240,17 @@ def _compile(text: str) -> tuple:
     return tuple(part for part in parts if part != "")
 
 
+def unbalanced(text: str) -> bool:
+    """
+    Whether template text holds a ``{`` that opens no token, which ``render`` keeps
+    as literal text; a ``{`` in a substituted value isn't template text.
+
+    :param text: Template text.
+    :return: True if a ``{`` is left unmatched.
+    """
+    return any("{" in part for part in _compile(text) if isinstance(part, str))
+
+
 def _render(
     parts: tuple,
     tokens: Mapping[str, Any],

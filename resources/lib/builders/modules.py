@@ -18,6 +18,7 @@ from resources.lib.builders.substitution import (
     inject_metadata,
     render,
     token_words,
+    unbalanced,
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import expand_index
@@ -322,7 +323,8 @@ class BaseBuilder:
     def _passes(self, filter_expr: str, sub: dict[str, str], what: str) -> bool:
         """
         Evaluate a build-time ``filter`` against one substitution; an empty filter
-        passes. Unknown or unresolved placeholders stop the build.
+        passes. An unknown token, or a ``{`` in the template opening none, stops the
+        build; a substituted value is used as it is, braces and all.
 
         :param filter_expr: Rule-engine condition, possibly with placeholders.
         :param sub: Substitution dictionary for formatting.
@@ -331,13 +333,12 @@ class BaseBuilder:
         """
         if not filter_expr:
             return True
-        rendered = self.substitute_loud(filter_expr, sub, what)
-        if "{" in rendered:
+        if unbalanced(filter_expr):
             raise TokenError(
-                f"{what} did not fully resolve: '{rendered}' "
+                f"{what} has a '{{' that opens no token: '{filter_expr}' "
                 f"(mapping '{self.mapping_name}')"
             )
-        return self.rules.evaluate(rendered)
+        return self.rules.evaluate(self.substitute_loud(filter_expr, sub, what))
 
     @staticmethod
     def _delimit(value: str) -> str:

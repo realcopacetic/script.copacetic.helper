@@ -423,7 +423,8 @@ python tests/trailer_ladder_offline.py
 # Build pieces (builders/build_elements.py): a build after a state change rebuilds
 # only that mapping's groups (and any whose filter asked Kodi), writing what a cold
 # build writes, and after a build another one's writes overtook, the resolver cache
-# reads stale and the next build writes its outputs again
+# reads stale and the next build writes its outputs again. An entry value holding
+# braces (a plugin path with JSON) builds as written, through filters
 python tests/builder_offline.py
 
 # Games (service/games.py, service/player.py): the emulator from a game add-on's name
