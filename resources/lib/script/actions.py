@@ -1420,7 +1420,7 @@ def _show_info(item: xbmcgui.ListItem | None, key: str = "") -> None:
     if item:
         stamp = infolabel("Window(home).Property(info_stamp)")
         xbmcgui.Dialog().info(item)
-        # No onload flipped the stamp (or, with none, recorded the key): Kodi declined.
+        # No onload set a new stamp (or, with none, recorded the key): Kodi declined.
         if after := infolabel("Window(home).Property(info_stamp)"):
             declined = after == stamp
         else:

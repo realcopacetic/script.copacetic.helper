@@ -2,8 +2,9 @@
 Offline checks for the end of an info hop (script/actions.py _show_info) with Home's
 properties faked: a hop Kodi declines clears info_hop, a reopen of the same item
 (trailer_return, info_swap's fallback) too, by the info_stamp the dialog's onload
-flips; an open that a newer hop closed leaves that hop's info_hop; a skin with no
-stamp is judged by info_current as before. Run from the helper root:
+sets anew; an open that a newer hop closed leaves that hop's info_hop, two opens in
+one call (a refresh) too; a skin with no stamp is judged by info_current as before.
+Run from the helper root:
 python tests/info_hop_offline.py
 """
 
@@ -37,26 +38,27 @@ MOVIE = "movie:7"
 class InfoHopTest(unittest.TestCase):
     """Home's properties in self.props; Dialog().info() runs self.kodi(key)."""
 
-    def hop(self, action, opens, newer_hop=False, stamp=True, **props):
+    def hop(self, action, opens, newer_hop=False, stamp=True, then=None, **props):
         """
-        Run action with Kodi opening the item or not; newer_hop has another hop
-        close the opened dialog. Returns info_hop once the action is done.
+        Run action with Kodi opening the item opens times (a bool for 0 or 1);
+        newer_hop or then (props) is set as the dialog closes. Returns info_hop.
         """
         self.props = {"info_current": MOVIE} | props
         if stamp:
-            self.props.setdefault("info_stamp", "1")
+            self.props.setdefault("info_stamp", "1-10:00:00")
+        clock = iter(range(1, 60))
 
         def info(item):
-            if not opens:
-                return
-            # The onload's rows, as the skin's atr_infoscreen_loads.
-            self.props["info_current"] = item
-            if stamp:
-                flip = "2" if self.props.get("info_stamp") == "1" else "1"
-                self.props["info_stamp"] = flip
-            self.props["info_hop"] = ""
-            if newer_hop:
+            for _ in range(opens):
+                # The onload's rows, as the skin's atr_infoscreen_loads.
+                self.props["info_current"] = item
+                if stamp:
+                    prefix = "1" if self.props["info_stamp"][0] != "1" else "2"
+                    self.props["info_stamp"] = f"{prefix}-10:00:{next(clock):02}"
+                self.props["info_hop"] = ""
+            if opens and newer_hop:
                 self.props["info_hop"] = "forward"
+            self.props.update(then or {})
 
         for target, name, value in (
             (
@@ -93,6 +95,11 @@ class InfoHopTest(unittest.TestCase):
 
     def test_reopen_after_full_screen_closed_by_a_newer_hop_keeps_it(self):
         self.assertEqual(self.trailer_return(opens=True, newer_hop=True), "forward")
+
+    def test_refresh_then_full_screen_keeps_it(self):
+        # Two opens (a refresh) bring the prefix back, then the trailer goes full screen.
+        got = self.trailer_return(opens=2, then={"info_hop": "fullscreen"})
+        self.assertEqual(got, "fullscreen")
 
     def test_declined_swap_fallback_ends_the_hop(self):
         # A season swapped in can't be opened: the dialog's own item reopens.
