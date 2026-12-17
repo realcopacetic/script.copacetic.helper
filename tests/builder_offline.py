@@ -13,6 +13,7 @@ asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
 reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
+A value holding braces (a plugin path with JSON) builds as written, through filters.
 A row whose item a skin update removed is skipped, and the rows after it close up.
 Run from the helper root: python tests/builder_offline.py
 """
@@ -92,6 +93,19 @@ class State:
 
     def resolved_entry(self, mapping, index):
         return ROWS[index]
+
+
+class OneRow:
+    """The runtime manager's two reads, over one row."""
+
+    def __init__(self, row):
+        self.row = row
+
+    def live_rows(self, mapping):
+        return [(0, self.row)]
+
+    def resolved_entry(self, mapping, index):
+        return self.row
 
 
 def built(builder, mapping, name, template):
@@ -184,6 +198,39 @@ class OptionalTokens(unittest.TestCase):
             TokenError, r"'\{size\}' in 'seen_\{window\}' \(mapping 'content_types'\)"
         ):
             built(ExpressionsBuilder, TYPES, "seen_{window}", template)
+
+
+class BracedValue(unittest.TestCase):
+    """A browsed path holding JSON: a value is pasted in, never read for tokens."""
+
+    PATH = 'plugin://plugin.video.example/?q={"a":1}'
+    WIDGETS = {
+        "mode": "dynamic",
+        "items": ["custom"],
+        "placeholders": {"key": "preset"},
+    }
+    TEMPLATE = {
+        "filter": "startswith({content}, plugin://)",
+        "values": [
+            {"filter": "not contains({content}, videodb://)", "value": "{content}"}
+        ],
+    }
+
+    def build(self, template):
+        row = {"mapping_item": "custom", "content": self.PATH}
+        state = OneRow(row)
+        made = VariablesBuilder("widgets", self.WIDGETS, state, registry={})
+        return {
+            k: v for d in made.process_elements("path", template) for k, v in d.items()
+        }
+
+    def test_it_builds_as_written(self):
+        self.assertEqual(self.build(self.TEMPLATE), {"path": [{"value": self.PATH}]})
+
+    def test_an_unmatched_brace_in_the_template_still_stops(self):
+        template = self.TEMPLATE | {"filter": "startswith({content, plugin://)"}
+        with self.assertRaisesRegex(TokenError, "opens no token"):
+            self.build(template)
 
 
 class RemovedItem(unittest.TestCase):
