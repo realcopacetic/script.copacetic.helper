@@ -23,6 +23,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     SKINXML,
     infolabel,
+    json_call,
     skin_path,
     to_float,
     to_int,
@@ -47,6 +48,18 @@ _MD_BULLET = re.compile(r"^([ \t]*)-[ \t]+", re.MULTILINE)
 # A straight double quote that opens: at the start, or after a space, bracket or dash
 _OPENING_QUOTE = re.compile(r'(?<![^\s(\[{—–])"')
 _SINGLE_QUOTES = str.maketrans({'"': "’", "“": "‘", "”": "’"})
+
+# Font.xml's fontsets: (id, body); Kodi matches the id to Skin.Font.
+_FONTSETS = re.compile(
+    r"<fontset\b[^>]*?\bid=[\"']([^\"']*)[\"'][^>]*>(.*?)</fontset>", re.S
+)
+
+# Where Kodi looks for a font file before the font add-ons (CGUIFontManager::LoadTTF).
+_FONT_DIRS = (
+    "special://skin/fonts/",
+    "special://home/media/Fonts/",
+    "special://xbmc/media/Fonts/",
+)
 
 # Rendered pixels Kodi's last-glyph ink extent can add past its advance.
 _INK_OVERHANG = 2
@@ -115,28 +128,34 @@ DEFAULT_ABBREV = {
 
 def skin_font(name: str) -> tuple[str, int] | None:
     """
-    File and size of a font in the skin's Font.xml (its first fontset), as Kodi
-    loads it for a control that names it; read once per version of the file. None,
-    with a warning, for an unknown name.
+    File and size of a font in the skin's Font.xml, in the fontset Kodi has loaded
+    (Skin.Font), as Kodi loads it for a control that names it; read once per version
+    of the file and fontset. None, with a warning, for an unknown name.
 
     :param name: Kodi font name, e.g. "description_l".
-    :return: (special://skin/fonts/ path, size in skin px), or None.
+    :return: (path Kodi loads it from, size in skin px), or None.
     """
     path = skin_path(f"{SKINXML}/Font.xml")
-    return _font_spec(path, Path(path).stat().st_mtime_ns, name)
+    mtime_ns = Path(path).stat().st_mtime_ns
+    return _font_spec(path, mtime_ns, infolabel("Skin.Font"), name)
 
 
 @lru_cache(maxsize=64)
-def _font_spec(path: str, mtime_ns: int, name: str) -> tuple[str, int] | None:
+def _font_spec(
+    path: str, mtime_ns: int, fontset: str, name: str
+) -> tuple[str, int] | None:
     """
-    skin_font's answer from one version of a Font.xml.
+    skin_font's answer from one version of a Font.xml: the fontset whose id is
+    fontset, any case, else the first, as CGUIFontManager::LoadFonts.
 
     :param path: The skin's Font.xml.
     :param mtime_ns: Its modification time: the version, a cache key only.
+    :param fontset: The fontset setting's value (Skin.Font).
     :param name: Kodi font name.
-    :return: (special://skin/fonts/ path, size in skin px), or None.
+    :return: (path Kodi loads it from, size in skin px), or None.
     """
-    xml = Path(path).read_text("utf-8")
+    sets = _FONTSETS.findall(Path(path).read_text("utf-8"))
+    xml = next((b for i, b in sets if i.lower() == fontset.lower()), sets[0][1])
     font = next((b for b in xml.split("</font>") if f"<name>{name}</name>" in b), "")
     if not font:
         log.warning(f"skin_font → not in Font.xml: {name}")
@@ -145,7 +164,30 @@ def _font_spec(path: str, mtime_ns: int, name: str) -> tuple[str, int] | None:
         re.search(rf"<{tag}>\s*(.+?)\s*</{tag}>", font)[1]
         for tag in ("filename", "size")
     )
-    return f"special://skin/fonts/{filename}", int(size)
+    return font_file(filename), int(size)
+
+
+def font_file(filename: str) -> str:
+    """
+    Where Kodi finds a Font.xml filename (CGUIFontManager::LoadTTF): the skin's
+    fonts/, Kodi's media/Fonts, then each enabled font add-on's resources/.
+
+    :param filename: The font's <filename>, e.g. "Onest-SemiBold.ttf".
+    :return: The first path that has it; the skin's fonts/ when none does.
+    """
+    for folder in _FONT_DIRS:
+        if xbmcvfs.exists(path := f"{folder}{filename}"):
+            return path
+    addons = json_call(
+        "Addons.GetAddons",
+        properties=["path"],
+        params={"type": "kodi.resource.font", "enabled": True},
+        parent="font_file",
+    )
+    for addon in addons.get("result", {}).get("addons", []):
+        if xbmcvfs.exists(path := str(Path(addon["path"], "resources", filename))):
+            return path
+    return f"{_FONT_DIRS[0]}{filename}"
 
 
 def units_per_em(data: bytes) -> int:
@@ -339,7 +381,8 @@ def single_quotes(text: str) -> str:
 def sentence_cap(text: str, abbrev: set[str] | None = None) -> str | None:
     """
     Return text truncated to its last complete sentence, or None if none found.
-    Skips abbreviations and initials, and requires the next token to be capitalised.
+    Skips abbreviations and initials, and requires the next token to be capitalised;
+    a CJK full stop (。！？) always ends one.
 
     :param text: Input string (no trailing ellipsis).
     :param abbrev: Lowercased abbreviations that don't end a sentence.
@@ -348,6 +391,9 @@ def sentence_cap(text: str, abbrev: set[str] | None = None) -> str | None:
     abbrev = abbrev or DEFAULT_ABBREV
     end = None
     for i, ch in enumerate(text):
+        if ch in "。！？":
+            end = i
+            continue
         if ch not in ".!?":
             continue
         j = i + 1
@@ -447,7 +493,7 @@ def fit_lines(
     last = lines[-1]
     while last and text_width(font, f"{last}{ellipsis}", tracking) > max_width:
         last = last.rsplit(" ", 1)[0] if " " in last else last[:-1]
-    last = last.rstrip(".,;:!?…-–—").rstrip("\"')]}»”’")
+    last = last.rstrip(".,;:!?…-–—，。、；：！？").rstrip("\"')]}»”’")
     lines[-1] = f"{last}{ellipsis}"
     return lines
 

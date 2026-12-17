@@ -135,5 +135,7 @@
     <description lang="pl_PL">Copacetic Helper buduje układy i grafiki skóry Copacetic 2. Tokeny TMDB i ListenBrainz w jego ustawieniach dodają dodatkowe funkcje.[CR]Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB (https://www.themoviedb.org).</description>
     <summary lang="sv_SE">Motorn bakom skalet Copacetic 2.</summary>
     <description lang="sv_SE">Copacetic Helper bygger skalet Copacetic 2:s layouter och bilder. TMDB- och ListenBrainz-token i dess inställningar ger extra funktioner.[CR]Den här produkten använder TMDB API men är inte godkänd eller certifierad av TMDB (https://www.themoviedb.org).</description>
+    <summary lang="zh_CN">为 Copacetic 2 皮肤完成后台工作。</summary>
+    <description lang="zh_CN">Copacetic Helper 为 Copacetic 2 皮肤完成后台工作：按你的设置构建视图和主界面行，处理图片，浏览时播放预告片，跳过片头和片尾，查找同步歌词，并生成每日歌单。[CR]TMDB 和 ListenBrainz 需要在其设置中填写你自己的令牌；Deezer、TheIntroDB、LRCLIB 和 Wikidata 无需令牌，且每项都可关闭。[CR]本产品使用 TMDB API，但未经 TMDB 认可或认证 (https://www.themoviedb.org)。</description>
   </extension>
 </addon>

@@ -26,7 +26,7 @@ from resources.lib.plugin.registry import ongoing
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.paths import folder, walkable, without_user
-from resources.lib.shared.text import gui_scale
+from resources.lib.shared.text import gui_scale, skin_font
 from resources.lib.shared.typewriter import claim_line, reset_line, type_line
 from resources.lib.shared.utilities import (
     file_clean_name,
@@ -187,9 +187,13 @@ class LabelHandlers:
             return
 
         box_width = to_int(self.params.get("text_width"), 1280)
+        # A Font.xml name follows the fontset Kodi has loaded; a path is used as it is.
+        font = self.params.get("text_font", "")
+        if "/" not in font and (spec := skin_font(font)):
+            font = spec[0]
         result = TextRenderer().render(
             text=self.params.get("text", ""),
-            font_path=self.params.get("text_font", ""),
+            font_path=font,
             font_size=to_int(self.params.get("text_size"), 42),
             box_width=box_width,
             max_height=to_int(self.params.get("text_height"), 720),
