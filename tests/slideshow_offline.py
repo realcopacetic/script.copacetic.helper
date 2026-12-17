@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from build_offline import HELPER, install_stubs
 
@@ -100,12 +100,33 @@ class Splash(unittest.TestCase):
         from resources.lib.art import splash
 
         processor = Mock()
-        with patch.object(splash, "place", return_value=None) as place:
+        with (
+            patch.object(splash, "place", return_value=None) as place,
+            patch.object(splash.xbmc, "getInfoLabel", return_value="Kids"),
+        ):
             self.assertTrue(
                 splash.save_splash(processor, "fanart.jpg", "blurs/slide.png")
             )
         processor.assert_not_called()
-        place.assert_called_once_with("blurs/slide.png", splash.SPLASH_BLUR)
+        self.assertEqual(
+            place.call_args_list,
+            [
+                call("blurs/slide.png", splash.SPLASH_BLUR),
+                call("blurs/slide.png", f"{splash.PROFILE_SPLASHES}Kids.jpg"),
+            ],
+        )
+
+    def test_save_splash_skips_a_profile_file_for_an_unsafe_name(self):
+        from resources.lib.art import splash
+
+        with (
+            patch.object(splash, "place", return_value=True) as place,
+            patch.object(splash, "refresh") as refresh,
+            patch.object(splash.xbmc, "getInfoLabel", return_value="A/B"),
+        ):
+            self.assertTrue(splash.save_splash(Mock(), "fanart.jpg", "slide.png"))
+        place.assert_called_once_with("slide.png", splash.SPLASH_BLUR)
+        refresh.assert_called_once_with([splash.SPLASH_BLUR])
 
 
 if __name__ == "__main__":
