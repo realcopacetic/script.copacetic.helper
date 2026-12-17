@@ -371,14 +371,13 @@ class BaseBuilder:
         :param index_start: Starting index value (default 1).
         :return: List of substitution dictionaries for template expansion.
         """
+        # Numbered by built row, so a skipped orphan leaves no gap for {index±1}.
         return [
-            self._runtimejson_substitution(index, item, index_start)
-            for index, item in runtime_rows
+            self._runtimejson_substitution(index, item, index_start + position)
+            for position, (index, item) in enumerate(runtime_rows)
         ]
 
-    def _runtimejson_substitution(
-        self, index: int, item: dict, index_start: int
-    ) -> dict:
+    def _runtimejson_substitution(self, index: int, item: dict, number: int) -> dict:
         """
         Build the substitution dict for a single runtime entry: resolved
         string fields over metadata, plus a composed xsp when the entry's
@@ -386,7 +385,7 @@ class BaseBuilder:
 
         :param index: Position in the runtime state list.
         :param item: Raw runtime state entry.
-        :param index_start: Starting index value for the ``index`` token.
+        :param number: The entry's ``index`` token.
         :return: Substitution dict for template expansion.
         """
         mapping_item = item["mapping_item"]
@@ -395,7 +394,7 @@ class BaseBuilder:
             self.metadata,
             {
                 self.placeholders.get("key"): mapping_item,
-                "index": str(index_start + index),
+                "index": str(number),
                 **{
                     k: v
                     for k, v in resolved.items()

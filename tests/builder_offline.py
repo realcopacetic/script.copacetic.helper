@@ -13,7 +13,7 @@ asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
 reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
-A row whose item a skin update removed is skipped, keeping the others' indexes.
+A row whose item a skin update removed is skipped, and the rows after it close up.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -193,9 +193,24 @@ class RemovedItem(unittest.TestCase):
         state = Path(tempfile.mkdtemp(dir=STAGE), "runtime_state.json")
         rows = [{"mapping_item": item} for item in ("home", "gone", "music")]
         state.write_text(json.dumps({"menu": rows}))
-        mappings = {"menu": {"mode": "dynamic", "items": ["home", "music"]}}
-        manager = runtime.RuntimeStateManager(mappings, {}, {}, str(state))
+        menu = {
+            "mode": "dynamic",
+            "items": ["home", "music"],
+            "placeholders": {"key": "entry"},
+        }
+        manager = runtime.RuntimeStateManager({"menu": menu}, {}, {}, str(state))
         self.assertEqual(manager.live_rows("menu"), [(0, rows[0]), (2, rows[2])])
+        template = {
+            "index": {"start": 1},
+            "rules": [{"type": "append", "value": "{index}"}],
+        }
+        made = ExpressionsBuilder("menu", menu, manager, registry={})
+        built = {
+            k: v
+            for d in made.process_elements("at_{entry}", template)
+            for k, v in d.items()
+        }
+        self.assertEqual(built, {"at_home": "1", "at_music": "2"})
 
 
 class MirrorDefault(unittest.TestCase):
