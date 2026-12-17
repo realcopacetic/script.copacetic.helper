@@ -48,15 +48,12 @@ from resources.lib.shared.utilities import (
     FULL_SCREEN,
     cache_version,
     condition,
-    dev_reset_due,
     home,
     infolabel,
     json_call,
     library_details,
     move_lookups,
     notify_build_failed,
-    pin_dev_reset,
-    reset_dev_state,
     skin_path,
     skin_uses_builder,
     skin_version,
@@ -144,6 +141,7 @@ class Monitor(xbmc.Monitor):
         self.video_bump = None
         self.closed = {}
         self.clash_features = ()
+        self.clash_due = 0.0
         # A profile load restarts services and reloads
         # the skin: a number left set fetches twice.
         for name in SCAN_VERSIONS.values():
@@ -361,20 +359,13 @@ class Monitor(xbmc.Monitor):
 
     def _planned_build(self) -> tuple[BuildElements | None, bool]:
         """
-        The check's build. Dev: clear state if asked, rebuild. Else the missing outputs,
+        The check's build. Dev: rebuild. Else the missing outputs,
         or all when ids are fresh or the resolver cache is missing or stale (other skin
         or version, an edited template, a profile's write).
 
         :return: The build, None when nothing is due; whether dev mode is on.
         """
         if ADDON.getSettingBool("dev_mode"):
-            pin_dev_reset()
-            if dev_reset_due():
-                reset_dev_state()
-                log.info(
-                    f"{self.__class__.__name__} → Dev reset consumed — "
-                    f"outputs and runtime_state cleared"
-                )
             return BuildElements(), True
 
         build = BuildElements()
@@ -549,6 +540,7 @@ class Monitor(xbmc.Monitor):
             clashes.restore(forget=True)
             # Checked next pass, as reads this frame are cached.
             self.clash_features = ()
+            self.clash_due = 0.0
             return
         # In any skin, as it's a public action.
         if mine and method == f"Other.{ARTIST_STEP}":
@@ -729,9 +721,8 @@ class Monitor(xbmc.Monitor):
         window_property("progress_version", value=str(time.monotonic_ns()))
 
     def onSettingsChanged(self) -> None:
-        """Kodi event hook: re-read debug_logging, pin a new reset to this skin."""
+        """Kodi event hook: re-read debug_logging."""
         log.debug_logging.cache_clear()
-        pin_dev_reset()
 
     def poller(self) -> None:
         """
@@ -758,7 +749,10 @@ class Monitor(xbmc.Monitor):
         if not (self.asleep or self.display_off):
             self.slideshow.tick()
         release_refresh()
-        if clashes.features() != self.clash_features:
-            self._check_clashes()
+        # A minute apart: its conditions each pause Kodi's frame.
+        if now >= self.clash_due:
+            self.clash_due = now + 60
+            if clashes.features() != self.clash_features:
+                self._check_clashes()
         # Last, as it times the wait.
         self.waitForAbort(self.player_monitor.watch_lyrics())

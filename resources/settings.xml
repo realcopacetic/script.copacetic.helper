@@ -172,10 +172,15 @@
 					<default>false</default>
 					<control type="toggle" />
 				</setting>
-				<setting id="dev_reset" type="boolean" label="32012" help="32112">
+				<setting id="dev_reset" type="string" label="32012" help="32112">
 					<level>1</level>
-					<default>false</default>
-					<control type="toggle" />
+					<default />
+					<constraints>
+						<allowempty>true</allowempty>
+					</constraints>
+					<control type="button" format="action">
+						<data>RunScript(script.copacetic.helper,action=rebuild,reset=true)</data>
+					</control>
 					<dependencies>
 						<dependency type="visible" setting="dev_mode">true</dependency>
 					</dependencies>

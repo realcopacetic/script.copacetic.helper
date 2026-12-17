@@ -101,8 +101,8 @@ msgstr "Wprowadź klucz API v3 lub token dostępu do odczytu API v4 TMDB"
 
 #: /resources/settings.xml
 msgctxt "#32012"
-msgid "Reset on next start"
-msgstr "Resetuj przy następnym uruchomieniu"
+msgid "Reset and rebuild"
+msgstr ""
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -354,8 +354,8 @@ msgstr "Dodaje twórców seriali, zwiastuny, brakujące opisy i hasła reklamowe
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
-msgstr "Czyści runtime_state i wszystkie wyniki budowania skóry, w której to włączysz, przy następnym uruchomieniu tej skóry, a potem buduje je od nowa z ustawień domyślnych. Przełącznik wyłącza się sam po zastosowaniu. Aby przenieść go do innej skóry, wyłącz go i naciśnij OK, a następnie włącz ponownie."
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr ""
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml

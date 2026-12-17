@@ -13,6 +13,8 @@ from typing import Any, Callable
 import xbmc
 import xbmcgui
 
+from resources.lib.shared.logger import debug_logging
+
 _local = threading.local()
 
 # GuiLock in Control.cpp; setLabel and the rest post a message instead.
@@ -80,8 +82,11 @@ _real_window = xbmcgui.Window
 
 
 def install() -> None:
-    """Swap the metered calls into xbmc and xbmcgui (once per interpreter)."""
-    if xbmcgui.Window is _Window:
+    """
+    Swap the metered calls into xbmc and xbmcgui (once per interpreter), under
+    debug_logging only: the timing lines that read the counts are debug lines.
+    """
+    if xbmcgui.Window is _Window or not debug_logging():
         return
     xbmc.getCondVisibility = _timed(xbmc.getCondVisibility, "door")
     xbmcgui.getCurrentWindowId = _timed(xbmcgui.getCurrentWindowId, "gfx")

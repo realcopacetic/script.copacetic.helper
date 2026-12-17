@@ -101,8 +101,8 @@ msgstr "Inserisci una chiave API v3 o un token di accesso in lettura API v4 di T
 
 #: /resources/settings.xml
 msgctxt "#32012"
-msgid "Reset on next start"
-msgstr "Reimposta al prossimo avvio"
+msgid "Reset and rebuild"
+msgstr ""
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -354,8 +354,8 @@ msgstr "Aggiunge ideatori delle serie TV, trailer, trame e slogan mancanti e art
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
-msgstr "Cancella runtime_state e tutti i file generati dal builder della skin in cui lo attivi, al prossimo avvio di quella skin, poi ricostruisce dai valori predefiniti. L'opzione si disattiva da sola una volta applicata. Per spostarla su un'altra skin, disattivala e premi OK, poi riattivala."
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr ""
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml

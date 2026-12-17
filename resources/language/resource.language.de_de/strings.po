@@ -101,8 +101,8 @@ msgstr "TMDB-v3-API-Schlüssel oder v4-API-Lesezugriffstoken eingeben"
 
 #: /resources/settings.xml
 msgctxt "#32012"
-msgid "Reset on next start"
-msgstr "Beim nächsten Start zurücksetzen"
+msgid "Reset and rebuild"
+msgstr ""
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -354,8 +354,8 @@ msgstr "Fügt Serienschöpfer, Trailer, fehlende Handlungen und Slogans sowie zu
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
-msgstr "Löscht runtime_state und alle Builder-Ausgaben des Skins, in dem dies eingeschaltet wird, beim nächsten Start dieses Skins und baut dann aus den Standardwerten neu auf. Der Schalter setzt sich nach dem Anwenden selbst zurück. Um ihn auf einen anderen Skin zu übertragen: ausschalten und OK drücken, dann wieder einschalten."
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr ""
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml

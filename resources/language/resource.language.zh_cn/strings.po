@@ -101,8 +101,8 @@ msgstr "输入 TMDB v3 API key 或 v4 读取访问令牌"
 
 #: /resources/settings.xml
 msgctxt "#32012"
-msgid "Reset on next start"
-msgstr "下次启动时重置"
+msgid "Reset and rebuild"
+msgstr ""
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -354,8 +354,8 @@ msgstr "添加电视剧创作者、预告片、缺失的剧情和标语，以及
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
-msgstr "在当前皮肤下次启动时，清除其运行状态和所有构建输出，然后按默认值重建。应用后开关会自动复原。要改用于另一个皮肤，请先关闭并按确定，然后再次开启。"
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr ""
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml

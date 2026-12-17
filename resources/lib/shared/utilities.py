@@ -54,8 +54,6 @@ ADDONDATA = xbmcvfs.translatePath(f"special://profile/addon_data/{ADDON_ID}/")
 TEMPS = str(Path(ADDONDATA) / "temp")
 # Kept with the images, which profiles that share media info also share.
 LOOKUPS = str(Path(IMAGES, "_lookup.db"))
-# The id of the skin a pending "Reset on next start" is for (pin_dev_reset).
-DEV_RESET = Path(ADDONDATA, "dev_reset.txt")
 # The count of Clears (cache_version), kept outside the folders Clear empties.
 CACHE_VERSION_FILE = Path(IMAGES, "cache_version.txt")
 # Where older helpers kept the count and the lookup database, per profile.
@@ -120,47 +118,13 @@ JSON_RPC = {"calls": 0, "seconds": 0.0}
 """ADDON"""
 
 
-def pin_dev_reset() -> None:
-    """
-    Keep "Reset on next start" with the first builder skin it is on in (at a save,
-    a check or a reset), so no other skin uses it up; turning it off drops it.
-    """
-    if not ADDON.getSettingBool("dev_reset"):
-        DEV_RESET.unlink(missing_ok=True)
-    elif (
-        not DEV_RESET.exists()
-        and skin_uses_builder()
-        and (active := skin_id(skin_path()))
-    ):
-        DEV_RESET.write_text(active)
-
-
-def dev_reset_due() -> bool:
-    """
-    Whether "Reset on next start" is on for the active skin.
-
-    :return: True when it is on and was turned on in this skin.
-    """
-    return (
-        ADDON.getSettingBool("dev_reset")
-        and DEV_RESET.exists()
-        and DEV_RESET.read_text() == skin_id(skin_path())
-    )
-
-
 def reset_dev_state() -> None:
     """
     Delete the active skin's builder outputs, runtime_state and resolver cache to
-    force a clean rebuild, and turn off "Reset on next start" if it is this skin's
-    (an unpinned one becomes so). Imports BUILDER_CONFIG locally (circular import).
+    force a clean rebuild. Imports BUILDER_CONFIG locally (circular import).
     """
     from resources.lib.builders.builder_config import BUILDER_CONFIG
 
-    pin_dev_reset()
-    if dev_reset_due():
-        ADDON.setSettingBool("dev_reset", False)
-        # The service's settings hook may have removed it first.
-        DEV_RESET.unlink(missing_ok=True)
     for config in BUILDER_CONFIG.values():
         write_path = config.get("write_path")
         if write_path:
