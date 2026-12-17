@@ -734,18 +734,38 @@ Selects a container's first item, or another, in the topmost dialog (else the ac
 window), with no focus change and no wrap (`ControlList.selectItem`). Kodi restores each
 list's last selection when a kept-in-memory window opens again, before `<onload>`; this
 puts a list back at the start, or on the playing song. `Control.Move` can't for a panel
-with more than one row, since it moves a column at a time and wraps.
+with more than one row, since it moves a column at a time and wraps. For a plain list
+going to its first item, two `Control.Move`s do it with no script (below).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `id` | container id | required | The container to reset |
 | `item` | 1 and up | `1` | The item to select, counted from 1 as `MusicPlayer.PlaylistPosition` and `CurrentItem` count |
 
-Example from Copacetic, for the info dialogs' Manage list at open (their rails use
-[`rails_reset`](#rails_reset)):
+Example: a grid's first item at open.
 
 ```xml
-<onload condition="Integer.IsGreater(Container(4613).CurrentItem,1)">RunScript(script.copacetic.helper,action=container_reset,id=4613)</onload>
+<onload condition="Integer.IsGreater(Container(500).CurrentItem,1)">RunScript(script.copacetic.helper,action=container_reset,id=500)</onload>
+```
+
+The running service also takes it as a ring, with no interpreter start, as it takes
+[`focus`](#through-the-service): the same params joined by `&`. Kodi drops a ring when
+no service is listening (at Kodi start, before the service runs), which here only leaves
+the list where it was; use the `RunScript` where that matters. Example from Copacetic,
+the music OSD's queue grid on the playing song:
+
+```xml
+<onload>NotifyAll(script.copacetic.helper,container_reset?id=3220&amp;item=$INFO[MusicPlayer.PlaylistPosition])</onload>
+```
+
+A plain list (`list`, `fixedlist`, `wraplist`) needs neither: moving back by its
+current position wraps it to its last item, and one more step wraps it to the first.
+`Control.Move` acts in the topmost modal dialog, else the active window, as this action
+does.
+
+```xml
+<onload condition="Integer.IsGreater(Container(4613).CurrentItem,1)">Control.Move(4613,$INFO[Container(4613).CurrentItem,-])</onload>
+<onload condition="Integer.IsGreater(Container(4613).CurrentItem,1)">Control.Move(4613,1)</onload>
 ```
 
 ---

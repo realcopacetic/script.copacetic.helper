@@ -2,7 +2,8 @@
 
 """
 Every RunScript action the skin and context menu call, registered in REGISTRY by
-@action. Run by script/main.py and context.py; focus by service/serve.py too.
+@action. Run by script/main.py and context.py; focus and container_reset by
+service/serve.py too.
 """
 
 import json

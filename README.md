@@ -86,7 +86,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`player.py`](resources/lib/service/player.py) — The player monitor: publishes the playing item's properties, runs trailer flights, the endless music queue, skip segments, lyrics and Play next.
 - [`playnext.py`](resources/lib/service/playnext.py) — Play next: queues the next episode after the playing one and withdraws it again.
 - [`segments.py`](resources/lib/service/segments.py) — Skip segments (intro, recap, credits, preview) for the playing video, from TheIntroDB and the file's chapters, published as the playhead moves.
-- [`serve.py`](resources/lib/service/serve.py) — Served focus calls: when an item settles the skin rings, naming lists and the probe labels holding their params, and the warm service fills each list in turn. Also runs the skin's focus rings (the focus action), turns slide families and typed lines.
+- [`serve.py`](resources/lib/service/serve.py) — Served focus calls: when an item settles the skin rings, naming lists and the probe labels holding their params, and the warm service fills each list in turn. Also runs the skin's action rings (focus, container_reset), turns slide families and typed lines.
 - [`trailer.py`](resources/lib/service/trailer.py) — Trailer playback for service/player.py and script/actions.py: starts a trailer flight, goes full screen, and zooms the frame to fit the content's aspect ratio.
 
 **`script/`**
