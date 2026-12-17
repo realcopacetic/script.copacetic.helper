@@ -235,6 +235,34 @@ def rewatch_pass(episodes: list[dict]) -> int:
     return run - bool(episodes[run - 1]["resume"]["position"])
 
 
+# A setter waits for the GUI lock, which Kodi opens once a frame; a getter reads the
+# copy getControl took, so it costs nothing and is current for this serve's Window.
+def _move(control: Control, x: int, y: int) -> None:
+    """
+    Set a control's position unless it is already there.
+
+    :param control: The control.
+    :param x: Its left in px.
+    :param y: Its top in px.
+    """
+    if (control.getX(), control.getY()) != (x, y):
+        control.setPosition(x, y)
+
+
+def _resize(control: Control, width: int, height: int) -> None:
+    """
+    Set a control's width and height, each unless it already has it.
+
+    :param control: The control.
+    :param width: Its width in px.
+    :param height: Its height in px.
+    """
+    if control.getWidth() != width:
+        control.setWidth(width)
+    if control.getHeight() != height:
+        control.setHeight(height)
+
+
 class ProgressBarManager:
     """
     Calculates playback or set progress for a focused item and
@@ -449,28 +477,21 @@ class ProgressBarManager:
             )
             return
 
-        base.setPosition(posx, posy)
-        progress.setWidth(width)
-        progress.setHeight(height)
+        _move(base, posx, posy)
+        _resize(progress, width, height)
 
         if (trailer := self._control(self.trailer_id)) is not None:
-            trailer.setWidth(width)
-            trailer.setHeight(height)
+            _resize(trailer, width, height)
 
         if (img := self._control(img_id)) is not None:
             img_h = to_int(img_h, height)
-            img.setWidth(width)
-            img.setHeight(img_h)
-            img.setPosition(img.getX(), align_y(0, height, img_h, "center", 0))
+            _resize(img, width, img_h)
+            _move(img, img.getX(), align_y(0, height, img_h, "center", 0))
 
         if centre_id is not None and (centre := self._control(centre_id)) is not None:
-            centre.setPosition(int((width - centre.getWidth()) / 2), centre.getY())
+            _move(centre, int((width - centre.getWidth()) / 2), centre.getY())
 
-        cur_w, cur_h = base.getWidth(), base.getHeight()
-        new_w, new_h = max(cur_w, width), max(cur_h, height)
-        if (new_w, new_h) != (cur_w, cur_h):
-            base.setWidth(new_w)
-            base.setHeight(new_h)
+        _resize(base, max(base.getWidth(), width), max(base.getHeight(), height))
 
         if (button := self._control(btn_id)) is not None:
             btn_w, btn_h = button.getWidth(), button.getHeight()
@@ -487,7 +508,7 @@ class ProgressBarManager:
             unwatched_centre = width * (1 + fraction) / 2
             btn_posx = int(max(0, min(unwatched_centre - btn_w / 2, width - btn_w)))
             btn_posy = int((height - btn_h) / 2)
-            button.setPosition(btn_posx, btn_posy)
+            _move(button, btn_posx, btn_posy)
             placed = f"({btn_posx},{btn_posy}) {btn_w}x{btn_h}"
         log.debug(
             f"{self.__class__.__name__} → DONE → "

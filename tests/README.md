@@ -277,7 +277,8 @@ python tests/infoscreen_chips_offline.py
 # A picture's bar on info=progressbar (shared/progress.py ProgressBarManager.calculate,
 # resolution_span): its long edge against the span, capped at 100, a portrait's height;
 # no resolution no bar; without the param, the usual rules and no read; the served
-# item's picture_resolution and picture_size, the size alone without a resolution
+# item's picture_resolution and picture_size, the size alone without a resolution;
+# update's setters only where the geometry differs (a repeat serve sets nothing)
 python tests/picture_bar_offline.py
 
 # Art details (shared/art_details.py, apis/wikidata.py, info=art_details, the

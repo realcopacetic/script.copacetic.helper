@@ -5,7 +5,8 @@ capped at 100; no resolution, no bar; without the param, the usual rules; the se
 item carries the picture's resolution and size, and with picture_name_chars its edges
 apart and its file's name cut to the line's characters, with picture_aspect its
 width over its height in thousandths as drawn and its file, with picture_thumb its
-own Art(thumb) once the file is confirmed. Run from the helper root:
+own Art(thumb) once the file is confirmed; update sets only the geometry that
+differs. Run from the helper root:
 python tests/picture_bar_offline.py
 """
 
@@ -284,6 +285,78 @@ class CentreTest(unittest.TestCase):
             update(img_h=None, centre_id=4099)  # none such: nothing else moves
             update(img_h=None, centre_id=None)
         controls[4016].setPosition.assert_called_once()
+
+
+class FakeControl:
+    """A control that keeps what it is set to and counts its setters."""
+
+    def __init__(self, x: int, y: int, w: int, h: int) -> None:
+        self.x, self.y, self.w, self.h, self.sets = x, y, w, h, 0
+
+    def getX(self):
+        return self.x
+
+    def getY(self):
+        return self.y
+
+    def getWidth(self):
+        return self.w
+
+    def getHeight(self):
+        return self.h
+
+    def setPosition(self, x, y):
+        self.x, self.y, self.sets = x, y, self.sets + 1
+
+    def setWidth(self, w):
+        self.w, self.sets = w, self.sets + 1
+
+    def setHeight(self, h):
+        self.h, self.sets = h, self.sets + 1
+
+
+class UnchangedTest(unittest.TestCase):
+    """update sets only what differs: a second serve of the same rect sets nothing."""
+
+    def test_same_rect_sets_nothing(self):
+        controls = {
+            4010: FakeControl(0, 0, 0, 0),
+            4011: FakeControl(0, 0, 100, 10),
+            4012: FakeControl(0, 0, 20, 20),
+            4013: FakeControl(5, 0, 100, 10),
+            4014: FakeControl(0, 0, 100, 10),
+            4016: FakeControl(0, 7, 400, 30),
+        }
+        window = mock.Mock(getControl=controls.__getitem__)
+        with (
+            mock.patch.object(progress, "Window", lambda wid: window),
+            mock.patch.object(progress, "get_infolabels", lambda t, keys: {}),
+            mock.patch.object(progress, "compute_rect", lambda **kw: (20, 30, 300, 4)),
+        ):
+            pb = progress.ProgressBarManager("ListItem", 4010, 12003, 14)
+            update = partial(
+                pb.update,
+                opts=None,
+                progress_id=4011,
+                btn_id=4012,
+                img_id=4013,
+                img_h=2,
+                centre_id=4016,
+            )
+            update(50)
+            placed = {cid: vars(c).copy() for cid, c in controls.items()}
+            # Base 1 + 2, bar 2, trailer 2, image 3, centre 1, thumb 1.
+            self.assertEqual(sum(c.sets for c in controls.values()), 12)
+            self.assertEqual(
+                placed[4010], vars(FakeControl(20, 30, 300, 4)) | {"sets": 3}
+            )
+            self.assertEqual((placed[4013]["x"], placed[4013]["y"]), (5, 1))
+            self.assertEqual((placed[4012]["x"], placed[4012]["y"]), (215, -8))
+            update(50)
+            self.assertEqual({cid: vars(c) for cid, c in controls.items()}, placed)
+            update(100)
+            self.assertEqual((controls[4012].x, controls[4012].sets), (280, 2))
+            self.assertEqual(sum(c.sets for c in controls.values()), 13)
 
 
 if __name__ == "__main__":
