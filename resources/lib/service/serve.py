@@ -19,6 +19,7 @@ import xbmc
 from xbmcgui import ListItem, Window, getCurrentWindowDialogId, getCurrentWindowId
 
 from resources.lib.plugin.registry import runs_on
+from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.text import row_width
@@ -781,6 +782,7 @@ class Server:
                 item = self._item(request)
                 # A line outlives its serve: only the service's stop ends it here.
                 superseded = (lambda: self.stopped) if line else stale
+                guimeter.take()
                 started = time.perf_counter()
                 items = (
                     self._handle(
@@ -845,7 +847,7 @@ class Server:
                         f"{(started - self.heard) * 1000:.0f}ms ring to start, "
                         f"{(handled - started) * 1000:.0f}ms handler, "
                         f"{(time.perf_counter() - handled) * 1000:.0f}ms bind, "
-                        f"{request.mark} {request.value}"
+                        f"{guimeter.take()}, {request.mark} {request.value}"
                     )
                     break
             else:
