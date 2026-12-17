@@ -366,7 +366,7 @@ class RuntimeStateManager:
                 ):
                     continue
                 try:
-                    render(template, sub, mode="name", registry=self.mappings)
+                    render(template, sub, registry=self.mappings)
                 except TokenError:
                     continue
                 if field in entry and allowed_value(

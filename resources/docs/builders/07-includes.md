@@ -20,7 +20,7 @@ XML files in `extras/templates/includes/`:
       <include name="widget_containers">
         <include content="ctn_{layout}">
           <param name="id" value="{index}" />
-          <param name="content" value="{content}{xsp}" />
+          <param name="content" value="{content}{xsp?}" />
           <param name="label" value="{label}" />
           <param name="target" value="{target}" />
         </include>
@@ -100,7 +100,7 @@ The full list is in [Overview → Placeholders](01-overview.md#placeholders). In
 
 `{count}` is the number of passes that build this include.
 
-**`{xsp}`:** if an item's metadata has an `xsp` smart-playlist dict, the builder URL-encodes it and hands it to you as `{xsp}` (`?xsp=…`) — stick it on the end of a path: `value="{content}{xsp}"`. Items without one get nothing there, and the param prunes away. `$INFO[]`, `$ESCINFO[]`, `$VAR[]` and `$ESCVAR[]` inside the playlist stay live for Kodi to resolve.
+**`{xsp}`:** if an item's metadata has an `xsp` smart-playlist dict, the builder URL-encodes it and hands it to you as `{xsp}` (`?xsp=…`) — stick it on the end of a path: `value="{content}{xsp?}"`. The `?` marks it optional: items without one get nothing there, and the param prunes away. `$INFO[]`, `$ESCINFO[]`, `$VAR[]` and `$ESCVAR[]` inside the playlist stay live for Kodi to resolve.
 
 **Gated xsp rules.** A rule inside the dict can carry `"gate": "<field>"` — that rule is only included when the entry's field reads `"true"`:
 

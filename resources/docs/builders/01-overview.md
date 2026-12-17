@@ -131,13 +131,7 @@ Templates use `{curly_brace}` tokens. The builder fills them in, once per loop p
 
 Tokens can nest: inner braces fill first. There is no escape for a literal `{`: any `{…}` in a template is read as a token.
 
-**When a token can't be filled in**, what happens depends on where it is:
-
-| Where | Unknown token |
-|---|---|
-| Template names, `filter`, and inside a mapping's `tokens` | The build stops with an error naming the token and the template |
-| Values: variable rows, expression rules, include bodies | Becomes an empty string (and an empty include param or attribute is dropped) |
-| `{@mapping:item.field}`, anywhere | The build stops — an unknown mapping, item or field, or a non-string field, can't silently become an empty string |
+**When a token can't be filled in**, the build stops with an error naming the token, the template and the mapping, wherever the token is: template names, `filter`, a mapping's `tokens`, variable rows, expression rules and include bodies alike. A misspelt token never quietly builds as empty text. A token that some items legitimately lack is marked optional with a trailing `?`: `{xsp?}` is the item's `xsp` where it has one and an empty string where it doesn't (and an include param or attribute that ends up empty is dropped). `{@mapping:item.field}` reaches can't be optional: an unknown mapping, item or field, or a non-string field, always stops the build.
 
 **Who wins when names collide.** Each pass builds one dictionary of values, and lookups go: the pass's own values first — loop names, item metadata, entry fields (dynamic mode) — then the mapping's `tokens` underneath. A token never overrides something the pass already knows. Tokens are themselves rendered against the pass before they're added, so they can contain placeholders and `{@…}` reaches (`"slot_range": "{@views:{layout}.slot_range}"` on Copacetic's widgets mapping fills from each entry's `layout`). `{@…}` values, by contrast, are looked up and pasted literally — anything inside them is *not* rendered again, so `"range": "{slot_range}"` on a borrowed item stays as those twelve characters. Rule of thumb: caller-dependent placeholders go in the caller's tokens, never in the borrowed field. And a token can stand in for a placeholder the template expects but the pass doesn't supply — see [Mappings → tokens](02-mappings.md#tokens--shared-snippets-for-borrowing-templates).
 

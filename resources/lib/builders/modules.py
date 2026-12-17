@@ -226,6 +226,7 @@ class BaseBuilder:
         :param element_data: Data dict containing rules and item values.
         :return: Generator yielding {name: value} dicts.
         """
+        self.element_name = element_name
         template_items = element_data.get("items")
         template_index_data = element_data.get("index")
         template_range_data = element_data.get("range")
@@ -564,7 +565,8 @@ class BaseBuilder:
 
     def substitute(self, template: str, substitutions: dict[str, str]) -> str:
         """
-        Lenient value substitution: unknown tokens resolve to empty string.
+        Value substitution: an unknown token raises, naming the template, unless
+        marked optional as ``{name?}``.
 
         :param template: Template string with placeholders.
         :param substitutions: Dict of key-value substitutions.
@@ -573,9 +575,8 @@ class BaseBuilder:
         return render(
             template,
             substitutions,
-            mode="value",
             registry=self.registry,
-            context=f" (mapping '{self.mapping_name}')",
+            context=f" in '{self.element_name}' (mapping '{self.mapping_name}')",
         )
 
     def substitute_loud(
@@ -592,7 +593,6 @@ class BaseBuilder:
         return render(
             template,
             substitutions,
-            mode="name",
             registry=self.registry,
             context=f" in {what} (mapping '{self.mapping_name}')",
         )

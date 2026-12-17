@@ -204,7 +204,7 @@ class Repointed(unittest.TestCase):
 
     setUp, tearDown = SeededChildren.setUp, SeededChildren.tearDown
     MAPPED = {"label": "label", "window": "window", "visible": "visible"}
-    ITEM = {"@id": "{index}", "label": "{label}", "visible": "{visible}"}
+    ITEM = {"@id": "{index}", "label": "{label?}", "visible": "{visible?}"}
 
     def pick(self, index: int, path: str, sibling_fields: dict = MAPPED) -> dict:
         """Apply the browser's menu result for ``path`` to entry ``index``."""

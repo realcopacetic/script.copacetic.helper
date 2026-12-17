@@ -98,6 +98,8 @@ The `custom` preset is nearly empty on purpose. The user fills in `content` and 
 
 A template named `layout_{item}_visible_{window}` then adds the entry's choice to both `…_games` and `…_programs`, each with its own `match`. The extra passes exist only while templates expand: the settings file and the editor still have one entry. They count as passes for `{count}`, `{is_first}`, `{is_last}` and `{instance}`.
 
+**A field only some items carry.** A template that reads a field not every item has marks it optional, `{name?}`: it is empty for the items without it. Unmarked, the first item without it stops the build (`unknown token '{xsp}' in 'widgets_containers' (mapping 'widgets')`), so a misspelling can't pass as a missing field.
+
 **Strings vs everything else.** Only string values can end up on settings-file entries and be edited. Dicts, lists, and numbers stay in the mapping — the builders can still use them (an `xsp` smart-playlist dict becomes the `{xsp}` token, for example), but they never appear in the settings file. So: user-editable → make it a string, even if just `""`.
 
 ---
