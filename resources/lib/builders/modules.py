@@ -306,6 +306,12 @@ class BaseBuilder:
             for extra in ({}, *sub.get("also", ()))
         ]
         if mapping_tokens := self.mapping_values.get("tokens"):
+            for key, value in mapping_tokens.items():
+                if unbalanced(value):
+                    raise TokenError(
+                        f"token '{key}' has a '{{' that opens no token: '{value}' "
+                        f"(mapping '{self.mapping_name}')"
+                    )
             substitutions = [
                 {
                     **{

@@ -232,6 +232,12 @@ class BracedValue(unittest.TestCase):
         with self.assertRaisesRegex(TokenError, "opens no token"):
             self.build(template)
 
+    def test_an_unmatched_brace_in_a_mapping_token_stops(self):
+        tokens = {"is_plugin": "startswith({content, plugin://)"}
+        self.WIDGETS = self.WIDGETS | {"tokens": tokens}
+        with self.assertRaisesRegex(TokenError, "token 'is_plugin'.*opens no token"):
+            self.build(self.TEMPLATE | {"filter": "{is_plugin}"})
+
 
 class RemovedItem(unittest.TestCase):
     """An editable list's row for an item the mapping no longer has."""
