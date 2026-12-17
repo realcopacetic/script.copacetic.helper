@@ -75,6 +75,7 @@ class Clashes(unittest.TestCase):
         self.service.player_monitor = Mock()  # the skin active
         self.service.slideshow, self.service.waitForAbort = Mock(), Mock()
         self.service.prune_due = float("inf")
+        self.service.clash_due = 0.0
         self.service.asleep = self.service.display_off = False
         patcher = patch.object(monitor, "release_refresh", Mock())
         patcher.start()
@@ -119,7 +120,8 @@ class Clashes(unittest.TestCase):
         self.service._check_clashes()
 
     def poll(self):
-        """One pass of the service's poll loop."""
+        """One pass of the service's poll loop, its clash check due."""
+        self.service.clash_due = 0.0
         self.service.poller()
 
     def switches(self) -> list[dict]:

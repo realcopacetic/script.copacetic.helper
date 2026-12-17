@@ -112,20 +112,12 @@ interrupted. In order:
      version does (its factory files, or none in a zip made by `git archive`), are
      checked too: see [Outputs changed from outside](#outputs-changed-from-outside).
    - **Dev mode on:** the service rebuilds every output, then runs `ReloadSkin()`,
-     waiting, dropped or postponed as above, with the same `helper_reloading`. If *Reset on next start* is also on for this skin, it
-     first deletes the skin's outputs, runtime state and resolver cache, then turns
-     that setting off again.
+     waiting, dropped or postponed as above, with the same `helper_reloading`.
 
-   Dev mode (`dev_mode`) and *Reset on next start* (`dev_reset`) are settings of the
-   helper add-on, in its *Developers* category. Dev mode is one switch for every skin
-   in the profile, so it applies to whichever skin is active. A reset belongs to the
-   skin that was active when it was turned on: the service writes that skin's id to
-   `dev_reset.txt` in the add-on's profile folder when the settings are saved, and
-   only that skin's next check uses it. Turned on in a skin without the builder
-   (Estuary), it waits for the next builder skin it is in: that skin's next check
-   with dev mode on (a start, a switch in or an update) or `rebuild` with
-   `reset=true` takes it. A check with dev mode off leaves it unclaimed.
-   Other skins leave it on and keep their files; turning it off deletes the file.
+   Dev mode (`dev_mode`) is a setting of the helper add-on, in its *Developers*
+   category: one switch for every skin in the profile, so it applies to whichever
+   skin is active. *Reset and rebuild*, beside it, runs `rebuild` with `reset=true`
+   for the active skin at once.
    The settings are saved once, on OK, so to move a reset to another skin, turn it
    off and press OK, then turn it on again in that skin.
 

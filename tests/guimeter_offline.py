@@ -36,6 +36,11 @@ xbmcgui.Window = lambda *args: MagicMock(getControl=lambda i: control)
 
 from resources.lib.shared import guimeter
 
+unmetered = xbmcgui.Window
+guimeter.debug_logging = lambda: False
+guimeter.install()  # debug logging off: nothing swapped
+assert xbmcgui.Window is unmetered
+guimeter.debug_logging = lambda: True
 guimeter.install()
 guimeter.install()  # twice: still one layer
 

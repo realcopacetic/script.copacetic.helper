@@ -101,8 +101,8 @@ msgstr "Ange en TMDB v3 API-nyckel eller v4-läsåtkomsttoken"
 
 #: /resources/settings.xml
 msgctxt "#32012"
-msgid "Reset on next start"
-msgstr "Återställ vid nästa start"
+msgid "Reset and rebuild"
+msgstr ""
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -354,8 +354,8 @@ msgstr "Lägger till TV-skapare, trailers, saknade handlingar och taglines samt 
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs next time that skin starts, then rebuilds from defaults. The toggle reverts itself once applied. To move it to another skin, turn it off and press OK, then turn it on again."
-msgstr "Rensar runtime_state och alla byggutdata för skalet du slår på detta i, nästa gång det skalet startar, och bygger sedan om från standardvärden. Reglaget återställer sig självt när det har tillämpats. För att flytta det till ett annat skal: slå av det och tryck OK, och slå sedan på det igen."
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr ""
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml

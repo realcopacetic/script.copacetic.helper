@@ -394,115 +394,14 @@ class BuildBoundary(unittest.TestCase):
         self.assertEqual(STATE.read_bytes(), before)
         self.assertEqual(self.builds_on_start(), 0)
 
-    def dev_reset_on(self, skin_id: str) -> Path:
-        """Both skins built, states marked; Reset on next start on in ``skin_id``."""
+    def test_a_reset_clears_only_the_active_skin(self):
         self.current_cache()
         other_state, _ = self.other_skin("skin.other")
         with as_skin("skin.other"):
             self.builds_on_start()
-        for path in (STATE, other_state):
-            path.write_text('{"test": [], "kept": []}')
-        self.addCleanup(utilities.DEV_RESET.unlink, missing_ok=True)
-        with (
-            as_skin(skin_id),
-            patch.object(monitor.ADDON, "getSettingBool", lambda key: True),
-        ):
-            self.service.onSettingsChanged()
-        return other_state
-
-    def dev_start(self, skin_id: str) -> Mock:
-        """Start the service in ``skin_id`` with dev mode and the reset on."""
-        with (
-            as_skin(skin_id),
-            patch.object(monitor.ADDON, "getSettingBool", lambda key: True),
-            patch.object(monitor.ADDON, "setSettingBool", create=True) as setting,
-        ):
-            self.start()
-            self.follow(REAL)
-        return setting
-
-    def test_dev_reset_clears_only_the_active_skin(self):
-        other_state = self.dev_reset_on("skin.test")
-        setting = self.dev_start("skin.test")
-        setting.assert_called_once_with("dev_reset", False)
-        self.assertFalse(utilities.DEV_RESET.exists())
-        self.assertNotIn("kept", json.loads(STATE.read_text()))
-        self.assertIn("kept", json.loads(other_state.read_text()))
-
-    def test_dev_reset_waits_for_the_skin_it_was_turned_on_in(self):
-        other_state = self.dev_reset_on("skin.other")
-        self.dev_start("skin.test").assert_not_called()
-        self.assertIn("kept", json.loads(STATE.read_text()))
-        self.dev_start("skin.other").assert_called_once_with("dev_reset", False)
-        self.assertNotIn("kept", json.loads(other_state.read_text()))
-        self.assertIn("kept", json.loads(STATE.read_text()))
-
-    def test_dev_reset_keeps_its_skin_until_turned_off(self):
-        self.dev_reset_on("skin.other")
-        with (
-            as_skin("skin.test"),
-            patch.object(monitor.ADDON, "getSettingBool", lambda key: True),
-        ):
-            self.service.onSettingsChanged()  # another setting saved in skin.test
-        self.assertEqual(utilities.DEV_RESET.read_text(), "skin.other")
-        with patch.object(monitor.ADDON, "getSettingBool", lambda key: False):
-            self.service.onSettingsChanged()
-        self.assertFalse(utilities.DEV_RESET.exists())
-
-    def test_dev_reset_runs_in_the_next_builder_skin_followed(self):
-        self.current_cache()
-        STATE.write_text('{"test": [], "kept": []}')
-        self.addCleanup(utilities.DEV_RESET.unlink, missing_ok=True)
-        with (
-            patch.object(monitor.ADDON, "getSettingBool", lambda key: True),
-            patch.object(monitor.ADDON, "setSettingBool", create=True) as setting,
-        ):
-            with (
-                as_skin("skin.estuary"),
-                patch.object(utilities, "skin_uses_builder", lambda: False),
-            ):
-                self.service.onSettingsChanged()
-            self.assertFalse(utilities.DEV_RESET.exists())
-            with as_skin(""):  # addon.xml unreadable mid-install
-                self.service.onSettingsChanged()
-            self.assertFalse(utilities.DEV_RESET.exists())
-            self.follow(REAL)  # a switch into skin.test, no restart
-        setting.assert_called_once_with("dev_reset", False)
-        self.assertFalse(utilities.DEV_RESET.exists())
-        self.assertNotIn("kept", json.loads(STATE.read_text()))
-
-    def test_a_check_with_dev_mode_off_leaves_a_reset_unpinned(self):
-        self.current_cache()
-        self.addCleanup(utilities.DEV_RESET.unlink, missing_ok=True)
-        with (
-            as_skin("skin.test"),
-            patch.object(monitor.ADDON, "getSettingBool", "dev_reset".__eq__),
-        ):
-            self.start()
-            self.follow(REAL)
-        self.assertFalse(utilities.DEV_RESET.exists())
-
-    def test_rebuild_reset_takes_an_unpinned_reset(self):
-        self.current_cache()
-        self.addCleanup(utilities.DEV_RESET.unlink, missing_ok=True)
-        with (
-            patch.object(monitor.ADDON, "getSettingBool", lambda key: True),
-            patch.object(monitor.ADDON, "setSettingBool", create=True) as setting,
-        ):
-            utilities.reset_dev_state()
-        setting.assert_called_once_with("dev_reset", False)
-        self.assertFalse(utilities.DEV_RESET.exists())
-
-    def test_rebuild_reset_keeps_another_skins_pending_reset(self):
-        self.dev_reset_on("skin.other")
-        with (
-            patch.object(monitor.ADDON, "getSettingBool", lambda key: True),
-            patch.object(monitor.ADDON, "setSettingBool", create=True) as setting,
-        ):
-            utilities.reset_dev_state()
-        setting.assert_not_called()
+        utilities.reset_dev_state()
         self.assertFalse(STATE.exists())
-        self.assertEqual(utilities.DEV_RESET.read_text(), "skin.other")
+        self.assertTrue(other_state.exists())
 
 
 class ServiceReload(unittest.TestCase):
@@ -1843,18 +1742,29 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.service._check_clashes()  # on entering the skin
 
+    def poll(self):
+        """One pass of the poll loop, its clash check due."""
+        self.service.clash_due = 0.0
+        self.service.poller()
+
     def test_unchanged_features_queue_nothing_more(self):
-        self.service.poller()
-        self.service.poller()
+        self.poll()
+        self.poll()
         self.assertEqual(self.execute.mock_calls, [self.CHECK])
 
     def test_a_feature_turned_on_or_off_queues_it_once(self):
         self.on.add("Skin.HasSetting(playnext_enabled)")
-        self.service.poller()
-        self.service.poller()
+        self.poll()
+        self.poll()
         self.on.clear()
-        self.service.poller()
+        self.poll()
         self.assertEqual(self.execute.mock_calls, [self.CHECK] * 3)
+
+    def test_a_change_waits_for_the_minute(self):
+        self.poll()
+        self.on.add("Skin.HasSetting(playnext_enabled)")
+        self.service.poller()
+        self.assertEqual(self.execute.mock_calls, [self.CHECK])
 
 
 class DailyPrune(unittest.TestCase):
@@ -1869,6 +1779,7 @@ class DailyPrune(unittest.TestCase):
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = 0.0
         self.service.clash_features = monitor.clashes.features()
+        self.service.clash_due = float("inf")
         self.service.waitForAbort = Mock()
         self.parts = Mock()
         for target, name, value in (
@@ -1926,6 +1837,7 @@ class SlideshowRestsAsleep(unittest.TestCase):
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.prune_due = float("inf")
         service.clash_features = monitor.clashes.features()
+        service.clash_due = float("inf")
         service.waitForAbort = Mock()
 
     def ticks(self) -> int:
