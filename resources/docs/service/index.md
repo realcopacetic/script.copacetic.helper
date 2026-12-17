@@ -118,8 +118,6 @@ interrupted. In order:
    category: one switch for every skin in the profile, so it applies to whichever
    skin is active. *Reset and rebuild*, beside it, runs `rebuild` with `reset=true`
    for the active skin at once.
-   The settings are saved once, on OK, so to move a reset to another skin, turn it
-   off and press OK, then turn it on again in that skin.
 
    Unless the device sleeps or the display is off, the first
    [slide](slideshow.md) shows once the check knows what it will build and before
@@ -376,11 +374,10 @@ A skin can ask the same question its own way, in a set-up [wizard](../script/act
 say, and hand the answer to the service with
 [`clash_answer`](../script/actions.md#clash_answer); the add-on is then not asked about.
 
-The [poll loop](#the-poll-loop) applies the answers again when one of these features
+The [poll loop](#the-poll-loop) checks once a minute, and applies the answers again when one of these features
 is turned on or off, so a feature turned on mid-session asks once Home settles again,
 and when one of these add-ons is switched on or off or updated, so one switched on by
-hand is kept (and one an update switched on goes off again) within a second, before
-a later update can change its version. An add-on the helper switched off is switched
+hand is kept (and one an update switched on goes off again) within a minute. An add-on the helper switched off is switched
 back on as soon as its features are all off, even while a check waits for Home, and
 whenever a skin that doesn't opt in becomes active. Kodi exiting leaves it off for
 the next start. A switch Kodi refuses (one it won't switch off) is logged and tried

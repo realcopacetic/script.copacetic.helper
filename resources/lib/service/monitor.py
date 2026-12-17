@@ -28,6 +28,7 @@ from resources.lib.builders.templates import cache_is_current, cache_stamp
 from resources.lib.service import clashes
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
 from resources.lib.service.serve import Server
+from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
 from resources.lib.shared.chips import GENRE_IDS, GENRE_LIBRARIES
 from resources.lib.shared.notices import (
@@ -721,8 +722,9 @@ class Monitor(xbmc.Monitor):
         window_property("progress_version", value=str(time.monotonic_ns()))
 
     def onSettingsChanged(self) -> None:
-        """Kodi event hook: re-read debug_logging."""
+        """Kodi event hook: re-read debug_logging, and meter under it from now."""
         log.debug_logging.cache_clear()
+        guimeter.install()
 
     def poller(self) -> None:
         """
