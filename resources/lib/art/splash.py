@@ -28,6 +28,8 @@ from resources.lib.shared.utilities import create_dir
 SHARED = f"special://masterprofile/addon_data/{ADDON_ID}/"
 LOGIN_BLURS = f"{SHARED}login/"
 SPLASH_BLUR = f"{SHARED}splash.jpg"
+# One per profile by name, so a switch can show the incoming profile's own picture.
+PROFILE_SPLASHES = f"{SHARED}splash/"
 # Characters some file systems refuse in a file name.
 UNSAFE = re.compile(r'[\\/:*?"<>|]')
 
@@ -114,8 +116,9 @@ def bake_profiles() -> None:
 
 def save_splash(processor: Callable, fanart: str, blurred: str | None = None) -> bool:
     """
-    Save a slide's blur as SPLASH_BLUR, the splash's picture at the next start: the
-    blur given, else the fanart blurred at the default radius.
+    Save a slide's blur as SPLASH_BLUR and this profile's file in PROFILE_SPLASHES,
+    the splash's picture at the next start: the blur given, else the fanart blurred
+    at the default radius. A name the file system refuses gets no profile file.
 
     :param processor: An ImageEditor's image_processor.
     :param fanart: The slide's fanart URL.
@@ -124,6 +127,9 @@ def save_splash(processor: Callable, fanart: str, blurred: str | None = None) ->
     """
     if not (blurred := blurred or blur(processor, fanart)):
         return False
-    if written := place(blurred, SPLASH_BLUR):
-        refresh([SPLASH_BLUR])
-    return written is not False
+    dests = [SPLASH_BLUR]
+    if (name := xbmc.getInfoLabel("System.ProfileName")) and not UNSAFE.search(name):
+        dests.append(f"{PROFILE_SPLASHES}{name}.jpg")
+    written = [place(blurred, dest) for dest in dests]
+    refresh([dest for dest, done in zip(dests, written) if done])
+    return written[0] is not False

@@ -88,7 +88,10 @@ skin's startup window before the service runs, so a splash can show the last ses
 background there. If the file can't be written, the next slide tries again. The file is
 rewritten only when its picture changes, and this profile's cached copy of it is then
 dropped. It sits in the master profile's add-on data, so every profile and the login
-screen read the same file. Before the first session there is no file, so give the
+screen read the same file. The same picture is also saved per profile, as
+`.../splash/<profile name>.jpg` (none for a name holding `\ / : * ? " < > |`), so a
+splash can show a profile's own last picture, for example while switching into it,
+rather than another profile's. Before the first session there is no file, so give the
 texture a `fallback`. The login screen's profile pictures are blurred the same way: see
 [`bake_profiles`](../script/actions.md#bake_profiles).
 

@@ -404,13 +404,15 @@ def bake_profiles(**kwargs: str) -> None:
 @action
 def load_profile(name: str, **kwargs: str) -> None:
     """
-    Load profile name, asking for a locked one's code. A builder skin gets its copy
-    of the outputs back first, so it starts without a rebuild; ours return if it
-    hasn't loaded a minute on (a code cancelled).
+    Load profile name, asking for a locked one's code, with this profile's slides
+    cleared so none shows in it. A builder skin gets its outputs back first, so it
+    starts without a rebuild; ours return if it hasn't loaded a minute on.
     """
+    from resources.lib.art.slideshow import clear_slides
     from resources.lib.shared.profiles import SWITCHING, restore_outputs
 
     current = infolabel("System.ProfileName")
+    clear_slides()
     window_property(SWITCHING, value="true")
     restored = skin_uses_builder() and restore_outputs(name)
     if not restored:
