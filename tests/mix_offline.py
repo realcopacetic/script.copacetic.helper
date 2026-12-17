@@ -6,6 +6,7 @@ count for (their own albums), plays its familiar seeds first and keeps to keep;
 daily mixes: genre buckets by songs played, kept until midnight and replayed as kept,
 redrawn once a lead's similar artists answer otherwise; the cards name the list's
 artists in play order; a card's click plays its bucket, a genre node's its genre;
+a song's mix plays from cached similar artists, then looks them up online;
 a recent mix seeds from dated plays only and says so when there are none;
 the queue grows below ten songs left, only from the queue, kept to a mix's genres.
 Run from the helper root: python tests/mix_offline.py
@@ -619,6 +620,28 @@ class Click(unittest.TestCase):
         self.assertEqual((share, similar), (mix.SEED_SHARE["recent"], ["Codeine"]))
         played["play_files"].assert_called_with([{"file": "/m/2.flac"}])
         self.assertEqual(played["toasts"], [])
+
+    def test_a_song_plays_before_the_network_look_up(self):
+        from resources.lib.apis import cache
+        from resources.lib.script import actions
+
+        seed = {"songid": 3, "file": "/m/3.flac", "artist": ["Low"], "artistid": [9]}
+        seed["albumartist"] = ["Low"]
+        order = []  # each look-up: offline or not, and whether playback had started
+
+        def similar(*args) -> list[str]:
+            order.append((cache._offline.get(), actions.play_files.called))
+            return ["Codeine"]
+
+        with (
+            mock.patch.object(actions, "_mix_seed", lambda *a: seed),
+            mock.patch.object(actions, "dial_entry", lambda *a: None),
+            mock.patch.object(music, "artist_names", lambda *a, **k: {}),
+            mock.patch.object(music, "similar_artists", similar),
+        ):
+            played = self.start("song")
+        self.assertEqual(order, [(True, False), (False, True)])
+        self.assertEqual(played["mix_songs"].call_args.args[4], ["Codeine"])
 
     def test_recent_with_nothing_heard_plays_nothing_and_says_so(self):
         from resources.lib.script import actions

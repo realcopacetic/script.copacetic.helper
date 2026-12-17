@@ -2255,12 +2255,14 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
     # Album artists only: a mix plays their albums; a top song may be a collaboration.
     if artistid := dbid if type == "artist" else lead_id(seeds[0]):
         owned = artist_names("start_mix", album_artists=True)
-        similar = similar_artists(artistid, "start_mix", owned)
-    else:
-        similar = []
+    # Play first, from the similar artists cached; the network look-up runs after.
+    with cache_only():
+        similar = similar_artists(artistid, "start_mix", owned) if artistid else []
     exclude = {s["songid"] for s in seeds}
     songs = mix_songs(seeds, MIX_SIZE - len(first), exclude, SEED_SHARE[type], similar)
     play_files([*first, *songs])
+    if artistid:
+        similar_artists(artistid, "start_mix", owned)
 
 
 def _recent_songs() -> list[dict]:

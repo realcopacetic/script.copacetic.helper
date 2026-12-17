@@ -68,6 +68,7 @@ python tests/soundtracks_offline.py
 # first, kept to a genre or year; daily mixes a genre bucket a card, by songs played,
 # kept until midnight, redrawn when similar artists answer otherwise; the cards in
 # play order; a card's click plays its bucket, a genre node's mix its genre alone;
+# a song's mix plays from cached similar artists and looks them up online after;
 # a recent mix seeded by dated plays only, with a toast when there are none;
 # the queue growing below ten songs left, kept to a mix's genres, the same queue
 python tests/mix_offline.py
