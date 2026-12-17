@@ -83,6 +83,7 @@ from resources.lib.shared.utilities import (
     reset_dev_state,
     skin_path,
     skin_string,
+    skin_uses_builder,
     to_float,
     to_int,
     topmost_window_id,
@@ -397,6 +398,32 @@ def bake_profiles(**kwargs: str) -> None:
 
     publish_profiles()
     bake()
+
+
+@action
+def load_profile(name: str, **kwargs: str) -> None:
+    """
+    Load profile name, asking for a locked one's code. A builder skin gets its copy
+    of the outputs back first, so it starts without a rebuild; ours return if it
+    hasn't loaded a minute on (a code cancelled).
+    """
+    from resources.lib.shared.profiles import SWITCHING, restore_outputs
+
+    current = infolabel("System.ProfileName")
+    window_property(SWITCHING, value="true")
+    restored = skin_uses_builder() and restore_outputs(name)
+    if not restored:
+        window_property(SWITCHING)
+    xbmc.executebuiltin(f'LoadProfile("{name}",prompt)')
+    if not restored:
+        return
+    monitor = xbmc.Monitor()
+    for _ in range(60):
+        # The new profile's service clears SWITCHING.
+        if monitor.waitForAbort(1) or infolabel("System.ProfileName") != current:
+            return
+    restore_outputs(current)
+    window_property(SWITCHING)
 
 
 @action

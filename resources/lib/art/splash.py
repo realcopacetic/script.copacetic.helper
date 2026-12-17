@@ -20,6 +20,7 @@ from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.shared import logger as log
 from resources.lib.shared.logger import ADDON_ID
+from resources.lib.shared.profiles import PROFILES
 from resources.lib.shared.utilities import create_dir
 
 # In the master profile's add-on data, as the login screen runs as master and the
@@ -27,7 +28,6 @@ from resources.lib.shared.utilities import create_dir
 SHARED = f"special://masterprofile/addon_data/{ADDON_ID}/"
 LOGIN_BLURS = f"{SHARED}login/"
 SPLASH_BLUR = f"{SHARED}splash.jpg"
-PROFILES = "special://masterprofile/profiles.xml"
 # Characters some file systems refuse in a file name.
 UNSAFE = re.compile(r'[\\/:*?"<>|]')
 
