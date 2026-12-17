@@ -15,6 +15,7 @@ reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row c
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
 A value holding braces (a plugin path with JSON) builds as written, through filters.
 A row whose item a skin update removed is skipped, and the rows after it close up.
+``parent_instance`` counts a row's earlier siblings under the same parent.
 Run from the helper root: python tests/builder_offline.py
 """
 
@@ -264,6 +265,33 @@ class RemovedItem(unittest.TestCase):
             for k, v in d.items()
         }
         self.assertEqual(built, {"at_home": "1", "at_music": "2"})
+
+
+class ParentInstance(unittest.TestCase):
+    """Rows of two parents, interleaved: each counts only its own parent's rows."""
+
+    def test_it_counts_per_parent(self):
+        rows = [
+            {"mapping_item": item, "parent": parent}
+            for item, parent in (("a", "p1"), ("b", "p2"), ("c", "p1"), ("d", "p1"))
+        ]
+
+        class Rows:
+            def live_rows(self, mapping):
+                return list(enumerate(rows))
+
+            def resolved_entry(self, mapping, index):
+                return rows[index]
+
+        rails = {"mode": "dynamic", "items": list("abcd"), "placeholders": {"key": "w"}}
+        template = {"rules": [{"type": "assign", "value": "{parent_instance}"}]}
+        made = ExpressionsBuilder("rails", rails, Rows(), registry={})
+        built = {
+            k: v
+            for d in made.process_elements("at_{w}", template)
+            for k, v in d.items()
+        }
+        self.assertEqual(built, {"at_a": "0", "at_b": "0", "at_c": "1", "at_d": "2"})
 
 
 class MirrorDefault(unittest.TestCase):
