@@ -11,7 +11,8 @@ build reuses the last build's template groups (builders/build_elements.py) whose
 mapping's rows are unchanged, writing what a cold build writes; a group whose filter
 asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
-reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes.
+reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes;
+a field no template names (a setting only the skin reads) rebuilds nothing.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
 A value holding braces (a plugin path with JSON) builds as written, through filters.
 A row whose item a skin update removed is skipped, and the rows after it close up.
@@ -422,12 +423,15 @@ class Pieces(unittest.TestCase):
                 "mode": "dynamic",
                 "items": ["a"],
                 "placeholders": {"key": "row"},
-                "config_fields": {"a": {"size": "size"}},
+                "config_fields": {"a": {"size": "size", "style": "style"}},
             },
         },
         "configs/configs_rows.json": {
             "mapping": "rows",
-            "configs": {"size": {"items": ["small", "large"]}},
+            "configs": {
+                "size": {"items": ["small", "large"]},
+                "style": {"items": ["line", "glow"]},
+            },
         },
         "expressions/expressions_colours.json": {
             "mapping": "colours",
@@ -494,6 +498,15 @@ class Pieces(unittest.TestCase):
         expressions = outputs["script-copacetic-helper_expressions.xml"]
         self.assertIn(b'"size_a">large<', expressions)
         self.assertIn(b'"reach_red">large<', expressions)
+
+    def test_a_field_no_template_names_rebuilds_nothing(self):
+        self.build()
+        state = Path(runtime_state_path())
+        rows = json.loads(state.read_text())
+        rows["rows"][0]["style"] = "glow"
+        state.write_text(json.dumps(rows))
+        build, _ = self.build()
+        self.assertEqual(build.fresh, {"variables/colours/colours/2"})  # xml() filter
 
     def test_an_update_rebuilds_only_the_groups_it_edited(self):
         self.build()

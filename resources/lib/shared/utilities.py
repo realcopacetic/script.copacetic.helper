@@ -259,11 +259,12 @@ def add_songs(playlist: xbmc.PlayList, songs: list[dict], **properties: str) -> 
     and given properties, which the player's item keeps (MusicPlayer.Property).
 
     :param playlist: The playlist.
-    :param songs: Song dicts with file, and songid for library songs.
+    :param songs: Song dicts with file, and label and songid for library songs.
     :param properties: ListItem properties for every song.
     """
     for song in songs:
-        item = ListItem(song["file"], offscreen=True)
+        # The label is what a playlist container shows; JSON-RPC songs carry one.
+        item = ListItem(song.get("label") or song["file"], offscreen=True)
         if "songid" in song:
             item.getMusicInfoTag().setDbId(song["songid"], "song")
         item.setProperties(properties)
