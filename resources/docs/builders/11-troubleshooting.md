@@ -74,7 +74,7 @@ If the expression *file* doesn't contain your expression at all, the whole loop 
 
 ## "A `{token}` came out empty in my output"
 
-Only an optional token, `{name?}`, can come out empty: it is empty on every loop pass that lacks it (and an include param or attribute that ends up empty is dropped). Check the name against [Overview → Placeholders](01-overview.md#placeholders), and remember: entry fields only exist when the mapping is `dynamic`. An unmarked token that matches nothing stops the build, with the token, template and mapping named in the error.
+Besides a token whose value is itself empty, only an optional token, `{name?}`, can come out empty: it is empty on every loop pass that lacks it (and an include param or attribute that ends up empty is dropped). Check the name against [Overview → Placeholders](01-overview.md#placeholders), and remember: entry fields only exist when the mapping is `dynamic`. An unmarked token that matches nothing stops the build, with the token, template and mapping named in the error.
 
 ## "A `{token}` shows literally in the settings window"
 
