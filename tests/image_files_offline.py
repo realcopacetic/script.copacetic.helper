@@ -158,7 +158,7 @@ class ClearCache(unittest.TestCase):
 
 
 class MoveLookups(unittest.TestCase):
-    """Lookups an older helper kept in add-on data: the first start treats them as a Clear."""
+    """Lookups an older helper kept in add-on data: the first start clears them."""
 
     def setUp(self):
         self.addCleanup(utilities.CACHE_VERSION_FILE.unlink, missing_ok=True)

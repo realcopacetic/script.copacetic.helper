@@ -53,7 +53,9 @@ any time without restarting Kodi.
 
 Kodi starts the service at its own start, at each profile load and after a helper
 update. Before the service looks at the skin, it clears `scan_version_video` and
-`scan_version_music` (see [On library scans](#on-library-scans)), sets `cache_version`
+`scan_version_music` (see [On library scans](#on-library-scans)), empties the images as a
+Clear does the first time after the update that moved the lookup database beside them
+([clear_cache](../script/actions.md#clear_cache)), sets `cache_version`
 to the count of Clears the helper keeps (cleared if none), and takes up a sleep the
 last service flagged and whether the display is off, setting `helper_asleep` from them
 (see [Asleep](#asleep)). While the helper's `wikidata`
