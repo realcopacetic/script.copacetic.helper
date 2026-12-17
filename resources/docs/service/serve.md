@@ -378,7 +378,9 @@ during an artwork call's art reads, is waited out and the list read again.
   carrying the slide (`Art(slide)`), its blur and band, the arrival's `current` and the
   artwork list's `Property(identity)`, so picture and blur change together. A slide
   binds once its background is made, or, with `slide_check=open` in the probe's params,
-  once Python opens it (a skin that draws no blur). The turn stops at the next ring that
+  once Python opens it (a skin that draws no blur). With `trailer_hold=true` in the
+  artwork row, no slide binds while a trailer request is pending, and the next waits a
+  dwell from when it plays or fails. The turn stops at the next ring that
   names its list or is served in another window, or once another arrival answers that
   list, or once the slide probe
   reads other than the params a slide was made with, and holds

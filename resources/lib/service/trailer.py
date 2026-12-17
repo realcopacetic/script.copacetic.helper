@@ -22,6 +22,8 @@ from resources.lib.shared.utilities import (
 # skin stacks zoom animations instead (percent), coarse x fine: 1% steps to x1.47.
 LADDER_COARSE = (100, 109, 118, 127, 136)
 LADDER_FINE = tuple(range(100, 109))
+# A request on its way: from play_trailer until its trailer plays, fails or is reaped.
+TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
 
 
 def enter_fullscreen() -> None:

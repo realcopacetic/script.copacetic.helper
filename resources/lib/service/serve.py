@@ -19,6 +19,7 @@ import xbmc
 from xbmcgui import ListItem, Window, getCurrentWindowDialogId, getCurrentWindowId
 
 from resources.lib.plugin.registry import runs_on
+from resources.lib.service.trailer import TRAILER_PENDING
 from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
@@ -27,6 +28,7 @@ from resources.lib.shared.utilities import (
     condition,
     home,
     infolabel,
+    parse_bool,
     plugin_path,
     to_float,
     topmost_window_id,
@@ -46,6 +48,8 @@ WAIT_MAX = 5
 # A slide shows for the dwell it replaces (4.8 s pause, 0.2 s fade), made LEAD s early.
 DWELL = 5.0
 LEAD = 1.5
+# How often a held turn asks whether its trailer request is still on its way.
+HOLD_POLL = 0.25
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
@@ -122,6 +126,7 @@ class Turn(NamedTuple):
     slides: tuple[int, ...]
     identity: str
     family: tuple[str, ...]
+    hold: bool = False
 
 
 class Again(NamedTuple):
@@ -841,7 +846,8 @@ class Server:
                     if slides or (self.turn and self.turn[1:3] == (window_id, list_id)):
                         pair = tuple(map(int, slides.split(":"))) if slides else ()
                         family = self._family(items) if slides else ("", ())
-                        turn = Turn(request, window_id, list_id, pair, *family)
+                        hold = parse_bool(fields.get("trailer_hold"))
+                        turn = Turn(request, window_id, list_id, pair, *family, hold)
                         self._hand(turn)
                         self.kept[(window_id, list_id)] = turn
                     log.debug(
@@ -1112,6 +1118,8 @@ class Server:
                     made = time.perf_counter() - started
                     if self.handed.wait(max(0.0, beat - time.monotonic())):
                         break
+                    if self._held(turn):
+                        break
                     # Asked after the read on top, which can
                     # wait out a frame in which a move lands.
                     on_top = slide and topmost_window_id() == turn.window_id
@@ -1146,6 +1154,21 @@ class Server:
         return self.handed.wait(max(0.0, until - time.monotonic())) or not (
             self._turning(turn)
         )
+
+    def _held(self, turn: Turn) -> bool:
+        """
+        Wait out a trailer request on its way, then a dwell from its end, for a turn
+        opted in with trailer_hold, so no slide lands as the trailer opens.
+
+        :param turn: The family turning.
+        :return: True if the turn ended meanwhile.
+        """
+        if not (turn.hold and condition(TRAILER_PENDING)):
+            return False
+        while condition(TRAILER_PENDING):
+            if self._waited(time.monotonic() + HOLD_POLL, turn):
+                return True
+        return self._waited(time.monotonic() + DWELL, turn)
 
     def _turning(self, turn: Turn) -> bool:
         """
