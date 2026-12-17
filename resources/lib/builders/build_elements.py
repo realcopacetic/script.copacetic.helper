@@ -8,6 +8,7 @@ builder and writes the outputs. Called by service/monitor.py and the script acti
 import json
 from collections import Counter
 import os
+import re
 from pathlib import Path
 from time import monotonic, sleep
 
@@ -203,11 +204,15 @@ class BuildElements:
                     group += f"/{seen[group]}"
                     content = short_hash(json.dumps(elements, default=str), 16)
                     own = self.mapping_digests.get(effective, "")
-                    state = f"{self._read_digest(effective + '#state')}/{content}/{own}"
+                    fields = self._fields_named(effective, elements)
+                    rows = self._read_digest(f"{effective}#state", fields)
+                    state = f"{rows}/{content}/{own}"
                     piece = pieces.get(group)
-                    if not piece or piece[0] != state or self._moved(piece[2]):
+                    if not piece or piece[0] != state or self._moved(piece[2], fields):
                         self.fresh.add(group)
-                        built = self._build_group(builder, effective, elements, state)
+                        built = self._build_group(
+                            builder, effective, elements, state, fields
+                        )
                         if not piece or built[1] != piece[1]:
                             self.changed.add(builder)
                         piece = built
@@ -216,7 +221,12 @@ class BuildElements:
         return values_to_write
 
     def _build_group(
-        self, builder: str, mapping: str, elements: dict, state: str
+        self,
+        builder: str,
+        mapping: str,
+        elements: dict,
+        state: str,
+        fields: frozenset[str],
     ) -> list:
         """
         Run one builder over a group's templates, sleeping a moment whenever
@@ -226,6 +236,7 @@ class BuildElements:
         :param mapping: The group's effective mapping.
         :param elements: {template_name: template_data}.
         :param state: The group's key: state digest, templates and mapping digest.
+        :param fields: The runtime fields the group may read (``_fields_named``).
         :return: [state, {key: value}, {mapping read: digest}]; state None if a
             filter asked Kodi.
         """
@@ -245,47 +256,75 @@ class BuildElements:
                 sleep(0.001)
                 self.paused = monotonic()
         self.spent[builder] += monotonic() - started
-        reads = {name: self._read_digest(name) for name in registry.read}
+        reads = {name: self._read_digest(name, fields) for name in registry.read}
         return [None if instance.rules.asked_kodi else state, processed, reads]
 
-    def _moved(self, reads: dict[str, str]) -> bool:
+    def _moved(self, reads: dict[str, str], fields: frozenset[str]) -> bool:
         """
         Whether a mapping, or the runtime rows of one, that a group read from the
         registry changed since it was built.
 
         :param reads: {mapping name, or ``name#state``: digest when built}.
+        :param fields: The runtime fields the group may read (``_fields_named``).
         :return: True when any differs (or is gone).
         """
-        return any(self._read_digest(n) != d for n, d in reads.items())
+        return any(self._read_digest(n, fields) != d for n, d in reads.items())
 
-    def _read_digest(self, name: str) -> str:
+    def _read_digest(self, name: str, fields: frozenset[str]) -> str:
         """
         Digest of a registry read: a mapping's definition, or for ``name#state``
-        its runtime rows.
+        its runtime rows' fields.
 
         :param name: As ``_Reads.read`` holds it.
+        :param fields: The runtime fields the group may read (``_fields_named``).
         :return: Short hex digest, or "".
         """
         mapping, state, _ = name.partition("#")
         if state:
-            if mapping not in self.states:
-                self.states[mapping] = self._state_digest(mapping)
-            return self.states[mapping]
+            key = mapping, fields
+            if key not in self.states:
+                self.states[key] = self._state_digest(mapping, fields)
+            return self.states[key]
         return self.mapping_digests.get(mapping, "")
 
-    def _state_digest(self, mapping: str) -> str:
+    def _fields_named(self, mapping: str, elements: dict) -> frozenset[str]:
         """
-        Digest of the runtime rows a dynamic mapping's templates read, each resolved
-        with its config defaults; empty for a static mapping, whose output never moves.
+        The runtime fields a group may read: every word its templates and its
+        mapping's metadata and tokens write, so a field read must be named whole.
+
+        :param mapping: The group's effective mapping.
+        :param elements: {template_name: template_data}.
+        :return: Field names, with the item and parent every row keys on.
+        """
+        definition = self.all_mappings.get(mapping, {})
+        text = json.dumps(
+            [elements, definition.get("metadata"), definition.get("tokens")],
+            default=str,
+        )
+        return frozenset({"mapping_item", "parent", *re.findall(r"\w+", text)})
+
+    def _state_digest(self, mapping: str, fields: frozenset[str]) -> str:
+        """
+        Digest of a dynamic mapping's runtime rows, each resolved with its config
+        defaults and cut to the given fields; empty for a static mapping, whose output
+        never moves. A setting no template names (one a skin reads) rebuilds nothing.
 
         :param mapping: An effective mapping name.
+        :param fields: The runtime fields the group may read (``_fields_named``).
         :return: Short hex digest, or "".
         """
         if self.all_mappings.get(mapping, {}).get("mode") != "dynamic":
             return ""
         manager = self.runtime_manager
         rows = [
-            (index, manager.resolved_entry(mapping, index))
+            (
+                index,
+                {
+                    k: v
+                    for k, v in manager.resolved_entry(mapping, index).items()
+                    if k in fields
+                },
+            )
             for index, _ in manager.live_rows(mapping)
         ]
         return short_hash(json.dumps(rows, sort_keys=True), 16)
@@ -342,12 +381,7 @@ class BuildElements:
         last = read_json(build_pieces_path(), {}) if whole else {}
         if last.get("key") != key:
             last = {}
-        values_to_write = {
-            builder: BUILDER_CONFIG[builder].get("finish", dict)(output)
-            for builder, output in self._process_builders(
-                last.get("pieces", {})
-            ).items()
-        }
+        values_to_write = self._process_builders(last.get("pieces", {}))
         log.info(
             f"{self.__class__.__name__} → built {len(self.fresh)} of "
             f"{len(self.pieces)} template groups"
@@ -365,7 +399,9 @@ class BuildElements:
                 f"{len(builder_data)} entries generated"
             )
             if builder in self.changed or kept.get(builder, "") != on_disk.get(builder):
-                wrote, made[builder] = self._write_file(builder_data, builder)
+                # Finished only to write: an unchanged output skips the fold.
+                finished = BUILDER_CONFIG[builder].get("finish", dict)(builder_data)
+                wrote, made[builder] = self._write_file(finished, builder)
                 written |= wrote
             else:
                 made[builder] = kept[builder]
