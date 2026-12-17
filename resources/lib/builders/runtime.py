@@ -499,17 +499,19 @@ class RuntimeStateManager:
 
     def live_rows(self, mapping_key: str) -> list[tuple[int, dict]]:
         """
-        A mapping's rows with their state-list index, skipping a fixed list's
-        orphans (rows kept for a saved choice after their item left ``items``).
+        A mapping's rows with their state-list index, skipping orphans: rows whose
+        item has left ``items`` (a fixed list's kept choice, or an item a skin
+        update removed), which have no metadata to build from.
 
         :param mapping_key: Mapping group key.
         :return: (index, entry) pairs in state order.
         """
-        rows = list(enumerate(self.runtime_state.get(mapping_key, [])))
-        if not self._is_fixed_list(mapping_key):
-            return rows
         items = set(self.mappings[mapping_key]["items"])
-        return [(i, entry) for i, entry in rows if entry["mapping_item"] in items]
+        return [
+            (i, entry)
+            for i, entry in enumerate(self.runtime_state.get(mapping_key, []))
+            if entry["mapping_item"] in items
+        ]
 
     def item_fields(self, mapping_key: str, item: str) -> dict:
         """
