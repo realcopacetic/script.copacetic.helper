@@ -629,9 +629,9 @@ class BaseBuilder:
 
     def _add_loop_position_flags(self, substitutions: list[dict[str, str]]) -> None:
         """
-        Inject loop-position strings into every substitution dict in place: ``count``
-        (the total), ``is_first`` and ``is_last`` ('true' on the first/last entry only),
-        and ``instance``, how many earlier entries share its mapping item ('0' first).
+        Inject loop-position strings into every substitution dict in place: ``count``,
+        ``is_first``/``is_last`` ('true' on the first/last entry only), and how many
+        earlier entries share its mapping item (``instance``) or ``parent`` ('0' first).
 
         :param substitutions: List of substitution dictionaries to annotate.
         """
@@ -640,12 +640,15 @@ class BaseBuilder:
         count_str = str(total)
         key = self.placeholders.get("key")
         seen = Counter()
+        siblings = Counter()
         for i, sub in enumerate(substitutions):
             sub["count"] = count_str
             sub["is_first"] = "true" if i == 0 else "false"
             sub["is_last"] = "true" if i == last else "false"
             sub["instance"] = str(seen[sub.get(key)])
+            sub["parent_instance"] = str(siblings[sub.get("parent")])
             seen[sub.get(key)] += 1
+            siblings[sub.get("parent")] += 1
 
 
 class ExpressionsBuilder(BaseBuilder):
