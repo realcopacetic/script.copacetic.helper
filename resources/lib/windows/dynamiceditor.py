@@ -20,7 +20,7 @@ from xbmcgui import (
     ACTION_SELECT_ITEM,
 )
 
-from resources.lib.builders.runtime import RuntimeStateManager
+from resources.lib.builders.runtime import CUSTOM_ITEM, RuntimeStateManager
 from resources.lib.service.serve import ring
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, infolabel, window_property
@@ -702,7 +702,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             log.warning("_on_add: no governing handler attached; aborting")
             return
 
-        chosen = "custom"
+        chosen = CUSTOM_ITEM
         browse_result = None
         then_data = None
 
