@@ -15,7 +15,8 @@ reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row c
 a field no template names (a setting only the skin reads) rebuilds nothing.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
 A value holding braces (a plugin path with JSON) builds as written, through filters.
-A row whose item a skin update removed is skipped, and the rows after it close up.
+A row whose item a skin update removed is skipped, and the rows after it close up;
+an added custom row stays.
 ``parent_instance`` counts a row's earlier siblings under the same parent.
 Run from the helper root: python tests/builder_offline.py
 """
@@ -270,6 +271,14 @@ class RemovedItem(unittest.TestCase):
             for k, v in d.items()
         }
         self.assertEqual(built, {"at_home": "1", "at_music": "2"})
+
+    def test_an_added_custom_row_is_kept(self):
+        state = Path(tempfile.mkdtemp(dir=STAGE), "runtime_state.json")
+        rows = [{"mapping_item": item} for item in ("home", "custom")]
+        state.write_text(json.dumps({"menu": rows}))
+        menu = {"mode": "dynamic", "items": ["home"]}
+        manager = runtime.RuntimeStateManager({"menu": menu}, {}, {}, str(state))
+        self.assertEqual(manager.live_rows("menu"), [(0, rows[0]), (1, rows[1])])
 
 
 class ParentInstance(unittest.TestCase):

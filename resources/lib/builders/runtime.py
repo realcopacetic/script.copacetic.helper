@@ -36,6 +36,10 @@ RUNTIME_ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "script.copacetic.helper")
 # Fields every entry carries; a row with nothing else holds no user choice.
 IDENTITY_FIELDS = frozenset({"runtime_id", "mapping_item", "parent"})
 
+# The item an editor's Add inserts after a browse: its row holds its own fields, so
+# it is live without being in the mapping's ``items``.
+CUSTOM_ITEM = "custom"
+
 
 def allowed_value(value: object, config: dict) -> bool:
     """
@@ -501,12 +505,12 @@ class RuntimeStateManager:
         """
         A mapping's rows with their state-list index, skipping orphans: rows whose
         item has left ``items`` (a fixed list's kept choice, or an item a skin
-        update removed), which have no metadata to build from.
+        update removed); an added ``CUSTOM_ITEM`` row carries its own fields.
 
         :param mapping_key: Mapping group key.
         :return: (index, entry) pairs in state order.
         """
-        items = set(self.mappings[mapping_key]["items"])
+        items = {*self.mappings[mapping_key]["items"], CUSTOM_ITEM}
         return [
             (i, entry)
             for i, entry in enumerate(self.runtime_state.get(mapping_key, []))
