@@ -409,6 +409,14 @@ class Daily(unittest.TestCase):
         self.assertEqual(mix.kept_mix("Stoner", PLAYED[:5]), theirs)
         self.store.put.assert_not_called()
 
+    def test_a_draw_takes_the_library_genres_it_is_handed(self):  # N936
+        seeds = dict(mix.leading_cards(PLAYED))["PostRock"]
+        library = dict.fromkeys(["Post-rock", "Stoner", "Slowcore"], 1)
+        with mock.patch.object(mix, "genre_ids", side_effect=AssertionError):
+            mix.kept_mix("PostRock", seeds, library=library)
+        rule = mix.genre_rule(["Post-rock", "Slowcore"])  # in the order handed
+        self.assertEqual(self.draws.call_args.kwargs["keep"], rule)
+
 
 class Card(unittest.TestCase):
     STRINGS = {
@@ -493,6 +501,35 @@ class Similar(unittest.TestCase):
             )
             music.artist_names("similar_music")  # the similar rails: Kodi's setting
             self.assertIsNone(calls.call_args.kwargs["params"])
+
+    def test_similar_to_reads_identities_at_once_in_the_rows_order(self):  # N936
+        untagged = [{"artistid": 6, "artist": "LOW"}, {"artistid": 5, "artist": "Low"}]
+        # Asked for a field, SQLite leaves its covering index: id order.
+        tagged = [
+            {"artistid": 5, "artist": "Low", "musicbrainzartistid": [""]},
+            {"artistid": 6, "artist": "LOW", "musicbrainzartistid": ["m-6"]},
+        ]
+        calls = mock.Mock(
+            side_effect=lambda method, properties=None, **kwargs: {
+                "result": {"artists": tagged if properties else untagged}
+            }
+        )
+        like = {5: ["Om", "Yob"], 6: ["Yob", "Om"]}
+        similar = mock.Mock(side_effect=lambda artistid, *args: like[artistid])
+        with (
+            mock.patch.object(music, "json_call", calls),
+            mock.patch.object(music, "similar_artists", similar),
+        ):
+            found = music.similar_to(["Low"], "mix", lambda: {})
+        self.assertEqual(calls.call_count, 2)
+        self.assertEqual(
+            similar.call_args_list,
+            [
+                mock.call(6, "mix", {}, ("LOW", "m-6")),
+                mock.call(5, "mix", {}, ("Low", "")),
+            ],
+        )
+        self.assertEqual(found, ["Yob", "Om"])  # a tie: the untagged rows' order
 
 
 class Seed(unittest.TestCase):
@@ -690,8 +727,9 @@ class Rail(unittest.TestCase):
 
         reads = mock.Mock(return_value={})
 
-        def kept(key, seeds, owned):
+        def kept(key, seeds, owned, **read):
             owned(), owned()  # each card's similar_to
+            self.assertIs(read["library"], library)  # the rail's genres, not a card's
             return {"songs": [], "genres": [key]}
 
         cards = [(key, []) for key in ("Stoner", "PostRock", "HipHop", "Jazz")]

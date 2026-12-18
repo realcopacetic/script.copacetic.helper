@@ -600,7 +600,10 @@ def song_play_place(songs: list[dict], title: str) -> int:
 
 
 def similar_artists(
-    artistid: int, parent: str, owned: dict[str, str] | None = None
+    artistid: int,
+    parent: str,
+    owned: dict[str, str] | None = None,
+    identity: tuple[str, str] | None = None,
 ) -> list[str]:
     """
     Library artists like library artist artistid: Deezer's related ones in its order
@@ -609,11 +612,12 @@ def similar_artists(
     :param artistid: Library artist id.
     :param parent: Caller name for logging.
     :param owned: artist_names, when several lookups share it; None to fetch it.
+    :param identity: Its name and MBID (artist_identity), if in hand.
     :return: Library artist names, closest first, its own left out; [] with no source.
     """
     from resources.lib.apis import deezer, listenbrainz
 
-    if not (identity := artist_identity(artistid, parent)):
+    if not (identity := identity or artist_identity(artistid, parent)):
         return []
     name, mbid = identity
     scores = Counter()
@@ -656,14 +660,29 @@ def similar_to(
     :param owned: Returns artist_names(album_artists=True), shared; None to fetch it.
     :return: Library artist names, closest first.
     """
-    rows = json_call(
-        "AudioLibrary.GetArtists",
-        query_filter={"field": "artist", "operator": "is", "value": names},
-        params={"albumartistsonly": False},
-        parent=parent,
-    )["result"].get("artists", [])
+    query = {"field": "artist", "operator": "is", "value": names}
+    rows, tagged = (
+        json_call(
+            "AudioLibrary.GetArtists",
+            properties=properties,
+            query_filter=query,
+            params={"albumartistsonly": False},
+            parent=parent,
+        )["result"].get("artists", [])
+        # Two calls: asking a field can change SQLite's row order, which breaks ties.
+        for properties in (None, ["musicbrainzartistid"])
+    )
+    mbids = {row["artistid"]: row["musicbrainzartistid"][0] for row in tagged}
     owned = owned() if owned else artist_names(parent, album_artists=True)
-    scores = fused((1, similar_artists(row["artistid"], parent, owned)) for row in rows)
+    scores = fused(
+        (
+            1,
+            similar_artists(
+                row["artistid"], parent, owned, (row["artist"], mbids[row["artistid"]])
+            ),
+        )
+        for row in rows
+    )
     return [artist for artist, _ in scores.most_common() if artist not in names]
 
 
