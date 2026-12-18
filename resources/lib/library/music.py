@@ -682,6 +682,8 @@ def similar_to(
             ),
         )
         for row in rows
+        # The shared library can lose an artist between the two calls.
+        if row["artistid"] in mbids
     )
     return [artist for artist, _ in scores.most_common() if artist not in names]
 
