@@ -229,6 +229,10 @@ class BracedValue(unittest.TestCase):
     def test_it_builds_as_written(self):
         self.assertEqual(self.build(self.TEMPLATE), {"path": [{"value": self.PATH}]})
 
+    def test_commas_in_it_still_pass_the_filter(self):
+        self.PATH = 'plugin://plugin.video.example/?q={"a":1,"b":[2,3]}&ids=1,2'
+        self.assertEqual(self.build(self.TEMPLATE), {"path": [{"value": self.PATH}]})
+
     def test_an_unmatched_brace_in_the_template_still_stops(self):
         template = self.TEMPLATE | {"filter": "startswith({content, plugin://)"}
         with self.assertRaisesRegex(TokenError, "opens no token"):
@@ -408,6 +412,37 @@ class DelimitedTokens(unittest.TestCase):
     def test_list_brackets_still_split_outside(self):
         self.assertTrue(self.rules.evaluate("In(b, [a, b]) | equals(a, b)"))
         self.assertFalse(self.rules.evaluate("In(c, [a, b]) + equals(a, a)"))
+
+
+class SubstitutedSubject(unittest.TestCase):
+    """A leaf's subject is a substituted value: commas and stray brackets are text."""
+
+    def setUp(self):
+        self.rules = RuleEngine()
+
+    def test_commas_stay_in_the_subject(self):
+        self.assertTrue(
+            self.rules.evaluate("startswith(plugin://x/?ids=1,2, plugin://)")
+        )
+        self.assertTrue(self.rules.evaluate('contains({"a":1,"b":2}, "b")'))
+        self.assertTrue(self.rules.evaluate("equals([-1, 0, 1], [-1, 0, 1])"))
+        self.assertTrue(self.rules.evaluate("In(-3, [-3, -2])"))
+
+    def test_a_stray_bracket_is_text(self):
+        self.assertTrue(self.rules.evaluate("startswith(x/?q={, x) | equals(a, a)"))
+        self.assertFalse(self.rules.evaluate("startswith(x/?q={, x) + equals(a, b)"))
+        self.assertTrue(self.rules.evaluate("endswith(x/?q=(, =()"))
+        self.assertTrue(self.rules.evaluate("startswith($VAR[tab_x], $VAR[tab_)"))
+        self.assertTrue(
+            self.rules.evaluate("[startswith(x/?q={, x) | equals(a, b)] + equals(a, a)")
+        )
+        self.assertTrue(
+            self.rules.evaluate("not [startswith(x/?q={, x) + equals(a, b)]")
+        )
+
+    def test_an_empty_side_reads_false(self):
+        self.assertFalse(self.rules.evaluate("equals(, true)"))
+        self.assertFalse(self.rules.evaluate("not equals(, true)"))
 
 
 class Pieces(unittest.TestCase):

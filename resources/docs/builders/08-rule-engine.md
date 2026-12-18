@@ -27,7 +27,7 @@ One condition language, used everywhere: config rules, expression rules, templat
 | `greaterthan` / `lessthan` | `greaterthan({limit}, 5)` |
 | `greaterorequal` / `lessorequal` | `lessorequal({index}, 2)` |
 
-Operator names are not case-sensitive. The subject can't contain a comma and the value can't contain a `)`. Both are compared as plain text after trimming spaces, except the four numeric operators, which need numbers on both sides — a non-number there stops the build. A condition that matches none of these forms, or names an unknown operator, is simply false; nothing is logged.
+Operator names are not case-sensitive. The subject and value split at the last comma outside brackets, so the subject (usually a token, such as a path) may hold commas, and the value holds its own only inside an `In` list's `[...]`. A side with nothing at all in it (`equals(, true)`, from an emptied `{name?}`) makes the comparison false, `not` or no `not`. Both are compared as plain text after trimming spaces, except the four numeric operators, which need numbers on both sides — a non-number there stops the build. A condition that matches none of these forms, or names an unknown operator, is simply false; nothing is logged.
 
 `In` takes a comma-separated list in square brackets. Put `not ` (lower case, followed by a space) in front of a comparison to flip it:
 
@@ -47,7 +47,7 @@ In({widget_preset}, [custom, drilldown]) + not equals({layout}, marquee)
 
 The middle one is the filter trick from [Includes → Filtering](07-includes.md#filtering-skipping-loop-passes): two ways to survive, OR'd together.
 
-Square brackets group: a bracketed group is one operand, so `[a | b] + c` means "a or b, and c", and `not [a | b]` flips the whole group. Round brackets don't make a group: `(a | b)` isn't a form the engine knows, so it is false. The condition is split only at a `+` or `|` outside every bracket, so a value inside a comparison's brackets can hold either. The builder wraps a mapping token whose value has a `+` or `|` outside brackets in `[...]`, so the token stays one operand in a rule or filter. Inside a comparison the brackets stay as text, so `equals({token}, a+b)` compares `[a+b]` and is false.
+Square brackets group: a bracketed group is one operand, so `[a | b] + c` means "a or b, and c", and `not [a | b]` flips the whole group. Round brackets don't make a group: `(a | b)` isn't a form the engine knows, so it is false. The condition is split only at a `+` or `|` outside every bracket, so a value inside a comparison's brackets can hold either. Only brackets that pair count: a stray one in a token's value (a path ending `?q={`) is text, and the rest of the condition still splits. The builder wraps a mapping token whose value has a `+` or `|` outside brackets in `[...]`, so the token stays one operand in a rule or filter. Inside a comparison the brackets stay as text, so `equals({token}, a+b)` compares `[a+b]` and is false.
 
 ### Live Kodi state: `xml(...)`
 
