@@ -113,14 +113,15 @@ def card(genre: str) -> str:
     return genre_bucket(genre) or genre
 
 
-def card_genres(key: str) -> list[str]:
+def card_genres(key: str, library: Iterable[str] | None = None) -> list[str]:
     """
     The library's genres in a card: a bucket's, or the one genre.
 
     :param key: Card (card).
+    :param library: The library's genre names (genre_ids), if in hand.
     :return: Genre names.
     """
-    return [genre for genre in genre_ids() if card(genre) == key]
+    return [genre for genre in library or genre_ids() if card(genre) == key]
 
 
 def credits(song: dict) -> list[str]:
@@ -404,6 +405,7 @@ def kept_mix(
     seeds: Sequence[dict] | None = None,
     owned: Callable[[], dict[str, str]] | None = None,
     stale: bool = False,
+    library: Iterable[str] | None = None,
 ) -> dict:
     """
     A card's mix as kept, drawn (genre_mix, its genres) and kept until midnight when
@@ -414,12 +416,13 @@ def kept_mix(
     :param seeds: Songs played in it lately, if in hand; else read for a draw.
     :param owned: Returns the album artists' names, shared by a rail's draws.
     :param stale: Take a kept row whatever its age; draw only when there is none.
+    :param library: The library's genre names (genre_ids), if in hand.
     :return: Mix dict (genre_mix).
     """
     store, cache_key = ApiCacheHandler(), _mix_key(key)
     if (hit := store.get(cache_key)) and (hit[1] or stale):
         return hit[0]
-    genres = card_genres(key)
+    genres = card_genres(key, library)
     mix = genre_mix(genres, played_songs(genres) if seeds is None else seeds, owned)
     # Another call may have kept one meanwhile.
     if (hit := store.get(cache_key)) and hit[1]:

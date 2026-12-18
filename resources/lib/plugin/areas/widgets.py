@@ -321,7 +321,7 @@ class WidgetHandlers:
         ids = genre_ids()
         with cache_only():
             drawn = (
-                (key, kept_mix(key, seeds, owned))
+                (key, kept_mix(key, seeds, owned, library=ids))
                 for key, seeds in leading_cards(played_songs())
             )
             # A card left with no genres by a clean opens nothing; the next replaces it.
