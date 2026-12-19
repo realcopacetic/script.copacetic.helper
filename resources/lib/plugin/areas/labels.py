@@ -187,7 +187,7 @@ class LabelHandlers:
             return
 
         box_width = to_int(self.params.get("text_width"), 1280)
-        # A Font.xml name follows the fontset Kodi has loaded; a font file is used as is.
+        # A Font.xml name follows Kodi's loaded fontset; a font file is used as is.
         font = self.params.get("text_font", "")
         if not font.lower().endswith((".ttf", ".otf")) and (spec := skin_font(font)):
             font = spec[0]
