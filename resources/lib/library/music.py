@@ -238,7 +238,8 @@ def artist_identity(dbid: int, parent: str) -> tuple[str, str] | None:
     :return: (name, MBID), the MBID empty when untagged; None for an id Kodi lacks.
     """
     details = library_details("artist", dbid, ["musicbrainzartistid"], parent)
-    return details and (details["artist"], details["musicbrainzartistid"][0])
+    # Kodi splits "artist" on its item separator into a list; the label is whole.
+    return details and (details["label"], details["musicbrainzartistid"][0])
 
 
 def artist_years(artist: dict[str, str], present: str) -> str:
