@@ -1104,7 +1104,7 @@ class ServeTest(WikidataCase):
             rows = [row for row in self.artists if row["artist"].casefold() in names]
             return json.dumps({"result": {"artists": rows}})
         if method == "AudioLibrary.GetArtistDetails":
-            details = {"artistid": 3, "artist": "Daft Punk"}
+            details = {"artistid": 3, "artist": "Daft Punk", "label": "Daft Punk"}
             details["musicbrainzartistid"] = [DAFT_PUNK]
             return json.dumps({"result": {"artistdetails": details}})
         if method == "VideoLibrary.GetTVShowDetails":  # Show 920 is library show 7

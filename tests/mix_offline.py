@@ -531,6 +531,15 @@ class Similar(unittest.TestCase):
         )
         self.assertEqual(found, ["Yob", "Om"])  # a tie: the untagged rows' order
 
+    def test_an_artist_named_with_the_separator_keeps_its_name(self):  # M956
+        details = {
+            "artist": ["Sunn O)))", "Boris"],
+            "label": "Sunn O))) / Boris",
+            "musicbrainzartistid": [""],
+        }
+        with mock.patch.object(music, "library_details", lambda *a: details):
+            self.assertEqual(music.artist_identity(7, "mix"), ("Sunn O))) / Boris", ""))
+
 
 class Seed(unittest.TestCase):
     def test_an_artist_opens_with_one_of_ten_not_just_heard(self):

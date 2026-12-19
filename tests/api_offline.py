@@ -582,6 +582,7 @@ class TopSongsTest(Base):
                         "result": {
                             "artistdetails": {
                                 "artist": "Gorillaz",
+                                "label": "Gorillaz",
                                 "musicbrainzartistid": self.artist_mbids,
                             }
                         }
@@ -1786,6 +1787,7 @@ class DiscographyTest(Base):
                         "result": {
                             "artistdetails": {
                                 "artist": "Gorillaz",
+                                "label": "Gorillaz",
                                 "musicbrainzartistid": [GORILLAZ],
                             }
                         }
@@ -2445,6 +2447,7 @@ class QotsaRailsTest(Base):
             if request["method"] == "AudioLibrary.GetArtistDetails":
                 details = {
                     "artist": "Queens of the Stone Age",
+                    "label": "Queens of the Stone Age",
                     "musicbrainzartistid": self.mbids,
                 }
                 return json.dumps({"result": {"artistdetails": details}})
@@ -2608,6 +2611,7 @@ class PopularityLabelTest(Base):
                 return json.dumps({"id": 1, "jsonrpc": "2.0", "error": error})
             if method == "AudioLibrary.GetArtistDetails":
                 details = {"artist": "Queens of the Stone Age"}
+                details["label"] = "Queens of the Stone Age"
                 details["musicbrainzartistid"] = [QOTSA]
                 return json.dumps({"result": {"artistdetails": details}})
             if method == "AudioLibrary.GetAlbumDetails":
