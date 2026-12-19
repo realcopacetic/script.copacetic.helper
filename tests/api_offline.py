@@ -2405,7 +2405,7 @@ class DeezerTest(Base):
         self.net.answers = [DEEZER_SEARCH, DEEZER_TOP]
         self.top()
         self.cache.put(f"listenbrainz:top-recordings:{QOTSA}", [], DAY)
-        details = {"artist": "Queens of the Stone Age", "musicbrainzartistid": [QOTSA]}
+        details = {"label": "Queens of the Stone Age", "musicbrainzartistid": [QOTSA]}
         patch(self, (library, "_details", lambda *args: details))
         patterns, keys = library.api_rows("artist", 4)
         self.assertEqual(
@@ -2540,7 +2540,7 @@ class QotsaRailsTest(Base):
         self.assertEqual(self.net.requests, [])
 
     def test_untagged_refresh_patterns(self):
-        details = {"artist": "Queens of the Stone Age", "musicbrainzartistid": [""]}
+        details = {"label": "Queens of the Stone Age", "musicbrainzartistid": [""]}
         patch(self, (library, "_details", lambda *args: details))
         self.assertEqual(
             library.api_rows("artist", 4), (["deezer:match:queensofthestoneage"], [])
