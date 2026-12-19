@@ -777,16 +777,16 @@ class Favourites(Browser):
         self.assertEqual(calls[1][1], ["..", "Tag"])
         self.assertEqual(result["action"], "RunScript(script.x,\"<a b='1\t2'>\")")
 
-    def test_when_kodi_cant_answer_none_are_offered(self):
-        # Never on Omega (GetFavourites always answers OK); if it did, a locked
-        # favourite could not be told apart, so none is offered, with a warning
-        error = {"code": -32603, "message": "Internal error."}
+    def test_when_kodi_sends_no_list_the_files_are_offered(self):
+        # Piers sends no reply when one name isn't UTF-8 (json_call's error): the
+        # file's favourites are offered, a locked one too, with a warning
+        error = {"code": -32603, "message": "No reply"}
         with (
             patch.dict(RPC, {"error": error}),
             patch.object(browse.log, "warning") as warning,
         ):
-            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1])
-        self.assertEqual(len(calls), 2)  # a notification, then the top list again
+            _, calls = self.run_browser(self.MENU, [self.FAVOURITES, -1, -1])
+        self.assertEqual(calls[1][1][1:4], ["Weather", "Film", "Folder"])
         warning.assert_called_once()
 
     def test_a_missing_or_broken_file_is_skipped(self):
@@ -1165,6 +1165,16 @@ class KodiParams(unittest.TestCase):
         for action, params in cases.items():
             self.assertEqual(favourites.split_exec(action)[1], params, action)
 
+    def test_a_name_value_param_follows_each_kodi(self):
+        # Omega's erase(pos) cuts the value, Piers' erase(pos, 1) keeps it
+        action = 'PlayMedia("x",playlist_type_hint="1")'
+        for major, params in (
+            (21, ["x", "playlist_type_hint="]),
+            (22, ["x", "playlist_type_hint=1"]),
+        ):
+            with patch.object(favourites, "kodi_major", lambda: major):
+                self.assertEqual(favourites.split_exec(action)[1], params, major)
+
     def test_a_target_is_deparamified_as_kodi_reads_it(self):
         self.assertEqual(favourites.deparamify('"a \\"b\\" \\\\c"'), 'a "b" \\c')
         self.assertEqual(favourites.deparamify('x"y"'), 'x"y"')
@@ -1174,6 +1184,49 @@ class KodiParams(unittest.TestCase):
             ),
             "  smb://nas/x/  ",
         )
+
+
+class FavouriteFiles(unittest.TestCase):
+    """library/favourites.py's file lookup, and json_call when Kodi sends no reply."""
+
+    def filters(self, file, major):
+        """The rules each library is asked with, Kodi answering no rows."""
+        calls = []
+
+        def rpc(method, **kwargs):
+            calls.append(kwargs["query_filter"]["and"])
+            return {"result": {}}
+
+        with (
+            patch.object(favourites, "json_call", rpc),
+            patch.object(favourites, "kodi_major", lambda: major),
+        ):
+            self.assertEqual(favourites._file_key(file), "")
+        return calls
+
+    def test_an_archive_member_is_whole_on_omega_split_on_piers(self):
+        # Piers' CVideoDatabase::SplitPath keeps only a stack whole (b6b055f1)
+        file = "rar://smb%3a%2f%2fnas%2fa.rar/a.mkv"
+        whole = [{"field": "filename", "operator": "is", "value": file}]
+        split = [
+            {"field": "path", "operator": "is", "value": file[:-5]},
+            {"field": "filename", "operator": "is", "value": "a.mkv"},
+        ]
+        self.assertEqual(self.filters(file, 21), [whole, whole, whole, split])
+        self.assertEqual(self.filters(file, 22), [split] * 4)
+        stack = "stack://smb://nas/a1.mkv , smb://nas/a2.mkv"
+        self.assertEqual(self.filters(stack, 22)[0][0]["value"], stack)
+
+    def test_no_reply_is_an_error_with_a_warning(self):
+        from resources.lib.shared import utilities
+
+        with (
+            patch.object(utilities.xbmc, "executeJSONRPC", return_value=""),
+            patch.object(utilities.log, "warning") as warning,
+        ):
+            response = utilities.json_call("Favourites.GetFavourites", parent="t")
+        self.assertIn("error", response)
+        warning.assert_called_once()
 
 
 if __name__ == "__main__":

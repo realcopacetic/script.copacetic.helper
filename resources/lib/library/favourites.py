@@ -1,8 +1,8 @@
 # author: realcopacetic
 
 """
-Kodi favourites read as Kodi reads them (exec strings ported from Omega) and the
-library item each one opens. Used by the artwork handler and the browse window.
+Kodi favourites read as Kodi reads them (exec strings ported from Omega and Piers)
+and the library item each one opens. Used by the artwork handler and the browse window.
 """
 
 import re
@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from resources.lib.plugin.registry import LOG_TAG
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import home, json_call, window_property
+from resources.lib.shared.utilities import home, json_call, kodi_major, window_property
 
 # Library folders a favourite opens; an all-seasons or all-albums node is the parent.
 _SHOW_NODE = (
@@ -33,8 +33,9 @@ _DB_FOLDERS = (
     ),
 )
 _SEASON = re.compile(_SHOW_NODE + r"(\d+)/$")
-# The video library stores stacks and archive members whole as the file name.
-_WHOLE_NAME = ("stack://", "rar://", "zip://")
+# The video library stores a stack whole as the file name; Omega an archive member too.
+_WHOLE_NAME = ("stack://",)
+_OMEGA_WHOLE_NAME = ("stack://", "rar://", "zip://")
 _FILE_LIBRARIES = (
     ("VideoLibrary.GetMovies", "movie"),
     ("VideoLibrary.GetEpisodes", "episode"),
@@ -49,7 +50,7 @@ _TARGET_PARAM = {"playmedia": 0, "activatewindow": 1}
 def _unquote(param: str) -> str:
     """
     Trim a parameter's wrapping quotes as SplitParams does, or its name="value"
-    style's (which Omega cuts back to name=: std::string::erase(pos) erases the rest).
+    style's: Piers keeps name=value (erase(pos, 1)), Omega cuts to name= (erase(pos)).
 
     :param param: A parameter as split, its quote characters kept.
     :return: The parameter.
@@ -59,15 +60,15 @@ def _unquote(param: str) -> str:
     if len(param) > 3 and param[-1] == '"':
         quote = param.find('"')
         if 1 < quote < len(param) - 1 and param[quote - 1] == "=":
-            return param[:quote]
+            return param[:quote] + (param[quote + 1 : -1] if kodi_major() > 21 else "")
     return param
 
 
 def _split_params(text: str) -> list[str]:
     """
-    Kodi's SplitParams (Omega ExecString.cpp:62-157), line for line: commas split
-    outside quotes and brackets, \\ escapes only " and \\, quote characters stay
-    but a wrapping pair, spaces trim only outside quotes.
+    Kodi's SplitParams (Omega ExecString.cpp:62-157, Piers Util.cpp:1090), line for
+    line: commas split outside quotes and brackets, \\ escapes only " and \\, quote
+    characters stay but a wrapping pair, spaces trim only outside quotes.
 
     :param text: The text between the function's brackets.
     :return: The parameters.
@@ -215,9 +216,10 @@ def _file_key(file: str) -> str | None:
         {"field": "filename", "operator": "is", "value": file[cut:]},
     ]
     whole = [{"field": "filename", "operator": "is", "value": file}]
+    whole_name = _WHOLE_NAME if kodi_major() > 21 else _OMEGA_WHOLE_NAME
     for method, dbtype in _FILE_LIBRARIES:
-        # The video library keeps a stack or archive member whole, music splits it
-        video_whole = file.startswith(_WHOLE_NAME) and dbtype != "song"
+        # The video library keeps such a file whole, music splits it
+        video_whole = file.startswith(whole_name) and dbtype != "song"
         rules = whole if video_whole else split
         rows = _rows(
             method, f"{dbtype}s", properties=["file"], query_filter={"and": rules}
