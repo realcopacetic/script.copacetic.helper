@@ -49,6 +49,7 @@ GENERATED = "script-copacetic-helper_"
 RUNTIME_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 COMMENT = re.compile(r"(<window[^>]*>)?<!--(.*?)-->", re.S)
 COMMENT_LENGTH = 150  # characters; the bar is one sentence, near 100
+SKIN_STRINGS = range(31000, 32000)  # Piers #27712: skin ids $LOCALIZE reads
 UNMIGRATED = ("_addonbrowser", "_pictures")  # pre-built for windows not yet migrated
 # C2's shell includes: a skin whose windows call one is C2, and every window is linted
 C2_SHELLS = (
@@ -327,6 +328,7 @@ ERRORS = {
     "texture-clear",
     "timer-unresolved",
     "duplicate-string",
+    "string-range",
 }
 
 
@@ -1377,11 +1379,11 @@ def check_textures(skin: Path) -> Iterator[Finding]:
 
 def check_strings(skin: Path) -> Iterator[Finding]:
     """
-    Report a string id defined twice in a ``strings.po``: Kodi keeps the first and
-    ignores the later one, whose readers then show the other text.
+    Report a string id defined twice in a ``strings.po`` (Kodi keeps the first) or
+    outside ``SKIN_STRINGS``, where Piers' ``$LOCALIZE`` reads Kodi's own string.
 
     :param skin: Skin root directory.
-    :return: One finding per repeat, at its line.
+    :return: One finding per repeat or stray id, at its line.
     """
     for path in sorted((skin / "language").glob("*/strings.po")):
         seen = {}
@@ -1392,6 +1394,10 @@ def check_strings(skin: Path) -> Iterator[Finding]:
                 if (first := seen.setdefault(match[1], number)) != number:
                     message = f"#{match[1]} again (first at line {first})"
                     yield Finding("duplicate-string", src, message)
+                if int(match[1]) not in SKIN_STRINGS:
+                    yield Finding(
+                        "string-range", src, f"#{match[1]} not in 31000-31999"
+                    )
 
 
 def check_comments(skin: Path) -> Iterator[Finding]:
