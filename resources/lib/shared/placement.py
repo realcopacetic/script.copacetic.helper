@@ -19,9 +19,8 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# osd.xml's blk_osd_identity logo and its W x H box; DialogFullScreenInfo.xml's
-# logo (same id) fits its own box by height.
-IDENTITY_LOGO_ID = 4045
+# osd.xml's blk_osd_identity logo's W x H box; DialogFullScreenInfo.xml's logo fits
+# its own box by height.
 IDENTITY_LOGO_BOX = (600, 90)
 INFO_LOGO_BOX = (840, 200)
 # Windows that mount it: id, and the logo side sized (player_clearlogo_<side>).
@@ -86,17 +85,26 @@ def reposition_control(
     return True
 
 
-def size_identity(window: str) -> None:
+def size_identity(window: str, control_id: str = "") -> None:
     """
     Fit a window's identity logo control to the playing item's logo, so the label
     beside it or the lines under it follow, then stamp the window sized for it.
 
     :param window: seekbar, videoosd or fullscreeninfo, as in player_identity_<window>.
+    :param control_id: The skin's logo id; the service passes none and uses the last.
     """
+    key = f"player_identity_id_{window}"
+    # Kept before the logo is read, so a video start's service call after it finds it.
+    if control_id:
+        window_property(key, value=control_id)
+    else:
+        control_id = infolabel(f"Window(home).Property({key})")
+    if not control_id:
+        return
     window_id, side = IDENTITY_WINDOWS[window]
     size = to_int(infolabel(f"Window(home).Property(player_clearlogo_{side})"))
     if size and not reposition_control(
-        IDENTITY_LOGO_ID, window_id=window_id, **{side[0]: size}
+        int(control_id), window_id=window_id, **{side[0]: size}
     ):
         # Unsized, the label stays hidden rather than sit beside the wrong width.
         return
