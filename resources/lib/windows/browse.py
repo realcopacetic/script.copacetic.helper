@@ -1097,8 +1097,8 @@ def _favourite_key(action: str, label: str, thumb: str) -> tuple[str, str, str, 
 
 def _as_read(text: str) -> str:
     """
-    A JSON-RPC string as _read_favourites reads the file: Kodi passes a byte that
-    isn't UTF-8 through, and Python receives it surrogate-escaped (python.string.outtm).
+    A JSON-RPC string as _read_favourites reads the file: Omega passes a byte that
+    isn't UTF-8 through, surrogate-escaped (python.string.outtm); Piers sends no reply.
 
     :param text: A string from Kodi's JSON-RPC.
     :return: The string with each such byte replaced, as the file decode does.
@@ -1110,7 +1110,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     """
     The file's favourites that Favourites.GetFavourites lists too: Kodi leaves
     out one whose media source is locked while the master lock is on, and one
-    whose builtin has no parameters (CFavouritesURL::Parse).
+    whose builtin has no parameters (CFavouritesURL::Parse). With no list, all of them.
 
     :return: (action, label, thumb) tuples, in Kodi's order.
     """
@@ -1123,6 +1123,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     )
     if "result" not in response:
         log.warning(f"browse → Favourites.GetFavourites failed: {response}")
+        return favourites
     listed = Counter(
         (
             _as_read(row["title"]),
@@ -1130,7 +1131,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
             row["type"],
             _as_read(row.get("path") or row.get("windowparameter", "")),
         )
-        for row in response.get("result", {}).get("favourites") or []
+        for row in response["result"].get("favourites") or []
     )
     keys = [_favourite_key(*favourite) for favourite in favourites]
     # Kodi hid one of several alike, and which can't be told: all of them stay hidden.
