@@ -2479,16 +2479,17 @@ def subtitle_limiter(lang: str, user_trigger: bool | str = True, **kwargs: str) 
 
 
 @action
-def size_identity(window: str = "videoosd", **kwargs: str) -> None:
+def size_identity(id: str, window: str = "videoosd", **kwargs: str) -> None:
     """
     A window's onload: fit its identity logo to the playing item's, for an open the
     service didn't size (the OSD's first, any after a skin reload).
 
+    :param id: The window's logo control, kept for the service's sizing at video start.
     :param window: videoosd, seekbar or fullscreeninfo.
     """
     from resources.lib.shared.placement import size_identity as fit
 
-    fit(window)
+    fit(window, id)
 
 
 @action

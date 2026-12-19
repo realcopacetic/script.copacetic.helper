@@ -124,16 +124,17 @@ playback comes back to it.
 
 The identity properties let a skin put a two-line label right beside the playing item's
 logo. Kodi images can't size themselves to their picture, so the service crops the logo,
-works out its width in a 600 x 90 box, and sets the width of control `4045` (the logo)
-in the seek bar dialog at once, and in the video OSD if it is open. Mount the logo as
-control `4045` with `<aspectratio aligny="center">keep</aspectratio>` and left
-alignment, and show the label beside it once `player_identity_<window>` equals
-`player_clearlogo`. Full-screen info's control `4045` is sized by height instead, its
-logo's in an 840 x 200 box, so the lines stacked under it close up to the logo (and at
-once if the dialog is open). A window the service didn't size (the video OSD's first open
-after a new file; either window after a skin reload, which rebuilds its controls) runs
-[`size_identity`](../script/actions.md#size_identity) from its `<onload>`. A window
-without control `4045` is left alone, and its stamp isn't set.
+works out its width in a 600 x 90 box, and sets the width of the logo control in the
+seek bar dialog at once, and in the video OSD if it is open. Mount the logo with
+`<aspectratio aligny="center">keep</aspectratio>` and left alignment, run
+[`size_identity`](../script/actions.md#size_identity) with its id from the window's
+`<onload>`, and show the label beside it once `player_identity_<window>` equals
+`player_clearlogo`. Full-screen info's logo is sized by height instead, its logo's in an
+840 x 200 box, so the lines stacked under it close up to the logo (and at once if the
+dialog is open). The service sizes only a window whose `size_identity` has run, with the
+id it passed; the action sizes an open the service didn't (the video OSD's first open
+after a new file; either window after a skin reload, which rebuilds its controls). A
+window without that control is left alone, and its stamp isn't set.
 
 The clean names use Kodi's own clean-up (`xbmc.getCleanMovieTitle`, which follows the
 user's `cleanstrings` in `advancedsettings.xml`): `Batman.Begins.2005.1080p.BluRay.mkv`

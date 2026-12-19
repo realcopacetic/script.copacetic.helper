@@ -2434,13 +2434,16 @@ Example from Copacetic, in the video OSD:
 
 ## size_identity
 
-Sizes control `4045` in the video OSD, the seek bar dialog or full-screen info to the
-playing item's logo (full-screen info's by height), as the service does when a video
-starts, then sets `player_identity_<window>`.
+Sizes the logo control `id` in the video OSD, the seek bar dialog or full-screen info to
+the playing item's logo (full-screen info's by height), as the service does when a video
+starts, then sets `player_identity_<window>`. The id is kept in
+`player_identity_id_<window>` (Home), so the service sizes only windows whose action has
+run.
 See [Identity and clean names](../service/player.md#identity-and-clean-names).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
+| `id` | A control id | Required | The window's logo control |
 | `window` | `videoosd`, `seekbar`, `fullscreeninfo` | `videoosd` | Which window's logo control |
 
 Examples from Copacetic. The video OSD sizes only when it isn't sized for this logo yet;
@@ -2448,12 +2451,12 @@ the seek bar dialog, opened when video goes full screen (and after a skin reload
 itself and has the OSD size again on its next open:
 
 ```xml
-<onload condition="!String.IsEqual(Window(home).Property(player_identity_videoosd),Window(home).Property(player_clearlogo))">RunScript(script.copacetic.helper,action=size_identity)</onload>
+<onload condition="!String.IsEqual(Window(home).Property(player_identity_videoosd),Window(home).Property(player_clearlogo))">RunScript(script.copacetic.helper,action=size_identity,id=4045)</onload>
 ```
 
 ```xml
 <onload>ClearProperty(player_identity_videoosd,home)</onload>
-<onload>RunScript(script.copacetic.helper,action=size_identity,window=seekbar)</onload>
+<onload>RunScript(script.copacetic.helper,action=size_identity,id=4045,window=seekbar)</onload>
 ```
 
 ---
