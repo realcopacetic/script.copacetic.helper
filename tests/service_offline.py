@@ -72,7 +72,13 @@ _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
 _module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
 _module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
 _module("resources.lib.service.serve", Server=Mock)
-_module("resources.lib.shared.profiles", publish_profiles=Mock())
+_module(
+    "resources.lib.shared.profiles",
+    PROFILES="special://masterprofile/profiles.xml",
+    SWITCHING="helper_profile_switching",
+    publish_profiles=Mock(),
+    save_outputs=Mock(),
+)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.builders import build_elements  # noqa: E402
