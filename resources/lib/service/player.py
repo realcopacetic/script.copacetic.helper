@@ -45,6 +45,7 @@ from resources.lib.shared.streams import player_streams, subtitle_status
 from resources.lib.shared.utilities import (
     BUSY_DIALOG,
     BUSY_NOCANCEL_DIALOG,
+    HOME_WINDOW,
     NO_DIALOG,
     add_songs,
     condition,
@@ -57,6 +58,7 @@ from resources.lib.shared.utilities import (
     split_random,
     to_float,
     to_int,
+    topmost_window_id,
     window_property,
     xsp_path,
 )
@@ -181,7 +183,7 @@ def clear_leftovers() -> None:
     elif playing == infolabel("Window(home).Property(trailer_flight)") != "":
         log.execute("PlayerControl(Stop)")
         window_property("trailer_flight")
-    # A flight still resolving is kept, as release keeps it: stopped when it lands.
+    # A flight still resolving is kept, as release keeps it: dealt with when it lands.
     published = infolabel(f"Window(home).Property({PUBLISHED_PROPERTY})")
     for key in (
         *filter(None, published.split(",")),
@@ -937,8 +939,14 @@ class PlayerMonitor(Player):
         """
         window_property("trailer_flight")
         self._resume_waiting = False
-        if infolabel("Window(home).Property(trailer_state)") != "pending":
-            log.execute("PlayerControl(Stop)")
+        state = infolabel("Window(home).Property(trailer_state)")
+        if state != "pending":
+            # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on
+            # Home, park it and the watchdog reaps it once the user idles.
+            if state != "cancelled" and topmost_window_id() == HOME_WINDOW:
+                self._orphan_trailer()
+            else:
+                log.execute("PlayerControl(Stop)")
             return
         waiting = infolabel("Window(home).Property(trailer_request)")
         if self._trailer_is_stale():
@@ -964,7 +972,7 @@ class PlayerMonitor(Player):
     def _clear_trailer_props(self) -> None:
         """
         Reset the trailer session to idle. A flight still resolving is kept: it
-        is stopped when it lands, as nobody wants it.
+        is parked or stopped when it lands, as nobody wants it.
         """
         for key in TRAILER_PROPS:
             window_property(key)
