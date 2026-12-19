@@ -287,7 +287,8 @@ When a session is cleared, the service clears `trailer_state`, `trailer_request`
 `trailer_window`, `trailer_fullscreen`, `trailer_viewport`, `trailer_zoom`,
 `trailer_zoom_coarse`, `trailer_zoom_fine` and `trailer_file`. `trailer_return` is
 left for [`trailer_return`](../script/actions.md#trailer_return). A flight still
-resolving outlives the session: it is stopped when it lands.
+resolving outlives the session: when it lands it is parked as `orphaned` if Home is
+on top (a stop would hold Kodi's GUI thread ~0.4 s), else stopped.
 
 The flight has two properties of its own:
 
