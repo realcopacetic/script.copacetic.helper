@@ -781,7 +781,7 @@ def json_call(
     :param item: "item" object, or a list of them for Playlist.Add.
     :param options: Dictionary of additional JSON-RPC options.
     :param parent: Name of caller (used in log output).
-    :return: Parsed response as a Python dictionary.
+    :return: Parsed response as a Python dictionary, an "error" one for no reply.
     """
     params = dict(params) if params else {}
     for key, value in (
@@ -798,10 +798,15 @@ def json_call(
 
     request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
     start = time.perf_counter()
-    result = json.loads(xbmc.executeJSONRPC(json.dumps(request, ensure_ascii=False)))
+    reply = xbmc.executeJSONRPC(json.dumps(request, ensure_ascii=False))
     elapsed = time.perf_counter() - start
     JSON_RPC["calls"] += 1
     JSON_RPC["seconds"] += elapsed
+    if not reply:
+        # Piers sends nothing when a string in the result isn't UTF-8 (nlohmann throws)
+        log.warning(f"JSON call for function {parent}: {method} sent no reply")
+        return {"error": {"code": -32603, "message": "No reply"}}
+    result = json.loads(reply)
     if ADDON.getSettingBool("json_logging"):
         log.debug(f"JSON call for function {parent} " + pretty_print(request))
         log.debug(
