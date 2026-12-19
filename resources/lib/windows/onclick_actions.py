@@ -5,11 +5,18 @@ The dialogs a control's onclick opens (select, browse, input, colour picker and
 so on), each returning the picked value or None. Called by controls.ButtonHandler.
 """
 
+from pathlib import PurePosixPath
+from urllib.parse import quote
+
 import xbmc
-from xbmcgui import Dialog
+import xbmcvfs
+from xbmcgui import Dialog, ListItem
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, condition, infolabel, skin_string
+
+# Kodi loads a name relative to this folder from the skin's Textures.xbt, else the file.
+SKIN_MEDIA = "special://skin/media/"
 
 BROWSE_TYPE_MAP = {
     "directories": 0,
@@ -89,22 +96,57 @@ def browse_content(cfg: dict) -> dict | str | None:
 
 def browse_image(cfg: dict) -> str | None:
     """
-    Show Kodi's image browser dialog opened at a configured folder.
-    Seeds a transient skin string with the folder path; cancel is
-    detected when the string still equals the seed after close.
+    Show the pictures in a configured folder, under a first row that opens Kodi's
+    image browser there; the folder's own pictures are listed even when packed.
 
-    :param cfg: Onclick config; ``folder`` is the browser's starting path.
-    :return: Selected path, or None if cancelled.
+    :param cfg: Onclick config; ``folder`` is the folder listed and browsed.
+    :return: Selected path, relative for a skin media picture, or None if cancelled.
     """
-
-    SCRATCHPAD = "_copacetic_image_picker"
-
     folder = cfg.get("folder", "")
     if not folder:
         log.warning("browse_image: 'folder' param missing; aborting")
         return None
     if not folder.endswith("/"):
         folder += "/"
+
+    if not (paths := _pictures(folder)):
+        return _browse_image_file(folder)
+    items = [ListItem(ADDON.getLocalizedString(32805))]
+    for path in paths:
+        item = ListItem(PurePosixPath(path).stem)
+        item.setArt({"icon": path})
+        item.setProperty("arttype", "icon")
+        items.append(item)
+    idx = Dialog().select(cfg["heading"], items, useDetails=True)
+    if idx < 0:
+        return None
+    return paths[idx - 1] if idx else _browse_image_file(folder)
+
+
+def _pictures(folder: str) -> list[str]:
+    """
+    The folder's pictures by name, as paths Kodi loads; a skin media folder packed
+    into the skin's Textures.xbt is listed from the pack, its paths relative.
+    """
+    files = xbmcvfs.listdir(folder)[1]
+    relative = folder.removeprefix(SKIN_MEDIA)
+    if not files and relative != folder:
+        pack = quote(xbmcvfs.translatePath(f"{SKIN_MEDIA}Textures.xbt"), safe="")
+        files = xbmcvfs.listdir(f"xbt://{pack}/{relative}")[1]
+    extensions = xbmc.getSupportedMedia("picture").lower().split("|")
+    return [
+        relative + name
+        for name in sorted(files, key=str.lower)
+        if PurePosixPath(name).suffix.lower() in extensions
+    ]
+
+
+def _browse_image_file(folder: str) -> str | None:
+    """
+    Open Kodi's image browser at a folder by seeding a transient skin string;
+    cancel is detected when the string still equals the seed after close.
+    """
+    SCRATCHPAD = "_copacetic_image_picker"
 
     # One-arg Skin.SetImage opens the browser at the string's current value, so seed it.
     skin_string(SCRATCHPAD, folder)
