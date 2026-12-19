@@ -162,7 +162,7 @@ def api_rows(type: str, dbid: int) -> tuple[list[str], list[str]]:
         artist = _details(type, dbid, "musicbrainzartistid")
         # An untagged artist has [""], so mbid is then empty.
         mbid = artist["musicbrainzartistid"][0]
-        key = deezer.artist_key(mbid, artist["artist"])
+        key = deezer.artist_key(mbid, artist["label"])
         brainz = [f"listenbrainz:%:{mbid}"] if mbid else []
         wiki = built_from(("artist", mbid) if mbid else None)
         return [*brainz, *deezer.patterns(key)], wiki
