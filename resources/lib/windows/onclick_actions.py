@@ -96,21 +96,22 @@ def browse_content(cfg: dict) -> dict | str | None:
 
 def browse_image(cfg: dict) -> str | None:
     """
-    Show the pictures in a configured folder, under a first row that opens Kodi's
-    image browser there; the folder's own pictures are listed even when packed.
+    Show the pictures in the configured folders, under a first row that opens Kodi's
+    image browser at the first; their own pictures are listed even when packed.
 
-    :param cfg: Onclick config; ``folder`` is the folder listed and browsed.
+    :param cfg: Onclick config; ``folder`` is a folder or a list of them.
     :return: Selected path, relative for a skin media picture, or None if cancelled.
     """
     folder = cfg.get("folder", "")
     if not folder:
         log.warning("browse_image: 'folder' param missing; aborting")
         return None
-    if not folder.endswith("/"):
-        folder += "/"
+    folders = [
+        f.rstrip("/") + "/" for f in ([folder] if isinstance(folder, str) else folder)
+    ]
 
-    if not (paths := _pictures(folder)):
-        return _browse_image_file(folder)
+    if not (paths := [path for f in folders for path in _pictures(f)]):
+        return _browse_image_file(folders[0])
     items = [ListItem(ADDON.getLocalizedString(32805))]
     for path in paths:
         item = ListItem(PurePosixPath(path).stem)
@@ -120,7 +121,7 @@ def browse_image(cfg: dict) -> str | None:
     idx = Dialog().select(cfg["heading"], items, useDetails=True)
     if idx < 0:
         return None
-    return paths[idx - 1] if idx else _browse_image_file(folder)
+    return paths[idx - 1] if idx else _browse_image_file(folders[0])
 
 
 def _pictures(folder: str) -> list[str]:
