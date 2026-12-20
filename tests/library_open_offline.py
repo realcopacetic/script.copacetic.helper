@@ -1,7 +1,7 @@
 """
 Offline checks for library_open (script/actions.py): the path it opens, read back as
 Kodi reads it (options split on a raw "&", each "+" a space and %xx a byte), matches
-the title's name with "&", "+" or "%" in it; onfound's
+the title's name with "&", "+" or "%" in it, and its year when known; onfound's
 builtins, then Dialog.Close, then Container.Update when the window shows, else
 ActivateWindow, waited on; the focus param last; nothing for an id Kodi no longer
 has; nothing while another run is under way. Run from the helper root:
@@ -88,6 +88,19 @@ class LibraryOpenTest(unittest.TestCase):
                 builtin = self.navigation(self.open("movie", title=title))
                 rule = kodi_xsp(builtin)["rules"]["and"][0]
                 self.assertEqual(rule["value"], [title])
+
+    def test_year_narrows_same_names(self):
+        for dbtype in ("movie", "tvshow", "musicvideo", "album"):
+            with self.subTest(dbtype=dbtype):
+                builtin = self.navigation(self.open(dbtype, year=1996))
+                year = kodi_xsp(builtin)["rules"]["and"][1]
+                self.assertEqual(
+                    year, {"field": "year", "operator": "is", "value": ["1996"]}
+                )
+
+    def test_unknown_year_matches_by_name_only(self):
+        builtin = self.navigation(self.open("tvshow", year=0))
+        self.assertEqual(len(kodi_xsp(builtin)["rules"]["and"]), 1)
 
     def test_album_matches_by_album_in_the_music_window(self):
         builtin = self.navigation(self.open("album"))

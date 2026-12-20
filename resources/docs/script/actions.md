@@ -1231,7 +1231,8 @@ works from Piers), so the listing matches the title's name in a smart playlist
 `$ESCINFO` only quotes, so an `&` in the name cuts the path and a `+` turns into a
 space. The helper reads the name from the library and URL-encodes the playlist.
 
-Two titles with the same name are both listed. Once the title is found,
+The playlist also matches the title's year when the library knows it, so two titles
+with the same name from different years aren't both listed. Once the title is found,
 the helper runs the `onfound` builtins, closes every dialog (Kodi refuses
 `ActivateWindow` while a modal dialog is open), then replaces the listing with
 `Container.Update` if the window is showing, or opens it with `ActivateWindow`. The
