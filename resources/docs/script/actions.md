@@ -83,6 +83,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`info_back`](#info_back) | Steps back along the infoscreen trail |
 | [`info_swap`](#info_swap) | Reopens the info dialog on an item Kodi swapped into it |
 | [`input_setting`](#input_setting) | Opens Kodi's keyboard on an add-on's text setting and saves what is entered |
+| [`library_open`](#library_open) | Opens a library window on one movie, TV show, music video or album, by its id |
 | [`listenbrainz_test`](#listenbrainz_test) | Checks the ListenBrainz token |
 | [`lyrics_seek`](#lyrics_seek) | Seeks the playing song to a lyric line |
 | [`mark_album`](#mark_album) | Marks every song on an album played or unplayed |
@@ -1217,6 +1218,35 @@ it, use the add-on's own settings.
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=input_setting,id=script.copacetic.helper,setting=tmdb_access_token,heading=TMDB token)</onclick>
+```
+
+---
+
+## library_open
+
+Opens the Videos or Music window on a listing of one title. Kodi has no by-id path
+that lists a single TV show, music video or album (nor a movie on Omega: `?movieid=`
+works from Piers), so the listing matches the title's name in a smart playlist
+(`?xsp=`). A skin can't build that path safely:
+`$ESCINFO` only quotes, so an `&` in the name cuts the path and a `+` turns into a
+space. The helper reads the name from the library and URL-encodes the playlist.
+
+If the window is showing, its listing is replaced with `Container.Update`; otherwise
+`ActivateWindow` opens it. The listing is sorted by sort title. Two titles with the
+same name are both listed. An id that isn't in the library does nothing.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `dbtype` | `movie`, `tvshow`, `musicvideo`, `album` | required | The title's `ListItem.DBType` |
+| `dbid` | database id | required | The title's `ListItem.DBID` |
+| `focus` | control id | none | A control to focus once the listing has loaded |
+
+The action runs after the rest of the click, so a skin step that needs the new
+listing goes in `focus`, not in a later `<onclick>`. In this example, control `6001`
+in the Videos and Music windows opens the info of the listing's first item:
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=library_open,dbtype=$INFO[ListItem.DBType],dbid=$INFO[ListItem.DBID],focus=6001)</onclick>
 ```
 
 ---

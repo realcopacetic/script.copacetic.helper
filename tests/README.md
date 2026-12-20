@@ -408,6 +408,11 @@ python tests/rails_reset_offline.py
 # by info_current
 python tests/info_hop_offline.py
 
+# library_open (script/actions.py): its path, read back as Kodi reads it, matches a
+# name with &, + or %; Container.Update in a showing window, else ActivateWindow;
+# focus last; nothing for a gone id
+python tests/library_open_offline.py
+
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
 # faked: stopped when nobody waits, parked when stale, paused while a newer request
 # starts; full screen only for a true trailer_fullscreen, else zoomed, then played; a
