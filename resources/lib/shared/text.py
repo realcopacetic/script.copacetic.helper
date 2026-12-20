@@ -178,11 +178,11 @@ def _font_spec(
 
 def font_file(filename: str) -> str:
     """
-    Where Kodi finds a Font.xml filename (CGUIFontManager::LoadTTF). A found path
-    is kept; a miss is looked for again next time.
+    Where Kodi finds a Font.xml filename (CGUIFontManager::LoadTTF), falling back
+    to arial.ttf as Kodi does. A found path is kept; a miss is looked for again.
 
     :param filename: The font's <filename>, e.g. "Onest-SemiBold.ttf".
-    :return: The path that has it; the skin's fonts/ when none does.
+    :return: The path that has it, else arial.ttf's; the skin's fonts/ when none.
     """
     if path := _FONT_FILES.get(filename):
         return path
@@ -190,6 +190,8 @@ def font_file(filename: str) -> str:
         _FONT_FILES[filename] = path
         return path
     log.warning(f"font_file → not found: {filename}")
+    if filename != "arial.ttf":
+        return font_file("arial.ttf")
     return f"special://skin/fonts/{filename}"
 
 

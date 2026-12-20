@@ -2261,9 +2261,12 @@ class FontsTest(unittest.TestCase):
             self.assertEqual(text.font_file("a.ttf"), "special://skin/fonts/a.ttf")
             call_.assert_not_called()  # the skin's own font needs no add-on list
             self.assertEqual(text.font_file("sc.ttf"), sc)  # add-ons before xbmc's
+            arial = "special://xbmc/media/Fonts/arial.ttf"
             self.assertEqual(
-                text.font_file("gone.ttf"), "special://skin/fonts/gone.ttf"
+                text.font_file("gone.ttf"), "special://skin/fonts/arial.ttf"
             )
+            found.add(arial)
+            self.assertEqual(text.font_file("gone.ttf"), arial)  # Kodi's fallback
             found.add("special://home/media/Fonts/gone.ttf")  # installed since
             self.assertEqual(
                 text.font_file("gone.ttf"), "special://home/media/Fonts/gone.ttf"
