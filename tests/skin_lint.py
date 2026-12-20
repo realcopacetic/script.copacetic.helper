@@ -49,7 +49,7 @@ GENERATED = "script-copacetic-helper_"
 RUNTIME_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 COMMENT = re.compile(r"(<window[^>]*>)?<!--(.*?)-->", re.S)
 COMMENT_LENGTH = 150  # characters; the bar is one sentence, near 100
-SKIN_STRINGS = range(31000, 32000)  # Piers #27712: skin ids $LOCALIZE reads
+SKIN_STRINGS = range(31000, 32000)  # the only skin string ids Piers' $LOCALIZE reads
 UNMIGRATED = ("_addonbrowser", "_pictures")  # pre-built for windows not yet migrated
 # C2's shell includes: a skin whose windows call one is C2, and every window is linted
 C2_SHELLS = (
