@@ -1543,8 +1543,12 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
         window, listing, field = _TITLE_LISTINGS[dbtype]
         dialog = xbmcgui.getCurrentWindowDialogId()
         found = library_details(dbtype, to_int(dbid), ["title", "year"], "library_open")
-        # Back or another dialog during the lookup cancels the open.
-        if not found or xbmcgui.getCurrentWindowDialogId() != dialog:
+        # Back (still topmost while it fades out) or another dialog cancels the open.
+        if (
+            not found
+            or xbmcgui.getCurrentWindowDialogId() != dialog
+            or not condition(f"Window.IsActive({dialog})")
+        ):
             return
         rules = [{"field": field, "operator": "is", "value": [found["title"]]}]
         # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0); an

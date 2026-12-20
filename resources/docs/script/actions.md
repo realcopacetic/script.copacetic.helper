@@ -1243,7 +1243,7 @@ listing is sorted by sort title.
 An id that isn't in the library, or a lookup that fails, does nothing: an open
 dialog stays as it is and `onfound` doesn't run. A second call while one is still
 under way does nothing, so a second press during the lookup can't open another title.
-If the topmost dialog changes during the lookup (Back, or another dialog opened), the
+If the dialog closes or another opens during the lookup (Back, even mid-fade), the
 helper does nothing, so that press isn't overridden.
 
 | Param | Accepted values | Default | What it does |

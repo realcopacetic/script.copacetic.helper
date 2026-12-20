@@ -63,13 +63,19 @@ class LibraryOpenTest(unittest.TestCase):
         year=2001,
         visible=False,
         dialogs=(12003, 12003),
+        active=True,
         **kwargs,
     ):
         self.run = []
         details = {"title": title, "year": year} if title else None
         for name, value in (
             ("library_details", lambda *args: details),
-            ("condition", lambda expression: visible),
+            (
+                "condition",
+                lambda expression: (
+                    active if expression.startswith("Window.IsActive") else visible
+                ),
+            ),
         ):
             patcher = mock.patch.object(actions, name, value)
             patcher.start()
@@ -118,6 +124,9 @@ class LibraryOpenTest(unittest.TestCase):
 
     def test_dialog_closed_during_lookup_cancels(self):
         self.assertEqual(self.open("movie", dialogs=(12003, 9999), onfound="A"), [])
+
+    def test_dialog_fading_out_during_lookup_cancels(self):
+        self.assertEqual(self.open("movie", active=False, onfound="A"), [])
         self.assertFalse(actions.home().getProperty(actions._LIBRARY_OPENING))
 
     def test_unknown_year_matches_by_name_only(self):
