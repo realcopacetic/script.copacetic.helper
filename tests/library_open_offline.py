@@ -1,9 +1,10 @@
 """
 Offline checks for library_open (script/actions.py): the path it opens, read back as
 Kodi reads it (options split on a raw "&", each "+" a space and %xx a byte), matches
-the title's name with "&", "+" or "%" in it; Container.Update when the window shows,
-else ActivateWindow; the focus param last, after the wait; nothing for an id Kodi
-no longer has. Run from the helper root:
+the title's name with "&", "+" or "%" in it; onfound's
+builtins, then Dialog.Close, then Container.Update when the window shows, else
+ActivateWindow, waited on; the focus param last; nothing for an id Kodi no longer
+has; nothing while another run is under way. Run from the helper root:
 python tests/library_open_offline.py
 """
 
@@ -31,6 +32,9 @@ sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.script import actions  # noqa: E402
+from resources.lib.shared.parser import parse_params  # noqa: E402
+
+CLOSE = ("Dialog.Close(all,true)", False)
 
 
 def kodi_xsp(builtin: str) -> dict:
@@ -47,11 +51,14 @@ def kodi_xsp(builtin: str) -> dict:
 
 
 class LibraryOpenTest(unittest.TestCase):
-    """The library answers with self.title; the builtins run land in self.run."""
+    """
+    The library answers with the title and year open() is given; each builtin run
+    lands in self.run as (builtin, wait).
+    """
 
-    def open(self, dbtype, title="Fast & Furious", visible=False, **kwargs):
+    def open(self, dbtype, title="Fast & Furious", year=2001, visible=False, **kwargs):
         self.run = []
-        details = {"title": title} if title else None
+        details = {"title": title, "year": year} if title else None
         for name, value in (
             ("library_details", lambda *args: details),
             ("condition", lambda expression: visible),
@@ -60,36 +67,68 @@ class LibraryOpenTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         patcher = mock.patch.object(
-            actions.log, "execute", lambda builtin, wait=False: self.run.append(builtin)
+            actions.log,
+            "execute",
+            lambda builtin, wait=False: self.run.append((builtin, wait)),
         )
         patcher.start()
         self.addCleanup(patcher.stop)
         actions.library_open(dbtype, "7", **kwargs)
         return self.run
 
+    def navigation(self, run):
+        """The builtin after the dialogs close, which must be waited on."""
+        self.assertEqual(run[0], CLOSE)
+        self.assertTrue(run[1][1], "the navigation is waited on")
+        return run[1][0]
+
     def test_names_kodi_would_cut_match_whole(self):
         for title in ("Fast & Furious", "Romeo + Juliet", "100%25 Wolf", 'A "B", C'):
             with self.subTest(title=title):
-                (builtin,) = self.open("movie", title=title)
+                builtin = self.navigation(self.open("movie", title=title))
                 rule = kodi_xsp(builtin)["rules"]["and"][0]
                 self.assertEqual(rule["value"], [title])
 
     def test_album_matches_by_album_in_the_music_window(self):
-        (builtin,) = self.open("album")
+        builtin = self.navigation(self.open("album"))
         self.assertTrue(builtin.startswith("ActivateWindow(Music,musicdb://albums/?"))
         self.assertEqual(kodi_xsp(builtin)["rules"]["and"][0]["field"], "album")
 
     def test_open_window_is_updated_in_place(self):
-        (builtin,) = self.open("tvshow", visible=True)
+        builtin = self.navigation(self.open("tvshow", visible=True))
         self.assertTrue(builtin.startswith("Container.Update(videodb://tvshows/"))
 
-    def test_focus_comes_last(self):
-        run = self.open("musicvideo", focus="6001")
-        self.assertEqual(run[-1], "SetFocus(6001)")
-        self.assertEqual(kodi_xsp(run[0])["type"], "musicvideos")
+    def test_onfound_runs_before_the_dialogs_close_and_focus_last(self):
+        # As RunScript passes it: Kodi splits the builtins' own commas into tokens.
+        argv = [
+            "script.copacetic.helper",
+            "onfound=SetProperty(A",
+            "true)|SetProperty(B",
+            "true",
+            "home)",
+        ]
+        onfound = parse_params(argv, mode="script")["onfound"]
+        run = self.open("musicvideo", focus="6001", onfound=onfound)
+        self.assertEqual(
+            run[:2],
+            [("SetProperty(A,true)", False), ("SetProperty(B,true,home)", False)],
+        )
+        self.assertEqual(kodi_xsp(self.navigation(run[2:]))["type"], "musicvideos")
+        self.assertEqual(run[-1], ("SetFocus(6001)", False))
 
-    def test_gone_title_opens_nothing(self):
-        self.assertEqual(self.open("movie", title="", focus="6001"), [])
+    def test_gone_title_leaves_the_dialog_alone(self):
+        run = self.open("movie", title="", focus="6001", onfound="SetProperty(A,true)")
+        self.assertEqual(run, [])
+        self.assertEqual(actions.home().getProperty(actions._LIBRARY_OPENING), "")
+
+    def test_second_press_during_a_run_does_nothing(self):
+        actions.home().setProperty(actions._LIBRARY_OPENING, "true")
+        self.addCleanup(actions.home().clearProperty, actions._LIBRARY_OPENING)
+        self.assertEqual(self.open("movie", onfound="SetProperty(A,true)"), [])
+
+    def test_run_clears_its_guard(self):
+        self.open("album")
+        self.assertEqual(actions.home().getProperty(actions._LIBRARY_OPENING), "")
 
 
 if __name__ == "__main__":

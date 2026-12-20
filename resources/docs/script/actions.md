@@ -1231,22 +1231,33 @@ works from Piers), so the listing matches the title's name in a smart playlist
 `$ESCINFO` only quotes, so an `&` in the name cuts the path and a `+` turns into a
 space. The helper reads the name from the library and URL-encodes the playlist.
 
-If the window is showing, its listing is replaced with `Container.Update`; otherwise
-`ActivateWindow` opens it. The listing is sorted by sort title. Two titles with the
-same name are both listed. An id that isn't in the library does nothing.
+Two titles with the same name are both listed. Once the title is found,
+the helper runs the `onfound` builtins, closes every dialog (Kodi refuses
+`ActivateWindow` while a modal dialog is open), then replaces the listing with
+`Container.Update` if the window is showing, or opens it with `ActivateWindow`. The
+listing is sorted by sort title.
+
+An id that isn't in the library, or a lookup that fails, does nothing: an open
+dialog stays as it is and `onfound` doesn't run. A second call while one is still
+under way does nothing, so a second press during the lookup can't open another title.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `dbtype` | `movie`, `tvshow`, `musicvideo`, `album` | required | The title's `ListItem.DBType` |
 | `dbid` | database id | required | The title's `ListItem.DBID` |
 | `focus` | control id | none | A control to focus once the listing has loaded |
+| `onfound` | builtins, separated by `\|` | none | Run once the title is found, before the dialogs close |
 
-The action runs after the rest of the click, so a skin step that needs the new
-listing goes in `focus`, not in a later `<onclick>`. In this example, control `6001`
-in the Videos and Music windows opens the info of the listing's first item:
+The action runs after the rest of the click, so leave `Dialog.Close` out of the
+click: closing the dialog there leaves the window behind it taking keys during the
+lookup. A skin step that needs the new listing goes in `focus`, and one that should
+only happen when the title opens (state the window it lands on reads) goes in
+`onfound`, not in another `<onclick>`. In this example, a property tells the info
+dialog's next load that it was opened from a rail, and control `6001` in the Videos
+and Music windows opens the info of the listing's first item:
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=library_open,dbtype=$INFO[ListItem.DBType],dbid=$INFO[ListItem.DBID],focus=6001)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=library_open,dbtype=$INFO[ListItem.DBType],dbid=$INFO[ListItem.DBID],focus=6001,onfound=SetProperty(OpenedFromRail,true))</onclick>
 ```
 
 ---

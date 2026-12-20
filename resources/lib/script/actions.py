@@ -1519,6 +1519,8 @@ _TITLE_LISTINGS = {
     "musicvideo": ("Videos", "videodb://musicvideos/titles/", "title"),
     "album": ("Music", "musicdb://albums/", "album"),
 }
+# Home property set while a library_open runs.
+_LIBRARY_OPENING = "helper_library_opening"
 
 
 @action
@@ -1530,22 +1532,37 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     :param dbtype: movie, tvshow, musicvideo or album.
     :param dbid: Library id.
     :param focus: Control to focus once the listing has loaded.
+    :param onfound: Builtins, separated by |, run once the title is found.
     """
-    window, listing, field = _TITLE_LISTINGS[dbtype]
-    if not (found := library_details(dbtype, to_int(dbid), ["title"], "library_open")):
+    home_window = home()
+    # A second press during the lookup would open a second listing.
+    if home_window.getProperty(_LIBRARY_OPENING):
         return
-    path = xsp_path(
-        listing,
-        [{"field": field, "operator": "is", "value": [found["title"]]}],
-        order={"direction": "ascending", "ignorefolders": 0, "method": "sorttitle"},
-        type=f"{dbtype}s",
-    )
-    if condition(f"Window.IsVisible({window})"):
-        log.execute(f"Container.Update({path})", wait=True)
-    else:
-        log.execute(f"ActivateWindow({window},{path})", wait=True)
-    if focus := kwargs.get("focus"):
-        log.execute(f"SetFocus({focus})")
+    home_window.setProperty(_LIBRARY_OPENING, "true")
+    try:
+        window, listing, field = _TITLE_LISTINGS[dbtype]
+        found = library_details(dbtype, to_int(dbid), ["title"], "library_open")
+        if not found:
+            return
+        path = xsp_path(
+            listing,
+            [{"field": field, "operator": "is", "value": [found["title"]]}],
+            order={"direction": "ascending", "ignorefolders": 0, "method": "sorttitle"},
+            type=f"{dbtype}s",
+        )
+        if onfound := kwargs.get("onfound"):
+            for builtin in onfound.split("|"):
+                log.execute(builtin)
+        # Kodi refuses ActivateWindow while a modal dialog is open (GUIWindowManager).
+        log.execute("Dialog.Close(all,true)")
+        if condition(f"Window.IsVisible({window})"):
+            log.execute(f"Container.Update({path})", wait=True)
+        else:
+            log.execute(f"ActivateWindow({window},{path})", wait=True)
+        if focus := kwargs.get("focus"):
+            log.execute(f"SetFocus({focus})")
+    finally:
+        home_window.clearProperty(_LIBRARY_OPENING)
 
 
 # Broadcast fields the smart select reads besides label and title (masked if locked).
