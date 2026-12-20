@@ -50,9 +50,8 @@ def elide_true(condition: str) -> str:
     return "" if condition == "true" else condition
 
 
-# Kodi's InfoExpression::Parse reads every one of these as an operator, even inside
-# a test's parentheses. A $EXP reference is flattened bracketed, so it is one operand,
-# and Register resolves $LOCALIZE before parsing, so its brackets are no operators.
+# InfoExpression::Parse reads these as operators even inside parentheses; a $EXP is
+# flattened bracketed and Register expands $LOCALIZE first, so each is one operand.
 _OPERAND_SPLIT = re.compile(r"((?:[^\[\]!+|$]|\$LOCALIZE\[\d+\])+|\$EXP\[[^\[\]]*\]|.)")
 _EXP_REF = re.compile(r"\$EXP\[([^\[\]]*)\]")
 _OPAQUE = re.compile(r"\$(?!EXP\[|LOCALIZE\[\d+\])")
