@@ -19,10 +19,6 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# osd.xml's blk_osd_identity logo's W x H box; DialogFullScreenInfo.xml's logo fits
-# its own box by height.
-IDENTITY_LOGO_BOX = (600, 90)
-INFO_LOGO_BOX = (840, 200)
 # Windows that mount it: id, and the logo side sized (player_clearlogo_<side>).
 IDENTITY_WINDOWS = {
     "seekbar": (10115, "width"),
@@ -85,30 +81,44 @@ def reposition_control(
     return True
 
 
-def size_identity(window: str, control_id: str = "") -> None:
+def size_identity(window: str, control_id: str = "", fit: str = "") -> None:
     """
-    Fit a window's identity logo control to the playing item's logo, so the label
-    beside it or the lines under it follow, then stamp the window sized for it.
+    Fit a window's identity logo control to the playing item's logo in its box, so the
+    label beside it or the lines under it follow, then stamp the window sized for it.
 
     :param window: seekbar, videoosd or fullscreeninfo, as in player_identity_<window>.
     :param control_id: The skin's logo id; the service passes none and uses the last.
+    :param fit: The logo's box, "W,H", passed with control_id.
     """
-    key = f"player_identity_id_{window}"
+    id_key = f"player_identity_id_{window}"
+    fit_key = f"player_identity_fit_{window}"
     # Kept before the logo is read, so a video start's service call after it finds it.
     if control_id:
-        window_property(key, value=control_id)
+        window_property(id_key, value=control_id)
+        window_property(fit_key, value=fit)
     else:
-        control_id = infolabel(f"Window(home).Property({key})")
+        control_id = infolabel(f"Window(home).Property({id_key})")
+        fit = infolabel(f"Window(home).Property({fit_key})")
     if not control_id:
         return
     window_id, side = IDENTITY_WINDOWS[window]
-    size = to_int(infolabel(f"Window(home).Property(player_clearlogo_{side})"))
+    logo = infolabel("Window(home).Property(player_clearlogo)")
+    fit_w, fit_h = (to_int(v) for v in fit.split(","))
+    w, h = (
+        to_int(infolabel(f"Window(home).Property(player_clearlogo_{k})"))
+        for k in ("width", "height")
+    )
+    if not logo:
+        size = 0
+    elif side == "width":
+        size = min(fit_w, round(fit_h * w / h)) if h else fit_w
+    else:
+        size = min(fit_h, round(fit_w * h / w)) if w else fit_h
     if size and not reposition_control(
         int(control_id), window_id=window_id, **{side[0]: size}
     ):
         # Unsized, the label stays hidden rather than sit beside the wrong width.
         return
-    logo = infolabel("Window(home).Property(player_clearlogo)")
     window_property(f"player_identity_{window}", value=logo)
 
 

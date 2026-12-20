@@ -19,11 +19,7 @@ from xbmcgui import getCurrentWindowDialogId
 
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
-from resources.lib.shared.placement import (
-    IDENTITY_LOGO_BOX,
-    INFO_LOGO_BOX,
-    size_identity,
-)
+from resources.lib.shared.placement import size_identity
 from resources.lib.apis import theintrodb
 from resources.lib.service import games, lyrics, playnext, segments
 from resources.lib.service.trailer import (
@@ -626,9 +622,9 @@ class PlayerMonitor(Player):
 
     def _identity(self, tag: InfoTagVideo, path: str) -> dict[str, str]:
         """
-        The identity lockup's logo, cropped, with its width in the lockup's box and its
-        height in full-screen info's; for a file outside the library whose title is its
-        file name, a clean name.
+        The identity lockup's logo, cropped, with its size, which size_identity fits
+        into the box each window passed; for a file outside the library whose title is
+        its file name, a clean name.
 
         :param tag: The playing video's info tag.
         :param path: The playing file.
@@ -656,17 +652,11 @@ class PlayerMonitor(Player):
                 )
             },
         )
-        box_w, box_h = IDENTITY_LOGO_BOX
-        info_w, info_h = INFO_LOGO_BOX
         w, h = (to_int(art.get(f"clearlogo_{k}")) for k in ("width", "height"))
         return props | {
             "player_clearlogo": art.get("clearlogo") or logo,
-            "player_clearlogo_width": str(
-                min(box_w, round(box_h * w / h)) if h else box_w
-            ),
-            "player_clearlogo_height": str(
-                min(info_h, round(info_w * h / w)) if w else info_h
-            ),
+            "player_clearlogo_width": str(w),
+            "player_clearlogo_height": str(h),
         }
 
     @staticmethod
