@@ -94,12 +94,13 @@ def size_identity(window: str, control_id: str = "", fit: str = "") -> None:
     fit_key = f"player_identity_fit_{window}"
     # Kept before the logo is read, so a video start's service call after it finds it.
     if control_id:
-        window_property(id_key, value=control_id)
         window_property(fit_key, value=fit)
+        window_property(id_key, value=control_id)
     else:
         control_id = infolabel(f"Window(home).Property({id_key})")
         fit = infolabel(f"Window(home).Property({fit_key})")
-    if not control_id:
+    # An id kept by an older helper has no box.
+    if not (control_id and fit):
         return
     window_id, side = IDENTITY_WINDOWS[window]
     logo = infolabel("Window(home).Property(player_clearlogo)")
