@@ -98,10 +98,36 @@ NAME_TOKEN = re.compile(r"\$\w+\[(?:[^\[\]]|\[[^\[\]]*\])*\]|\{[^{}]*\}")  # any
 PYTHON_ACCESS = {"setProperty", "clearProperty", "getProperty"}
 WINDOWS = {"Window", "home", "window", "self"}  # receivers that are windows, not items
 PROPERTIES = {  # names written or read where the lint cannot see: where
+    "achievements.beaten": "Kodi's achievements dialog (DialogGameAchievements.cpp:477;"
+    " gamedialogs.xml:218)",
+    "achievements.hassets": "Kodi's achievements dialog (DialogGameAchievements.cpp:478;"
+    " gamedialogs.xml:302)",
+    "achievements.setenabled": "Kodi's achievements dialog"
+    " (DialogGameAchievements.cpp:480; gamedialogs.xml:10)",
+    "achievements.settitle": "Kodi's achievements dialog"
+    " (DialogGameAchievements.cpp:479; gamedialogs.xml:300)",
+    "achievements.settoggleable": "Kodi's achievements dialog"
+    " (DialogGameAchievements.cpp:481; gamedialogs.xml:312)",
+    "gamediscmanager.showdisclist": "Kodi's disc manager (DialogGameDiscManager.cpp:292,"
+    " :304, named in DiscManagerIDs.h:35; gamedialogs.xml:63)",
+    "gamediscmanager.showmenu": "Kodi's disc manager (DialogGameDiscManager.cpp:291,"
+    " :303, named in DiscManagerIDs.h:34; gamedialogs.xml:26)",
+    "header": "Kodi's achievements dialog (DialogGameAchievements.cpp:474;"
+    " gamedialogs.xml:218)",
     "info_settled": "Again.settle writes the settled= name infoscreen.xml's 9000 gives",
     "isradio": "Kodi's PVR windows (CGUIWindowPVRBase::OnInitWindow) and its channel"
     " and group managers (GUIDialogPVRChannelManager.cpp, GUIDialogPVRGroupManager.cpp;"
     " pvrmanagers.xml:9, :13)",
+    "leaderboards.description": "Kodi's leaderboard entries dialog"
+    " (DialogGameLeaderboardEntries.cpp:236; gamedialogs.xml:621)",
+    "leaderboards.gametitle": "Kodi's leaderboards dialog"
+    " (DialogGameLeaderboards.cpp:624; gamedialogs.xml:469)",
+    "leaderboards.playerbest": "Kodi's leaderboard entries dialog"
+    " (DialogGameLeaderboardEntries.cpp:460; gamedialogs.xml:621)",
+    "leaderboards.status": "both leaderboard dialogs (DialogGameLeaderboards.cpp:682,"
+    " DialogGameLeaderboardEntries.cpp:381; gamedialogs.xml:474)",
+    "leaderboards.title": "Kodi's leaderboard entries dialog"
+    " (DialogGameLeaderboardEntries.cpp:235; gamedialogs.xml:591)",
     "plugin.video.youtube-busy": "YouTube's own; trailer.py clears one it stranded",
     "pvrosd_guide_timers": "pvr_smart_select writes the stamp= name pvrosd.xml gives",
     "random_seed": "roll_seed writes the prop= name loads.xml gives",
