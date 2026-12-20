@@ -35,8 +35,8 @@ reports it as video: it sets its own (see [Games](games.md)).
 | `player_director` | One of the video's directors | A video with a director starts |
 | `player_start` | The playing file's path, for a skin's start-of-playback label; a skin clears it when its label is done | A video starts, not when the skin is entered mid-playback |
 | `player_clearlogo` | The playing item's clearlogo (an episode's show's), cropped to its visible edges; the original if cropping fails | A video with a clearlogo starts |
-| `player_clearlogo_width` | That logo's width when fitted into a 600 x 90 box, in skin pixels | As above |
-| `player_clearlogo_height` | That logo's height when fitted into an 840 x 200 box (full-screen info's), in skin pixels | As above |
+| `player_clearlogo_width` | That logo's width in pixels, `0` if cropping fails; [`size_identity`](../script/actions.md#size_identity) fits it into each window's box | As above |
+| `player_clearlogo_height` | That logo's height in pixels, as above | As above |
 | `player_identity_<window>` | `player_clearlogo` once that window's logo control is sized to it (`seekbar`, `videoosd`, `fullscreeninfo`) | A video starts; for `videoosd` and `fullscreeninfo`, also the [`size_identity`](../script/actions.md#size_identity) action |
 | `player_clean_title`, `player_clean_year` | A film's title and year, by Kodi's own clean-up of its file name | A video outside the library starts whose title is its file name |
 | `player_clean_tvshowtitle`, `player_clean_episode`, `player_clean_title` | For a file named like an episode (`S01E07` or `1x07`): the show, the `1x07` code and the episode title | As above |
@@ -124,15 +124,15 @@ playback comes back to it.
 
 The identity properties let a skin put a two-line label right beside the playing item's
 logo. Kodi images can't size themselves to their picture, so the service crops the logo,
-works out its width in a 600 x 90 box, and sets the width of the logo control in the
+works out its width in the window's box, and sets the width of the logo control in the
 seek bar dialog at once, and in the video OSD if it is open. Mount the logo with
 `<aspectratio aligny="center">keep</aspectratio>` and left alignment, run
-[`size_identity`](../script/actions.md#size_identity) with its id from the window's
-`<onload>`, and show the label beside it once `player_identity_<window>` equals
-`player_clearlogo`. Full-screen info's logo is sized by height instead, its logo's in an
-840 x 200 box, so the lines stacked under it close up to the logo (and at once if the
-dialog is open). The service sizes only a window whose `size_identity` has run, with the
-id it passed; the action sizes an open the service didn't (the video OSD's first open
+[`size_identity`](../script/actions.md#size_identity) with its id and box from the
+window's `<onload>`, and show the label beside it once `player_identity_<window>` equals
+`player_clearlogo`. Full-screen info's logo is sized by height instead, fitted in its
+box, so the lines stacked under it close up to the logo (and at once if the dialog is
+open). The service sizes only a window whose `size_identity` has run, with the id and
+box it passed; the action sizes an open the service didn't (the video OSD's first open
 after a new file; either window after a skin reload, which rebuilds its controls). A
 window without that control is left alone, and its stamp isn't set.
 
