@@ -56,7 +56,15 @@ class LibraryOpenTest(unittest.TestCase):
     lands in self.run as (builtin, wait).
     """
 
-    def open(self, dbtype, title="Fast & Furious", year=2001, visible=False, **kwargs):
+    def open(
+        self,
+        dbtype,
+        title="Fast & Furious",
+        year=2001,
+        visible=False,
+        dialogs=(12003, 12003),
+        **kwargs,
+    ):
         self.run = []
         details = {"title": title, "year": year} if title else None
         for name, value in (
@@ -66,6 +74,12 @@ class LibraryOpenTest(unittest.TestCase):
             patcher = mock.patch.object(actions, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        topmost = iter(dialogs)
+        patcher = mock.patch.object(
+            actions.xbmcgui, "getCurrentWindowDialogId", lambda: next(topmost)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
         patcher = mock.patch.object(
             actions.log,
             "execute",
@@ -90,13 +104,21 @@ class LibraryOpenTest(unittest.TestCase):
                 self.assertEqual(rule["value"], [title])
 
     def test_year_narrows_same_names(self):
-        for dbtype in ("movie", "tvshow", "musicvideo", "album"):
+        for dbtype in ("movie", "tvshow", "musicvideo"):
             with self.subTest(dbtype=dbtype):
                 builtin = self.navigation(self.open(dbtype, year=1996))
                 year = kodi_xsp(builtin)["rules"]["and"][1]
                 self.assertEqual(
                     year, {"field": "year", "operator": "is", "value": ["1996"]}
                 )
+
+    def test_album_matches_by_name_only(self):
+        builtin = self.navigation(self.open("album", year=1996))
+        self.assertEqual(len(kodi_xsp(builtin)["rules"]["and"]), 1)
+
+    def test_dialog_closed_during_lookup_cancels(self):
+        self.assertEqual(self.open("movie", dialogs=(12003, 9999), onfound="A"), [])
+        self.assertFalse(actions.home().getProperty(actions._LIBRARY_OPENING))
 
     def test_unknown_year_matches_by_name_only(self):
         builtin = self.navigation(self.open("tvshow", year=0))
@@ -112,7 +134,7 @@ class LibraryOpenTest(unittest.TestCase):
         self.assertTrue(builtin.startswith("Container.Update(videodb://tvshows/"))
 
     def test_onfound_runs_before_the_dialogs_close_and_focus_last(self):
-        # As RunScript passes it: Kodi splits the builtins' own commas into tokens.
+        # Split at its commas, which parse_params must rejoin (Kodi keeps it whole).
         argv = [
             "script.copacetic.helper",
             "onfound=SetProperty(A",

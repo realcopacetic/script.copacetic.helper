@@ -1526,8 +1526,8 @@ _LIBRARY_OPENING = "helper_library_opening"
 @action
 def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     """
-    Open a library title's own listing, matched by name and year in an xsp the
-    helper encodes, so "&" or "+" in the name can't break it; reuses the open window.
+    Open a library title's own listing, matched by name (and year, not for albums) in
+    an xsp the helper encodes, so "&" or "+" can't break it; reuses the open window.
 
     :param dbtype: movie, tvshow, musicvideo or album.
     :param dbid: Library id.
@@ -1541,12 +1541,15 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     home_window.setProperty(_LIBRARY_OPENING, "true")
     try:
         window, listing, field = _TITLE_LISTINGS[dbtype]
+        dialog = xbmcgui.getCurrentWindowDialogId()
         found = library_details(dbtype, to_int(dbid), ["title", "year"], "library_open")
-        if not found:
+        # Back or another dialog during the lookup cancels the open.
+        if not found or xbmcgui.getCurrentWindowDialogId() != dialog:
             return
         rules = [{"field": field, "operator": "is", "value": [found["title"]]}]
-        # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0).
-        if found["year"]:
+        # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0); an
+        # album's year can come from the date its rule doesn't read (GetYearString).
+        if found["year"] and dbtype != "album":
             rules.append(
                 {"field": "year", "operator": "is", "value": [f"{found['year']}"]}
             )
