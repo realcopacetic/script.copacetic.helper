@@ -1526,8 +1526,8 @@ _LIBRARY_OPENING = "helper_library_opening"
 @action
 def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     """
-    Open a library title's own listing, matched by name in an xsp the helper
-    encodes, so "&" or "+" in the name can't break it; reuses the open window.
+    Open a library title's own listing, matched by name and year in an xsp the
+    helper encodes, so "&" or "+" in the name can't break it; reuses the open window.
 
     :param dbtype: movie, tvshow, musicvideo or album.
     :param dbid: Library id.
@@ -1541,12 +1541,18 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     home_window.setProperty(_LIBRARY_OPENING, "true")
     try:
         window, listing, field = _TITLE_LISTINGS[dbtype]
-        found = library_details(dbtype, to_int(dbid), ["title"], "library_open")
+        found = library_details(dbtype, to_int(dbid), ["title", "year"], "library_open")
         if not found:
             return
+        rules = [{"field": field, "operator": "is", "value": [found["title"]]}]
+        # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0).
+        if found["year"]:
+            rules.append(
+                {"field": "year", "operator": "is", "value": [f"{found['year']}"]}
+            )
         path = xsp_path(
             listing,
-            [{"field": field, "operator": "is", "value": [found["title"]]}],
+            rules,
             order={"direction": "ascending", "ignorefolders": 0, "method": "sorttitle"},
             type=f"{dbtype}s",
         )
