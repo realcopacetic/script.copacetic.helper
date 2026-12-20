@@ -1111,7 +1111,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     """
     The file's favourites that Favourites.GetFavourites lists too (Kodi drops locked
     sources' and parameterless ones, CFavouritesURL::Parse). With no list, all of
-    them, or none while locks are set, as the lock filter can't be applied then.
+    them, or none while locked outside master mode, as Kodi filters those lists.
 
     :return: (action, label, thumb) tuples, in Kodi's order.
     """
@@ -1124,7 +1124,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     )
     if "result" not in response:
         log.warning(f"browse → Favourites.GetFavourites failed: {response}")
-        return [] if condition("System.HasLocks") else favourites
+        return [] if condition("System.HasLocks + !System.IsMaster") else favourites
     listed = Counter(
         (
             _as_read(row["title"]),
