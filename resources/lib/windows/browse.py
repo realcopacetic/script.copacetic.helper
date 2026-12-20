@@ -20,6 +20,7 @@ from resources.lib.library.favourites import deparamify, split_exec
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     ADDON,
+    condition,
     expand_localize,
     json_call,
     paramify,
@@ -1108,9 +1109,9 @@ def _as_read(text: str) -> str:
 
 def _listed_favourites() -> list[tuple[str, str, str]]:
     """
-    The file's favourites that Favourites.GetFavourites lists too: Kodi leaves
-    out one whose media source is locked while the master lock is on, and one
-    whose builtin has no parameters (CFavouritesURL::Parse). With no list, all of them.
+    The file's favourites that Favourites.GetFavourites lists too (Kodi drops locked
+    sources' and parameterless ones, CFavouritesURL::Parse). With no list, all of
+    them, or none while locks are set, as the lock filter can't be applied then.
 
     :return: (action, label, thumb) tuples, in Kodi's order.
     """
@@ -1123,7 +1124,7 @@ def _listed_favourites() -> list[tuple[str, str, str]]:
     )
     if "result" not in response:
         log.warning(f"browse → Favourites.GetFavourites failed: {response}")
-        return favourites
+        return [] if condition("System.HasLocks") else favourites
     listed = Counter(
         (
             _as_read(row["title"]),
