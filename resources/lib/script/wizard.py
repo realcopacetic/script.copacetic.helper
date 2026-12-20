@@ -68,9 +68,8 @@ def run(path: str, when: str = "") -> bool:
     home().setProperty(WIZARD, "asking")
     steps, counted = wizard.get("steps", []), []
     for index, step in enumerate(steps):
-        # An entry's reload holds this until the skin clears it: a real No asked
-        # meanwhile would read as the reload closing the dialog. Capped like the
-        # skin's reload splash (60 s), in case a skin never clears it.
+        # Wait out an entry's reload, or a No asked meanwhile reads as the reload
+        # closing the dialog; capped at the skin's reload splash (60 s).
         for _ in range(600):
             if not infolabel(RELOADING):
                 break
