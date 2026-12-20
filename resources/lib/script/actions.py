@@ -90,6 +90,7 @@ from resources.lib.shared.utilities import (
     topmost_window_id,
     url_decode_path,
     window_property,
+    xsp_path,
 )
 
 REGISTRY = {}
@@ -1509,6 +1510,42 @@ def info_back(**kwargs: str) -> None:
             return
     window_property("info_hop")
     _show_info(None)
+
+
+# Per library_open type: its window, its title listing and the xsp field for its name.
+_TITLE_LISTINGS = {
+    "movie": ("Videos", "videodb://movies/titles/", "title"),
+    "tvshow": ("Videos", "videodb://tvshows/titles/", "title"),
+    "musicvideo": ("Videos", "videodb://musicvideos/titles/", "title"),
+    "album": ("Music", "musicdb://albums/", "album"),
+}
+
+
+@action
+def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
+    """
+    Open a library title's own listing, matched by name in an xsp the helper
+    encodes, so "&" or "+" in the name can't break it; reuses the open window.
+
+    :param dbtype: movie, tvshow, musicvideo or album.
+    :param dbid: Library id.
+    :param focus: Control to focus once the listing has loaded.
+    """
+    window, listing, field = _TITLE_LISTINGS[dbtype]
+    if not (found := library_details(dbtype, to_int(dbid), ["title"], "library_open")):
+        return
+    path = xsp_path(
+        listing,
+        [{"field": field, "operator": "is", "value": [found["title"]]}],
+        order={"direction": "ascending", "ignorefolders": 0, "method": "sorttitle"},
+        type=f"{dbtype}s",
+    )
+    if condition(f"Window.IsVisible({window})"):
+        log.execute(f"Container.Update({path})", wait=True)
+    else:
+        log.execute(f"ActivateWindow({window},{path})", wait=True)
+    if focus := kwargs.get("focus"):
+        log.execute(f"SetFocus({focus})")
 
 
 # Broadcast fields the smart select reads besides label and title (masked if locked).
