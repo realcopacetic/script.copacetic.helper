@@ -1,8 +1,8 @@
 # author: realcopacetic
 
 """
-A skin's wizard: a run of Kodi's yes/no dialogs read from a JSON file in the skin,
-each answer running onclick entries. Called by script/actions.py (wizard).
+A skin's wizard: a run of Kodi's yes/no and select dialogs read from a JSON file in
+the skin, each answer running onclick entries. Called by script/actions.py (wizard).
 """
 
 import copy
@@ -38,8 +38,8 @@ ENTRIES = {
 EDITORS = {"dynamic_settings_window"}
 # A plugin's dialogs: up to 10 s to open, done once none has been up for 2 s.
 APPEAR_POLLS, QUIET_POLLS = 50, 10
-# Kodi's yes/no and OK dialogs, the wizard's own.
-OURS = frozenset({10100, 12002})
+# Kodi's yes/no, OK and select dialogs, the wizard's own.
+OURS = frozenset({10100, 12000, 12002})
 RELOADING = "Window(home).Property(helper_reloading)"
 # The step's place for the skin's dialog: its text ("Step 2 of 7") and both numbers.
 PROGRESS, STEP, STEPS = (
@@ -80,17 +80,19 @@ def run(path: str, when: str = "") -> bool:
         if step.get("condition") and not condition(step["condition"]):
             continue
         _progress(wizard.get("progress", ""), steps, index, counted)
-        answer = _ask(step)
+        answer, value = _select(step) if "options" in step else (_ask(step), "")
         # Once it has closed, so other dialogs its entries open don't show the step.
         _below()
         for name in (PROGRESS, STEP, STEPS):
             window_property(name)
-        # Such a close answers no, not back: only Back sets the dialog's cancel.
-        if answer == "no" and (monitor.abortRequested() or infolabel(RELOADING)):
+        # Such a close answers yes/no's no (only Back sets its cancel), a select's back.
+        if answer in ("no", "back") and (
+            monitor.abortRequested() or infolabel(RELOADING)
+        ):
             log.debug("wizard → ended by an exit or a reload")
             break
         log.debug(f"wizard → {step.get('heading', '')}: {answer}")
-        for entry in step.get(f"on_{answer}", []):
+        for entry in _fill(step.get(f"on_{answer}", []), value):
             if entry.get("condition") and not condition(entry["condition"]):
                 continue
             if entry.get("action") not in EDITORS:
@@ -161,6 +163,41 @@ def _ask(step: dict) -> str:
         defaultbutton=FOCUS[step.get("focus", "no")],
     )
     return ANSWERS[result]
+
+
+def _select(step: dict) -> tuple[str, str]:
+    """
+    One step's select dialog, its options' labels in order, on the current value.
+
+    :param step: The step: heading, options (value: label), current (an infolabel).
+    :return: (select, the picked value), or (back, "") for Back.
+    """
+    values = list(step["options"])
+    current = infolabel(step.get("current", ""))
+    index = xbmcgui.Dialog().select(
+        expand_localize(step.get("heading", "")),
+        [expand_localize(label) for label in step["options"].values()],
+        preselect=values.index(current) if current in values else 0,
+    )
+    return ("back", "") if index < 0 else ("select", values[index])
+
+
+def _fill(entries: object, value: str) -> object:
+    """
+    The entries with each {value} replaced by a select's pick; others pass as they are.
+
+    :param entries: An answer's entries, or one of their keys' values.
+    :param value: The picked value; empty leaves the entries untouched.
+    """
+    if not value:
+        return entries
+    if isinstance(entries, str):
+        return entries.replace("{value}", value)
+    if isinstance(entries, list):
+        return [_fill(item, value) for item in entries]
+    if isinstance(entries, dict):
+        return {key: _fill(item, value) for key, item in entries.items()}
+    return entries
 
 
 def _run(entry: dict) -> None:

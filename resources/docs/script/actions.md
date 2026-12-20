@@ -2778,7 +2778,8 @@ own `when` stops it if Home was left while it loaded:
 
 Runs a wizard the skin describes in a JSON file: one Kodi yes/no dialog per step, in
 order, each answer running a list of [onclick](../builders/06-controls.md#onclick)
-entries. Kodi's own dialogs draw it, so the skin's `DialogConfirm.xml` styles it. Back
+entries; a step with `options` is a select dialog instead. Kodi's own dialogs draw it,
+so the skin's `DialogConfirm.xml` and `DialogSelect.xml` style it. Back
 answers `back` (no entries unless the step has `on_back`); there is no going back a
 step. A dialog closed as Kodi exits or the helper reloads the skin
 (`helper_reloading` set) ends the wizard without running that answer's entries. So
@@ -2822,6 +2823,9 @@ condition holds now, so it can grow when a step's condition turns true. Each ste
 | `end` | Answers that end the wizard once their entries have run, e.g. `["no", "back"]` |
 | `group` | Steps with the same group share one number in `progress`, e.g. an add-on's install, switch-on and sign-in |
 | `counted` | `false` leaves the step out of `progress` (the property is cleared for it), e.g. a welcome |
+| `options` | Makes the step a select dialog, under `heading`: an object of value to label, listed in order. Picking one answers `select` |
+| `current` | With `options`: an infolabel read as the step comes up; the option with that value is focused, else the first |
+| `on_select` | With `options`: entries run for a pick, each `{value}` in them replaced by the picked value |
 
 An entry is a `custom` builtin (`action`) or a `runtime_script` action (`action` and
 `kwargs`), run in the wizard's own script, so it returns once a window or dialog it
@@ -2840,6 +2844,12 @@ leaves them to the wizard's own rebuild.
 ```json
 {
   "steps": [
+    {
+      "heading": "Which age rating flags?",
+      "options": { "BBFC": "BBFC (UK)", "MPAA": "MPAA (US)", "FSK": "FSK (Germany)" },
+      "current": "Skin.String(rating_system)",
+      "on_select": [ { "type": "runtime_script", "action": "set_runtime_field", "kwargs": { "mapping": "copacetic", "item": "views", "field": "rating_system", "value": "{value}" } } ]
+    },
     {
       "heading": "Endless queue",
       "message": "Keep the music going with songs like the one playing?",

@@ -5,7 +5,8 @@ Back runs on_back alone; an exit or the helper's reload closing a dialog (a No) 
 it, a real answer meanwhile still counts; a step waits out a reload that is under way
 (an exit then asks nothing), so a real No after it counts; end stops; a step
 with no buttons is an OK
-dialog; labels and focus reach yesnocustom; an entry's condition gates it; wait
+dialog; labels and focus reach yesnocustom; a select step fills its pick into its
+entries, preselects the current value and backs out like Back; an entry's condition gates it; wait
 polls the plugin's dialogs; a settings window entry that changed something counts
 earlier changes as built; a false when asks nothing; the progress counts a group
 once and a step that turns true; one wizard at a time, one still loading waited for;
@@ -213,6 +214,34 @@ class Wizard(unittest.TestCase):
         )
         self.assertFalse(wizard.run(self.write([self.step()])))
         self.assertEqual(self.ran, [])
+
+    def select(self, **keys) -> dict:
+        set_value = {**ENTRY, "action": "set", "kwargs": {"value": "{value}"}}
+        options = {"BBFC": "uk", "MPAA": "us", "FSK": "de"}
+        return {"heading": "h", "options": options, "on_select": [set_value]} | keys
+
+    def test_a_select_runs_its_entries_with_the_pick_on_the_current_value(self):
+        self.dialog.return_value.select.return_value = 2
+        labels = {"Skin.String(rating_system)": "MPAA"}
+        with patch.object(wizard, "infolabel", lambda label: labels.get(label, "")):
+            wizard.run(self.write([self.select(current="Skin.String(rating_system)")]))
+        self.dialog.return_value.select.assert_called_once_with(
+            "H", ["UK", "US", "DE"], preselect=1
+        )
+        self.assertEqual(
+            self.ran, [{**ENTRY, "action": "set", "kwargs": {"value": "FSK"}}]
+        )
+
+    def test_a_select_backed_out_of_runs_on_back_alone(self):
+        self.dialog.return_value.select.return_value = -1
+        wizard.run(self.write([self.select(on_back=[ENTRY])]))
+        self.assertEqual(self.ran, [ENTRY])
+
+    def test_a_reload_closing_a_select_ends_it(self):
+        self.dialog.return_value.select.side_effect = self.reload_then(-1)
+        wizard.run(self.write([self.select(on_back=[ENTRY]), self.step()]))
+        self.assertEqual(self.ran, [])
+        self.dialog.return_value.yesnocustom.assert_not_called()
 
     def test_wait_polls_until_the_dialogs_over_the_window_beneath_close(self):
         # The settings window (10001) for three polls, the sign-in for two, then gone.
