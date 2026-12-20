@@ -1231,8 +1231,10 @@ works from Piers), so the listing matches the title's name in a smart playlist
 `$ESCINFO` only quotes, so an `&` in the name cuts the path and a `+` turns into a
 space. The helper reads the name from the library and URL-encodes the playlist.
 
-The playlist also matches the title's year when the library knows it, so two titles
-with the same name from different years aren't both listed. Once the title is found,
+For a movie, TV show or music video the playlist also matches the year when the
+library knows it, so two titles with the same name from different years aren't both
+listed. Albums match by name only: an album's year can come from the date its year
+rule doesn't read. Once the title is found,
 the helper runs the `onfound` builtins, closes every dialog (Kodi refuses
 `ActivateWindow` while a modal dialog is open), then replaces the listing with
 `Container.Update` if the window is showing, or opens it with `ActivateWindow`. The
@@ -1241,6 +1243,8 @@ listing is sorted by sort title.
 An id that isn't in the library, or a lookup that fails, does nothing: an open
 dialog stays as it is and `onfound` doesn't run. A second call while one is still
 under way does nothing, so a second press during the lookup can't open another title.
+If the topmost dialog changes during the lookup (Back, or another dialog opened), the
+helper does nothing, so that press isn't overridden.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
