@@ -919,9 +919,10 @@ class PlayerMonitor(Player):
         state = infolabel("Window(home).Property(trailer_state)")
         if state != "pending":
             # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on
-            # Home, park it and the watchdog reaps it once the user idles.
+            # Home, park it for the watchdog; orphaned would read as played to its end.
             if topmost_window_id() == HOME_WINDOW:
-                self._orphan_trailer()
+                self._pause_session()
+                window_property("trailer_state", value="interrupted")
             else:
                 log.execute("PlayerControl(Stop)")
             return
@@ -1004,11 +1005,13 @@ class PlayerMonitor(Player):
             if now > 1 and condition("Player.SeekEnabled"):
                 self.seekTime(0)
                 return
-            # A loaded trailer slows scrolling even while hidden, so it goes at the
-            # first rest. Kodi reloads rails on the stop: trailer_reaped says why.
-            if condition("System.IdleTime(1)"):
+            # A loaded trailer slows scrolling even hidden, so it goes at the first rest.
+            # Kodi reloads rails on the stop: trailer_reaped names the item focused then.
+            if condition(f"System.IdleTime(1) + !{TRAILER_PENDING}"):
                 self._reaped_at = time.monotonic()
-                window_property("trailer_reaped", value="true")
+                window_property(
+                    "trailer_reaped", value=infolabel("ListItem.Label") or "true"
+                )
                 log.execute("PlayerControl(Stop)")
 
     def _watch_flight(

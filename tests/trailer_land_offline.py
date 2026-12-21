@@ -81,7 +81,7 @@ class LandTest(unittest.TestCase):
     def test_nobody_waits(self):
         for state in ("", "cancelled", "playing"):
             for window, did, after in (
-                (player.HOME_WINDOW, ["pause"], "orphaned"),
+                (player.HOME_WINDOW, ["pause"], "interrupted"),
                 (player.HOME_WINDOW + 25, ["PlayerControl(Stop)"], state),
             ):
                 with self.subTest(state=state, window=window):
@@ -122,7 +122,13 @@ class ReapTest(unittest.TestCase):
         monitor._reaped_at = 0.0
         with (
             mock.patch.object(
-                player, "infolabel", lambda label: props.get(label[len(PROPERTY) : -1])
+                player,
+                "infolabel",
+                lambda label: (
+                    "Heat"
+                    if label == "ListItem.Label"
+                    else props.get(label[len(PROPERTY) : -1])
+                ),
             ),
             mock.patch.object(
                 player,
@@ -130,7 +136,7 @@ class ReapTest(unittest.TestCase):
                 lambda key, value="": props.update({key: value}),
             ),
             mock.patch.object(
-                player, "condition", lambda c: idle and c == "System.IdleTime(1)"
+                player, "condition", lambda c: idle and "System.IdleTime(1)" in c
             ),
             mock.patch.object(player.log, "execute", did.append),
             mock.patch.object(player.time, "monotonic", lambda: clock),
@@ -143,11 +149,11 @@ class ReapTest(unittest.TestCase):
             idle = True
             monitor.watch_trailer_session()
             self.assertEqual(did, ["PlayerControl(Stop)"])
-            self.assertEqual(props["trailer_reaped"], "true")
+            self.assertEqual(props["trailer_reaped"], "Heat")
             props["trailer_state"] = "pending"  # a new request doesn't strand it
             clock += player.REAP_HOLD
             monitor.watch_trailer_session()
-            self.assertEqual(props["trailer_reaped"], "true")
+            self.assertEqual(props["trailer_reaped"], "Heat")
             clock += 1
             monitor.watch_trailer_session()
             self.assertEqual(props["trailer_reaped"], "")
