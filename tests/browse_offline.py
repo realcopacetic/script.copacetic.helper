@@ -13,7 +13,8 @@ and item_type: mixed when the rows hold more than one type;
 and TV and Radio (pvr): PVR windows gated on a PVR client, rows with target and sort;
 and a protocol or playlist extension tested in any case, the path kept as it is;
 and shortcuts: the skin's own Common rows first, labels resolved, saved as commands;
-Common's Profiles logs off, shown only with a second profile.
+Common's Profiles logs off, shown only with a second profile;
+and browse_folders: a picked folder added to a folders= value, multipath sources split.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -35,7 +36,7 @@ vars(sys.modules["xbmcgui"]).update(  # what windows/controls.py imports
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.library import favourites  # noqa: E402
-from resources.lib.windows import browse  # noqa: E402
+from resources.lib.windows import browse, onclick_actions  # noqa: E402
 from resources.lib.windows.controls import ButtonHandler  # noqa: E402
 
 SOURCES = {
@@ -220,6 +221,71 @@ class MediaSources(Browser):
         self.assertEqual(
             (result["path"], result["target"]), ("/storage/Pictures/", "pictures")
         )
+
+
+class Folders(unittest.TestCase):
+    """browse_folders: the value it writes, for the folders= param."""
+
+    def run_folders(self, current, picks, source="nfs://nas/media/", typed=""):
+        """Run it over one source holding "kids movies/", the dialogs answering picks."""
+        rows = [{"label": "Kids", "file": f"{source}kids movies/"}]
+        rows[0]["filetype"] = "directory"
+        sources = {"result": {"sources": [{"label": "Media", "file": source}]}}
+        with (
+            patch.object(browse, "_L", str),
+            patch.object(browse, "json_call", return_value=sources),
+            patch.object(
+                browse, "_get_directory", lambda path, _: rows if path == source else []
+            ),
+            patch.object(browse, "Dialog") as dialog,
+            patch.object(onclick_actions, "Dialog", dialog),
+        ):
+            dialog.return_value.select.side_effect = picks
+            dialog.return_value.input.return_value = typed
+            result = onclick_actions.browse_folders(
+                {"current": current, "heading": "Folders"}
+            )
+        self.assertEqual(dialog.return_value.select.call_count, len(picks))
+        return result
+
+    def test_browse_adds_the_folder_from_the_servers_name(self):
+        # Browse, the source, its subfolder
+        self.assertEqual(self.run_folders("", [1, 1, 2]), "nas/media/kids movies/")
+        self.assertEqual(self.run_folders(None, [1, 1, 1]), "nas/media/")
+        self.assertEqual(
+            self.run_folders("/kids tv/; ", [1, 1, 2]),
+            "/kids tv/;nas/media/kids movies/",
+        )
+
+    def test_a_folder_already_there_is_not_added_twice(self):
+        value = "nas/media/kids movies/"
+        self.assertEqual(self.run_folders(value, [1, 1, 2]), value)
+
+    def test_none_cancel_and_back(self):
+        self.assertEqual(self.run_folders("/kids/", [0]), "")
+        self.assertIsNone(self.run_folders("/kids/", [-1]))
+        # Browse, ".." in the sources, back at the three rows, cancel
+        self.assertIsNone(self.run_folders("/kids/", [1, 0, -1]))
+
+    def test_edit_writes_the_typed_value_and_nothing_when_cancelled(self):
+        self.assertEqual(self.run_folders("/kids/", [2], typed="/tv/"), "/tv/")
+        self.assertIsNone(self.run_folders("/kids/", [2]))
+
+    def test_a_multipath_source_gives_each_of_its_folders(self):
+        source = (
+            "multipath://nfs%3a%2f%2fnas%2ffilms%2f/smb%3a%2f%2fu%3ap%40pc%2fkids%2f/"
+        )
+        self.assertEqual(self.run_folders("", [1, 1, 1], source), "nas/films/;pc/kids/")
+
+    def test_path_parts(self):
+        for path, part in {
+            "/storage/kids/": "/storage/kids/",
+            "smb://nas/": "nas/",
+            "D:\\Kids\\": "D:_Kids_",
+            "davs://nas/kids%20tv/": "nas/kids_20tv/",
+            "nfs://nas/a;b & c, d|e=f/": "nas/a_b & c, d_e_f/",
+        }.items():
+            self.assertEqual(browse._path_part(path), part)
 
 
 class CustomPath(Browser):
