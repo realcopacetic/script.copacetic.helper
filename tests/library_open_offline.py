@@ -1,10 +1,11 @@
 """
 Offline checks for library_open (script/actions.py): the path it opens, read back as
 Kodi reads it (options split on a raw "&", each "+" a space and %xx a byte), matches
-the title's name with "&", "+" or "%" in it, and its year when known; onfound's
-builtins, then Dialog.Close, then Container.Update when the window shows, else
-ActivateWindow, waited on; the focus param last; nothing for an id Kodi no longer
-has; nothing while another run is under way. Run from the helper root:
+the title's name with "&", "+" or "%" in it, and its year when known (an album's
+artists instead); onfound's builtins, then Dialog.Close, then Container.Update when
+the window shows, else ActivateWindow, waited on; the focus param last; nothing for
+an id Kodi no longer has; nothing while another run is under way. Run from the
+helper root:
 python tests/library_open_offline.py
 """
 
@@ -52,8 +53,9 @@ def kodi_xsp(builtin: str) -> dict:
 
 class LibraryOpenTest(unittest.TestCase):
     """
-    The library answers with the title and year open() is given; each builtin run
-    lands in self.run as (builtin, wait).
+    The library answers with the title, year and artists open() is given, the
+    properties asked for kept in self.properties; each builtin run lands in self.run
+    as (builtin, wait).
     """
 
     def open(
@@ -64,12 +66,18 @@ class LibraryOpenTest(unittest.TestCase):
         visible=False,
         dialogs=(12003, 12003),
         active=True,
+        artist=(),
         **kwargs,
     ):
         self.run = []
-        details = {"title": title, "year": year} if title else None
+        details = {"title": title, "year": year, "artist": artist} if title else None
+
+        def library_details(dbtype, dbid, properties, parent):
+            self.properties = properties
+            return details
+
         for name, value in (
-            ("library_details", lambda *args: details),
+            ("library_details", library_details),
             (
                 "condition",
                 lambda expression: (
@@ -118,9 +126,16 @@ class LibraryOpenTest(unittest.TestCase):
                     year, {"field": "year", "operator": "is", "value": ["1996"]}
                 )
 
-    def test_album_matches_by_name_only(self):
-        builtin = self.navigation(self.open("album", year=1996))
-        self.assertEqual(len(kodi_xsp(builtin)["rules"]["and"]), 1)
+    def test_album_artists_narrow_same_names(self):
+        builtin = self.navigation(self.open("album", artist=["Queen", "David Bowie"]))
+        self.assertEqual(
+            kodi_xsp(builtin)["rules"]["and"][1:],
+            [
+                {"field": "albumartist", "operator": "is", "value": ["Queen"]},
+                {"field": "albumartist", "operator": "is", "value": ["David Bowie"]},
+            ],
+        )
+        self.assertEqual(self.properties, ["title", "artist"])
 
     def test_dialog_closed_during_lookup_cancels(self):
         self.assertEqual(self.open("movie", dialogs=(12003, 9999), onfound="A"), [])
