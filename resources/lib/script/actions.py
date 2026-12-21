@@ -1526,8 +1526,9 @@ _LIBRARY_OPENING = "helper_library_opening"
 @action
 def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     """
-    Open a library title's own listing, matched by name (and year, not for albums) in
-    an xsp the helper encodes, so "&" or "+" can't break it; reuses the open window.
+    Open a library title's own listing, matched by name and year (an album's by name
+    and artists) in an xsp the helper encodes, so "&" or "+" can't break it; reuses
+    the open window.
 
     :param dbtype: movie, tvshow, musicvideo or album.
     :param dbid: Library id.
@@ -1541,8 +1542,14 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     home_window.setProperty(_LIBRARY_OPENING, "true")
     try:
         window, listing, field = _TITLE_LISTINGS[dbtype]
+        album = dbtype == "album"
         dialog = xbmcgui.getCurrentWindowDialogId()
-        found = library_details(dbtype, to_int(dbid), ["title", "year"], "library_open")
+        found = library_details(
+            dbtype,
+            to_int(dbid),
+            ["title", "artist" if album else "year"],
+            "library_open",
+        )
         # Back (still topmost while it fades out) or another dialog cancels the open.
         if (
             not found
@@ -1551,9 +1558,15 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
         ):
             return
         rules = [{"field": field, "operator": "is", "value": [found["title"]]}]
-        # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0); an
-        # album's year can come from the date its rule doesn't read (GetYearString).
-        if found["year"] and dbtype != "album":
+        # An album's year can come from the date its rule doesn't read (GetYearString),
+        # so its artists narrow it: each is an album_artist name, as the rule reads.
+        if album:
+            rules += [
+                {"field": "albumartist", "operator": "is", "value": [artist]}
+                for artist in found["artist"]
+            ]
+        # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0).
+        elif found["year"]:
             rules.append(
                 {"field": "year", "operator": "is", "value": [f"{found['year']}"]}
             )

@@ -409,9 +409,10 @@ python tests/rails_reset_offline.py
 python tests/info_hop_offline.py
 
 # library_open (script/actions.py): its path, read back as Kodi reads it, matches a
-# name with &, + or % and the year when known; onfound, then Dialog.Close, then a
-# waited Container.Update in a showing window, else ActivateWindow; focus last;
-# nothing for a gone id or while another run is under way
+# name with &, + or % and the year when known (an album's artists instead);
+# onfound, then Dialog.Close, then a waited Container.Update in a showing window,
+# else ActivateWindow; focus last; nothing for a gone id or while another run is
+# under way
 python tests/library_open_offline.py
 
 # A trailer's landing (service/player.py PlayerMonitor._land) with Home's properties
