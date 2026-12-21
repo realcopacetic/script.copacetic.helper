@@ -149,6 +149,7 @@ def write_template_cache(
     controls_data: dict,
     stamp: str,
     outputs: dict[str, str],
+    path: str,
 ) -> None:
     """
     Write the consolidated template cache to disk for fast editor startup.
@@ -158,8 +159,8 @@ def write_template_cache(
     :param controls_data: {mapping_name: {tpl_name: tpl_data}}.
     :param stamp: The build's cache_stamp().
     :param outputs: {builder: digest} of each output as this build left it.
+    :param path: The built profile's resolver_cache_path().
     """
-    path = resolver_cache_path()
     write_json(
         path,
         {

@@ -431,6 +431,26 @@ def load_profile(name: str, **kwargs: str) -> None:
 
 
 @action
+def ready_profile(name: str, property: str, **kwargs: str) -> None:
+    """
+    On Kodi's login screen, put back the builder outputs of the profile in focus, so
+    picking it needs no rebuild. No change once the screen has gone or focus has moved,
+    as the skin may be loading: the profile then builds its own.
+
+    :param name: Profile name.
+    :param property: Home property the skin keeps the focused profile's name in.
+    """
+    from resources.lib.shared.profiles import restore_outputs
+
+    if skin_uses_builder():
+        restore_outputs(
+            name,
+            lambda: condition("Window.IsActive(loginscreen)")
+            and home().getProperty(property) == name,
+        )
+
+
+@action
 def clean_image_cache(**kwargs: str) -> None:
     """
     After a yes/no on what was found, remove this device's cached images that no

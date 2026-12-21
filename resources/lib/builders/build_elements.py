@@ -7,6 +7,7 @@ builder and writes the outputs. Called by service/monitor.py and the script acti
 
 import json
 from collections import Counter
+from collections.abc import Callable
 import os
 import re
 from pathlib import Path
@@ -26,8 +27,9 @@ from resources.lib.builders.templates import (
 from resources.lib.shared import logger as log
 from resources.lib.shared.hash import file_hash, short_hash
 from resources.lib.shared.json import JSONMerger, read_json, write_json
-from resources.lib.shared.profiles import save_outputs
+from resources.lib.shared.profiles import copies_folder, save_outputs
 from resources.lib.shared.utilities import (
+    ADDONDATA,
     TEMPLATES,
     build_pieces_path,
     resolver_cache_path,
@@ -40,6 +42,13 @@ from resources.lib.shared.xml import XMLDictConverter, XMLMerger, write_xml
 # Seconds between the build's 1 ms sleeps: on Python 3.11 a thread of another
 # interpreter (a new script's start) waits for the GIL until this one blocks.
 GIL_SHARE_SECS = 0.05
+# Seconds a build for a profile that isn't loaded sleeps instead, so it takes half a
+# core at most while Kodi is in use.
+QUIET_SECS = 0.05
+
+
+class BuildStopped(Exception):
+    """A build for a profile that isn't loaded was told to stop, or can't be right."""
 
 
 def code_stamp() -> str:
@@ -57,17 +66,30 @@ def code_stamp() -> str:
     return short_hash(repr(files), 12)
 
 
-def output_digests() -> dict[str, str]:
+def output_path(config: dict, copies: Path | None = None) -> str:
+    """
+    Where a builder's output goes: the active skin's folder, or a profile's copies.
+
+    :param config: The builder's BUILDER_CONFIG entry.
+    :param copies: A profile's folder of output copies.
+    :return: Absolute path.
+    """
+    live = skin_path(config["write_path"])
+    return str(copies / Path(live).name) if copies else live
+
+
+def output_digests(copies: Path | None = None) -> dict[str, str]:
     """
     Digest of each builder output in the active skin's folder, which every Kodi
     profile shares (each has its own state and cache); a missing output is absent.
 
+    :param copies: A profile's folder of output copies, to read those instead.
     :return: {builder name: SHA-256 hex digest of the file}.
     """
     return {
         builder: digest
         for builder, config in BUILDER_CONFIG.items()
-        if (digest := file_hash(skin_path(config["write_path"])))
+        if (digest := file_hash(output_path(config, copies)))
     }
 
 
@@ -121,17 +143,27 @@ class BuildElements:
     Handles data merging across mappings and delegates processing to builder modules.
     """
 
-    def __init__(self, builders_to_run: list[str] | None = None):
+    def __init__(
+        self,
+        builders_to_run: list[str] | None = None,
+        folder: Path | None = None,
+        stopped: Callable[[], bool] | None = None,
+    ):
         """
         Load templates, read the cache stamp once for the whole check, and prepare
         the runtime manager and this build's record: its groups, those built afresh,
         the builders whose output changed and each builder's seconds.
 
         :param builders_to_run: Subset of builders to run; default is all.
+        :param folder: Another profile's add-on data: build its copies, not the skin's.
+        :param stopped: With folder, asked as it builds: True ends it (BuildStopped).
         """
         self.selected = (
             list(BUILDER_CONFIG.keys()) if builders_to_run is None else builders_to_run
         )
+        self.folder = folder or ADDONDATA
+        self.copies = copies_folder(folder) if folder else None
+        self.stopped = stopped
         self.templates = skin_path(TEMPLATES)
         self.stamp = cache_stamp()
         (
@@ -149,7 +181,8 @@ class BuildElements:
             mappings=self.all_mappings,
             configs_data=self.configs_data,
             controls_data=self.controls_data,
-            state_path=runtime_state_path(),
+            state_path=runtime_state_path(self.folder),
+            mirrors=not folder,
         )
         self.pieces, self.fresh, self.changed = {}, set(), set()
         self.states = {}
@@ -238,7 +271,7 @@ class BuildElements:
         :param state: The group's key: state digest, templates and mapping digest.
         :param fields: The runtime fields the group may read (``_fields_named``).
         :return: [state, {key: value}, {mapping read: digest}]; state None if a
-            filter asked Kodi.
+            filter asked Kodi, which only the loaded profile's build may do.
         """
         started = monotonic()
         registry = _Reads(self.all_mappings, self.runtime_manager.item_fields)
@@ -253,11 +286,19 @@ class BuildElements:
             for d in instance.process_elements(key, value):
                 processed.update(d)
             if monotonic() - self.paused > GIL_SHARE_SECS:
-                sleep(0.001)
-                self.paused = monotonic()
+                self._pause()
         self.spent[builder] += monotonic() - started
+        if self.copies and instance.rules.asked_kodi:
+            raise BuildStopped(f"{builder}/{mapping} asks Kodi")
         reads = {name: self._read_digest(name, fields) for name in registry.read}
         return [None if instance.rules.asked_kodi else state, processed, reads]
+
+    def _pause(self) -> None:
+        """Sleep a moment; a build for another profile longer, or end if told to."""
+        if self.copies and self.stopped():
+            raise BuildStopped("told to")
+        sleep(QUIET_SECS if self.copies else 0.001)
+        self.paused = monotonic()
 
     def _moved(self, reads: dict[str, str], fields: frozenset[str]) -> bool:
         """
@@ -369,16 +410,19 @@ class BuildElements:
         Execute the build pipeline. Drops the template cache, so a failed build
         retries next start; seeds missing state mappings, runs the selected builders
         (reusing the last build's unchanged groups), writes the outputs that changed and
-        keeps this profile's copy of them.
+        keeps this profile's copy of them. Another profile's build writes only its copies
+        and may reuse the loaded profile's groups, which the same checks clear.
 
         :return: True when any output file was written.
         """
-        xbmcvfs.delete(resolver_cache_path())
+        xbmcvfs.delete(resolver_cache_path(self.folder))
         self.runtime_manager.initialize_runtime_state()
         # Not the stamp, which every update changes (skin version, template times).
         key = f"{skin_id(skin_path())}/{code_stamp()}"
         whole = len(self.selected) == len(BUILDER_CONFIG)
-        last = read_json(build_pieces_path(), {}) if whole else {}
+        last = read_json(build_pieces_path(self.folder), {}) if whole else {}
+        if last.get("key") != key and self.copies:
+            last = read_json(build_pieces_path(), {})
         if last.get("key") != key:
             last = {}
         values_to_write = self._process_builders(last.get("pieces", {}))
@@ -389,7 +433,7 @@ class BuildElements:
         )
 
         kept = last.get("outputs", {})
-        on_disk = output_digests()
+        on_disk = output_digests(self.copies)
         # Digests of the bytes this build made, not the folder's: another build (a
         # second profile, an overlapping script) may write there after this one.
         made, written = {}, False
@@ -400,6 +444,7 @@ class BuildElements:
             )
             if builder in self.changed or kept.get(builder, "") != on_disk.get(builder):
                 # Finished only to write: an unchanged output skips the fold.
+                self._pause()
                 finished = BUILDER_CONFIG[builder].get("finish", dict)(builder_data)
                 wrote, made[builder] = self._write_file(finished, builder)
                 written |= wrote
@@ -412,11 +457,13 @@ class BuildElements:
             self.controls_data,
             self.stamp,
             {**on_disk, **made},
+            resolver_cache_path(self.folder),
         )
-        save_outputs()
+        if not self.copies:
+            save_outputs()
         if whole and (self.fresh or made != kept):
             content = {"key": key, "outputs": made, "pieces": self.pieces}
-            write_json(build_pieces_path(), content, indent=None)
+            write_json(build_pieces_path(self.folder), content, indent=None)
         return written
 
     def _write_file(self, processed_data, builder_name: str) -> tuple[bool, str]:
@@ -429,7 +476,7 @@ class BuildElements:
         :return: True when the file was written, and the bytes' SHA-256 hex digest.
         """
         builder_info = BUILDER_CONFIG[builder_name]
-        write_path = skin_path(builder_info["write_path"])
+        write_path = output_path(builder_info, self.copies)
         ordered = dict(sorted(processed_data.items(), key=lambda kv: kv[0].casefold()))
         written, digest = write_xml(write_path, builder_info["to_xml"](ordered))
         if written:

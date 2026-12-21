@@ -39,7 +39,12 @@ from resources.lib.shared.notices import (
     REWATCH_STOPPED,
     SCAN_VERSIONS,
 )
-from resources.lib.shared.profiles import SWITCHING, publish_profiles, save_outputs
+from resources.lib.shared.profiles import (
+    SWITCHING,
+    prepare_profiles,
+    publish_profiles,
+    save_outputs,
+)
 from resources.lib.shared.settle import BUILDING
 from resources.lib.shared.speed_dial import release_refresh, skin_uses_speed_dial
 from resources.lib.shared.sqlite import ApiCacheHandler
@@ -79,6 +84,9 @@ RELOAD_COVER_SECS = 0.2
 PLUGIN_BAR = 9010
 # A video update's rebuilt listing rings in the same second, so re-serve this late.
 VIDEO_UPDATE_SECS = 1.0
+# When the other profiles' outputs may be built, and how often that is asked.
+QUIET = "System.IdleTime(30) + !Player.HasVideo"
+QUIET_POLL_SECS = 10
 # Kodi refreshes list providers on play, resume
 # and stop, not on queue edits or shuffles.
 PLAYLIST_EDITS = {"Playlist.OnAdd", "Playlist.OnRemove", "Playlist.OnClear"}
@@ -135,6 +143,10 @@ class Monitor(xbmc.Monitor):
         # The outputs' stats after the last check, and at the last poll.
         self.outputs = self.outputs_polled = ()
         self.prune_due = 0.0
+        # A check has run since the other profiles' outputs were last looked at.
+        self.others_stale = False
+        self.others_poll = 0.0
+        self.others_build = None
         self.player_monitor = None
         self.slideshow = None
         self.server = None
@@ -290,9 +302,29 @@ class Monitor(xbmc.Monitor):
             notify_build_failed()
         finally:
             self.outputs = self.outputs_polled = output_stats()
+            self.others_stale = True
             if self.rebuilding:
                 self.rebuilding = False
                 window_property("helper_reloading")
+
+    def _build_others(self) -> None:
+        """
+        Once Kodi is quiet, start building the other profiles' outputs that the last
+        update left stale; a new check, leaving the skin or a stop ends the build.
+        """
+        if self.others_build and self.others_build.is_alive() or not condition(QUIET):
+            return
+        self.others_stale = False
+        self.others_build = Thread(
+            target=prepare_profiles,
+            args=(
+                lambda: self.abortRequested()
+                or self.others_stale
+                or not self.player_monitor,
+            ),
+            daemon=True,
+        )
+        self.others_build.start()
 
     def _watch_outputs(self) -> None:
         """
@@ -731,7 +763,7 @@ class Monitor(xbmc.Monitor):
         Polling loop: trailer session watchdog, seek offset expiry, Play next's
         switch-off, skip segments, the game OSD's blur, slideshow (not while asleep or
         the display is off), held speed dial refreshes, clashes on a feature or add-on
-        change, lyrics, a daily cache prune.
+        change, the other profiles' outputs, lyrics, a daily cache prune.
         """
         # Wall-clock, so it runs on through suspend.
         if (now := time.time()) >= self.prune_due:
@@ -751,6 +783,9 @@ class Monitor(xbmc.Monitor):
         if not (self.asleep or self.display_off):
             self.slideshow.tick()
         release_refresh()
+        if self.others_stale and now >= self.others_poll:
+            self.others_poll = now + QUIET_POLL_SECS
+            self._build_others()
         # A minute apart: its conditions each pause Kodi's frame.
         if now >= self.clash_due:
             self.clash_due = now + 60
