@@ -45,6 +45,13 @@ CUSTOM_ITEM = "custom"
 OVERRIDE_INFO = "override_info"
 OVERRIDE_VALUE = "override_value"
 
+# Kodi's two spellings of the playlist folders: a playlist keeps the one it was opened
+# by. An own row holds the second, and its ``override_alias`` skin string the first.
+PLAYLIST_ALIASES = {
+    "special://musicplaylists/": "special://profile/playlists/music/",
+    "special://videoplaylists/": "special://profile/playlists/video/",
+}
+
 
 def allowed_value(value: object, config: dict) -> bool:
     """
@@ -194,11 +201,9 @@ class RuntimeStateManager:
 
         :param state: Full runtime state dict to mirror from.
         """
-        for entries in state.values():
-            for entry in entries:
-                name = entry.get("override")
-                if name and infolabel(f"Skin.String({name})") != entry[OVERRIDE_VALUE]:
-                    skin_string(name, entry[OVERRIDE_VALUE])
+        for name, value in self._override_strings(state).items():
+            if infolabel(f"Skin.String({name})") != value:
+                skin_string(name, value)
         for mapping_key, mapping in self.mappings.items():
             declared = mapping.get("skin_mirrors")
             if not declared:
@@ -210,6 +215,37 @@ class RuntimeStateManager:
                     if field in resolved:
                         self._apply_skin_mirror(skin_name, resolved[field])
                         break
+
+    @staticmethod
+    def _override_strings(state: dict) -> dict[str, str]:
+        """
+        The skin strings own rows are matched by.
+
+        :param state: Full runtime state dict.
+        :return: Skin string name → the place it holds.
+        """
+        strings = {}
+        for row in (row for rows in state.values() for row in rows):
+            if "override" in row:
+                strings[row["override"]] = value = row[OVERRIDE_VALUE]
+            if "override_alias" in row:
+                strings[row["override_alias"]] = next(
+                    value.replace(folder, alias, 1)
+                    for alias, folder in PLAYLIST_ALIASES.items()
+                    if value.startswith(folder)
+                )
+        return strings
+
+    def clear_override_strings(self, before: dict) -> None:
+        """
+        Clear the skin strings of own rows since removed. Only once no loaded XML reads
+        them: an emptied one hides the view on screen.
+
+        :param before: An earlier runtime state.
+        """
+        kept = self._override_strings(self.runtime_state)
+        for name in self._override_strings(before).keys() - kept.keys():
+            skin_string(name)
 
     @staticmethod
     def _apply_skin_mirror(name: str, value: object) -> None:
@@ -977,6 +1013,10 @@ class RuntimeStateManager:
         :param name: The place's name, shown before the item's label.
         :return: The row, and whether it was added.
         """
+        for alias, folder in PLAYLIST_ALIASES.items():
+            value = (
+                value.replace(alias, folder, 1) if value.startswith(alias) else value
+            )
         for _, row in self.override_rows(mapping_key):
             if (
                 row["mapping_item"] == item
@@ -988,6 +1028,8 @@ class RuntimeStateManager:
         indices = [i for i, row in enumerate(rows) if row["mapping_item"] == item]
         base = rows[indices[0]]
         label = self.mappings[mapping_key]["metadata"][item]["label"]
+        name_id = f"override_{uuid.uuid4().hex[:8]}"
+        aliased = value.startswith(tuple(PLAYLIST_ALIASES.values()))
         # After the item's other rows: a fixed list keeps that order at the next start,
         # and the item's first row stays the one other templates reach.
         row = self.insert_mapping_item(
@@ -997,7 +1039,8 @@ class RuntimeStateManager:
             extra_fields={
                 **{k: v for k, v in base.items() if k not in IDENTITY_FIELDS},
                 "label": f"{name} • {label}",
-                "override": f"override_{uuid.uuid4().hex[:8]}",
+                "override": name_id,
+                **({"override_alias": f"{name_id}_alias"} if aliased else {}),
                 OVERRIDE_INFO: info,
                 OVERRIDE_VALUE: value,
             },
@@ -1006,7 +1049,7 @@ class RuntimeStateManager:
 
     def delete_mapping_item(self, mapping_key: str, index: int) -> None:
         """
-        Remove a mapping_item from the state list, and an own row's skin string.
+        Remove a mapping_item from the state list.
 
         :param mapping_key: Mapping group key.
         :param index: Position to remove.
@@ -1018,8 +1061,7 @@ class RuntimeStateManager:
                 f"{self.__class__.__name__} → Index '{index}' out of range "
                 f"for mapping '{mapping_key}'."
             )
-        if name := lst.pop(index).get("override"):
-            skin_string(name)
+        lst.pop(index)
         self._write_and_invalidate(state)
 
     def swap_mapping_items(self, mapping_key: str, a: int, b: int) -> None:
