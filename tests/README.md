@@ -144,6 +144,7 @@ python tests/slideshow_offline.py
 
 # The other profiles (shared/profiles.py) with Kodi stubbed: published in Kodi's order
 # without the current one; a profile gone since the last publish is cleared
+# too; kept outputs are put back whole or not at all, and built ahead only where stale
 python tests/profiles_offline.py
 
 # Served focus calls (service/serve.py): a ring's kind, region, known lists and mark;

@@ -421,7 +421,7 @@ class BuildElements:
         key = f"{skin_id(skin_path())}/{code_stamp()}"
         whole = len(self.selected) == len(BUILDER_CONFIG)
         last = read_json(build_pieces_path(self.folder), {}) if whole else {}
-        if last.get("key") != key and self.copies:
+        if borrowed := bool(self.copies) and last.get("key") != key:
             last = read_json(build_pieces_path(), {})
         if last.get("key") != key:
             last = {}
@@ -461,7 +461,7 @@ class BuildElements:
         )
         if not self.copies:
             save_outputs()
-        if whole and (self.fresh or made != kept):
+        if whole and (self.fresh or borrowed or made != kept):
             content = {"key": key, "outputs": made, "pieces": self.pieces}
             write_json(build_pieces_path(self.folder), content, indent=None)
         return written
