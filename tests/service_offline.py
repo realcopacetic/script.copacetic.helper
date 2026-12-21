@@ -985,6 +985,7 @@ class ReplacedOutputs(unittest.TestCase):
     def polls(self, stats: list, current: bool = False, login: bool = False) -> Mock:
         service = object.__new__(monitor.Monitor)
         service.outputs = service.outputs_polled = ("built",)
+        service.idle = False
         check = Mock()
         with (
             patch.object(monitor, "condition", return_value=login),
@@ -1739,6 +1740,7 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = float("inf")
         self.service.others_stale = False
+        self.service.others_build = None
         self.service.asleep = self.service.display_off = False
         self.service.waitForAbort = Mock()
         for target, name, value in (
@@ -1791,6 +1793,7 @@ class DailyPrune(unittest.TestCase):
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = 0.0
         self.service.others_stale = False
+        self.service.others_build = None
         self.service.clash_features = monitor.clashes.features()
         self.service.clash_due = float("inf")
         self.service.waitForAbort = Mock()
@@ -1850,6 +1853,7 @@ class SlideshowRestsAsleep(unittest.TestCase):
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.prune_due = float("inf")
         service.others_stale = False
+        service.others_build = None
         service.clash_features = monitor.clashes.features()
         service.clash_due = float("inf")
         service.waitForAbort = Mock()

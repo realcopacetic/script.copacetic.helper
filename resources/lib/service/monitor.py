@@ -353,8 +353,9 @@ class Monitor(xbmc.Monitor):
         if polled == self.outputs:
             return
         # A log off from the master leaves this running, while ready_profile puts back
-        # another profile's outputs; a pick restarts it, and its start checks them.
-        if condition("Window.IsActive(loginscreen)"):
+        # another profile's outputs; a pick restarts it, and its start checks them. A
+        # screensaver can hide that screen, so wait for its end too.
+        if self.idle or condition("Window.IsActive(loginscreen)"):
             return
         settled, self.outputs_polled = polled == self.outputs_polled, polled
         if not settled:
