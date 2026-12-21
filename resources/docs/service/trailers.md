@@ -18,7 +18,7 @@ A trailer session moves through these states, stored in
 | `pending` | `action=play_trailer` | A trailer was requested and has not started yet. |
 | `cancelled` | Your skin | The user left the window while the request was `pending`. The service stops the trailer as soon as it starts. |
 | `playing` | Service | The requested trailer is playing and still belongs to the focused item. |
-| `interrupted` | Your skin | The user moved away. Your skin sets this; the service then pauses and later stops the trailer. |
+| `interrupted` | Your skin or service | The user moved away. Your skin sets this, or the service does when an unwanted trailer lands on Home; the service pauses it and later stops it. |
 | `orphaned` | Service | The trailer no longer belongs to the focused item. It is paused and waiting to be stopped. |
 | `fullscreen` | `action=trailer_fullscreen`, or the service when a request made with `fullscreen=true` starts | The trailer left its window for full screen and keeps playing. The service only stops it near its end. |
 
@@ -46,7 +46,7 @@ A trailer session moves through these states, stored in
    When the flight's audio and video are up, `trailer_flight` is cleared and the
    service decides what to do with it:
    - `trailer_state` isn't `pending` (focus left its rail, the window was left, or the
-     request was retired): with Home on top it is paused and becomes `orphaned`, as a
+     request was retired): with Home on top it is paused and becomes `interrupted`, as a
      stop just after a start holds Kodi's GUI thread ~0.4 s; elsewhere it is stopped.
    - Not wanted any more (see [Stale trailers](#stale-trailers)): the trailer is paused
      and `trailer_state` becomes `orphaned`.
@@ -177,8 +177,9 @@ A trailer is stale when any of these is true:
 - `trailer_item` and `trailer_source` are both set, no modal dialog is open, and
   `<source>.Label` is not empty and differs from `trailer_item`.
 
-The busy dialog doesn't make a trailer stale, because it shows while a trailer
-resolves. The label check is skipped while it is open.
+The busy dialog itself doesn't make a trailer stale, because it shows while a trailer
+resolves, and the label check is skipped while it is open. Controls beneath a topmost
+dialog don't read as focused, though, so `focus_ids` can fail under it.
 
 ## Zoom
 
@@ -274,6 +275,7 @@ Kodi fixes the Surface renderer.
 |---|---|---|---|
 | `trailer_state` | `playing` | The requested trailer starts and is still wanted | Playback stops, ends or fails; a real video starts, or the user's own media starts during a request; the active skin changes or the service stops |
 | `trailer_state` | `orphaned` | The trailer goes stale or nears its end, or a newer request never started | As above |
+| `trailer_state` | `interrupted` | A cancelled or retired request lands with Home on top | As above |
 | `trailer_state` | `fullscreen` | A request made with `fullscreen` starts and is still wanted | As above |
 | `trailer_file` | `Player.Filenameandpath` of the trailer | The flight's playback starts | As above |
 | `trailer_return` | `info_current` at the moment the trailer goes full screen | As `fullscreen` | By `trailer_return` |
@@ -281,7 +283,7 @@ Kodi fixes the Surface renderer.
 | `trailer_matte_ar` | The measured shape and the request it is for, e.g. `2.192\|plugin://…` (step 2 under [Zoom](#zoom)) | A `play_trailer` request with `measure` for a YouTube trailer, when the measure succeeds while that request is still the latest | As `trailer_source_ar` |
 | `trailer_content_ar` | The aspect ratio the zoom uses and the request it is for, e.g. `2.192\|plugin://…`; `0.0` for none | The first zoom in a viewport | As `trailer_source_ar` |
 | `trailer_zoom_coarse`, `trailer_zoom_fine` | The zoom ladder's steps (see [Zoom ladder](#zoom-ladder)) | The zoom in a viewport, with `zoom=ladder` | As `trailer_source_ar` |
-| `trailer_reaped` | `true` | The service stops a paused, hidden trailer. Kodi reloads some lists when playback stops, so a skin that hides a list while it updates can keep it shown while this is set | 2 to 3 seconds later, or the active skin changes or the service stops |
+| `trailer_reaped` | The focused item's label, else `true` | The service stops a paused, hidden trailer. Kodi reloads some lists when playback stops, so a skin that hides a list while it updates can keep it shown while this is set | 2 to 3 seconds later, or the active skin changes or the service stops |
 | `info_hop` | `fullscreen` | As `fullscreen`, when `info_current` is set and is not a season | The info dialog's `<onload>`, or `trailer_return` when there is no dialog to reopen |
 
 When a session is cleared, the service clears `trailer_state`, `trailer_request`,
@@ -290,7 +292,7 @@ When a session is cleared, the service clears `trailer_state`, `trailer_request`
 `trailer_window`, `trailer_fullscreen`, `trailer_viewport`, `trailer_zoom`,
 `trailer_zoom_coarse`, `trailer_zoom_fine` and `trailer_file`. `trailer_return` is
 left for [`trailer_return`](../script/actions.md#trailer_return). A flight still
-resolving outlives the session: when it lands it is parked as `orphaned` if Home is
+resolving outlives the session: when it lands it is parked as `interrupted` if Home is
 on top (a stop would hold Kodi's GUI thread ~0.4 s), else stopped.
 
 The flight has two properties of its own:
@@ -312,8 +314,8 @@ retired, so the item can try again. A retired request clears it only while it st
 names that request's item: a newer item may have set it before its own request
 arrived. Likewise a trailer that fails while a newer request waits behind it leaves
 the stamp, which is that request's. `action=play_trailer` clears it too when it drops
-a request made just before a modal dialog opened, again only while it names that
-request's item, or whatever it holds when `trailer_info` read empty: the passed `item`
+a request made just before a modal dialog opened or focus left its item, again only
+while it names that request's item, or whatever it holds when `trailer_info` read empty: the passed `item`
 then went through `RunScript`'s parsing, so a title with `\` or `"` differs from a
 stamp written with `$ESCINFO`. It also clears it when it drops a request that passed
 `item_info` but whose `trailer_info` read empty and whose `item` is empty.
