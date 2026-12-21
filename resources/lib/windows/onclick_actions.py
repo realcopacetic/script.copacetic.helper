@@ -94,6 +94,29 @@ def browse_content(cfg: dict) -> dict | str | None:
     return browse_content(cfg)
 
 
+def browse_folders(cfg: dict) -> str | None:
+    """
+    Offer None (returns ``""``), Browse, which adds a video folder to the value, and
+    Edit, the keyboard. The value is what library.folder_rules reads: parts of folder
+    paths, ``;``-separated. None if cancelled.
+    """
+    from resources.lib.windows.browse import browse_folder_parts
+
+    current = cfg["current"] or ""
+    labels = [
+        xbmc.getLocalizedString(231),
+        ADDON.getLocalizedString(32805),
+        xbmc.getLocalizedString(21435),
+    ]
+    while (idx := Dialog().select(cfg["heading"], labels, preselect=1)) == 1:
+        if parts := browse_folder_parts(cfg["heading"]):
+            kept = [part.strip() for part in current.split(";") if part.strip()]
+            return ";".join(dict.fromkeys(kept + parts))
+    if idx == 2:
+        return input({"heading": cfg["heading"], "default": current})
+    return "" if idx == 0 else None
+
+
 def browse_image(cfg: dict) -> str | None:
     """
     Show the pictures in the configured folders, under a first row that opens Kodi's

@@ -11,6 +11,7 @@ import re
 import xml.etree.ElementTree as ETree
 from collections import Counter
 from functools import cache
+from urllib.parse import unquote
 
 import xbmc
 import xbmcvfs
@@ -1400,6 +1401,40 @@ def _browse_sources(media: str, heading: str) -> tuple[str, str] | None:
         if result is _BACK_SENTINEL:
             continue
         return result
+
+
+def _path_part(path: str) -> str:
+    """
+    A folder's path as a library path rule can hold it: from the server's name, as
+    JSON-RPC drops an SMB login the library keeps. ``_`` is SQL's any-character
+    wildcard, for the characters a ``;`` list, a URL, a quoted param or LIKE misreads.
+
+    :param path: Folder path, as Kodi lists it.
+    :return: The part to match.
+    """
+    if "://" in path:
+        host, _, folder = path.partition("://")[2].partition("/")
+        path = f"{host.rpartition('@')[2]}/{folder}"
+    return re.sub(r'[\\%;"|=]', "_", path)
+
+
+def browse_folder_parts(heading: str) -> list[str]:
+    """
+    Pick a folder in the profile's video sources. A source or folder made of several
+    (``multipath://``) gives each one, as the library stores them.
+
+    :param heading: Dialog heading.
+    :return: The parts of the paths to match, [] when nothing was picked.
+    """
+    if not (result := _browse_sources("video", heading)):
+        return []
+    path = result[0]
+    if path.startswith("multipath://"):
+        joined = path.removeprefix("multipath://").rstrip("/")
+        paths = [unquote(part) for part in joined.split("/")]
+    else:
+        paths = [path]
+    return [_path_part(part) for part in paths]
 
 
 def _choose_media(heading: str, more: bool) -> str | None:

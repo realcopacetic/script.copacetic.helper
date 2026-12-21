@@ -565,6 +565,7 @@ class ButtonHandler(BaseControlHandler):
         "browse_single": onclick_actions.browse_single,
         "browse_multiple": onclick_actions.browse_multiple,
         "browse_content": onclick_actions.browse_content,
+        "browse_folders": onclick_actions.browse_folders,
         "browse_image": onclick_actions.browse_image,
         "colorpicker": onclick_actions.colorpicker,
         "input": onclick_actions.input,
