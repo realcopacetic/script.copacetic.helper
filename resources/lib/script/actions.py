@@ -876,6 +876,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
             rows = manager.runtime_state[mapping]
             if added in rows:
                 manager.delete_mapping_item(mapping, rows.index(added))
+                manager.clear_override_strings({mapping: [added]})
         # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
         aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)
 
@@ -904,6 +905,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
             ):
                 rebuilt = True
                 written = _rebuild()
+                manager.clear_override_strings(myWindow._runtime_state_snapshot)
     finally:
         # active_editor_name goes last, as it reopens the host's onload gate.
         window_property(mapping_slot, value=previous_mapping)

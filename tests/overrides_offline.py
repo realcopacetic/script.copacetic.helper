@@ -2,12 +2,13 @@
 Offline checks for own rows (builders/runtime.py, windows/dynamiceditor.py,
 script/actions.py), with Kodi stubbed: a place's row starts from its item's stored
 settings, sits after the item's other rows so a start writes nothing, and is found
-again in any case; its skin string holds the place and goes with the row; Reset keeps
-own rows; an editor lists either the items' rows or the own ones; a row opened and
+again in any case, a playlist by either spelling of its folder; its skin strings hold
+the place and are cleared only after the rebuild; Reset keeps own rows; an editor lists either the items' rows or the own ones; a row opened and
 left as it was is dropped without a rebuild.
 Run from the helper root: python tests/overrides_offline.py
 """
 
+import copy
 import json
 import sys
 import tempfile
@@ -133,10 +134,26 @@ class Overrides(unittest.TestCase):
         self.manager.initialize_runtime_state()
         self.assertEqual(self.skin, {row["override"]: PLACE[3]})
 
-    def test_deleting_the_row_clears_its_skin_string(self):
+    def test_a_removed_rows_strings_go_when_asked(self):
+        kept, _ = self.manager.add_override(*PLACE[:3], "other", "Other")
         self.manager.add_override(*PLACE)
-        self.manager.delete_mapping_item("views", 1)
-        self.assertEqual(self.skin, {})
+        before = copy.deepcopy(self.manager.runtime_state)
+        self.manager.delete_mapping_item("views", 2)
+        self.assertEqual(len(self.skin), 2)
+        self.manager.clear_override_strings(before)
+        self.assertEqual(self.skin, {kept["override"]: "other"})
+
+    def test_a_playlist_is_one_place_by_either_spelling(self):
+        paths = (
+            "special://videoplaylists/Kids.xsp",
+            "special://profile/playlists/video/Kids.xsp",
+        )
+        row, _ = self.manager.add_override(*PLACE[:3], paths[0], "Kids")
+        again = self.manager.add_override(*PLACE[:3], paths[1], "Kids")
+        self.assertEqual(again, (row, False))
+        self.assertEqual(
+            self.skin, {row["override"]: paths[1], row["override_alias"]: paths[0]}
+        )
 
     def test_reset_keeps_own_rows_after_their_item(self):
         self.manager.update_runtime_setting("views", 0, "layout", "grid")
@@ -190,7 +207,6 @@ class Overrides(unittest.TestCase):
     def test_remove_all_takes_every_one(self):
         self.assertEqual(self.removed(2, 3), [])
         self.assertTrue(self.closed)
-        self.assertEqual(self.skin, {})
 
     def test_no_or_back_keeps_them(self):
         self.assertEqual(self.removed(0, 2), [True, True])

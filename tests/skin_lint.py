@@ -304,7 +304,12 @@ ACCEPTED = {  # (rule, file, message start): why it stands
             f"expression {name}",
         ): "a view settings row's place; a row whose settings are all its window's"
         " fallbacks is never read"
-        for name in ("content_here_", "content_landing_", "override_landing_")
+        for name in (
+            "content_here_",
+            "content_landing_",
+            "override_here_",
+            "override_landing_",
+        )
     },
     # every group defines both Random tabs' path and sort, under the group's id
     **{
