@@ -876,7 +876,8 @@ def dynamic_settings_window(**kwargs: str) -> None:
             rows = manager.runtime_state[mapping]
             if added in rows:
                 manager.delete_mapping_item(mapping, rows.index(added))
-                manager.clear_override_strings({mapping: [added]})
+            # Removed in the window too: no loaded XML reads a new row's strings.
+            manager.clear_override_strings({mapping: [added]})
         # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
         aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)
 
