@@ -864,6 +864,8 @@ editable lists and hosting — is in
 | `item` | a mapping item name | none | List only this mapping item's entries |
 | `parent` | an entry's `runtime_id` | none | Show only the children of this entry; new entries get it as their parent |
 | `focus_item` | a mapping item name | first entry | Select the first entry of this mapping item when the window opens |
+| `override` | an infolabel's name, such as `Container.FolderPath`, or `all` | none | Edit settings kept for one place instead of the mapping's own rows. With an infolabel, the window lists only `item`'s row for what the infolabel reads now, adding it from `item`'s settings when there is none; if nothing is changed, it is removed again on close. Needs `item`; when the infolabel is empty nothing opens. `all` lists every such row, or says there are none. Reset (414) becomes Remove. See [One place's own settings](../builders/09-runtime-state.md#one-places-own-settings). |
+| `override_label` | an infolabel's name, such as `Container.FolderName` | `override`'s value | Names the place in the list: `Kids films • Movies` |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
 | `host` | window name | none | The real window this editor stands in for. If it is no longer active when the script runs (closed during a skin build, say), nothing opens. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
@@ -899,7 +901,8 @@ If the list is empty and it is an editable list, the Add dialog opens straight a
 Cancel it and the window closes. An empty fixed list closes at once, unless
 `host_focus` is set.
 
-The settings window itself also carries `Window.Property(page_changed)`: `true` once
+The settings window itself also carries `Window.Property(override)`: `true` when
+opened with `override`, so the skin can draw Reset as Remove; `Window.Property(page_changed)`: `true` once
 the list's selection has moved to another entry, until focus reaches one of the
 controls, `Window.Property(page_locked)`: `true` while the entry has no control
 focus can land on, and `Window.Property(page_turning)`: `true` while a refresh that
@@ -921,6 +924,10 @@ Examples from Copacetic:
 ```xml
 <!-- the view settings, opened at the current content type -->
 <onclick>RunScript(script.copacetic.helper,action=dynamic_settings_window,name=viewsettings,mapping=content_types,focus_item=$INFO[Container.Content])</onclick>
+
+<!-- this folder's own view settings, then every place's -->
+<onclick>RunScript(script.copacetic.helper,action=dynamic_settings_window,name=viewsettings,mapping=content_types,item=$VAR[label_viewmenu_focus_item],override=Container.FolderPath,override_label=Container.FolderName)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=dynamic_settings_window,name=viewsettings,mapping=content_types,override=all)</onclick>
 
 <!-- skin settings: SkinSettings.xml hosts the copaceticsettings editor -->
 <onload condition="String.IsEmpty(Window(home).Property(active_editor_name))">RunScript(script.copacetic.helper,action=dynamic_settings_window,name=copaceticsettings,mapping=copacetic,host=skinsettings,host_focus=4610)</onload>
