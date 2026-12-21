@@ -1235,7 +1235,8 @@ For a movie, TV show or music video the playlist also matches the year when the
 library knows it, so two titles with the same name from different years aren't both
 listed. An album's year can come from the date its year rule doesn't read, so an
 album matches its album artists instead, each by name: a *Greatest Hits* lists only
-that artist's. Once the title is found,
+albums credited to that artist (two of the artist's own with one name still both
+show; an untagged album matches by name only). Once the title is found,
 the helper runs the `onfound` builtins, closes every dialog (Kodi refuses
 `ActivateWindow` while a modal dialog is open), then replaces the listing with
 `Container.Update` if the window is showing, or opens it with `ActivateWindow`. The

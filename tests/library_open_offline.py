@@ -137,6 +137,10 @@ class LibraryOpenTest(unittest.TestCase):
         )
         self.assertEqual(self.properties, ["title", "artist"])
 
+    def test_untagged_album_matches_by_name_only(self):
+        builtin = self.navigation(self.open("album", artist=[""]))
+        self.assertEqual(len(kodi_xsp(builtin)["rules"]["and"]), 1)
+
     def test_dialog_closed_during_lookup_cancels(self):
         self.assertEqual(self.open("movie", dialogs=(12003, 9999), onfound="A"), [])
 
