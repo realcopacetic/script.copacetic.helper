@@ -112,7 +112,7 @@ A mapping's rows are per item: every films list shares the `movies` row. To let 
 | `override` | `override_1a2b3c4d` | The row's name, and the skin string that holds the place |
 | `override_info` | `Container.FolderPath` | The infolabel that tells the place |
 | `override_value` | `special://profile/playlists/video/Kids.xsp` | What it reads there. Don't write it into a condition: a path can hold characters Kodi's parser reads as operators |
-| `override_alias` | `override_1a2b3c4d_alias` | On a playlist in Kodi's own playlist folders only: the skin string with the folder's other spelling (`special://videoplaylists/…`), as Kodi keeps whichever one the playlist was opened by |
+| `override_alias` | `override_1a2b3c4d_alias` | On a playlist in Kodi's own playlist folders only: the skin string with the folder's other spelling (`special://videoplaylists/…`), as Kodi keeps whichever one the playlist was opened by. Playlists of the `mixed` folder, or of a playlist folder moved in Kodi's settings, have no second spelling here |
 | `label` | `Kids films • $LOCALIZE[20342]` | The place's name and the item's label |
 
 **Your templates decide what the row does.** Both rows are looped over like any others, so without a rule of their own they would both apply. Use the optional token `{override?}`, empty on ordinary rows, to tell them apart, and compare the place with the skin string:

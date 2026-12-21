@@ -211,7 +211,7 @@ class Overrides(unittest.TestCase):
     def test_no_or_back_keeps_them(self):
         self.assertEqual(self.removed(0, 2), [True, True])
 
-    def opened(self, change: bool, **kwargs: str) -> bool:
+    def opened(self, change: bool, remove: bool = False, **kwargs: str) -> bool:
         """Whether the action rebuilds after a session that changes a setting or not."""
         test = self
 
@@ -223,6 +223,8 @@ class Overrides(unittest.TestCase):
                     self.runtime_manager.update_runtime_setting(
                         "views", index, "layout", "grid"
                     )
+                    if remove:
+                        self.runtime_manager.delete_mapping_item("views", index)
 
         labels = {"Container.FolderPath": PLACE[3], "Container.FolderName": "Kids"}
         with (
@@ -240,6 +242,11 @@ class Overrides(unittest.TestCase):
         place = {"item": "movies", "override": "Container.FolderPath"}
         self.assertFalse(self.opened(False, **place))
         self.assertEqual(self.items(), [("movies", False), ("seasons", False)])
+        self.assertEqual(self.skin, {})
+
+    def test_a_new_row_changed_then_removed_leaves_no_string(self):
+        place = {"item": "movies", "override": "Container.FolderPath"}
+        self.assertFalse(self.opened(True, remove=True, **place))
         self.assertEqual(self.skin, {})
 
     def test_a_changed_row_stays_under_the_places_name(self):
