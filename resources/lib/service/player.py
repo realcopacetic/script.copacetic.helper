@@ -15,7 +15,6 @@ from functools import cached_property
 from typing import Callable
 
 from xbmc import PLAYLIST_MUSIC, InfoTagVideo, Monitor, Player, PlayList
-from xbmcgui import getCurrentWindowDialogId
 
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
@@ -26,8 +25,8 @@ from resources.lib.service.trailer import (
     TRAILER_PENDING,
     TrailerZoomController,
     enter_fullscreen,
+    is_stale,
     start_flight,
-    trailer_source,
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.mix import SEEDS, genre_rule, lead_id, mix_songs
@@ -39,10 +38,7 @@ from resources.lib.shared.speed_dial import (
 )
 from resources.lib.shared.streams import player_streams, subtitle_status
 from resources.lib.shared.utilities import (
-    BUSY_DIALOG,
-    BUSY_NOCANCEL_DIALOG,
     HOME_WINDOW,
-    NO_DIALOG,
     add_songs,
     condition,
     file_clean_name,
@@ -59,8 +55,6 @@ from resources.lib.shared.utilities import (
     xsp_path,
 )
 
-# A trailer resolve shows a busy dialog.
-_NO_MODAL_OR_BUSY = frozenset({NO_DIALOG, BUSY_DIALOG, BUSY_NOCANCEL_DIALOG})
 ENDLESS_QUEUE = (
     "Skin.HasSetting(endless_queue) + !MusicPartyMode.Enabled + !Playlist.IsRepeat"
 )
@@ -68,6 +62,8 @@ QUEUE_LOW = 10
 QUEUE_GROWTH = 10
 # The endless queue seeds from its last SEEDS songs played HEARD seconds or more.
 HEARD = 30
+# Seconds trailer_reaped outlasts a hidden trailer's stop, for the rails' reload.
+REAP_HOLD = 2
 # The keys _publish set last, for the next start to clear if Kodi's abort left them.
 PUBLISHED_PROPERTY = "player_published"
 # A trailer session's properties; cleared, it is idle.
@@ -185,6 +181,7 @@ def clear_leftovers() -> None:
         *filter(None, published.split(",")),
         PUBLISHED_PROPERTY,
         *TRAILER_PROPS,
+        "trailer_reaped",
     ):
         window_property(key)
     _publish_seek()
@@ -217,6 +214,7 @@ class PlayerMonitor(Player):
         self._ended_trailer = self._replay = ""
         self._dropped_flight = False
         self._resume_waiting = False
+        self._reaped_at = 0.0
         self._seek_at = 0.0
         self._successor = ""
         self._game_osd = False
@@ -261,12 +259,13 @@ class PlayerMonitor(Player):
         segments.clear()
         lyrics.clear()
         self._clear_trailer_props()
+        window_property("trailer_reaped")
         clear_properties()
 
     def sleep(self) -> None:
         """
-        Kodi sleeps: a request still resolving is cancelled, so it stops when it
-        lands rather than play on through the sleep.
+        Kodi sleeps: a request still resolving is cancelled, so it is parked or
+        stopped when it lands rather than play on through the sleep.
         """
         if infolabel("Window(home).Property(trailer_state)") == "pending":
             window_property("trailer_state", value="cancelled")
@@ -900,25 +899,13 @@ class PlayerMonitor(Player):
         self._published = set(props)
 
     def _trailer_is_stale(self) -> bool:
-        """
-        True when focus has left the controls or the item the trailer was
-        requested for, or a modal other than the busy dialog covers it (focus is
-        read in the topmost modal, so a dialog holding the focus ids keeps it).
-        """
-        ids = infolabel("Window(home).Property(trailer_focus_ids)")
-        if ids and not condition(
-            " | ".join(f"Control.HasFocus({i})" for i in ids.split(","))
-        ):
-            return True
-        dialog = getCurrentWindowDialogId()
-        if dialog not in _NO_MODAL_OR_BUSY and not ids:
-            return True
-        source = trailer_source()
-        expected = infolabel("Window(home).Property(trailer_item)")
-        if not (source and expected) or dialog != NO_DIALOG:
-            return False
-        current = infolabel(f"{source}.Label")
-        return bool(current) and current != expected
+        """True when focus or a modal has left the live request behind (is_stale)."""
+        return is_stale(
+            *(
+                infolabel(f"Window(home).Property(trailer_{key})")
+                for key in ("item", "source", "focus_ids")
+            )
+        )
 
     def _land(self, path: str) -> None:
         """
@@ -933,7 +920,7 @@ class PlayerMonitor(Player):
         if state != "pending":
             # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on
             # Home, park it and the watchdog reaps it once the user idles.
-            if state != "cancelled" and topmost_window_id() == HOME_WINDOW:
+            if topmost_window_id() == HOME_WINDOW:
                 self._orphan_trailer()
             else:
                 log.execute("PlayerControl(Stop)")
@@ -987,6 +974,9 @@ class PlayerMonitor(Player):
         """
         state = infolabel("Window(home).Property(trailer_state)")
         self._watch_flight(state)
+        if self._reaped_at and time.monotonic() - self._reaped_at > REAP_HOLD:
+            self._reaped_at = 0.0
+            window_property("trailer_reaped")
         if state in ("pending", "cancelled"):
             return
         if state == "fullscreen":
@@ -1014,7 +1004,11 @@ class PlayerMonitor(Player):
             if now > 1 and condition("Player.SeekEnabled"):
                 self.seekTime(0)
                 return
-            if condition("System.IdleTime(10)"):
+            # A loaded trailer slows scrolling even while hidden, so it goes at the
+            # first rest. Kodi reloads rails on the stop: trailer_reaped says why.
+            if condition("System.IdleTime(1)"):
+                self._reaped_at = time.monotonic()
+                window_property("trailer_reaped", value="true")
                 log.execute("PlayerControl(Stop)")
 
     def _watch_flight(

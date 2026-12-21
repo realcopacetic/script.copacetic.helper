@@ -7,8 +7,14 @@ flight, goes full screen, and zooms the frame to fit the content's aspect ratio.
 
 import time
 
+from xbmcgui import getCurrentWindowDialogId
+
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
+    BUSY_DIALOG,
+    BUSY_NOCANCEL_DIALOG,
+    NO_DIALOG,
+    condition,
     infolabel,
     json_call,
     library_details,
@@ -18,6 +24,8 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
+# A trailer resolve shows a busy dialog.
+_NO_MODAL_OR_BUSY = frozenset({NO_DIALOG, BUSY_DIALOG, BUSY_NOCANCEL_DIALOG})
 # zoom=ladder: Android's Surface renderer ignores Kodi's zoom for an inset video, so the
 # skin stacks zoom animations instead (percent), coarse x fine: 1% steps to x1.47.
 LADDER_COARSE = (100, 109, 118, 127, 136)
@@ -75,14 +83,38 @@ def ladder_steps(zoom: float) -> tuple[int, int]:
     return coarse, fine
 
 
-def trailer_source() -> str:
+def trailer_source(source: str) -> str:
     """
-    Infolabel prefix of the item the trailer was requested for, or "".
+    Infolabel prefix of the item a trailer was requested for, or "".
 
-    :return: e.g. "Container(3200).ListItem" for a container id, else as stored.
+    :param source: The request's source_prefix: a container id or a prefix.
+    :return: e.g. "Container(3200).ListItem" for a container id, else as passed.
     """
-    source = infolabel("Window(home).Property(trailer_source)")
     return f"Container({source}).ListItem" if source.isdigit() else source
+
+
+def is_stale(item: str, source: str, focus_ids: str) -> bool:
+    """
+    True when focus has left the controls or the item a trailer is requested for, or
+    a modal other than the busy dialog covers it (focus is read in the topmost modal,
+    so a dialog holding the focus ids keeps it).
+
+    :param item: The label of the item it is for.
+    :param source: The request's source_prefix.
+    :param focus_ids: Comma-separated control ids that must keep focus, or "".
+    :return: Whether nobody waits for the trailer any more.
+    """
+    if focus_ids and not condition(
+        " | ".join(f"Control.HasFocus({i})" for i in focus_ids.split(","))
+    ):
+        return True
+    dialog = getCurrentWindowDialogId()
+    if dialog not in _NO_MODAL_OR_BUSY and not focus_ids:
+        return True
+    if not (source and item) or dialog != NO_DIALOG:
+        return False
+    current = infolabel(f"{trailer_source(source)}.Label")
+    return bool(current) and current != item
 
 
 class TrailerZoomController:
@@ -240,7 +272,7 @@ class TrailerZoomController:
         """
         if stored := infolabel("Window(home).Property(trailer_source_ar)"):
             return to_float(stored)
-        source = trailer_source()
+        source = trailer_source(infolabel("Window(home).Property(trailer_source)"))
         source_ar = to_float(infolabel(f"{source}.VideoAspect")) if source else 0.0
         if not source_ar:
             # Plugin rails leave out stream details, so VideoAspect is empty there.

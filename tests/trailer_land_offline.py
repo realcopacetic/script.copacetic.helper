@@ -1,6 +1,7 @@
 """
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
-Home's properties faked: a landing nobody waits for is stopped, a stale one parked,
+Home's properties faked: a landing nobody waits for is parked on Home and stopped
+elsewhere, a stale one parked, a parked one stopped at the first idle second,
 one with a newer request behind it paused while that starts; only a true
 trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed
 before it shows; a sleep cancels a pending request, and a wake stops the trailer it
@@ -33,7 +34,7 @@ vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patch
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.service import player  # noqa: E402
+from resources.lib.service import player, trailer  # noqa: E402
 
 PROPERTY = "Window(home).Property("
 
@@ -79,10 +80,14 @@ class LandTest(unittest.TestCase):
 
     def test_nobody_waits(self):
         for state in ("", "cancelled", "playing"):
-            with self.subTest(state=state):
-                self.assertEqual(
-                    self.land(trailer_state=state), ["PlayerControl(Stop)"]
-                )
+            for window, did, after in (
+                (player.HOME_WINDOW, ["pause"], "orphaned"),
+                (player.HOME_WINDOW + 25, ["PlayerControl(Stop)"], state),
+            ):
+                with self.subTest(state=state, window=window):
+                    with mock.patch.object(player, "topmost_window_id", lambda: window):
+                        self.assertEqual(self.land(trailer_state=state), did)
+                    self.assertEqual(self.props["trailer_state"], after)
 
     def test_stale_is_parked(self):
         self.assertEqual(self.land(stale=True, trailer_state="pending"), ["pause"])
@@ -105,6 +110,73 @@ class LandTest(unittest.TestCase):
                 self.assertEqual(did, ["zoom"])
                 self.assertEqual(self.zoomed_in, "pending")
                 self.assertEqual(self.props["trailer_state"], "playing")
+
+
+class ReapTest(unittest.TestCase):
+    """A parked, rewound trailer is unloaded once idle, trailer_reaped set around it."""
+
+    def test_reap(self):
+        props, did = {"trailer_state": "orphaned"}, []
+        idle, clock = False, 100.0
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._reaped_at = 0.0
+        with (
+            mock.patch.object(
+                player, "infolabel", lambda label: props.get(label[len(PROPERTY) : -1])
+            ),
+            mock.patch.object(
+                player,
+                "window_property",
+                lambda key, value="": props.update({key: value}),
+            ),
+            mock.patch.object(
+                player, "condition", lambda c: idle and c == "System.IdleTime(1)"
+            ),
+            mock.patch.object(player.log, "execute", did.append),
+            mock.patch.object(player.time, "monotonic", lambda: clock),
+            mock.patch.object(monitor, "_watch_flight", lambda state: None),
+            mock.patch.object(monitor, "_is_trailer_playback", lambda: not did),
+            mock.patch.object(monitor, "getTime", lambda: 0.0, create=True),
+        ):
+            monitor.watch_trailer_session()
+            self.assertEqual((did, props.get("trailer_reaped")), ([], None))
+            idle = True
+            monitor.watch_trailer_session()
+            self.assertEqual(did, ["PlayerControl(Stop)"])
+            self.assertEqual(props["trailer_reaped"], "true")
+            props["trailer_state"] = "pending"  # a new request doesn't strand it
+            clock += player.REAP_HOLD
+            monitor.watch_trailer_session()
+            self.assertEqual(props["trailer_reaped"], "true")
+            clock += 1
+            monitor.watch_trailer_session()
+            self.assertEqual(props["trailer_reaped"], "")
+
+
+class StaleTest(unittest.TestCase):
+    """is_stale: focus off the ids, a modal over a request with none, another item."""
+
+    def stale(self, *args, focused=True, dialog=trailer.NO_DIALOG, label="Heat"):
+        with (
+            mock.patch.object(trailer, "condition", lambda c: focused),
+            mock.patch.object(trailer, "getCurrentWindowDialogId", lambda: dialog),
+            mock.patch.object(
+                trailer,
+                "infolabel",
+                lambda name: name == "Container(3202).ListItem.Label" and label or "",
+            ),
+        ):
+            return trailer.is_stale(*args)
+
+    def test_is_stale(self):
+        request = ("Heat", "3202", "3202,32020")
+        self.assertFalse(self.stale(*request))
+        self.assertTrue(self.stale(*request, label="Ronin"))
+        self.assertFalse(self.stale(*request, label=""))
+        self.assertTrue(self.stale(*request, focused=False))
+        self.assertFalse(self.stale(*request, label="Ronin", dialog=12003))
+        self.assertTrue(self.stale("Heat", "3202", "", dialog=12003))
+        self.assertFalse(self.stale("Heat", "", ""))
 
 
 class SleepWakeTest(unittest.TestCase):

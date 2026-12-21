@@ -1554,6 +1554,12 @@ class TrailerUnderAModal(unittest.TestCase):
     def test_another_items_stamp_stays(self):
         self.assertEqual(self.request(True, "videos", "Ronin"), ("Ronin", None, []))
 
+    def test_an_item_left_as_the_script_started_drops_too(self):
+        for stamp, after in (("Heat", ""), ("Ronin", "Ronin")):
+            with patch.object(actions, "is_stale", return_value=True) as stale:
+                self.assertEqual(self.request(False, "home", stamp), (after, None, []))
+            stale.assert_called_once_with("Heat", "", "")
+
     def test_the_info_dialog_and_no_modal_play(self):
         for modal, window in ((True, "infoscreen"), (False, "videos")):
             self.assertEqual(
