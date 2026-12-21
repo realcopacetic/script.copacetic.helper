@@ -295,6 +295,7 @@ class Monitor(xbmc.Monitor):
 
         :param start: Entering the skin: a planned build raises dots, then a slide shows.
         """
+        self.others_stale = True
         try:
             self._check_outputs(start)
         except Exception:
@@ -307,12 +308,22 @@ class Monitor(xbmc.Monitor):
                 self.rebuilding = False
                 window_property("helper_reloading")
 
-    def _build_others(self) -> None:
+    def _build_others(self, now: float) -> None:
         """
         Once Kodi is quiet, start building the other profiles' outputs that the last
-        update left stale; a new check, leaving the skin or a stop ends the build.
+        update left stale. A check, leaving the skin or a stop ends the build, and a
+        video, after which it is tried again.
+
+        :param now: Wall-clock seconds.
         """
-        if self.others_build and self.others_build.is_alive() or not condition(QUIET):
+        if self.others_build and self.others_build.is_alive():
+            if not self.others_stale and condition("Player.HasVideo"):
+                self.others_stale = True
+            return
+        if not self.others_stale or now < self.others_poll:
+            return
+        self.others_poll = now + QUIET_POLL_SECS
+        if not condition(QUIET):
             return
         self.others_stale = False
         self.others_build = Thread(
@@ -340,6 +351,10 @@ class Monitor(xbmc.Monitor):
             return
         polled = output_stats()
         if polled == self.outputs:
+            return
+        # A log off from the master leaves this running, while ready_profile puts back
+        # another profile's outputs; a pick restarts it, and its start checks them.
+        if condition("Window.IsActive(loginscreen)"):
             return
         settled, self.outputs_polled = polled == self.outputs_polled, polled
         if not settled:
@@ -783,9 +798,7 @@ class Monitor(xbmc.Monitor):
         if not (self.asleep or self.display_off):
             self.slideshow.tick()
         release_refresh()
-        if self.others_stale and now >= self.others_poll:
-            self.others_poll = now + QUIET_POLL_SECS
-            self._build_others()
+        self._build_others(now)
         # A minute apart: its conditions each pause Kodi's frame.
         if now >= self.clash_due:
             self.clash_due = now + 60

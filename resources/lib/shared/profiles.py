@@ -12,11 +12,11 @@ import shutil
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from pathlib import Path
+from uuid import uuid4
 
 import xbmcvfs
 
 from resources.lib.shared import logger as log
-from resources.lib.shared.hash import short_hash
 from resources.lib.shared.json import read_json
 from resources.lib.shared.logger import ADDON_ID
 from resources.lib.shared.utilities import (
@@ -166,6 +166,7 @@ def restore_outputs(name: str, wanted: Callable[[], bool] | None = None) -> bool
     """
     from resources.lib.builders.templates import cache_stamp
 
+    staged = []
     try:
         folder = profile_folder(name)
         if not folder:
@@ -173,15 +174,13 @@ def restore_outputs(name: str, wanted: Callable[[], bool] | None = None) -> bool
         addon_data = folder / "addon_data" / ADDON_ID
         if not _copies_current(addon_data, cache_stamp()):
             return False
-        copies, staged = copies_folder(addon_data), []
+        copies = copies_folder(addon_data)
         for output in _outputs():
-            # Named by profile, as two restores can overlap on the login screen.
-            temp = output.with_name(f"{output.name}.{short_hash(name)}.tmp")
-            shutil.copyfile(copies / output.name, temp)
+            # Named apart, as two restores can overlap on the login screen.
+            temp = output.with_name(f"{output.name}.{uuid4().hex}.tmp")
             staged.append((temp, output))
+            shutil.copyfile(copies / output.name, temp)
         if wanted and not wanted():
-            for temp, _ in staged:
-                temp.unlink(missing_ok=True)
             return False
         for temp, output in staged:
             os.replace(temp, output)
@@ -189,3 +188,6 @@ def restore_outputs(name: str, wanted: Callable[[], bool] | None = None) -> bool
     except Exception:
         log.exception(f"profiles → Unable to put back {name}'s outputs")
         return False
+    finally:
+        for temp, _ in staged:
+            temp.unlink(missing_ok=True)

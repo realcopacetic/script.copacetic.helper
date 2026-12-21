@@ -982,11 +982,12 @@ class ReloadGate(unittest.TestCase):
 class ReplacedOutputs(unittest.TestCase):
     """Outputs a same-version zip replaced are checked once two polls agree."""
 
-    def polls(self, stats: list, current: bool = False) -> Mock:
+    def polls(self, stats: list, current: bool = False, login: bool = False) -> Mock:
         service = object.__new__(monitor.Monitor)
         service.outputs = service.outputs_polled = ("built",)
         check = Mock()
         with (
+            patch.object(monitor, "condition", return_value=login),
             patch.object(monitor, "output_stats", Mock(side_effect=stats)),
             patch.object(monitor, "cache_is_current", lambda stamp, digests: current),
             patch.object(monitor, "cache_stamp", lambda: "stamp"),
@@ -1003,6 +1004,9 @@ class ReplacedOutputs(unittest.TestCase):
     def test_replaced_outputs_are_checked_once_settled(self):
         check = self.polls([("zip, half",), ("zip",), ("zip",), ("zip",)])
         check.assert_called_once_with()
+
+    def test_another_profiles_outputs_are_left_on_the_login_screen(self):
+        self.polls([("kids",)] * 3, login=True).assert_not_called()
 
     def test_removed_outputs_are_checked(self):
         check = self.polls([(None,), (None,)], current=True)
@@ -1972,7 +1976,7 @@ class BuildOthers(unittest.TestCase):
     """The other profiles' outputs are built once Kodi is quiet, one thread at a time."""
 
     def setUp(self):
-        self.service = Mock(others_stale=True, others_build=None)
+        self.service = Mock(others_stale=True, others_build=None, others_poll=0.0)
 
     def ask(self, quiet: bool) -> Mock:
         """The poll's call, with Kodi quiet or in use; returns the thread class."""
@@ -1980,7 +1984,7 @@ class BuildOthers(unittest.TestCase):
             patch.object(monitor, "condition", return_value=quiet),
             patch.object(monitor, "Thread") as thread,
         ):
-            monitor.Monitor._build_others(self.service)
+            monitor.Monitor._build_others(self.service, now=self.service.others_poll)
         return thread
 
     def test_waits_for_quiet(self):
@@ -1993,6 +1997,12 @@ class BuildOthers(unittest.TestCase):
         self.service.others_build = Mock()
         self.service.others_build.is_alive.return_value = True
         self.ask(True).assert_not_called()
+        self.assertTrue(self.service.others_stale)
+
+    def test_a_video_ends_it_to_try_again(self):
+        self.service.others_stale = False
+        self.service.others_build = Mock()
+        self.ask(True)  # Player.HasVideo
         self.assertTrue(self.service.others_stale)
 
     def test_a_stop_a_check_or_leaving_the_skin_ends_it(self):
