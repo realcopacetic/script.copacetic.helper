@@ -123,7 +123,7 @@ class Outputs(unittest.TestCase):
         addon_data.mkdir(parents=True, exist_ok=True)
         cache = addon_data / Path(profiles.resolver_cache_path()).name
         cache.write_text(json.dumps({"stamp": stamp}))
-        return profiles._copies(addon_data)
+        return profiles.copies_folder(addon_data)
 
     def test_folders(self):
         self.assertEqual(profiles.profile_folder("Master user"), self.master)
@@ -144,6 +144,39 @@ class Outputs(unittest.TestCase):
         self.assertEqual(
             sorted(p.name for p in self.skin.iterdir()), [o.name for o in self.outputs]
         )
+
+    def test_no_longer_wanted_leaves_the_skin(self):
+        for output in self.outputs:
+            output.write_text("kids")
+        with patch.object(profiles, "ADDONDATA", self.kids_copies().parent):
+            profiles.save_outputs()
+        for output in self.outputs:
+            output.write_text("master")
+        self.assertFalse(profiles.restore_outputs("Kids", lambda: False))
+        self.assertEqual({o.read_text() for o in self.outputs}, {"master"})
+        self.assertEqual(len(list(self.skin.iterdir())), 3)
+
+    def test_only_stale_profiles_that_used_the_skin_are_built_ahead(self):
+        copies = self.kids_copies("old")
+        folder = copies.parent
+        with (
+            patch.object(profiles, "ADDONDATA", str(self.master / "addon_data")),
+            patch("resources.lib.builders.build_elements.BuildElements") as build,
+        ):
+            profiles.prepare_profiles(lambda: False)
+            build.assert_not_called()  # never used the skin
+            copies.mkdir()
+            Path(profiles.runtime_state_path(folder)).write_text("{}")
+            profiles.prepare_profiles(lambda: True)
+            build.assert_not_called()  # told to stop
+            profiles.prepare_profiles(lambda: False)
+            self.assertEqual(build.call_args.kwargs["folder"], folder)
+            build.reset_mock()
+            self.kids_copies()
+            for output in self.outputs:
+                (copies / output.name).write_text("kids")
+            profiles.prepare_profiles(lambda: False)
+            build.assert_not_called()  # current
 
     def test_a_partial_copy_is_not_restored(self):
         copies = self.kids_copies()

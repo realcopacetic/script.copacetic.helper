@@ -10,11 +10,13 @@ them back before Kodi loads the skin, and the new profile needs no rebuild.
 import os
 import shutil
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 import xbmcvfs
 
 from resources.lib.shared import logger as log
+from resources.lib.shared.hash import short_hash
 from resources.lib.shared.json import read_json
 from resources.lib.shared.logger import ADDON_ID
 from resources.lib.shared.utilities import (
@@ -23,6 +25,7 @@ from resources.lib.shared.utilities import (
     infolabel,
     json_call,
     resolver_cache_path,
+    runtime_state_path,
     skin_id,
     skin_path,
     window_property,
@@ -67,7 +70,7 @@ def _outputs() -> list[Path]:
     return [Path(skin_path(config["write_path"])) for config in BUILDER_CONFIG.values()]
 
 
-def _copies(addon_data: str | Path) -> Path:
+def copies_folder(addon_data: str | Path) -> Path:
     """A profile's folder of output copies for the active skin."""
     return Path(addon_data, f"outputs_{skin_id(skin_path())}")
 
@@ -92,7 +95,7 @@ def profile_folder(name: str) -> Path | None:
 def save_outputs() -> None:
     """Copy the active skin's builder outputs into this profile, after a build."""
     try:
-        copies = _copies(ADDONDATA)
+        copies = copies_folder(ADDONDATA)
         copies.mkdir(parents=True, exist_ok=True)
         for output in _outputs():
             shutil.copyfile(output, copies / output.name)
@@ -100,13 +103,65 @@ def save_outputs() -> None:
         log.exception("profiles → Unable to keep a copy of the outputs")
 
 
-def restore_outputs(name: str) -> bool:
+def _copies_current(addon_data: Path, stamp: str) -> bool:
+    """
+    Whether a profile has every output copy, from a build of this skin, helper and
+    templates.
+
+    :param addon_data: The helper's data folder in that profile.
+    :param stamp: cache_stamp().
+    """
+    cache = read_json(resolver_cache_path(addon_data), {})
+    copies = copies_folder(addon_data)
+    return cache.get("stamp") == stamp and all(
+        (copies / output.name).is_file() for output in _outputs()
+    )
+
+
+def prepare_profiles(stopped: Callable[[], bool]) -> None:
+    """
+    Build the copies an update left stale in each profile that has used this skin but
+    isn't loaded, so its next switch needs no rebuild. Makes no GUI calls, which could
+    hold up a stop.
+
+    :param stopped: Asked as it builds; True ends it.
+    """
+    from resources.lib.builders.build_elements import BuildElements, BuildStopped
+    from resources.lib.builders.templates import cache_stamp
+
+    try:
+        stamp = cache_stamp()
+        names = [
+            profile.findtext("name", "")
+            for profile in ET.parse(xbmcvfs.translatePath(PROFILES)).iter("profile")
+        ]
+        for name in names:
+            addon_data = profile_folder(name) / "addon_data" / ADDON_ID
+            if (
+                addon_data == Path(ADDONDATA)
+                or not Path(runtime_state_path(addon_data)).is_file()
+                or not copies_folder(addon_data).is_dir()
+                or _copies_current(addon_data, stamp)
+            ):
+                continue
+            if stopped():
+                return
+            log.info(f"profiles → Building {name}'s outputs ahead of a switch")
+            BuildElements(folder=addon_data, stopped=stopped).run()
+    except BuildStopped as reason:
+        log.info(f"profiles → Build ahead stopped: {reason}")
+    except Exception:
+        log.exception("profiles → Unable to build ahead for the other profiles")
+
+
+def restore_outputs(name: str, wanted: Callable[[], bool] | None = None) -> bool:
     """
     Put profile name's copies of the builder outputs into the skin, each replaced
     whole; none unless it has every one and its last build was of this skin, helper
     and templates (else it rebuilds anyway).
 
     :param name: Profile name, as Kodi shows it.
+    :param wanted: Asked once all are ready to go in; False leaves the skin as it is.
     :return: True when the outputs were put back.
     """
     from resources.lib.builders.templates import cache_stamp
@@ -116,17 +171,20 @@ def restore_outputs(name: str) -> bool:
         if not folder:
             return False
         addon_data = folder / "addon_data" / ADDON_ID
-        cache = read_json(addon_data / Path(resolver_cache_path()).name, {})
-        copies = _copies(addon_data)
-        pairs = [(copies / output.name, output) for output in _outputs()]
-        if cache.get("stamp") != cache_stamp() or not all(
-            copy.is_file() for copy, _ in pairs
-        ):
+        if not _copies_current(addon_data, cache_stamp()):
             return False
-        for copy, output in pairs:
-            staged = output.with_name(f"{output.name}.tmp")
-            shutil.copyfile(copy, staged)
-            os.replace(staged, output)
+        copies, staged = copies_folder(addon_data), []
+        for output in _outputs():
+            # Named by profile, as two restores can overlap on the login screen.
+            temp = output.with_name(f"{output.name}.{short_hash(name)}.tmp")
+            shutil.copyfile(copies / output.name, temp)
+            staged.append((temp, output))
+        if wanted and not wanted():
+            for temp, _ in staged:
+                temp.unlink(missing_ok=True)
+            return False
+        for temp, output in staged:
+            os.replace(temp, output)
         return True
     except Exception:
         log.exception(f"profiles → Unable to put back {name}'s outputs")

@@ -71,6 +71,7 @@ class RuntimeStateManager:
         configs_data: dict,
         controls_data: dict,
         state_path: str,
+        mirrors: bool = True,
     ) -> None:
         """
         Initialise resolvers and runtime state handler.
@@ -79,11 +80,13 @@ class RuntimeStateManager:
         :param configs_data: {mapping_name: {tpl_name: tpl_data}}.
         :param controls_data: {mapping_name: {tpl_name: tpl_data}}.
         :param state_path: The skin's runtime state file, runtime_state_path().
+        :param mirrors: Write skin mirrors; False for a profile that isn't loaded.
         """
         self._mappings = Registry(mappings, self.item_fields)
         self.configs = ConfigsResolver(self._mappings, configs_data)
         self.controls = ControlsResolver(self._mappings, controls_data)
         self.state_path = Path(state_path)
+        self._mirrors = mirrors
         self._runtime_state_cache = None
         self._resolved_cache = {}
         self._substitutions_cache = {}
@@ -189,6 +192,8 @@ class RuntimeStateManager:
 
         :param state: Full runtime state dict to mirror from.
         """
+        if not self._mirrors:
+            return
         for mapping_key, mapping in self.mappings.items():
             declared = mapping.get("skin_mirrors")
             if not declared:
@@ -444,7 +449,7 @@ class RuntimeStateManager:
             self._resolve_parent_refs(merged)
             # This state won't seed again: with the cache gone, a build that fails
             # after this retries next start.
-            xbmcvfs.delete(resolver_cache_path())
+            xbmcvfs.delete(resolver_cache_path(self.state_path.parent))
             self._write_and_invalidate(merged)
             seeded = True
         self.reconcile_skin_mirrors()

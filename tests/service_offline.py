@@ -76,6 +76,7 @@ _module(
     "resources.lib.shared.profiles",
     PROFILES="special://masterprofile/profiles.xml",
     SWITCHING="helper_profile_switching",
+    prepare_profiles=Mock(),
     publish_profiles=Mock(),
     save_outputs=Mock(),
 )
@@ -1733,6 +1734,7 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.service = object.__new__(monitor.Monitor)
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = float("inf")
+        self.service.others_stale = False
         self.service.asleep = self.service.display_off = False
         self.service.waitForAbort = Mock()
         for target, name, value in (
@@ -1784,6 +1786,7 @@ class DailyPrune(unittest.TestCase):
         self.service.asleep = self.service.display_off = False
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = 0.0
+        self.service.others_stale = False
         self.service.clash_features = monitor.clashes.features()
         self.service.clash_due = float("inf")
         self.service.waitForAbort = Mock()
@@ -1842,6 +1845,7 @@ class SlideshowRestsAsleep(unittest.TestCase):
         self.service = service
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.prune_due = float("inf")
+        service.others_stale = False
         service.clash_features = monitor.clashes.features()
         service.clash_due = float("inf")
         service.waitForAbort = Mock()
@@ -1962,6 +1966,46 @@ class SlideshowRestsAsleep(unittest.TestCase):
             self.assertEqual(self.ticks(), 0)
             self.service.onDPMSDeactivated()
             self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
+
+
+class BuildOthers(unittest.TestCase):
+    """The other profiles' outputs are built once Kodi is quiet, one thread at a time."""
+
+    def setUp(self):
+        self.service = Mock(others_stale=True, others_build=None)
+
+    def ask(self, quiet: bool) -> Mock:
+        """The poll's call, with Kodi quiet or in use; returns the thread class."""
+        with (
+            patch.object(monitor, "condition", return_value=quiet),
+            patch.object(monitor, "Thread") as thread,
+        ):
+            monitor.Monitor._build_others(self.service)
+        return thread
+
+    def test_waits_for_quiet(self):
+        self.ask(False).assert_not_called()
+        self.assertTrue(self.service.others_stale)
+        self.ask(True).return_value.start.assert_called_once()
+        self.assertFalse(self.service.others_stale)
+
+    def test_waits_for_the_last_build_to_end(self):
+        self.service.others_build = Mock()
+        self.service.others_build.is_alive.return_value = True
+        self.ask(True).assert_not_called()
+        self.assertTrue(self.service.others_stale)
+
+    def test_a_stop_a_check_or_leaving_the_skin_ends_it(self):
+        self.service.abortRequested.return_value = False
+        (stopped,) = self.ask(True).call_args.kwargs["args"]
+        self.assertFalse(stopped())
+        self.service.others_stale = True
+        self.assertTrue(stopped())
+        self.service.others_stale, self.service.player_monitor = False, None
+        self.assertTrue(stopped())
+        self.service.player_monitor = Mock()
+        self.service.abortRequested.return_value = True
+        self.assertTrue(stopped())
 
 
 if __name__ == "__main__":

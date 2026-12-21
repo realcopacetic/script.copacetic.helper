@@ -38,6 +38,7 @@ sys.path.insert(0, str(HELPER))
 from resources.lib.builders import build_elements, runtime  # noqa: E402
 from resources.lib.builders.build_elements import (  # noqa: E402
     BuildElements,
+    BuildStopped,
     output_digests,
 )
 from resources.lib.builders.logic import RuleEngine  # noqa: E402
@@ -51,6 +52,7 @@ from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.builders.templates import cache_is_current  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     build_pieces_path,
+    resolver_cache_path,
     runtime_state_path,
 )
 
@@ -585,6 +587,37 @@ class Pieces(unittest.TestCase):
             },
         )
         path.write_text(json.dumps(self.TEMPLATES["mappings/mappings_test.json"]))
+
+    def test_another_profiles_build_is_the_one_it_would_make(self):
+        kodi = STAGE / "extras" / "templates" / "variables" / "variables_kodi.json"
+        folder = Path(tempfile.mkdtemp())
+        copies = build_elements.copies_folder(folder)
+        copies.mkdir()
+        _, before = self.build()
+        rows = json.loads(Path(runtime_state_path()).read_text())
+        rows["rows"][0]["size"] = "large"
+        state = Path(runtime_state_path(folder))
+        state.write_text(json.dumps(rows))
+        with self.assertRaises(BuildStopped):  # a group asks Kodi
+            BuildElements(folder=folder, stopped=lambda: False).run()
+        kodi.unlink()
+        self.addCleanup(
+            kodi.write_text, json.dumps(self.TEMPLATES["variables/variables_kodi.json"])
+        )
+        with self.assertRaises(BuildStopped):
+            BuildElements(folder=folder, stopped=lambda: True).run()
+        self.assertFalse(Path(resolver_cache_path(folder)).exists())
+        self.assertEqual(
+            before, {p.name: p.read_bytes() for p in (STAGE / "16x9").iterdir()}
+        )
+        BuildElements(folder=folder, stopped=lambda: False).run()
+        ahead = {p.name: p.read_bytes() for p in copies.iterdir()}
+        cache = json.loads(Path(resolver_cache_path(folder)).read_text())
+        Path(runtime_state_path()).write_text(state.read_text())
+        own, outputs = self.build()
+        self.assertEqual(ahead, outputs)
+        self.assertEqual(cache["stamp"], own.stamp)
+        self.assertEqual(cache["outputs"], output_digests())
 
     def test_an_overtaken_build_leaves_its_outputs_to_the_next(self):
         self.build()

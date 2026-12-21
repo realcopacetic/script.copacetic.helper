@@ -135,43 +135,47 @@ def reset_dev_state() -> None:
     log.info("reset_dev_state → outputs and runtime_state cleared")
 
 
-def runtime_state_path() -> str:
+def runtime_state_path(folder: str | Path = ADDONDATA) -> str:
     """
     The active skin's runtime state: each skin keeps its own, so two skins with the
     same mapping names never share choices. Resolved per call (see skin_path()).
 
-    :return: Absolute path, ``runtime_state_<skin id>.json`` in the add-on's profile.
+    :param folder: The add-on's data folder, another profile's to read its file.
+    :return: Absolute path, ``runtime_state_<skin id>.json`` in it.
     """
-    return _skin_file("runtime_state")
+    return _skin_file("runtime_state", folder)
 
 
-def resolver_cache_path() -> str:
+def resolver_cache_path(folder: str | Path = ADDONDATA) -> str:
     """
     The active skin's resolver cache, kept beside its runtime state.
 
-    :return: Absolute path, ``resolver_cache_<skin id>.json`` in the add-on's profile.
+    :param folder: The add-on's data folder, another profile's to read its file.
+    :return: Absolute path, ``resolver_cache_<skin id>.json`` in it.
     """
-    return _skin_file("resolver_cache")
+    return _skin_file("resolver_cache", folder)
 
 
-def build_pieces_path() -> str:
+def build_pieces_path(folder: str | Path = ADDONDATA) -> str:
     """
     The active skin's last build, kept by template group so the next build reuses
     the groups whose inputs are unchanged.
 
-    :return: Absolute path, ``build_pieces_<skin id>.json`` in the add-on's profile.
+    :param folder: The add-on's data folder, another profile's to read its file.
+    :return: Absolute path, ``build_pieces_<skin id>.json`` in it.
     """
-    return _skin_file("build_pieces")
+    return _skin_file("build_pieces", folder)
 
 
-def _skin_file(name: str) -> str:
+def _skin_file(name: str, folder: str | Path) -> str:
     """
     Path of the active skin's own copy of an add-on profile file.
 
     :param name: File stem, e.g. ``runtime_state``.
+    :param folder: The add-on data folder it is in.
     :return: Absolute path, ``<name>_<skin id>.json``.
     """
-    return str(Path(ADDONDATA, f"{name}_{skin_id(skin_path())}.json"))
+    return str(Path(folder, f"{name}_{skin_id(skin_path())}.json"))
 
 
 def notify_build_failed() -> None:
