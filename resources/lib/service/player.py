@@ -1006,7 +1006,7 @@ class PlayerMonitor(Player):
                 self.seekTime(0)
                 return
             # A loaded trailer slows scrolling even hidden, so reap it at first rest.
-            # Kodi reloads rails on the stop: trailer_reaped names the item focused then.
+            # Kodi reloads rails on the stop: trailer_reaped names the focused item.
             if condition(f"System.IdleTime(1) + !{TRAILER_PENDING}"):
                 self._reaped_at = time.monotonic()
                 window_property(
