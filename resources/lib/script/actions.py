@@ -24,6 +24,7 @@ from resources.lib.apis.cache import busy, cache_only
 from resources.lib.service.trailer import (
     TrailerZoomController,
     enter_fullscreen,
+    is_stale,
     start_flight,
 )
 from resources.lib.shared import logger as log
@@ -1236,7 +1237,8 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     """
     Request a trailer, stamping the item it is for so a stale start is parked.
     It plays at once, or when the trailer still resolving ahead of it lands; one
-    already playing for the same item and window plays on. None starts under a modal.
+    already playing for the same item and window plays on. None starts under a modal
+    or for an item focus has left.
 
     :param trailer: Player path or plugin URL to play.
     :param trailer_info: Optional info label to read the trailer from, else trailer.
@@ -1280,8 +1282,11 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     ):
         # Landed after a quick away-and-back: the return's rest asks again.
         return
-    if window != "infoscreen" and condition(_MODAL_OPEN):
-        # A dialog opened after the gate: unstamp the item so its next focus asks again.
+    if (window != "infoscreen" and condition(_MODAL_OPEN)) or is_stale(
+        item, kwargs.get("source_prefix", ""), kwargs.get("focus_ids", "")
+    ):
+        # A dialog opened or focus moved on after the gate, while this script started:
+        # unstamp the item so its next focus asks again.
         if unread or infolabel("Window(home).Property(trailer_played_item)") == item:
             window_property("trailer_played_item")
         return

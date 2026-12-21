@@ -45,8 +45,9 @@ A trailer session moves through these states, stored in
    [player properties](player.md), and the session is cleared.
    When the flight's audio and video are up, `trailer_flight` is cleared and the
    service decides what to do with it:
-   - `trailer_state` isn't `pending` (the window was left, or the request was retired):
-     the trailer is stopped at once.
+   - `trailer_state` isn't `pending` (focus left its rail, the window was left, or the
+     request was retired): with Home on top it is paused and becomes `orphaned`, as a
+     stop just after a start holds Kodi's GUI thread ~0.4 s; elsewhere it is stopped.
    - Not wanted any more (see [Stale trailers](#stale-trailers)): the trailer is paused
      and `trailer_state` becomes `orphaned`.
    - A newer request is waiting (`trailer_request` is another trailer): this one is
@@ -58,8 +59,8 @@ A trailer session moves through these states, stored in
 3. Once a second, the poll loop checks the session:
    - The flight is 10 seconds old and hasn't started, and it is the request's own
      trailer, still `pending` or `cancelled`: the request is retired, so a trailer
-     slower than 10 seconds doesn't play (a YouTube resolve on a Shield can take 5). The resolve is left to finish and is stopped
-     when it lands. If an older paused trailer is still playing, it goes back to
+     slower than 10 seconds doesn't play (a YouTube resolve on a Shield can take 5). The resolve is left to finish and is parked
+     or stopped when it lands. If an older paused trailer is still playing, it goes back to
      `orphaned`; otherwise the session is cleared.
    - The flight is 15 seconds old and hasn't started: the resolve is taken to be hung
      and cancelled (`Action(Back,busydialog)`, the same stall as above). On the next
@@ -73,8 +74,9 @@ A trailer session moves through these states, stored in
    - `interrupted` or `orphaned`, and the trailer is still the video that is
      playing: if it is not paused, the service pauses it. If it is past its first
      second and Kodi can seek in it, the service rewinds it to the start. Once the
-     user has been idle for 10 seconds (`System.IdleTime(10)`), the service runs
-     `PlayerControl(Stop)`.
+     user has been idle for a second (`System.IdleTime(1)`), the service sets
+     `trailer_reaped` and runs `PlayerControl(Stop)`: a loaded trailer slows scrolling
+     even while hidden.
 4. When playback stops, ends or fails, the session is cleared. A newer `pending`
    request is left alone.
 5. Kodi's sleep (`System.OnSleep`; Android TV's off) stores what is playing, a
@@ -279,6 +281,7 @@ Kodi fixes the Surface renderer.
 | `trailer_matte_ar` | The measured shape and the request it is for, e.g. `2.192\|plugin://…` (step 2 under [Zoom](#zoom)) | A `play_trailer` request with `measure` for a YouTube trailer, when the measure succeeds while that request is still the latest | As `trailer_source_ar` |
 | `trailer_content_ar` | The aspect ratio the zoom uses and the request it is for, e.g. `2.192\|plugin://…`; `0.0` for none | The first zoom in a viewport | As `trailer_source_ar` |
 | `trailer_zoom_coarse`, `trailer_zoom_fine` | The zoom ladder's steps (see [Zoom ladder](#zoom-ladder)) | The zoom in a viewport, with `zoom=ladder` | As `trailer_source_ar` |
+| `trailer_reaped` | `true` | The service stops a paused, hidden trailer. Kodi reloads some lists when playback stops, so a skin that hides a list while it updates can keep it shown while this is set | 2 to 3 seconds later, or the active skin changes or the service stops |
 | `info_hop` | `fullscreen` | As `fullscreen`, when `info_current` is set and is not a season | The info dialog's `<onload>`, or `trailer_return` when there is no dialog to reopen |
 
 When a session is cleared, the service clears `trailer_state`, `trailer_request`,
@@ -318,11 +321,11 @@ stamp written with `$ESCINFO`. It also clears it when it drops a request that pa
 ## What your skin should do
 
 - Set `trailer_state` to `interrupted` when the user moves away from a playing
-  trailer. The service pauses it, rewinds it and stops it after 10 idle seconds.
+  trailer. The service pauses it, rewinds it and stops it after an idle second.
 - Show the video window only while the trailer is playing. Compare `trailer_file`
   with the playing file, so a paused trailer stays hidden.
 - Stop the trailer when the window closes, and set a `pending` request to `cancelled`
-  so it stops as soon as it starts. Do the same wherever a request stops being wanted
+  so it is stopped or parked as soon as it starts. Do the same wherever a request stops being wanted
   that the [stale check](#stale-trailers) can't see, such as focus leaving for another
   part of the window.
 - Never cancel a resolve yourself (`Action(Back,busydialog)`): Kodi stalls until the

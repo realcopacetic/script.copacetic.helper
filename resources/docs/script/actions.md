@@ -1548,7 +1548,7 @@ watches it:
   and hidden instead of stopped.
 - A trailer that reaches its last 2 seconds is paused and hidden too, so it never
   ends on its own.
-- A paused, hidden trailer is rewound to the start, then stopped after 10 seconds
+- A paused, hidden trailer is rewound to the start, then stopped after a second
   without input. So Kodi never marks a trailer as watched.
 - A request that never starts is dropped after 5 seconds.
 - A request for the trailer already playing for the same `item` and `window` does
@@ -1560,6 +1560,9 @@ watches it:
   so it can differ from a stamp written with `$ESCINFO`), so the item can ask again on
   its next focus or listing refresh (closing the dialog alone doesn't refocus it). The
   info dialog's own trailer (`window=infoscreen`) is exempt.
+- A request for an item focus has already left (by `focus_ids`, `item` and
+  `source_prefix`, as when playback starts) does nothing and clears
+  `trailer_played_item` the same way: the script takes a moment to start.
 - A `plugin://` trailer whose add-on isn't enabled does nothing, as Kodi would offer
   to install the add-on over the view. Only a request with `fullscreen` set to `true`
   (or `1`, `yes`, `on`), such as a press, goes ahead and lets Kodi ask.
