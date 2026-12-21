@@ -1558,12 +1558,13 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
         ):
             return
         rules = [{"field": field, "operator": "is", "value": [found["title"]]}]
-        # An album's year can come from the date its rule doesn't read (GetYearString),
-        # so its artists narrow it: each is an album_artist name, as the rule reads.
+        # An album's year can come from a date its rule skips, so its album artists
+        # narrow it by name; [Missing Tag] reads "", which no rule can match.
         if album:
             rules += [
                 {"field": "albumartist", "operator": "is", "value": [artist]}
                 for artist in found["artist"]
+                if artist
             ]
         # Year 0 is no date, which Kodi's year rule can miss (NULL never equals 0).
         elif found["year"]:
