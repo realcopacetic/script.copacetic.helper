@@ -52,6 +52,7 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.first_focus = None
         self.focus_item = None
         self.item = None
+        self.override = None
         self.controls = []
         self.controls_from = []
         self.ring = None
@@ -145,6 +146,12 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         window_property("editor_label", value=infolabel("System.CurrentWindow"))
         # Read while this is the top dialog: a picker it opens later would be instead.
         self._window_id = str(xbmcgui.getCurrentWindowDialogId())
+        if self.override:
+            self.setProperty("override", "true")
+            self._mgmt_map["btn_reset"].update(
+                action=self._on_remove_override,
+                description=ADDON.getLocalizedString(32860),
+            )
         self._description_label = self.getControl(6)
         self._list_container = self.getControl(100)
 
@@ -262,7 +269,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
     def _build_dicts(self) -> None:
         """
         Rebuild listitem entries from runtime state, optionally filtered by parent
-        and to one mapping item (``item``).
+        and to one mapping item (``item``). Own rows are listed only under
+        ``override``: one by its name, or all of them.
         """
         # Blank stored values before **tpl: they reach the row only through {tokens}.
         self.listitems = {
@@ -277,6 +285,8 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             for source_idx, entry in self.runtime_manager.live_rows(tpl["mapping"])
             if not self.parent_filter or entry.get("parent") == self.parent_filter
             if not self.item or entry["mapping_item"] == self.item
+            if entry.get("override") == self.override
+            or (self.override == "all" and "override" in entry)
         }
 
     def _apply_row_visuals(
@@ -900,6 +910,39 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         self.container_position = 0
         self.current_listitem = next(iter(self.listitems))
         self._finalize_selection(mapping_changed=True, list_rebuilt=True)
+
+    def _on_remove_override(self) -> None:
+        """
+        Remove the selected own row after confirmation, or every one listed when there
+        are several and that is chosen; the window closes once none is left.
+        """
+        if self.current_listitem not in self.listitems:
+            return
+        label = self._rows_shown[self.container_position]["label"]
+        text = (
+            ADDON.getLocalizedString(32861),
+            ADDON.getLocalizedString(32862).format(label=label),
+        )
+        if len(self.listitems) == 1:
+            if xbmcgui.Dialog().yesno(*text):
+                self._on_delete()
+            return
+        # 1 is Yes, 2 the third button.
+        choice = xbmcgui.Dialog().yesnocustom(
+            *text, customlabel=ADDON.getLocalizedString(32863)
+        )
+        if choice == 1:
+            self._on_delete()
+        elif choice == 2:
+            self._begin_mutation()
+            # Delete from the end, as each removal shifts later indices left.
+            for item in reversed(self.listitems.values()):
+                self.runtime_manager.delete_mapping_item(
+                    item["mapping"], item["runtime_index"]
+                )
+            self.listitems = {}
+            self.current_listitem = None
+            self._on_close()
 
     def _on_close(self) -> None:
         """

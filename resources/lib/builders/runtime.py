@@ -40,6 +40,11 @@ IDENTITY_FIELDS = frozenset({"runtime_id", "mapping_item", "parent"})
 # it is live without being in the mapping's ``items``.
 CUSTOM_ITEM = "custom"
 
+# An own row: a second row for an item, for the one place where ``override_info`` (an
+# infolabel) reads ``override_value``; ``override`` names the skin string holding it.
+OVERRIDE_INFO = "override_info"
+OVERRIDE_VALUE = "override_value"
+
 
 def allowed_value(value: object, config: dict) -> bool:
     """
@@ -185,10 +190,15 @@ class RuntimeStateManager:
         """
         Mirror declared fields to Kodi skin settings from the given state.
         Values are read resolved (stored or config default); the first entry
-        carrying a field wins, so declare on single-entry semantics.
+        carrying a field wins. Each own row's place goes to its skin string too.
 
         :param state: Full runtime state dict to mirror from.
         """
+        for entries in state.values():
+            for entry in entries:
+                name = entry.get("override")
+                if name and infolabel(f"Skin.String({name})") != entry[OVERRIDE_VALUE]:
+                    skin_string(name, entry[OVERRIDE_VALUE])
         for mapping_key, mapping in self.mappings.items():
             declared = mapping.get("skin_mirrors")
             if not declared:
@@ -943,9 +953,60 @@ class RuntimeStateManager:
         self._write_and_invalidate(state)
         return fresh
 
+    def override_rows(self, mapping_key: str) -> list[tuple[int, dict]]:
+        """
+        A mapping's own rows, one per place with its own settings.
+
+        :param mapping_key: Mapping group key.
+        :return: (index, entry) pairs in state order.
+        """
+        return [row for row in self.live_rows(mapping_key) if "override" in row[1]]
+
+    def add_override(
+        self, mapping_key: str, item: str, info: str, value: str, name: str
+    ) -> tuple[dict, bool]:
+        """
+        The own row of ``item`` for the place where ``info`` reads ``value``, added
+        with the item's stored settings when there is none. Kodi compares strings
+        without case, so the lookup does too.
+
+        :param mapping_key: Mapping group key.
+        :param item: Mapping_item the place shows.
+        :param info: Infolabel that tells the place, such as Container.FolderPath.
+        :param value: What it reads there.
+        :param name: The place's name, shown before the item's label.
+        :return: The row, and whether it was added.
+        """
+        for _, row in self.override_rows(mapping_key):
+            if (
+                row["mapping_item"] == item
+                and row[OVERRIDE_INFO] == info
+                and row[OVERRIDE_VALUE].lower() == value.lower()
+            ):
+                return row, False
+        rows = self.runtime_state[mapping_key]
+        indices = [i for i, row in enumerate(rows) if row["mapping_item"] == item]
+        base = rows[indices[0]]
+        label = self.mappings[mapping_key]["metadata"][item]["label"]
+        # After the item's other rows: a fixed list keeps that order at the next start,
+        # and the item's first row stays the one other templates reach.
+        row = self.insert_mapping_item(
+            mapping_key,
+            item,
+            indices[-1] + 1,
+            extra_fields={
+                **{k: v for k, v in base.items() if k not in IDENTITY_FIELDS},
+                "label": f"{name} • {label}",
+                "override": f"override_{uuid.uuid4().hex[:8]}",
+                OVERRIDE_INFO: info,
+                OVERRIDE_VALUE: value,
+            },
+        )
+        return row, True
+
     def delete_mapping_item(self, mapping_key: str, index: int) -> None:
         """
-        Remove a mapping_item from the state list.
+        Remove a mapping_item from the state list, and an own row's skin string.
 
         :param mapping_key: Mapping group key.
         :param index: Position to remove.
@@ -957,7 +1018,8 @@ class RuntimeStateManager:
                 f"{self.__class__.__name__} → Index '{index}' out of range "
                 f"for mapping '{mapping_key}'."
             )
-        lst.pop(index)
+        if name := lst.pop(index).get("override"):
+            skin_string(name)
         self._write_and_invalidate(state)
 
     def swap_mapping_items(self, mapping_key: str, a: int, b: int) -> None:
@@ -977,7 +1039,7 @@ class RuntimeStateManager:
         """
         Reset the runtime state for a single mapping group, remapping
         surviving parent refs across child mappings. A child whose parent left the
-        defaults moves to its own item's metadata parent, or is dropped without one.
+        defaults moves to its item's metadata parent, or is dropped. Own rows stay.
 
         :param mapping_key: Group key to reset (e.g. 'widgets').
         """
@@ -993,6 +1055,16 @@ class RuntimeStateManager:
         state[mapping_key] = self._default_entries(mapping_key, default_order)
 
         new_by_item = {e["mapping_item"]: e["runtime_id"] for e in state[mapping_key]}
+        if overrides := [
+            e
+            for e in old_entries
+            if "override" in e and e["mapping_item"] in new_by_item
+        ]:
+            state[mapping_key] += overrides
+            # Stable, so each stays after its item's first row.
+            state[mapping_key].sort(
+                key=lambda e: default_order.index(e["mapping_item"])
+            )
         remap = {
             old_id: new_by_item[mi]
             for old_id, mi in old_ids.items()

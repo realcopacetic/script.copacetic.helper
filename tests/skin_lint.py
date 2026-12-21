@@ -296,6 +296,16 @@ ACCEPTED = {  # (rule, file, message start): why it stands
         for item in ("reel", "zoom")
         for window in ("favourites", "games", "music", "playlist", "programs", "videos")
     },
+    # every view settings row defines these, whatever its settings
+    **{
+        (
+            "unreferenced-definition",
+            f"{GENERATED}expressions.xml",
+            f"expression {name}",
+        ): "a view settings row's place; a row whose settings are all its window's"
+        " fallbacks is never read"
+        for name in ("content_here_", "content_landing_", "override_landing_")
+    },
     # every group defines both Random tabs' path and sort, under the group's id
     **{
         (

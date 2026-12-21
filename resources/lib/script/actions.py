@@ -820,6 +820,16 @@ def dynamic_settings_window(**kwargs: str) -> None:
     item = kwargs.get("item")
     parent_filter = kwargs.get("parent")
     ring = kwargs.get("ring")
+    override = kwargs.get("override")
+    # Read before the window opens, while the place is still on screen.
+    if override and override != "all":
+        place = infolabel(override)
+        place_name = infolabel(kwargs.get("override_label", override)) or place
+        if not (place and item):
+            log.error(
+                f"dynamic_settings_window: {override} is '{place}', item '{item}'"
+            )
+            return
     suffix = f"_{parent_filter}" if parent_filter else ""
     mapping_slot = f"current_mapping{suffix}"
 
@@ -839,6 +849,20 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.controls_from = controls_from
     myWindow.optional_buttons = optional_buttons
     myWindow.ring = ring
+    manager = myWindow.runtime_manager
+    added = None
+    if override == "all":
+        if not manager.override_rows(mapping):
+            del myWindow
+            xbmcgui.Dialog().ok(
+                ADDON.getLocalizedString(32861), ADDON.getLocalizedString(32864)
+            )
+            return
+        myWindow.override = override
+    elif override:
+        row, is_new = manager.add_override(mapping, item, override, place, place_name)
+        myWindow.override = row["override"]
+        added = row if is_new else None
     rebuilt = written = False
     try:
         # Once the window exists, so a constructor that raises leaves them unset (the
@@ -846,6 +870,12 @@ def dynamic_settings_window(**kwargs: str) -> None:
         window_property("active_editor_name", value=name)
         window_property(mapping_slot, value=mapping)
         myWindow.doModal()
+        # Left as it opened: the place keeps its item's settings and nothing builds.
+        if added:
+            manager.reload_state()
+            rows = manager.runtime_state[mapping]
+            if added in rows:
+                manager.delete_mapping_item(mapping, rows.index(added))
         # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
         aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)
 

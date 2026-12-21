@@ -103,6 +103,35 @@ RunScript(script.copacetic.helper,action=dynamic_settings_window,name=effectsset
 
 ---
 
+## One place's own settings
+
+A mapping's rows are per item: every films list shares the `movies` row. To let one place (a playlist, a folder, one show's seasons) differ, open the editor with `override=<infolabel>` and `item=<mapping item>`. The addon adds a second row for that item, copied from the item's own settings, and lists only that row. It carries four extra fields, which your templates read as tokens:
+
+| Field | Example | What it is |
+|---|---|---|
+| `override` | `override_1a2b3c4d` | The row's name, and the skin string that holds the place |
+| `override_info` | `Container.FolderPath` | The infolabel that tells the place |
+| `override_value` | `special://profile/playlists/video/Kids.xsp` | What it reads there. Don't write it into a condition: a path can hold characters Kodi's parser reads as operators |
+| `label` | `Kids films • $LOCALIZE[20342]` | The place's name and the item's label |
+
+**Your templates decide what the row does.** Both rows are looped over like any others, so without a rule of their own they would both apply. Use the optional token `{override?}`, empty on ordinary rows, to tell them apart, and compare the place with the skin string:
+
+```json
+"content_landing_{window}_{index}": {
+  "rules": [
+    { "condition": "contains([{override?}], override_)", "type": "assign", "value": "{match} + String.IsEqual({override_info?},Skin.String({override?}))" },
+    { "type": "assign", "value": "{match} + !$EXP[override_landing_{window}_{content_type}]" }
+  ]
+}
+```
+
+- The item's first row stays the ordinary one, so `{@mapping:item.field}` and `skin_mirrors` never read a place's.
+- Reset in the ordinary editor leaves these rows alone. They go one at a time, or all at once, with Remove, which replaces Reset in an `override` window, and with a `rebuild` with `reset=true`.
+- The skin strings are checked against the settings file at every start and every write.
+- Kodi compares strings without case, so two paths that differ only in case share a row.
+
+---
+
 ## Hosting — binding an editor to a real window
 
 The editor is a modal dialog, and sometimes that's the wrong shape: a dialog can't be a destination in the window stack, can't be tab-switched to with `ReplaceWindow`, and closing it lands wherever it was floating. Hosting makes an editor stand in for a real window — the skin-settings surface is the built-in example: `skinsettings` is a shell, and the `copaceticsettings` editor *is* the window as far as the user can tell.

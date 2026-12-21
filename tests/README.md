@@ -188,6 +188,12 @@ python tests/editor_offline.py
 # state is written over in place
 python tests/runtime_field_offline.py
 
+# Own rows (builders/runtime.py, windows/dynamiceditor.py, script/actions.py) with Kodi
+# stubbed: a place's row starts from its item's settings and follows the item's rows, its
+# skin string comes and goes with it, Reset keeps it, Remove takes one or all, and one
+# left as it opened is dropped without a rebuild
+python tests/overrides_offline.py
+
 # Preset configs (builders/runtime.py, windows/controls.py) with Kodi stubbed: unset
 # fields follow the level, an unlike value is an override and a like one removes it,
 # writing the level removes every override, the level's control shows custom_label

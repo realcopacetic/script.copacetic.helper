@@ -209,6 +209,7 @@ class PartEditor(unittest.TestCase):
             controls=["part"],
             controls_from=[],
             item="general",
+            override=None,
             parent_filter=None,
             runtime_manager=self.manager,
             dynamic_controls={},
