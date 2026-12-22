@@ -201,9 +201,6 @@ class RuntimeStateManager:
 
         :param state: Full runtime state dict to mirror from.
         """
-        for name, value in self._override_strings(state).items():
-            if infolabel(f"Skin.String({name})") != value:
-                skin_string(name, value)
         for mapping_key, mapping in self.mappings.items():
             declared = mapping.get("skin_mirrors")
             if not declared:
@@ -215,6 +212,9 @@ class RuntimeStateManager:
                     if field in resolved:
                         self._apply_skin_mirror(skin_name, resolved[field])
                         break
+        for name, value in self._override_strings(state).items():
+            if infolabel(f"Skin.String({name})") != value:
+                skin_string(name, value)
 
     @staticmethod
     def _override_strings(state: dict) -> dict[str, str]:
