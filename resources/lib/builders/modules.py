@@ -938,6 +938,7 @@ class VariablesBuilder(BaseBuilder):
         """
         Cluster templates emit one variable per declared output sharing a row
         cascade; ordinary templates emit one variable per template (optionally indexed).
+        ``split`` moves each guard's rows into a variable of their own (``_split``).
 
         :param template_name: Template for variable name.
         :param data: Rule and value definitions for the variable.
@@ -990,9 +991,7 @@ class VariablesBuilder(BaseBuilder):
                 }
 
             for name, group_subs in grouped.items():
-                result[name] = self._ensure_nonempty(
-                    self._expand_blocks(projected, group_subs, name)
-                )
+                result |= self._split(name, projected, group_subs, data)
 
         return result
 
@@ -1036,18 +1035,70 @@ class VariablesBuilder(BaseBuilder):
         :param template_name: Name pattern of variable.
         :param subs: Substitution group for this variable (may be empty).
         :param data: Variable definition including values.
-        :return: Single-item list with the resolved variable dict.
+        :return: The resolved variable dict, then those split from it.
         """
         name = self.substitute(template_name, subs[0] if subs else {})
         blocks = self._as_blocks(data.get("values", []))
         return [
-            {
-                "name": name,
-                "values": self._ensure_nonempty(
-                    self._expand_blocks(blocks, subs, name)
-                ),
-            }
+            {"name": key, "values": values}
+            for key, values in self._split(name, blocks, subs, data).items()
         ]
+
+    def _split(
+        self,
+        name: str,
+        blocks: list[list[dict[str, str]]],
+        subs: list[dict[str, Any]],
+        data: dict[str, Any],
+    ) -> dict[str, list[dict[str, str]]]:
+        """
+        Expand blocks into ``name``. With ``split``, the rows its condition opens go
+        into one ``{name}__{n}`` per distinct guard, with the rows after them, and
+        ``name`` keeps a row for each: Kodi 22 copies every row on each read.
+
+        :param name: Variable name.
+        :param blocks: Normalised list of blocks.
+        :param subs: Substitution group (may be empty).
+        :param data: Template, for ``split`` and ``split_filter``.
+        :return: Mapping of variable name to list of value dicts.
+        """
+        guard = data.get("split")
+        rule, what = data.get("split_filter", ""), f"the split_filter of '{name}'"
+        guards = defaultdict(list)
+        if guard and all(self._passes(rule, sub, what) for sub in subs):
+            for sub in subs:
+                guards[self.substitute(guard, sub)].append(sub)
+        opened = [
+            i
+            for i, block in enumerate(blocks)
+            if any(row.get("condition", "").startswith(guard or " ") for row in block)
+        ]
+        if len(guards) < 2 or not opened:
+            return {
+                name: self._ensure_nonempty(self._expand_blocks(blocks, subs, name))
+            }
+
+        first, last = opened[0], opened[-1] + 1
+        bare = [
+            [
+                {
+                    **row,
+                    "condition": row.get("condition", "")
+                    .removeprefix(guard)
+                    .removeprefix(" + "),
+                }
+                for row in block
+            ]
+            for block in blocks[first:last]
+        ]
+        tail = self._expand_blocks(blocks[last:], subs, name)
+        outer, inner = self._expand_blocks(blocks[:first], subs, name), {}
+        for number, (condition, group) in enumerate(guards.items()):
+            if rows := self._expand_blocks(bare, group, name):
+                part = f"{name}__{number}"
+                inner[part] = self._dedup_rows(rows + tail)
+                outer.append({"condition": condition, "value": f"$VAR[{part}]"})
+        return {name: self._ensure_nonempty(self._dedup_rows(outer + tail))} | inner
 
     @staticmethod
     def _as_blocks(values: list) -> list[list[dict[str, str]]]:

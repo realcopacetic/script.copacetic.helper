@@ -1123,6 +1123,7 @@ class Skin:
 
     def family(self, kind: str, name: str) -> tuple[str, str] | None:
         """``(kind, name less its suffix)`` for a per-window or per-scope definition."""
+        name = re.sub(r"__\d+$", "", name)  # a part the builder split off (`split`)
         suffix = next((s for s in self.window_families if name.endswith(s)), None)
         return suffix and (kind, name.removesuffix(suffix))
 
