@@ -3,7 +3,7 @@ Offline checks for the served focus calls (resources/lib/service/serve.py): a ri
 names its lists and their probes, the mark and its value (is), its wait, dialogs, item
 and echo; other senders and verbs are ignored, and a bare serve is the net's; a focus
 ring runs the focus action, one at a time (a second Left's from moves nothing), one
-that raises is logged and the next runs; a probe's
+that raises is logged and the next runs, as does a worker's pass; a probe's
 params are handled (a plugin prefix dropped) and bound with the ring's is, the item
 before its visit and the probe text, none binds one blank item, an empty probe nothing,
 wait is read again (5 s at most); under a dialog the request waits (a probe, line or
@@ -1307,6 +1307,31 @@ class ServeTest(unittest.TestCase):
             server._handle.side_effect = None
             self._run(server, server.request)  # song info's own serve
         self.assertEqual(server.owed, {(12001, 9030): "m1"})  # the album's return
+
+    def test_a_pass_that_raises_is_logged_and_the_next_ring_served(self) -> None:
+        server = _server()
+        served = []
+
+        def texts(requests: list) -> tuple:
+            server._ring(SETTLE)
+            raise RuntimeError("no window")
+
+        def serve_(request: serve.Request, net: bool) -> None:
+            served.append(request)
+            server.stop()
+
+        server.last = {WINDOW: MOVE}
+        server._texts, server._serve = texts, serve_
+        server._ring(serve.Request())
+        with (
+            patch.dict(sys.modules, {"resources.lib.plugin.handlers": Mock()}),
+            patch.object(log, "exception") as logged,
+        ):
+            worker = Thread(target=server._work, daemon=True)
+            worker.start()
+            worker.join(2)
+        self.assertEqual(served, [SETTLE])
+        logged.assert_called_once()
 
     def test_an_again_keeps_no_moves_settle(self) -> None:
         server = _server()

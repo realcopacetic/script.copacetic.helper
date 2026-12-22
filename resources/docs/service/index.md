@@ -146,6 +146,11 @@ interrupted. In order:
    queues `action=check_clashes` behind any reload.
 4. The poll loop starts, and with it the slideshow.
 
+An error in one step of the poll loop is logged with its traceback, once for each kind
+and place (50 at most), and the other steps still run. If a step above fails, the
+service tries the steps after the check again a second later, then every 30 seconds;
+a failed `check_clashes` alone doesn't stop the rest.
+
 ### When the active skin changes, or the service stops
 
 Whenever the active skin changes (to any skin, even another that opts in, or one whose

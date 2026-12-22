@@ -6,6 +6,7 @@ or muted in a block, builtins run with a log line, and the duration decorator.
 Imported by nearly every module.
 """
 
+import sys
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -22,6 +23,9 @@ DEBUG = xbmc.LOGDEBUG
 INFO = xbmc.LOGINFO
 WARNING = xbmc.LOGWARNING
 ERROR = xbmc.LOGERROR
+
+# The most distinct errors exception_once logs for one caller.
+ONCE_CAP = 50
 
 _MUTED = ContextVar("log_muted", default=False)
 
@@ -130,6 +134,24 @@ def exception(message: str, level: int = ERROR) -> None:
     import traceback
 
     log(f"{message}\n{traceback.format_exc().rstrip()}", level)
+
+
+def exception_once(message: str, seen: set[str]) -> None:
+    """
+    exception, but only for an error type and place not logged through seen yet, and
+    none past ONCE_CAP, so a loop that fails on each pass doesn't flood the log.
+
+    :param message: Message string.
+    :param seen: The caller's errors so far; a new one is added.
+    """
+    import traceback
+
+    kind, _, tb = sys.exc_info()
+    # Without the error's own message, which can carry a value new on each pass.
+    key = "".join([kind.__name__, *traceback.format_tb(tb)])
+    if key not in seen and len(seen) < ONCE_CAP:
+        seen.add(key)
+        exception(message)
 
 
 def execute(action: str, wait: bool = False) -> None:

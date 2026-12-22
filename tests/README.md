@@ -101,7 +101,8 @@ python tests/genre_snapshot.py [--cache /tmp/mb-genres]
 python tests/multiart_offline.py
 
 # Service build boundary (service/monitor.py): a build that raises is logged, the
-# player monitor, slideshow and helper_active still start, helper_speed_dial follows
+# player monitor, slideshow and helper_active still start, a pass of the loop that
+# raises is logged once and the next runs, helper_speed_dial follows
 # the skin naming info=speed_dial, a failure after a seed (builders/runtime.py)
 # is retried next start, each skin keeps its own runtime state (a dev reset clears
 # one skin), an
