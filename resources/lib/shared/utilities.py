@@ -525,17 +525,27 @@ def clear_cache(**kwargs: str) -> None:
     create_dir(IMAGES)
     replace_file(CACHE_VERSION_FILE, str(version).encode())
 
+    import sqlite3
+
     from resources.lib.shared.sqlite import (
         ApiCacheHandler,
         ArtworkCacheHandler,
         TruncateCacheHandler,
+        damaged,
     )
 
     handlers = ArtworkCacheHandler(), ApiCacheHandler(), TruncateCacheHandler()
-    for handler in handlers:
-        handler.clear_all()
-    # Every table lives in the one LOOKUPS file, so one vacuum covers them.
-    handlers[-1].vacuum()
+    try:
+        for handler in handlers:
+            handler.clear_all()
+        # Every table lives in the one LOOKUPS file, so one vacuum covers them.
+        handlers[-1].vacuum()
+    except sqlite3.DatabaseError as e:
+        if not damaged(e):
+            raise
+        # An empty file has replaced it, unless another process holds it open
+        # (Windows): then this raises too.
+        handlers[-1].vacuum()
     # Once the old images are gone: a plugin path a skin puts it in is listed again.
     window_property(CACHE_VERSION, str(version))
     json_call(

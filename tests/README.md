@@ -387,6 +387,7 @@ python tests/text_offline.py [../skin.copacetic2]
 # Kodi's folder rules (exists and rmdir see a folder only with a trailing separator):
 # the image, Commons and temp folders emptied and kept, with the Commons refusals, the
 # old addon_data image folders deleted, the service told to serve its lists again; a
+# damaged lookup database (shared/sqlite.py) deleted and made again, by a Clear too; a
 # file that goes or can't go meanwhile skipped and the rest still deleted; each Clear
 # raises the kept count of Clears (cache_version) once the images are gone, before the
 # rows go, and publishes it; a blur, crop or text mask made after one gets a new path

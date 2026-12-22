@@ -666,7 +666,8 @@ second copy in its texture cache; the image folders older versions kept in the
 helper's `addon_data` folder are deleted too. It also empties the saved answers from web services
 (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata) and the daily mix cards' kept mixes, so they are
 worked out again, and the saved text truncations,
-then compacts the database file. A notification shows how much space was saved.
+then compacts the database file (a damaged one is replaced by an empty one, as it is
+whenever the helper reads it). A notification shows how much space was saved.
 Images are made again the next time they are needed. The Wikimedia Commons pictures
 the helper fetched for artist pages (in that folder's `commons/`) are deleted too, with
 the pictures Commons refused lately: each is fetched again the next time a page
