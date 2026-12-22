@@ -1,0 +1,1398 @@
+# Kodi Media Center language file
+# Addon Name: Copacetic Helper
+# Addon id: script.copacetic.helper
+# Addon Provider: realcopacetic
+# Machine translated by Claude, not yet checked by a native speaker
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ja_JP\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+
+
+
+#########################################################################################################
+#: Contents
+
+#: SETTINGS              320XX
+#: SETTINGS HELP         321XX
+#: DIALOGS AND TOASTS    322XX
+#: SCRIPT                324XX
+#: PLUGIN                326XX
+#: WINDOWS AND MENUS     328XX
+#: MUSIC INFO            329XX
+
+
+
+
+#########################################################################################################
+
+#: SETTINGS              320XX
+# Labels, groups and keyboard headings of the add-on's settings
+
+#########################################################################################################
+
+#. The skin's name, heading the helper's toasts: do not translate.
+#: /resources/lib/script/actions.py
+#: /resources/lib/shared/utilities.py
+msgctxt "#32000"
+msgid "Copacetic"
+msgstr "Copacetic"
+
+#: /resources/settings.xml
+msgctxt "#32001"
+msgid "Troubleshooting"
+msgstr "トラブルシューティング"
+
+#: /resources/settings.xml
+msgctxt "#32002"
+msgid "Logs"
+msgstr "ログ"
+
+#: /resources/settings.xml
+msgctxt "#32003"
+msgid "Enable extra debug logs"
+msgstr "詳細なデバッグログを有効にする"
+
+#: /resources/settings.xml
+msgctxt "#32004"
+msgid "Include json call/response logs"
+msgstr "JSONの呼び出しと応答を記録"
+
+#: /resources/settings.xml
+msgctxt "#32005"
+msgid "Developers"
+msgstr "開発者向け"
+
+#: /resources/settings.xml
+msgctxt "#32006"
+msgid "Dev mode"
+msgstr "開発モード"
+
+#: /resources/settings.xml
+msgctxt "#32007"
+msgid "Enable Dev mode"
+msgstr "開発モードを有効にする"
+
+#. A settings category: the web services the helper can ask.
+#: /resources/settings.xml
+msgctxt "#32008"
+msgid "API"
+msgstr "API"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32009"
+msgid "TMDB"
+msgstr "TMDB"
+
+#: /resources/settings.xml
+msgctxt "#32010"
+msgid "TMDB access token"
+msgstr "TMDBアクセストークン"
+
+#. A keyboard's heading.
+#: /resources/settings.xml
+msgctxt "#32011"
+msgid "Enter a TMDB v3 API key or v4 read access token"
+msgstr "TMDBのv3 APIキーまたはv4読み取りアクセストークンを入力"
+
+#: /resources/settings.xml
+msgctxt "#32012"
+msgid "Reset and rebuild"
+msgstr "リセットと再構築"
+
+#: /resources/settings.xml
+msgctxt "#32013"
+msgid "Rebuild now"
+msgstr "今すぐ再構築"
+
+#: /resources/settings.xml
+msgctxt "#32014"
+msgid "Test TMDB access"
+msgstr "TMDBへのアクセスをテスト"
+
+#: /resources/settings.xml
+msgctxt "#32015"
+msgid "TMDB language"
+msgstr "TMDBの言語"
+
+#. A keyboard's heading.
+#: /resources/settings.xml
+msgctxt "#32016"
+msgid "Enter a TMDB language code"
+msgstr "TMDBの言語コードを入力"
+
+#: /resources/settings.xml
+msgctxt "#32017"
+msgid "Cache"
+msgstr "キャッシュ"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32018"
+msgid "ListenBrainz"
+msgstr "ListenBrainz"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+#: /resources/lib/shared/utilities.py
+msgctxt "#32019"
+msgid "Clear add-on cache"
+msgstr "アドオンのキャッシュをクリア"
+
+#: /resources/settings.xml
+msgctxt "#32020"
+msgid "Include verbose builder logs"
+msgstr "ビルダーの詳細ログを含める"
+
+#: /resources/settings.xml
+msgctxt "#32021"
+msgid "ListenBrainz user token"
+msgstr "ListenBrainzユーザートークン"
+
+#. A keyboard's heading.
+#: /resources/settings.xml
+msgctxt "#32022"
+msgid "Enter your ListenBrainz user token"
+msgstr "ListenBrainzユーザートークンを入力"
+
+#: /resources/settings.xml
+msgctxt "#32023"
+msgid "Test ListenBrainz access"
+msgstr "ListenBrainzへのアクセスをテスト"
+
+#: /resources/settings.xml
+msgctxt "#32024"
+msgid "Library"
+msgstr "ライブラリ"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32025"
+msgid "Clear artist or album artwork"
+msgstr "アーティストやアルバムのアートワークを削除"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32027"
+msgid "Remove broken artwork"
+msgstr "壊れたアートワークを削除"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32028"
+msgid "Clean image cache"
+msgstr "画像キャッシュを整理"
+
+#. A choice in a select dialog headed #32025.
+#: /resources/lib/script/actions.py
+msgctxt "#32029"
+msgid "Online artwork only (local files take its place)"
+msgstr "オンラインのアートワークのみ（代わりにローカルファイルを使用）"
+
+#. A choice in a select dialog headed #32025.
+#: /resources/lib/script/actions.py
+msgctxt "#32030"
+msgid "All artwork"
+msgstr "すべてのアートワーク"
+
+#. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
+#. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
+#: /resources/lib/script/actions.py
+msgctxt "#32031"
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Kodiの「%s」一覧にあるすべての項目から、オンラインのアートワークを削除しますか？アーティストは、更新するまでディスコグラフィーとミュージックビデオのリンクも失われます。削除後、「情報プロバイダーを変更」›「表示中のすべてに設定」ですべてを更新してください。"
+
+#. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
+#. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
+#: /resources/lib/script/actions.py
+msgctxt "#32032"
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Kodiの「%s」一覧にあるすべての項目から、すべてのアートワークを削除しますか？（埋め込みのジャケットは残ります）アーティストは、更新するまでディスコグラフィーとミュージックビデオのリンクも失われます。削除後、「情報プロバイダーを変更」›「表示中のすべてに設定」ですべてを更新してください。"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32033"
+msgid "Clear TMDB data"
+msgstr "TMDBのデータをクリア"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32034"
+msgid "Clear ListenBrainz data"
+msgstr "ListenBrainzのデータをクリア"
+
+#. %s is a web service's name: TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB or Wikidata.
+#: /resources/lib/script/actions.py
+msgctxt "#32035"
+msgid "Forget every saved %s answer? Each is fetched again when next shown."
+msgstr "保存済みの%sのデータをすべて消去しますか？次に表示するときに、それぞれ取得し直します。"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32036"
+msgid "Clear Deezer data"
+msgstr "Deezerのデータをクリア"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32037"
+msgid "Deezer"
+msgstr "Deezer"
+
+#: /resources/settings.xml
+msgctxt "#32038"
+msgid "Rank music with Deezer"
+msgstr "Deezerで人気順を決める"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32039"
+msgid "TheIntroDB"
+msgstr "TheIntroDB"
+
+#: /resources/settings.xml
+msgctxt "#32040"
+msgid "Find intros and credits with TheIntroDB"
+msgstr "TheIntroDBでイントロとクレジットを検索"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32041"
+msgid "Clear TheIntroDB data"
+msgstr "TheIntroDBのデータをクリア"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32042"
+msgid "LRCLIB"
+msgstr "LRCLIB"
+
+#: /resources/settings.xml
+msgctxt "#32043"
+msgid "Find lyrics with LRCLIB"
+msgstr "LRCLIBで歌詞を検索"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32044"
+msgid "Clear LRCLIB data"
+msgstr "LRCLIBのデータをクリア"
+
+#: /resources/settings.xml
+msgctxt "#32045"
+msgid "Other add-ons"
+msgstr "ほかのアドオン"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32046"
+msgid "Ask again about add-ons that clash"
+msgstr "競合するアドオンについて再確認"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32047"
+msgid "Wikidata"
+msgstr "Wikidata"
+
+#: /resources/settings.xml
+msgctxt "#32048"
+msgid "Look up details on Wikidata"
+msgstr "Wikidataで詳細を検索"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32049"
+msgid "Clear Wikidata data"
+msgstr "Wikidataのデータをクリア"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32050"
+msgid "Save artworks to"
+msgstr "アートワークの保存先"
+
+#: /resources/settings.xml
+msgctxt "#32051"
+msgid "Log module import times"
+msgstr "モジュールの読み込み時間を記録"
+
+
+
+
+#########################################################################################################
+
+#: SETTINGS HELP         321XX
+# Help text under a setting: id = the setting's label id + 100
+
+#########################################################################################################
+
+#: /resources/settings.xml
+msgctxt "#32103"
+msgid "Diagnostic and informational logs will be included in the Kodi log file to help troubleshooting."
+msgstr "トラブルシューティングに役立つ診断情報をKodiのログファイルに記録します。"
+
+#: /resources/settings.xml
+msgctxt "#32104"
+msgid "Whenever Kodi's internal database is queried by the add-on using JSON-RPC, the queries and responses will also be logged."
+msgstr "アドオンがJSON-RPCでKodiの内部データベースに問い合わせるたびに、その内容と応答も記録します。"
+
+#: /resources/settings.xml
+msgctxt "#32107"
+msgid "This will force all skin builder files to be rebuilt every time Kodi starts."
+msgstr "Kodiを起動するたびに、スキンのビルダーファイルをすべて強制的に再構築します。"
+
+#. Keep themoviedb.org as it is.
+#: /resources/settings.xml
+msgctxt "#32110"
+msgid "Adds TV creators, trailers, missing plots and taglines, and extra art. Paste your own v3 API key or v4 read access token from themoviedb.org. Sends the item's TMDB ID to TMDB. Empty: nothing sent."
+msgstr "テレビ番組のクリエイター、予告編、不足しているストーリーやキャッチコピー、追加のアートを取得します。themoviedb.orgで取得したv3 APIキーまたはv4読み取りアクセストークンを貼り付けてください。項目のTMDB IDをTMDBに送信します。空欄：何も送信しません。"
+
+#: /resources/settings.xml
+msgctxt "#32112"
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr "使用中のスキンの実行時の状態とビルダーの出力をすべて消去し、デフォルトから再構築してスキンを再読み込みします。"
+
+#. runtime_state is a file's name: keep it as it is.
+#: /resources/settings.xml
+msgctxt "#32113"
+msgid "Rebuild all skin output files immediately and reload the skin. Preserves runtime_state."
+msgstr "スキンの出力ファイルをすべて今すぐ再構築し、スキンを再読み込みします。runtime_stateは保持します。"
+
+#: /resources/settings.xml
+msgctxt "#32114"
+msgid "Verify the current token by making a test request and report the result."
+msgstr "テスト用のリクエストを送信して現在のトークンを確認し、結果を表示します。"
+
+#. Keep the codes 'en-US', 'fr-FR' and 'de-DE' as they are.
+#: /resources/settings.xml
+msgctxt "#32115"
+msgid "Language code for TMDB metadata, e.g. 'en-US', 'fr-FR', 'de-DE'."
+msgstr "TMDBのメタデータの言語コードです（例：「en-US」「fr-FR」「de-DE」）。"
+
+#: /resources/settings.xml
+msgctxt "#32119"
+msgid "Delete all processed artwork (blurred, cropped, text images) and the pictures fetched from Wikimedia Commons, reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), the daily mix cards' kept mixes and saved text truncations. Asks first. Each is made or fetched again when next needed; your library's artwork is unaffected."
+msgstr "加工済みのアートワーク（ぼかし、切り抜き、文字画像）とWikimedia Commonsから取得した画像をすべて削除し、アートワークの検索データベースをリセットします。保存済みのWebサービスのデータ（TMDB、ListenBrainz、Deezer、TheIntroDB、LRCLIB、Wikidata）、デイリーミックスの内容、省略表示したテキストも消去します。実行前に確認します。必要になったときに、それぞれ作成または取得し直します。ライブラリのアートワークには影響しません。"
+
+#: /resources/settings.xml
+msgctxt "#32120"
+msgid "Logs every per-item builder operation (default applications, fallback resolutions). Very noisy — only useful when debugging template/mapping issues."
+msgstr "項目ごとのビルダーの処理（デフォルトの適用、代替値の決定）をすべて記録します。ログが非常に多くなるため、テンプレートやマッピングの問題を調べるときにだけ使ってください。"
+
+#. "Top songs", "Discography" and "Start mix" (#32821) are the skin's and the helper's own labels:
+#. use their translations. Keep listenbrainz.org/settings.
+#: /resources/settings.xml
+msgctxt "#32121"
+msgid "Adds Top songs, Discography popularity order and similar artists (the similar rails, Start mix, the endless queue and daily mixes). Paste the token from listenbrainz.org/settings. Sends the artist's MusicBrainz ID and token to ListenBrainz. Empty: nothing sent."
+msgstr "「人気曲」、ディスコグラフィーの人気順、似ているアーティスト（「似ている…」の各行、「ミックスを開始」、エンドレス再生、デイリーミックス）を追加します。listenbrainz.org/settingsで取得したトークンを貼り付けてください。アーティストのMusicBrainz IDとトークンをListenBrainzに送信します。空欄：何も送信しません。"
+
+#: /resources/settings.xml
+msgctxt "#32125"
+msgid "Remove the current artwork of every artist or album in Kodi's list, so refreshing them all fills it again from the folders and the information provider. Image files are not touched."
+msgstr "Kodiの一覧にあるすべてのアーティストまたはアルバムから、現在のアートワークを削除します。その後すべてを更新すると、フォルダーと情報プロバイダーから改めて取得します。画像ファイルには影響しません。"
+
+#. "Asks first": the action shows a yes/no question before it removes anything.
+#: /resources/settings.xml
+msgctxt "#32127"
+msgid "Check every artwork link of artists, albums, movies, sets, TV shows and seasons, then remove the dead ones (web images no longer there, files moved or deleted). Run it on a device whose share login can read every art folder. Asks first; an artist it changes loses its discography and music video links until refreshed."
+msgstr "アーティスト、アルバム、映画、映画セット、テレビ番組、シーズンのアートワークのリンクをすべて確認し、無効なもの（Webから消えた画像、移動または削除されたファイル）を削除します。すべてのアートフォルダーを読み取れる共有ログインを使っているデバイスで実行してください。実行前に確認します。変更されたアーティストは、更新するまでディスコグラフィーとミュージックビデオのリンクが失われます。"
+
+#: /resources/settings.xml
+msgctxt "#32128"
+msgid "Remove this device's cached copies of images that no library item uses and that haven't been shown for 30 days. Asks first. Each Kodi device keeps its own cache."
+msgstr "ライブラリのどの項目にも使われず、30日間表示されていない画像のキャッシュをこのデバイスから削除します。実行前に確認します。キャッシュはKodiのデバイスごとに別々です。"
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32133"
+msgid "Forget every saved TMDB answer (details, cast, artwork links), so each is fetched again when next shown. One item: Refresh cached data in its context menu."
+msgstr "保存済みのTMDBのデータ（詳細、出演者、アートワークのリンク）をすべて消去し、次に表示するときに取得し直します。項目を1つだけ更新するには、コンテキストメニューの「キャッシュデータを更新」を使います。"
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32134"
+msgid "Forget every saved ListenBrainz answer (top songs, similar artists), so each is fetched again when next shown. One artist: Refresh cached data in its context menu."
+msgstr "保存済みのListenBrainzのデータ（人気曲、似ているアーティスト）をすべて消去し、次に表示するときに取得し直します。アーティストを1組だけ更新するには、コンテキストメニューの「キャッシュデータを更新」を使います。"
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32136"
+msgid "Forget every saved Deezer answer (matched artists, top tracks, similar artists, today's chart), so each is fetched again when next shown. One artist: Refresh cached data in its context menu."
+msgstr "保存済みのDeezerのデータ（一致したアーティスト、人気曲、似ているアーティスト、今日のチャート）をすべて消去し、次に表示するときに取得し直します。アーティストを1組だけ更新するには、コンテキストメニューの「キャッシュデータを更新」を使います。"
+
+#. "Charting" (#32995), "Popular" (#32996), "Your #3 artist" (#32999), "Your #1 album"
+#. (#32994), "Your #2 song" (#32993) and "Start mix" (#32821) are the helper's own labels: use the
+#. same words as those strings.
+#: /resources/settings.xml
+msgctxt "#32138"
+msgid "Orders Top songs and Discography (Popularity) by what is streamed on Deezer now, alone or blended with ListenBrainz; finds similar artists (the similar rails, Start mix, the endless queue and daily mixes); labels music info Charting or Popular. Sends the artist's name to Deezer and asks for its chart once a day; no account needed. Off: nothing sent, and music info says Your #3 artist, Your #1 album or Your #2 song from your plays."
+msgstr "「人気曲」とディスコグラフィー（人気順）を、Deezerで今よく再生されている順に並べます。Deezerだけを使うことも、ListenBrainzと組み合わせることもできます。似ているアーティスト（「似ている…」の各行、「ミックスを開始」、エンドレス再生、デイリーミックス）も探し、音楽情報に「チャートイン」や「人気」と表示します。アーティスト名をDeezerに送信し、チャートを1日1回取得します。アカウントは不要です。オフ：何も送信せず、音楽情報には自分の再生回数から「よく聴くアーティスト 3位」「よく聴くアルバム 1位」「よく聴く曲 2位」などと表示します。"
+
+#. "Play next" is the skin's own label. Keep theintrodb.org as it is.
+#: /resources/settings.xml
+msgctxt "#32140"
+msgid "Where a library movie's or episode's intro, recap, credits and preview are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
+msgstr "ライブラリの映画やエピソードのイントロ、前回のあらすじ、クレジット、次回予告の位置を調べ、スキンのスキップボタンと「次のエピソードを再生」に使います。時刻はTheIntroDB（theintrodb.org）から取得し、映画やテレビ番組のIDとエピソード番号を送信します。アカウントは不要です。オフ：何も送信せず、チャプターだけを使います。"
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32141"
+msgid "Forget every saved TheIntroDB answer (intro, recap and credits times), so each is fetched again when next played. One movie or show: Refresh cached data in its context menu."
+msgstr "保存済みのTheIntroDBのデータ（イントロ、前回のあらすじ、クレジットの時刻）をすべて消去し、次に再生するときに取得し直します。映画やテレビ番組を1つだけ更新するには、コンテキストメニューの「キャッシュデータを更新」を使います。"
+
+#. Keep .lrc and lrclib.net as they are.
+#: /resources/settings.xml
+msgctxt "#32143"
+msgid "Lyrics for the playing song, when it has no .lrc file beside it and none in its tags, for the skin's lyrics. They come from LRCLIB (lrclib.net), sent the song's title, artist, album and length. The next song in the queue is asked ahead too, even when it has lyrics of its own. No account needed. Off: nothing sent, and only .lrc files and tags are used."
+msgstr "再生中の曲と同じ場所に.lrcファイルがなく、タグにも歌詞がないときに、スキンの歌詞表示で使う歌詞を取得します。LRCLIB（lrclib.net）に曲のタイトル、アーティスト、アルバム、長さを送信します。再生キューの次の曲についても、歌詞があるかどうかにかかわらず先に問い合わせます。アカウントは不要です。オフ：何も送信せず、.lrcファイルとタグだけを使います。"
+
+#: /resources/settings.xml
+msgctxt "#32144"
+msgid "Forget every saved LRCLIB answer (song lyrics), so each is fetched again when next played."
+msgstr "保存済みのLRCLIBのデータ（歌詞）をすべて消去し、次に再生するときに取得し直します。"
+
+#: /resources/settings.xml
+msgctxt "#32146"
+msgid "Switches back on each add-on the helper switched off for doing a job the skin already does (lyrics, next episode prompts, skip buttons), and asks about each again once Home is shown."
+msgstr "スキンと同じ働き（歌詞、次のエピソードの案内、スキップボタン）をするためヘルパーが無効にしたアドオンを、すべて有効に戻します。ホームを表示すると、それぞれについてもう一度確認します。"
+
+#. "Look up art details" is string #32847: use the same words. Keep Wikidata and Wikipedia as they are.
+#: /resources/settings.xml
+msgctxt "#32148"
+msgid "Artist, year, medium, collection, size and a summary for paintings in your picture folders, from Wikidata and Wikipedia; for movies, TV shows, artists and albums in your library, details such as who wrote the music, the book a story is based on, record labels and producers. Paintings only in folders you choose: Look up art details in a folder's context menu. A file is matched by its name, as Artist - Title (Year), when you first rest on it, or one by one once you choose Look up art details for its folder or one above it; the name is sent to Wikidata. A library item is found by its TMDB, IMDb or MusicBrainz id, which is sent when the skin shows its details. No account needed. Off: nothing sent."
+msgstr "写真フォルダーにある絵画のアーティスト、年、技法、所蔵、寸法、概要を、WikidataとWikipediaから取得します。ライブラリの映画、テレビ番組、アーティスト、アルバムについては、作曲者、原作、レーベル、プロデューサーなどの詳細を取得します。絵画の検索は、フォルダーのコンテキストメニューで「作品の詳細を検索」を選んだフォルダーだけが対象です。ファイルは「Artist - Title (Year)」形式の名前で照合します。照合は、初めて選択したとき、またはそのフォルダーか上位のフォルダーで「作品の詳細を検索」を選んだあとに1つずつ行い、名前をWikidataに送信します。ライブラリの項目はTMDB、IMDb、MusicBrainzのIDで検索し、スキンが詳細を表示するときにIDを送信します。アカウントは不要です。オフ：何も送信しません。"
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32149"
+msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown. One movie, TV show, artist or album: Refresh cached data in its context menu."
+msgstr "保存済みのWikidataのデータ（一致しなかった絵画も含む）をすべて消去し、次に表示するときに調べ直します。映画、テレビ番組、アーティスト、アルバムを1つだけ更新するには、コンテキストメニューの「キャッシュデータを更新」を使います。"
+
+#. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
+#: /resources/settings.xml
+msgctxt "#32150"
+msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
+msgstr "アーティストのページのコンテキストメニューにある「写真に保存」は、そのページを開いた画像と同じ場所か、そこにあるアーティストのフォルダーに保存します。このフォルダーは、元の画像がないときや、その場所に書き込めないときの保存先です。作品はアーティストごとのフォルダーに、作品の詳細で読み取れる名前「Artist - 'Title' (Year) [Wikidata id]」で保存します。空欄：初めて保存するときに確認します。保存した作品の詳細を表示するには、このフォルダーか上位のフォルダーで「作品の詳細を検索」を選んでください。"
+
+#: /resources/settings.xml
+msgctxt "#32151"
+msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
+msgstr "ヘルパーの一覧で読み込みに時間がかかる上位20個のモジュールを、所要時間とともにKodiのログに記録します。デバイスどうしの比較に使えます。"
+
+
+
+
+#########################################################################################################
+
+#: DIALOGS AND TOASTS    322XX
+# Questions, progress text and toasts of the settings' actions
+
+#########################################################################################################
+
+#. %s is a size, e.g. "1.2 MB". A toast (one line, cut if long): keep it short. Keep %s; write a literal % as %%.
+#: /resources/lib/shared/utilities.py
+msgctxt "#32201"
+msgid "Cache cleared, %s freed"
+msgstr "キャッシュをクリアしました（%s）"
+
+#. A toast under an add-on's id, after it is switched off.
+#: /resources/lib/script/actions.py
+msgctxt "#32205"
+msgid "Disabled"
+msgstr "無効にしました"
+
+#. A toast under an add-on's id, after it is switched on.
+#: /resources/lib/script/actions.py
+msgctxt "#32206"
+msgid "Enabled"
+msgstr "有効にしました"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32207"
+msgid "Skin reset and rebuilt"
+msgstr "リセットと再構築が完了"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32208"
+msgid "No TMDB token set"
+msgstr "TMDBトークンが未設定です"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32209"
+msgid "TMDB token valid"
+msgstr "TMDBトークンは有効です"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32210"
+msgid "TMDB test failed — check token and network"
+msgstr "TMDBのテストに失敗：トークンと通信を確認"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32211"
+msgid "Skin rebuilt"
+msgstr "スキンを再構築しました"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32212"
+msgid "No ListenBrainz token set"
+msgstr "ListenBrainzトークンが未設定です"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32213"
+msgid "ListenBrainz token valid"
+msgstr "ListenBrainzトークンは有効です"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32214"
+msgid "ListenBrainz test failed — check token and network"
+msgstr "ListenBrainzのテストに失敗：トークンと通信を確認"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/shared/utilities.py
+msgctxt "#32215"
+msgid "Skin build failed — check the log"
+msgstr "スキンの構築に失敗：ログを確認"
+
+#. %d is a number of artists or albums. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32216"
+msgid "Artwork cleared for %d items"
+msgstr "%d件のアートワークを削除しました"
+
+#. First %d: a number of images; second %d: a number of library items. %s is empty, or a space and
+#. string #32228 in its brackets: keep it straight after the items, before the full stop. "Show song
+#. and album artists" is Kodi's #13414: follow Kodi's translation; \" is a quotation mark.
+#: /resources/lib/script/actions.py
+msgctxt "#32218"
+msgid "Found %d broken images on %d items%s. Remove them? An artist also loses its discography and music video links until refreshed (song-only artists need \"Show song and album artists\" on)."
+msgstr "壊れた画像が%d枚、%d件の項目で見つかりました%s。削除しますか？アーティストは、更新するまでディスコグラフィーとミュージックビデオのリンクも失われます（曲のみのアーティストは「曲のアーティストとアルバムアーティストを表示」をオンにする必要があります）。"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32219"
+msgid "No broken artwork found"
+msgstr "壊れたアートワークはありません"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32220"
+msgid "No internet connection, nothing removed"
+msgstr "ネット接続なし：何も削除していません"
+
+#. %d is a number of images. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32221"
+msgid "Removed %d broken images"
+msgstr "壊れた画像を%d枚削除しました"
+
+#. %d is a number of images and %.0f their size in megabytes: keep both exactly (%.0f prints a whole
+#. number).
+#: /resources/lib/script/actions.py
+msgctxt "#32222"
+msgid "Found %d cached images (%.0f MB) that nothing has used for 30 days. Remove them?"
+msgstr "30日間使われていないキャッシュ画像が%d枚（%.0f MB）見つかりました。削除しますか？"
+
+#. %d is a number of images. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32223"
+msgid "Removed %d cached images"
+msgstr "キャッシュ画像を%d枚削除しました"
+
+#. A progress dialog's line.
+#: /resources/lib/script/actions.py
+msgctxt "#32224"
+msgid "Reading the library…"
+msgstr "ライブラリを読み込み中…"
+
+#. %d is a number of images. A progress dialog's line.
+#: /resources/lib/script/actions.py
+msgctxt "#32225"
+msgid "Checking %d images…"
+msgstr "%d枚の画像を確認中…"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32226"
+msgid "Nothing to clean"
+msgstr "整理は不要です"
+
+#. %s is a list of server names, e.g. "nas.local, 192.168.1.5"; %d is a number of images.
+#: /resources/lib/script/actions.py
+msgctxt "#32227"
+msgid "No longer found by name: %s, for %d images. Include those images? Say no if any is a server only your network knows."
+msgstr "次のサーバーは名前で見つからなくなりました：%s（画像%d枚）。これらの画像も対象にしますか？自宅のネットワーク内でしか見つからないサーバーがある場合は「いいえ」を選んでください。"
+
+#. %d is a number of artwork links. Shown after #32218, #32219, #32221 or #32229, so it stays in
+#. brackets and starts in lower case.
+#: /resources/lib/script/actions.py
+msgctxt "#32228"
+msgid "(%d skipped: their server didn't answer)"
+msgstr "（%d件はサーバーの応答がなくスキップ）"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32229"
+msgid "Nothing removed"
+msgstr "何も削除していません"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32230"
+msgid "Cleared"
+msgstr "クリアしました"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32231"
+msgid "Fetched again when next shown"
+msgstr "次に表示するときに取得し直します"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32232"
+msgid "Nothing cached for this item"
+msgstr "この項目のキャッシュはありません"
+
+#. "Waveform" is a visualisation add-on's name: do not translate. A toast (one line, cut if long):
+#. keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32233"
+msgid "Waveform couldn't be switched on: the background stays as it is"
+msgstr "Waveformを有効にできず、背景は元のままです"
+
+#. A dialog button: keep it short. Switches the other add-on off (see #32236).
+#: /resources/lib/service/clashes.py
+msgctxt "#32234"
+msgid "Switch off"
+msgstr "無効にする"
+
+#. A dialog button: keep it short. Leaves the other add-on on (see #32236).
+#: /resources/lib/service/clashes.py
+msgctxt "#32235"
+msgid "Keep both"
+msgstr "両方使う"
+
+#. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
+#. the bracket.
+#: /resources/lib/service/clashes.py
+msgctxt "#32236"
+msgid "%(addon)s opens its own lyrics over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
+msgstr "%(addon)sは、%(skin)sの歌詞の上に独自の歌詞を表示します。%(skin)sを使っている間は無効にしますか？スキンを変更すると有効に戻ります。"
+
+#. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
+#. the bracket. "Play next" is the skin's own label.
+#: /resources/lib/service/clashes.py
+msgctxt "#32237"
+msgid "%(addon)s shows its own next episode prompt as well as %(skin)s's Play next, and also covers episodes from other add-ons, which Play next doesn't. Switch it off while you use %(skin)s (it comes back on if you change skin), or turn Play next off and use %(addon)s instead?"
+msgstr "%(addon)sは、%(skin)sの「次のエピソードを再生」とは別に独自の案内を表示し、「次のエピソードを再生」が対応しないほかのアドオンのエピソードも扱います。%(skin)sを使っている間は無効にしますか？（スキンを変更すると有効に戻ります）それとも「次のエピソードを再生」をオフにして%(addon)sを使いますか？"
+
+#. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
+#. the bracket.
+#: /resources/lib/service/clashes.py
+msgctxt "#32238"
+msgid "%(addon)s shows its own skip and next episode buttons over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
+msgstr "%(addon)sは、%(skin)sのボタンの上に独自のスキップボタンと次のエピソードのボタンを表示します。%(skin)sを使っている間は無効にしますか？スキンを変更すると有効に戻ります。"
+
+#. A dialog button: keep it short. Closes the question, which is asked again later (see #32236).
+#: /resources/lib/service/clashes.py
+msgctxt "#32239"
+msgid "Not now"
+msgstr "今はしない"
+
+#: /resources/lib/script/actions.py
+msgctxt "#32240"
+msgid "Delete all processed artwork and the pictures fetched from Wikimedia Commons, and forget every saved web service answer? Each is made or fetched again when next needed."
+msgstr "加工済みのアートワークとWikimedia Commonsから取得した画像をすべて削除し、保存済みのWebサービスのデータもすべて消去しますか？必要になったときに、それぞれ作成または取得し直します。"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32241"
+msgid "Saved to Pictures"
+msgstr "写真に保存しました"
+
+#. A toast's heading (one line, cut if long): keep it short. The file is already saved; its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32242"
+msgid "Already in your pictures"
+msgstr "写真に保存済みです"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32243"
+msgid "Couldn't save the picture"
+msgstr "画像を保存できませんでした"
+
+#. The keyboard's heading, over the file name to save an artwork under.
+#: /resources/lib/script/actions.py
+msgctxt "#32244"
+msgid "File name"
+msgstr "ファイル名"
+
+#. A toast's heading, shown for a second as an artwork's download starts: keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32245"
+msgid "Saving…"
+msgstr "保存中…"
+
+#. A toast's heading (one line, cut if long): keep it short. The picture is saved, but its folder's details.json couldn't take its Wikidata id, so the id ends the file's name instead. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32246"
+msgid "Saved; details.json not written"
+msgstr "保存完了（details.jsonは未更新）"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) wrote a starter details.json, the file that holds a folder's picture details; keep "details.json" as it is. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32247"
+msgid "details.json made"
+msgstr "details.jsonを作成しました"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) found one there already and left it as it is. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32248"
+msgid "Already has a details.json"
+msgstr "details.jsonはすでにあります"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) found no pictures to list. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32249"
+msgid "No pictures in this folder"
+msgstr "このフォルダーに画像はありません"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) couldn't write the file (a read-only folder, a share offline). Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32250"
+msgid "Couldn't make details.json"
+msgstr "details.jsonを作成できませんでした"
+
+#. %s is an installed add-on's name; it stays switched off. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32251"
+msgid "%s couldn't be switched on"
+msgstr "%sを有効にできませんでした"
+
+#. %(addon)s is the other add-on's name: keep it exactly, with the s after the bracket. A dialog button: keep it short. Turns the skin's Play next off and leaves the other add-on on (see #32237).
+#: /resources/lib/service/clashes.py
+msgctxt "#32252"
+msgid "Use %(addon)s instead"
+msgstr "%(addon)sを使う"
+
+#. A toast (one line, cut if long): keep it short. A "resume last played" shortcut found no part-watched video and no next episode.
+#: /resources/lib/script/actions.py
+msgctxt "#32253"
+msgid "Nothing to carry on with"
+msgstr "続きから再生するものはなし"
+
+#. A toast (one line, cut if long): keep it short. A "play something random" shortcut found no unwatched movie or episode.
+#: /resources/lib/script/actions.py
+msgctxt "#32254"
+msgid "Nothing unwatched to play"
+msgstr "未視聴のものはありません"
+
+#. A toast (one line, cut if long): keep it short. A mix grown from the songs played last found no song ever played.
+#: /resources/lib/script/actions.py
+msgctxt "#32255"
+msgid "No songs played yet"
+msgstr "まだ曲を再生していません"
+
+
+
+
+#########################################################################################################
+
+#: SCRIPT                324XX
+# Dialogs a skin opens through RunScript
+
+#########################################################################################################
+
+#. A select dialog's heading.
+#: /resources/lib/script/actions.py
+msgctxt "#32400"
+msgid "Keyboard layout"
+msgstr "キーボードレイアウト"
+
+
+
+
+#########################################################################################################
+
+#: PLUGIN                326XX
+# Names of the rows and lists the plugin serves, and the units it writes
+
+#########################################################################################################
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32600"
+msgid "Next up"
+msgstr "次に見る"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32601"
+msgid "Continue watching"
+msgstr "続きを見る"
+
+#. The name of a list of items sharing a director with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32602"
+msgid "Director credits"
+msgstr "同じ監督の作品"
+
+#. The name of a list of items sharing an actor with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32603"
+msgid "Actor credits"
+msgstr "同じ出演者の作品"
+
+#. The name of a list of items sharing a writer with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32604"
+msgid "Writer credits"
+msgstr "同じ脚本家の作品"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32605"
+msgid "Random movies"
+msgstr "ランダムな映画"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32606"
+msgid "Random TV shows"
+msgstr "ランダムなテレビ番組"
+
+#. The name of a list of items sharing a genre with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32607"
+msgid "Genre credits"
+msgstr "同じジャンルの作品"
+
+#. The name of a list of items sharing a studio with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32608"
+msgid "Studio credits"
+msgstr "同じスタジオの作品"
+
+#. The name of a list of items sharing an artist with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32609"
+msgid "Artist credits"
+msgstr "同じアーティストの作品"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32610"
+msgid "Random albums"
+msgstr "ランダムなアルバム"
+
+#. The name of a row of items, shown as its heading: keep it short. Movies of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32611"
+msgid "Random genre - movies"
+msgstr "ランダムなジャンル - 映画"
+
+#. The name of a row of items, shown as its heading: keep it short. TV shows of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32612"
+msgid "Random genre - TV shows"
+msgstr "ランダムなジャンル - テレビ番組"
+
+#. The name of a row of items, shown as its heading: keep it short. Albums of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32613"
+msgid "Random genre - albums"
+msgstr "ランダムなジャンル - アルバム"
+
+#. The name of a row of items, shown as its heading: keep it short. Artists of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32614"
+msgid "Random genre - artists"
+msgstr "ランダムなジャンル - アーティスト"
+
+#. Hours, right after the number in a time left or a runtime: "1h 23m", "1h".
+#. One letter and no space in every language, so a time left fits the progress row ("1h 23m left").
+#. Use the same as the skin's string 31919.
+#: /resources/lib/shared/progress.py
+msgctxt "#32615"
+msgid "h"
+msgstr "h"
+
+#. Minutes, right after the number in a time left or a runtime: "1h 23m", "48m".
+#. One letter and no space in every language, so a time left fits the progress row ("1h 23m left").
+#. Use the same as the skin's string 31920.
+#: /resources/lib/shared/progress.py
+msgctxt "#32616"
+msgid "m"
+msgstr "m"
+
+#. The name of a list of TV shows sharing a creator with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32617"
+msgid "Creator credits"
+msgstr "同じクリエイターの作品"
+
+#. Leave as - unless Kodi's own short months (its strings 51-62) run past three letters here;
+#. then the twelve months in three letters, January first, separated by spaces.
+#: /resources/lib/plugin/areas/progress.py
+msgctxt "#32618"
+msgid "-"
+msgstr "-"
+
+
+
+
+#########################################################################################################
+
+#: WINDOWS AND MENUS     328XX
+# Content browser, settings editor, context menu, Home's music rows
+
+#########################################################################################################
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32804"
+msgid "Custom path…"
+msgstr "カスタムパス…"
+
+#. A line in a select dialog, below Kodi's "None": opens a file browser.
+#: /resources/lib/windows/onclick_actions.py
+msgctxt "#32805"
+msgid "Browse…"
+msgstr "参照…"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32806"
+msgid "No sources found"
+msgstr "ソースが見つかりません"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32807"
+msgid "Can't open this folder"
+msgstr "このフォルダーを開けません"
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32809"
+msgid "Use this path"
+msgstr "このパスを使用"
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32810"
+msgid "My playlists"
+msgstr "マイプレイリスト"
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32811"
+msgid "Skin playlists"
+msgstr "スキンのプレイリスト"
+
+#. A progress dialog's line.
+#: /resources/lib/windows/browse.py
+msgctxt "#32812"
+msgid "Finding playlists…"
+msgstr "プレイリストを検索中…"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32813"
+msgid "No playlists found"
+msgstr "プレイリストが見つかりません"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32814"
+msgid "No favourites found"
+msgstr "お気に入りが見つかりません"
+
+#. A progress dialog's line.
+#: /resources/lib/windows/browse.py
+msgctxt "#32815"
+msgid "Getting directory listing…"
+msgstr "ディレクトリ一覧を取得中…"
+
+#. A keyboard's heading.
+#: /resources/lib/windows/browse.py
+msgctxt "#32816"
+msgid "Enter content path"
+msgstr "コンテンツのパスを入力"
+
+#. A select dialog's heading.
+#: /resources/lib/windows/browse.py
+msgctxt "#32817"
+msgid "Select content"
+msgstr "コンテンツを選択"
+
+#. A line in the content browser's list: keep it short. Opens a list of common shortcuts (Videos,
+#. Movies, Music…).
+#: /resources/lib/windows/browse.py
+msgctxt "#32818"
+msgid "Common"
+msgstr "よく使う項目"
+
+#. A line in the content browser's list: keep it short. Opens a list of commands (Reboot, Quit,
+#. Update library…).
+#: /resources/lib/windows/browse.py
+msgctxt "#32819"
+msgid "Kodi commands"
+msgstr "Kodiのコマンド"
+
+#. A context menu item: keep it short. Plays the item's songs in a random order.
+#: /addon.xml
+#: /resources/lib/library/music.py
+msgctxt "#32820"
+msgid "Shuffle"
+msgstr "シャッフル再生"
+
+#. A context menu item: keep it short. Plays a mix of songs like the item's.
+#: /addon.xml
+#: /resources/lib/library/music.py
+msgctxt "#32821"
+msgid "Start mix"
+msgstr "ミックスを開始"
+
+#. A context menu item: keep it short. Rates a song as liked.
+#: /addon.xml
+msgctxt "#32822"
+msgid "Like"
+msgstr "いいね"
+
+#. A context menu item: keep it short. Takes a song's like away.
+#: /addon.xml
+msgctxt "#32823"
+msgid "Unlike"
+msgstr "いいねを解除"
+
+#. A context menu item: keep it short. "Speed dial" is string #32826: use the same words.
+#: /addon.xml
+msgctxt "#32824"
+msgid "Pin to speed dial"
+msgstr "スピードダイヤルに固定"
+
+#. A context menu item: keep it short. Takes an item off the speed dial.
+#: /addon.xml
+#: /resources/lib/library/music.py
+msgctxt "#32825"
+msgid "Unpin"
+msgstr "固定を解除"
+
+#. The name of a row of items, shown as its heading: keep it short. A grid of pinned artists,
+#. albums, songs and playlists.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32826"
+msgid "Speed dial"
+msgstr "スピードダイヤル"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32827"
+msgid "Add a new entry."
+msgstr "新しい項目を追加します。"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32828"
+msgid "Move the selected entry up."
+msgstr "選択した項目を上へ移動します。"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32829"
+msgid "Move the selected entry down."
+msgstr "選択した項目を下へ移動します。"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32830"
+msgid "Delete the selected entry."
+msgstr "選択した項目を削除します。"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32831"
+msgid "Reset all entries to defaults."
+msgstr "すべての項目をデフォルトに戻します。"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32832"
+msgid "Save and close."
+msgstr "保存して閉じます。"
+
+#. A yes/no dialog's heading.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32833"
+msgid "Reset to defaults"
+msgstr "デフォルトに戻す"
+
+#. \n\n is an empty line between the two sentences: keep it.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32834"
+msgid "This will reset all entries.\n\nAre you sure you want to continue?"
+msgstr "すべての項目がリセットされます。\n\n続けますか？"
+
+#. A context menu item: keep it short. Also heads its toasts (#32231, #32232).
+#: /addon.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32835"
+msgid "Refresh cached data"
+msgstr "キャッシュデータを更新"
+
+#. The name of a row of items, shown as its heading: keep it short. Songs once played often or
+#. liked, not played for 90 days.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32836"
+msgid "Rediscover"
+msgstr "久しぶりに聴く"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32837"
+msgid "Daily mixes"
+msgstr "デイリーミックス"
+
+#. %s is a music genre, e.g. "Rock mix". A card's title: keep it short.
+#: /resources/lib/library/music.py
+msgctxt "#32838"
+msgid "%s mix"
+msgstr "%sミックス"
+
+#. %s is a number of songs. Keep the middle dot (·) with a space on each side. One short line.
+#: /resources/lib/library/music.py
+msgctxt "#32839"
+msgid "Daily mix · %s songs"
+msgstr "デイリーミックス · %s曲"
+
+#. First %s: artist names with commas between, e.g. "Blur, Pulp"; second %s: the last name. Reads
+#. "Blur, Pulp and Oasis."
+#: /resources/lib/library/music.py
+msgctxt "#32840"
+msgid "%s and %s."
+msgstr "%s, %s"
+
+#. %s is eight artist names with commas between. Reads "Blur, Pulp, … and more."
+#: /resources/lib/library/music.py
+msgctxt "#32841"
+msgid "%s and more."
+msgstr "%s ほか"
+
+#. A context menu item: keep it short. For an album.
+#: /addon.xml
+msgctxt "#32842"
+msgid "Mark as played"
+msgstr "再生済みにする"
+
+#. A context menu item: keep it short. For an album.
+#: /addon.xml
+msgctxt "#32843"
+msgid "Mark as unplayed"
+msgstr "未再生にする"
+
+#. A context menu item: keep it short. For an album part-heard lately: plays it on from its next track.
+#: /addon.xml
+msgctxt "#32844"
+msgid "Resume"
+msgstr "再開"
+
+#. %s is a track number. A menu choice for an album part-heard lately, beside Kodi's "Play from beginning".
+#: /resources/lib/script/actions.py
+msgctxt "#32845"
+msgid "Resume from track %s"
+msgstr "トラック%sから再開"
+
+#. First %s: a disc number; second %s: a track number. As "Resume from track %s", for an album of several discs.
+#: /resources/lib/script/actions.py
+msgctxt "#32846"
+msgid "Resume from disc %s, track %s"
+msgstr "ディスク%s、トラック%sから再開"
+
+#. A context menu item: keep it short. For a folder of pictures: its paintings are looked up on Wikidata.
+#: /addon.xml
+msgctxt "#32847"
+msgid "Look up art details"
+msgstr "作品の詳細を検索"
+
+#. A context menu item: keep it short. Turns "Look up art details" (#32847) off for the folder.
+#: /addon.xml
+msgctxt "#32848"
+msgid "Stop looking up art details"
+msgstr "作品の詳細の検索を停止"
+
+#. Where a painting is, when Wikidata knows only that its owner is private.
+#: /resources/lib/plugin/areas/metadata.py
+msgctxt "#32849"
+msgid "Private collection"
+msgstr "個人蔵"
+
+#. A context menu item: keep it short. For a TV show or season being watched again: hides that on this device until its next play.
+#: /addon.xml
+msgctxt "#32850"
+msgid "Stop rewatch"
+msgstr "再視聴を終了"
+
+#. A context menu item: keep it short. For an artwork on an artist page: saves it beside the picture the page was opened from, without asking. "Pictures" is Kodi's Pictures.
+#: /addon.xml
+msgctxt "#32851"
+msgid "Save to Pictures"
+msgstr "写真に保存"
+
+#. A context menu item: keep it short. As "Save to Pictures" (#32851), asking for the folder and the file name.
+#: /addon.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32852"
+msgid "Save to…"
+msgstr "保存先を指定…"
+
+#. A context menu item: keep it short. For a folder of pictures: writes a starter details.json beside them, each picture listed ready to fill in with its title, year and so on.
+#: /addon.xml
+msgctxt "#32853"
+msgid "Make details file"
+msgstr "詳細ファイルを作成"
+
+#. A Home row's name in the content browser: the TV channels watched most recently.
+#: /resources/lib/windows/browse.py
+msgctxt "#32854"
+msgid "Recently played TV channels"
+msgstr "最近見たテレビチャンネル"
+
+#. A Home row's name in the content browser: the radio channels listened to most recently.
+#: /resources/lib/windows/browse.py
+msgctxt "#32855"
+msgid "Recently played radio channels"
+msgstr "最近聴いたラジオチャンネル"
+
+#. A Home row's name in the content browser: the guide searches saved for TV.
+#: /resources/lib/windows/browse.py
+msgctxt "#32856"
+msgid "Saved TV searches"
+msgstr "保存したテレビ検索"
+
+#. A Home row's name in the content browser: the guide searches saved for radio.
+#: /resources/lib/windows/browse.py
+msgctxt "#32857"
+msgid "Saved radio searches"
+msgstr "保存したラジオ検索"
+
+#. %s is an add-on's id: it isn't installed, and no add-on repository Kodi knows has it (often no connection). A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32858"
+msgid "No add-on repository offers %s"
+msgstr "%sを提供するリポジトリがありません"
+
+#. %s is an add-on's id: Kodi offered to install it, but the user said no or the install failed. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32859"
+msgid "%s wasn't installed"
+msgstr "%sは未インストールです"
+
+#. The description shown for a button of the skin's settings editor. A place is a playlist, folder or TV show with settings of its own.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32860"
+msgid "Remove this place's own settings, so it follows its content type again."
+msgstr "この場所の専用設定を削除し、コンテンツの種類の設定に戻します。"
+
+#. A dialog's heading: keep it short.
+#: /resources/lib/windows/dynamiceditor.py
+#: /resources/lib/script/actions.py
+msgctxt "#32861"
+msgid "Own settings"
+msgstr "専用設定"
+
+#. {label} is a playlist, folder or TV show and its content type, such as Kids films • Movies: keep it as is.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32862"
+msgid "Remove the settings kept for {label}? It will follow its content type again."
+msgstr "{label}の専用設定を削除しますか？コンテンツの種類の設定に戻ります。"
+
+#. The third button of a dialog whose others are Yes and No: keep it short. Removes every place's own settings at once.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32863"
+msgid "Remove all"
+msgstr "すべて削除"
+
+#. Shown when no playlist, folder or TV show has settings of its own.
+#: /resources/lib/script/actions.py
+msgctxt "#32864"
+msgid "No playlist, folder or show has its own settings yet."
+msgstr "専用設定のあるプレイリスト、フォルダー、テレビ番組はまだありません。"
+
+
+
+
+#########################################################################################################
+
+#: MUSIC INFO            329XX
+# The popularity word on an artist's, album's or song's info
+
+#########################################################################################################
+
+#. %d is a place from 1 to 10 by the user's own plays. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32993"
+msgid "Your #%d song"
+msgstr "よく聴く曲 %d位"
+
+#. By the user's own plays. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32994"
+msgid "Your #1 album"
+msgstr "よく聴くアルバム 1位"
+
+#. An artist in today's chart. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32995"
+msgid "Charting"
+msgstr "チャートイン"
+
+#. An artist with a million fans or more. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32996"
+msgid "Popular"
+msgstr "人気"
+
+#. %d is a place from 1 to 10 among its artist's songs. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32997"
+msgid "#%d song"
+msgstr "人気曲 %d位"
+
+#. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32998"
+msgid "#1 album"
+msgstr "人気アルバム 1位"
+
+#. %d is a place from 1 to 10 by the user's own plays. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32999"
+msgid "Your #%d artist"
+msgstr "よく聴くアーティスト %d位"
