@@ -2,6 +2,7 @@
 # Addon Name: Copacetic Helper
 # Addon id: script.copacetic.helper
 # Addon Provider: realcopacetic
+# Machine translated by Claude, not yet checked by a native speaker
 msgid ""
 msgstr ""
 "MIME-Version: 1.0\n"
@@ -102,7 +103,7 @@ msgstr "Inserisci una chiave API v3 o un token di accesso in lettura API v4 di T
 #: /resources/settings.xml
 msgctxt "#32012"
 msgid "Reset and rebuild"
-msgstr ""
+msgstr "Reimposta e ricostruisci"
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -203,15 +204,15 @@ msgstr "Tutto l'artwork"
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32031"
-msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "Rimuovere l'artwork online da tutti gli elementi dell'elenco %s di Kodi? Un artista perde anche i link a discografia e video musicali fino all'aggiornamento. Poi aggiornali tutti: Cambia fornitore informazioni → Imposta per tutti quelli mostrati."
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Rimuovere l'artwork online da tutti gli elementi dell'elenco %s di Kodi? Un artista perde anche i link a discografia e video musicali fino all'aggiornamento. Poi aggiornali tutti: Cambia fornitore informazioni › Imposta per tutti quelli mostrati."
 
 #. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32032"
-msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "Rimuovere tutto l'artwork (le copertine incorporate restano) da tutti gli elementi dell'elenco %s di Kodi? Un artista perde anche i link a discografia e video musicali fino all'aggiornamento. Poi aggiornali tutti: Cambia fornitore informazioni → Imposta per tutti quelli mostrati."
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Rimuovere tutto l'artwork (le copertine incorporate restano) da tutti gli elementi dell'elenco %s di Kodi? Un artista perde anche i link a discografia e video musicali fino all'aggiornamento. Poi aggiornali tutti: Cambia fornitore informazioni › Imposta per tutti quelli mostrati."
 
 #: /resources/settings.xml
 #: /resources/lib/script/actions.py
@@ -355,7 +356,7 @@ msgstr "Aggiunge ideatori delle serie TV, trailer, trame e slogan mancanti e art
 #: /resources/settings.xml
 msgctxt "#32112"
 msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr ""
+msgstr "Cancella lo stato della skin attiva e tutti i file generati dal builder, poi ricostruisce dai valori predefiniti e ricarica la skin."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -578,7 +579,7 @@ msgstr "Artwork rimosso per %d elementi"
 #: /resources/lib/script/actions.py
 msgctxt "#32218"
 msgid "Found %d broken images on %d items%s. Remove them? An artist also loses its discography and music video links until refreshed (song-only artists need \"Show song and album artists\" on)."
-msgstr "Trovate %d immagini non funzionanti su %d elementi%s. Rimuoverle? Un artista perde anche i link a discografia e video musicali fino all'aggiornamento (gli artisti solo di brani richiedono \"Mostra artisti brani e album\" attivo)."
+msgstr "Trovate %d immagini non funzionanti su %d elementi%s. Rimuoverle? Un artista perde anche i link a discografia e video musicali fino all'aggiornamento (gli artisti solo di brani richiedono “Mostra artisti brani e album” attivo)."
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -959,7 +960,7 @@ msgstr "Stesso creatore"
 #: /resources/lib/plugin/areas/progress.py
 msgctxt "#32618"
 msgid "-"
-msgstr ""
+msgstr "-"
 
 
 
@@ -1256,7 +1257,7 @@ msgstr "Collezione privata"
 #: /addon.xml
 msgctxt "#32850"
 msgid "Stop rewatch"
-msgstr "Interrompi la rivisione"
+msgstr "Interrompi il rewatch"
 
 #. A context menu item: keep it short. For an artwork on an artist page: saves it beside the picture the page was opened from, without asking. "Pictures" is Kodi's Pictures.
 #: /addon.xml
@@ -1312,6 +1313,37 @@ msgstr "Nessun repository di add-on offre %s"
 msgctxt "#32859"
 msgid "%s wasn't installed"
 msgstr "%s non è stato installato"
+
+#. The description shown for a button of the skin's settings editor. A place is a playlist, folder or TV show with settings of its own.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32860"
+msgid "Remove this place's own settings, so it follows its content type again."
+msgstr "Rimuovi le impostazioni proprie di questa pagina, che tornerà a seguire quelle del suo tipo di contenuto."
+
+#. A dialog's heading: keep it short.
+#: /resources/lib/windows/dynamiceditor.py
+#: /resources/lib/script/actions.py
+msgctxt "#32861"
+msgid "Own settings"
+msgstr "Impostazioni proprie"
+
+#. {label} is a playlist, folder or TV show and its content type, such as Kids films • Movies: keep it as is.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32862"
+msgid "Remove the settings kept for {label}? It will follow its content type again."
+msgstr "Rimuovere le impostazioni salvate per {label}? Tornerà a seguire quelle del suo tipo di contenuto."
+
+#. The third button of a dialog whose others are Yes and No: keep it short. Removes every place's own settings at once.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32863"
+msgid "Remove all"
+msgstr "Rimuovi tutte"
+
+#. Shown when no playlist, folder or TV show has settings of its own.
+#: /resources/lib/script/actions.py
+msgctxt "#32864"
+msgid "No playlist, folder or show has its own settings yet."
+msgstr "Nessuna playlist, cartella o serie TV ha ancora impostazioni proprie."
 
 
 
