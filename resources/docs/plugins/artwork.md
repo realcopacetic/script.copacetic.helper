@@ -171,7 +171,7 @@ Replace `<prefix>` with `clearlogo`, `background` or `icon`.
 | `background_blur`, `icon_blur` | `true`, `false` | `false` | Blur the image. |
 | `<prefix>_plain` | `true`, `false` | `false` | When no process makes the art (no blur, no crop), return its source URL as the art (`background`, `icon`, `clearlogo`), so a skin that skips the blur still reads one art. |
 | `icon_shape` | `true`, `false` | `false` | Measure the icon so the skin can choose its frame: its size and whether its corners are opaque. Measured once per image, then read from the cache. |
-| `background_blur_radius`, `icon_blur_radius` | whole number | `50` | Blur strength. Applied after the image is scaled down (never up) to cover 480×270, in pixels of that 480×270 box: smaller art blurs in proportion, so it looks the same once Kodi zooms it. Or, when `<prefix>_darken_frame` is passed, scaled to cover that frame and cropped to it (centred). |
+| `background_blur_radius`, `icon_blur_radius` | whole number | `50` | Blur strength. Applied after the image is scaled down (never up) to cover 480×270, in pixels of that 480×270 box: smaller art blurs in proportion, so it looks the same once Kodi zooms it. Or, when `<prefix>_darken_frame` is passed, in pixels of that frame, which the image is scaled to cover and cropped to (centred). |
 | `background_edge_trim`, `icon_edge_trim` | decimal (percent) | `0` | Cut this percentage from each side before blurring. Hides black bars and dark edges. |
 | `background_ratio`, `icon_ratio` | decimal | `3` | Contrast ratio the darken, the element on art and the palette aim for (WCAG: 3 for large text and graphics, 4.5 for body text). |
 
@@ -259,11 +259,11 @@ All values are on the helper container's list item, as `ListItem.Art(...)`.
 | `clearlogo` | `clearlogo_crop=true` | Path to the cropped PNG. |
 | `clearlogo_width`, `clearlogo_height` | `clearlogo_crop=true` | Size of the cropped logo in pixels. The logo is first scaled down to fit 1600×620, and the crop then to fit 1280×720, the most Kodi's own cached copy would keep. |
 | `icon_width`, `icon_height`, `icon_opaque` | `icon_shape=true` | The icon's size in pixels, read from Kodi's texture-cache copy when it has one (the newer, when an image replaced at the same path left Kodi holding both a `.png` and a `.jpg` copy; Kodi scales that to `imageres`, 720 by default, so a larger image can read smaller), and `1` when all four corner pixels are fully opaque, else `0`. |
-| `background`, `icon` | `<prefix>_blur=true` | Path to the blurred JPEG. |
+| `background`, `icon` | `<prefix>_blur=true` | Path to the blurred PNG. It covers 480×270; with `<prefix>_darken_frame` it has that frame's shape but not its pixels: it is stored at the small size it was blurred at (526×296 for a 1404×790 frame at radius 4), and Kodi stretches it if you draw it. |
 | `background_blur_radius`, `icon_blur_radius` | `<prefix>_blur=true` | The radius used. |
 | `<prefix>_darken` | `<prefix>_darken=true` | How much to darken the image: the exact % black, `0`–`100`. |
 | `<prefix>_element_color` | `<prefix>_element_colors` is passed | The candidate colour to draw the element in. |
-| `<prefix>_band` | `<prefix>_element_colors` is passed, the image is blurred and a band is needed | PNG to draw behind the element, the blur's size, with its own alpha: the blur, or a copy of it with the clashing pixels tinted. Empty when no band is needed. |
+| `<prefix>_band` | `<prefix>_element_colors` is passed, the image is blurred and a band is needed | PNG to draw behind the element, the size of `<prefix>_darken_frame` (the blur's when it isn't passed), with its own alpha: the blur, or a copy of it with the clashing pixels tinted. Empty when no band is needed. |
 | `<prefix>_palette_primary` | `<prefix>_palette=true` | The palette's main colour. |
 | `<prefix>_palette_secondary` | `<prefix>_palette=true`, and the image has a colour | A lighter, softer colour of the same hue. Empty for a neutral image. |
 | `<prefix>_palette_darken` | `<prefix>_palette=true` | The % black the darken surface needs for `_palette_primary` to read at the ratio; with `<prefix>_palette_ratio`, the accent's floor (see [Palette](#palette)). |
@@ -383,9 +383,10 @@ rectangle (its worst ratio), and the first step that works wins:
 Steps 2 and 3 need the blur. If the image is not blurred, the helper always stops at
 step 1 and returns the candidate that reads best, even if it falls short of the ratio.
 
-**The band's shape.** At steps 2 and 3 `_band` is a PNG the size of the blur. Its
-alpha is solid over each rectangle as the label shrinks it (its widest line, at its
-lines), and on out to a superellipse (power 2.5, between an ellipse and a rectangle)
+**The band's shape.** At steps 2 and 3 `_band` is a PNG the size of
+`<prefix>_darken_frame` (the blur's when no frame is passed). Its alpha is solid over
+each rectangle as the label shrinks it (its widest line, at its lines), and on out
+to a superellipse (power 2.5, between an ellipse and a rectangle)
 drawn through the rectangle's corners; from there it falls smoothly to 0 on a second
 superellipse reaching `_band_feather` further on each side, and is clear everywhere
 else. So the band's corners are round and its sides bow: the fade reaches furthest

@@ -440,7 +440,7 @@ def check_in_place(tmp: Path, editor: Any) -> bool:
 def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
     """
     One fanart blurred for two darken frames (strip, panorama) and two edge trims is
-    a blur each, at its own frame's size, and each is read back from the cache.
+    a blur each, in its own frame's shape, small, and each is read back from the cache.
 
     :param tmp: Scratch root for the source.
     :param serve: Runs a serve from its params; returns (art, ms).
@@ -454,8 +454,8 @@ def check_blur_variants(tmp: Path, serve: Callable, editor: Any) -> bool:
     # No frame: a row whose darken_frame is unset too.
     kept = serve(base)[0]["background"]
     variants = (  # extra params, the blur's size
-        ({"background_darken_frame": "1088,612"}, (1088, 612)),
-        ({"background_darken_frame": "1404,790"}, (1404, 790)),
+        ({"background_darken_frame": "1088,612"}, (480, 270)),
+        ({"background_darken_frame": "1404,790"}, (480, 270)),
         ({"background_darken_frame": "1404,790", "background_edge_trim": "2"}, None),
     )
     paths, ok = [], True
