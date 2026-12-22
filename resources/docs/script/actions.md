@@ -946,7 +946,9 @@ Makes sure an add-on the skin relies on is there and switched on:
 - **Not installed:** Kodi's own install runs (`InstallAddon`): it asks first (after the
   master lock's code if one is set) and installs from any repository that offers it,
   with what it needs. The action waits until the add-on is on, or until Kodi's
-  dialogs have been gone for 2 seconds.
+  dialogs have been gone for 2 seconds. If Kodi hasn't asked within a second, a background
+  progress bar (`DialogExtendedProgressBar.xml`) says "Installing add-on..." until it
+  does.
 - **Installed but switched off:** it is switched on, without asking.
 - **Still not on:** a notification names it and says why: no repository offers it
   (Kodi asked nothing, often for want of a connection), it wasn't installed (the user
