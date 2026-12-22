@@ -229,6 +229,11 @@ class Lookup(unittest.TestCase):
         segments.lookup(LENGTH, "movie", 7, ids={"tmdb": "603"})
         self.assertEqual(self.asked, [{"tmdb": "9"}])
 
+    def test_a_library_film_with_no_id(self):
+        with patch.object(segments, "library_details", lambda *a: {"movieid": 7}):
+            segments.lookup(LENGTH, "movie", 7)
+        self.assertEqual(self.asked, [{}])
+
     def test_no_ids_asks_nothing(self):
         segments.lookup(LENGTH, "movie", 0, ids={})
         segments.lookup(LENGTH, "movie", 0)

@@ -91,7 +91,7 @@ def lookup(
     if (dbid or ids) and theintrodb.enabled():
         if dbid:
             ids = library_details(media, dbid, ["uniqueid"], "skip_segments")
-            ids = ids["uniqueid"]
+            ids = ids.get("uniqueid", {})
         found = theintrodb.segments(ids, round(total * 1000), season, episode)
     return Segments(found, total, TAIL if media == "movie" else 0.0)
 

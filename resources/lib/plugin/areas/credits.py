@@ -173,7 +173,7 @@ class CreditHandlers:
         shows = [
             row
             for row in shows
-            if (tmdb := to_int(row["uniqueid"].get("tmdb"), 0)) in created
+            if (tmdb := to_int(row.get("uniqueid", {}).get("tmdb"), 0)) in created
             or (row["tvshowid"] in written and tmdb != show_id)
         ]
         method = sort["method"]

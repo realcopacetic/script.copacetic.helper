@@ -2572,6 +2572,15 @@ class SoundtracksTest(WikidataCase):
         self.assertEqual(self.listing("album", 14)[0][0], "movie 4")
         self.assertIsNone(self.listing("album", 15))  # no link, no tag
 
+    def test_a_film_with_no_id(self):
+        self.keep()
+        del next(r for r in self.library["movie"] if r["movieid"] == 3)["uniqueid"]
+        self.assertIsNone(self.listing("movie", 3))
+        self.assertIsNone(self.listing("album", 11))
+        self.assertEqual(self.listing("album", 14)[0][0], "movie 4")
+        del next(r for r in self.library["movie"] if r["movieid"] == 1)["uniqueid"]
+        self.assertEqual(self.listing("album", 10)[0][0], "movie 2")
+
     def test_a_season_keeps_its_own(self):
         self.keep()
         self.assertEqual(self.listing("tvshow", 1), [13])
@@ -2600,7 +2609,7 @@ class RefreshTest(WikidataCase):
         }
         self.library = {
             "movie": {"uniqueid": {"tmdb": DUNE[1]}},
-            "artist": {"artist": "Daft Punk", "musicbrainzartistid": [DAFT_PUNK]},
+            "artist": {"label": "Daft Punk", "musicbrainzartistid": [DAFT_PUNK]},
         }
         self.methods = []
 
@@ -2659,7 +2668,7 @@ class RefreshTest(WikidataCase):
     def test_no_id_no_details(self):
         self.library["artist"]["musicbrainzartistid"] = [""]  # untagged
         self.assertEqual(library.api_rows("artist", 4), (["deezer:match:daftpunk"], []))
-        self.library["movie"]["uniqueid"] = {}
+        del self.library["movie"]["uniqueid"]  # Kodi leaves an empty field out
         self.assertEqual(library.api_rows("movie", 5), ([], []))
         # an item not yet looked up: its details' key and the first search's
         self.library["album"] = {"musicbrainzreleasegroupid": "rg-940"}
