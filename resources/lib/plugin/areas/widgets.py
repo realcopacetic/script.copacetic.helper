@@ -19,7 +19,7 @@ from typing import Any
 from xbmc import getLocalizedString
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
-from resources.lib.apis.cache import cache_only
+from resources.lib.apis.cache import cache_only, cached
 from resources.lib.library.json_map import HEAVY_FIELDS, trim_properties
 from resources.lib.library.library import (
     DirectoryItem,
@@ -375,22 +375,7 @@ class WidgetHandlers:
                 method, self.dbtype, "random_genre", self.filter_folders
             )
         else:
-            rows = library_rows(
-                self.dbtype, None, None, None, "random_genre", ["songgenres"]
-            )
-            listed = json_call("AudioLibrary.GetGenres", parent="random_genre")
-            # The songgenres titles swap commas for hyphens; the rule needs the label.
-            labels = {
-                row["genreid"]: row["label"]
-                for row in listed.get("result", {}).get("genres", [])
-            }
-            # Kodi left-joins genres: an artist's song with no genre comes back as id 0.
-            sizes = Counter(
-                labels[genre["genreid"]]
-                for row in rows
-                for genre in row["songgenres"]
-                if genre["genreid"] in labels
-            )
+            sizes = self._music_genre_sizes()
         genres = seeded_genres(sizes, least, self.randomise, self.dbtype)
         if not genres:
             return
@@ -411,6 +396,37 @@ class WidgetHandlers:
         for _, li, _ in items or ():
             li.setProperties({"genre_pick": genre, "genre_seed": self.randomise})
         return items
+
+    def _music_genre_sizes(self) -> Counter:
+        """
+        Library albums or artists (type=) per genre, kept with the genre ids for
+        later loads: an hour, or until a library scan or clean ends.
+
+        :return: Item count per genre name.
+        """
+        from resources.lib.shared.chips import GENRE_IDS, GENRE_IDS_TTL
+
+        def count() -> Counter:
+            rows = library_rows(
+                self.dbtype, None, None, None, "random_genre", ["songgenres"]
+            )
+            listed = json_call("AudioLibrary.GetGenres", parent="random_genre")
+            # The songgenres titles swap commas for hyphens; the rule needs the label.
+            labels = {
+                row["genreid"]: row["label"]
+                for row in listed.get("result", {}).get("genres", [])
+            }
+            # Kodi left-joins genres: an artist's song with no genre comes back as id 0.
+            return Counter(
+                labels[genre["genreid"]]
+                for row in rows
+                for genre in row["songgenres"]
+                if genre["genreid"] in labels
+            )
+
+        # An empty count is asked again, as the library may only have been busy.
+        ttl = (GENRE_IDS_TTL, 0)
+        return Counter(cached(f"{GENRE_IDS}:sizes:{self.dbtype}", count, ttl))
 
     def _random_music(
         self, media_type: str, filters: list[dict[str, Any]], category: str, parent: str

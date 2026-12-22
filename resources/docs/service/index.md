@@ -316,6 +316,7 @@ again:
 - the genre ids behind [metadata](../plugins/metadata.md)'s `genre_N_path`, as a scan
   or clean can add or remove genres. A refresh of one video item ends no scan, so its
   library update (`VideoLibrary.OnUpdate` with `added`) does the same;
+- the music genres' sizes [`random_genre`](../plugins/library.md#random_genre) picks from;
 - after a music scan or clean, the library's most played artists, which
   [`popularity_label`](../plugins/library.md#popularity_label)'s places are counted
   from;
