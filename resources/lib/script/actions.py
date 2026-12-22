@@ -2517,7 +2517,7 @@ def chapter_focus(chapter: str, **kwargs: str) -> None:
     values = iter(infolabel("Player.Chapters").split(","))
     pairs = [f"{start},{end}" for start, end in zip(values, values)]
     index = to_int(chapter) - to_int(infolabel("Player.ChapterCount")) + len(pairs) - 1
-    # The upper bound covers a stop while the script starts, when there are no chapters.
+    # The upper bound covers a stop before this runs, when there are no chapters.
     window_property(
         "player_chapter_focus", value=pairs[index] if 0 <= index < len(pairs) else ""
     )
