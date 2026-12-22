@@ -960,7 +960,7 @@ msgstr "创作者作品"
 #: /resources/lib/plugin/areas/progress.py
 msgctxt "#32618"
 msgid "-"
-msgstr "-"
+msgstr "1月 2月 3月 4月 5月 6月 7月 8月 9月 10月 11月 12月"
 
 
 

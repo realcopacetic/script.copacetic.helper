@@ -40,6 +40,8 @@ from resources.lib.shared.utilities import (
 )
 
 _SHOW_STATUS = {"Canceled": "ended", "Ended": "ended", "Returning Series": "returning"}
+# After the day where a short month name ends in the word "month".
+_DAY_UNITS = {"月": "日", "월": "일"}
 # The progress item's properties read from TMDb (_show_context), and its wait.
 _TMDB_KEYS = frozenset(
     (
@@ -567,6 +569,9 @@ class ProgressHandlers:
             month = months[day.month - 1]
         else:
             month = getLocalizedString(50 + day.month)
+        # By default Chinese, Japanese and Korean put the month first: 11月28日.
+        if "date_format" not in self.params and (unit := _DAY_UNITS.get(month[-1:])):
+            return f"{month}{day.day}{unit}"
         fmt = self.params.get("date_format", "%-d %b").replace("%-d", str(day.day))
         # Joined outside strftime: on Windows it encodes the format in the locale codec.
         return month.join(day.strftime(part) for part in fmt.split("%b"))
