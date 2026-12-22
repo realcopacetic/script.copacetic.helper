@@ -147,7 +147,7 @@ class Slideshow:
         self.next_slide_at = start + interval
         if not self.art:
             if changed:
-                self.clear()
+                clear_slides()
                 self.shown = None
             # Tells the splash it needn't wait.
             window_property("slideshow_empty", value="true")
