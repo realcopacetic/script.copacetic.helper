@@ -595,11 +595,12 @@ def replace_file(path: Path, data: bytes) -> None:
     Write bytes through a temp file of this writer's own, then os.replace it in,
     so readers and other writers never see a torn file. A failure removes the temp.
 
-    :param path: Destination file.
+    :param path: Destination file; its folder is made if missing.
     :param data: Bytes to write.
     """
     import tempfile
 
+    path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f"{path.name}.", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as file:
