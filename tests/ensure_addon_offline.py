@@ -3,7 +3,7 @@ Offline checks for ensure_addon (script/actions.py), Kodi's reads stubbed: an ad
 on gives no notification; one still off after the switch says it couldn't be switched
 on; a missing one that Kodi asked about and that still isn't there (a No, or an
 install that failed) says it wasn't installed; one no repository offers (Kodi shows no
-dialog) says so, by its id.
+dialog) says so, by its id, after a progress bar shown from 1 s in and closed once.
 Run from the helper root: python tests/ensure_addon_offline.py
 """
 
@@ -44,7 +44,7 @@ class EnsureAddon(unittest.TestCase):
                 return enabled
             return text.startswith(ASKING) and next(polls) < asks
 
-        dialog = Mock()
+        dialog, self.progress = Mock(), Mock()
         with (
             patch.multiple(
                 actions,
@@ -54,6 +54,12 @@ class EnsureAddon(unittest.TestCase):
             ),
             patch.object(actions.log, "execute"),
             patch.object(actions.xbmcgui, "Dialog", return_value=dialog),
+            patch.object(
+                actions.xbmcgui,
+                "DialogProgressBG",
+                return_value=self.progress,
+                create=True,
+            ),
         ):
             actions.ensure_addon(id=ID)
         if not dialog.notification.called:
@@ -70,10 +76,13 @@ class EnsureAddon(unittest.TestCase):
     def test_a_no_or_a_failed_install_wasnt_installed(self):
         text = self.run_action(installed=False, enabled=False, asks=3)
         self.assertEqual(text, f"{ID} wasn't installed")
+        self.progress.create.assert_not_called()
 
     def test_one_no_repository_offers_says_so(self):
         text = self.run_action(installed=False, enabled=False, asks=0)
         self.assertEqual(text, f"No add-on repository offers {ID}")
+        self.progress.create.assert_called_once()
+        self.progress.close.assert_called_once()
 
 
 if __name__ == "__main__":

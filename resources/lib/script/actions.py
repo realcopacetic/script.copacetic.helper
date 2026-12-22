@@ -2753,7 +2753,7 @@ def _ensure_addon(addon_id: str) -> bool | None:
             " | Window.IsActive(progressdialog) | Window.IsActive(numericinput)"
             " | Window.IsActive(virtualkeyboard) | Window.IsActive(gamepadinput)"
         )
-        monitor, quiet, asked = xbmc.Monitor(), 0, False
+        monitor, quiet, asked, progress = xbmc.Monitor(), 0, False, None
         while quiet < (10 if asked else 50) and not condition(enabled):
             if monitor.waitForAbort(0.2):
                 return False
@@ -2761,6 +2761,16 @@ def _ensure_addon(addon_id: str) -> bool | None:
                 quiet, asked = 0, True
             else:
                 quiet += 1
+            # 1 s in with nothing asked, a modeless bar: Kodi's dialogs keep the keys.
+            if quiet == 5 and not asked:
+                progress = xbmcgui.DialogProgressBG()
+                progress.create(
+                    xbmc.getLocalizedString(24086), xbmc.getLocalizedString(20186)
+                )
+            elif asked and progress:
+                progress = progress.close()
+        if progress:
+            progress.close()
         # InstallModal returns before any dialog when no repository has it.
         if not asked and not condition(enabled):
             return None
