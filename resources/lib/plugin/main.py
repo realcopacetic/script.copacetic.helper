@@ -16,7 +16,20 @@ from resources.lib.plugin.registry import LOG_TAG, info_handler
 from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
-from resources.lib.shared.utilities import JSON_RPC
+from resources.lib.shared.utilities import JSON_RPC, plugin_handle
+
+
+def hand_back(handle: int, items: list[tuple]) -> None:
+    """
+    Flush (url, ListItem, isFolder) tuples to Kodi and close the directory.
+
+    :param handle: The plugin call's handle.
+    :param items: The tuples; none for an empty directory.
+    """
+    xbmcplugin.addDirectoryItems(handle, items)
+    xbmcplugin.endOfDirectory(
+        handle=handle, succeeded=True, updateListing=False, cacheToDisc=bool(items)
+    )
 
 
 class Main:
@@ -47,7 +60,7 @@ class Main:
         if not fn:
             log.debug(f"Ignoring unknown info: {self.info}")
             # An empty listing, not Kodi's "Error getting".
-            self._additems([])
+            hand_back(plugin_handle(), [])
             return
 
         started = time.perf_counter()
@@ -57,7 +70,7 @@ class Main:
         )
         items = fn() or []
         handled = time.perf_counter()
-        self._additems(items)
+        hand_back(plugin_handle(), items)
         calls = JSON_RPC["calls"]
         log.debug(
             f"{LOG_TAG} {self.info} steps: {imports_ms:.0f}ms imports, "
@@ -74,12 +87,4 @@ class Main:
         items = PluginListing().build(
             self.params.get("group"), self.params.get("content_type")
         )
-        self._additems(items)
-
-    def _additems(self, items: list[tuple]) -> None:
-        """Flush (url, ListItem, isFolder) tuples to Kodi and close the directory."""
-        handle = int(sys.argv[1]) if len(sys.argv) > 1 else 0
-        xbmcplugin.addDirectoryItems(handle, items)
-        xbmcplugin.endOfDirectory(
-            handle=handle, succeeded=True, updateListing=False, cacheToDisc=bool(items)
-        )
+        hand_back(plugin_handle(), items)

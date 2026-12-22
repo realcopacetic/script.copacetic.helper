@@ -71,6 +71,7 @@ class Editor:
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
 _module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
 _module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
+_module("resources.lib.service.rows", RowServer=Mock)
 _module("resources.lib.service.serve", Server=Mock)
 _module(
     "resources.lib.shared.profiles",
@@ -1301,6 +1302,7 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
         service.idle, service.skin = False, ("skin", "1")
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.server = server = Mock()
+        service.rows = Mock()
         service.song_bump, service.video_bump = Mock(), None
         self.server, self.bump = server, service.song_bump
         return service
@@ -1349,7 +1351,11 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
             service._deactivate()
         self.assertEqual(
             [c.args for c in prop.call_args_list],
-            [(monitor.ACTIVE_PROPERTY,), (monitor.SPEED_DIAL_PROPERTY,)],
+            [
+                (monitor.ACTIVE_PROPERTY,),
+                (monitor.SPEED_DIAL_PROPERTY,),
+                (monitor.ROWS_PROPERTY,),
+            ],
         )
         player_monitor.release.assert_called_once()
         slides.assert_called_once()

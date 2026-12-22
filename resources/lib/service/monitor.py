@@ -25,8 +25,10 @@ from resources.lib.builders.build_elements import (
 )
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
+from resources.lib.plugin.ask import ROWS_PROPERTY
 from resources.lib.service import clashes
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
+from resources.lib.service.rows import RowServer
 from resources.lib.service.serve import Server
 from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
@@ -150,6 +152,7 @@ class Monitor(xbmc.Monitor):
         self.player_monitor = None
         self.slideshow = None
         self.server = None
+        self.rows = None
         self.song_bump = None
         self.video_bump = None
         self.closed = {}
@@ -163,6 +166,7 @@ class Monitor(xbmc.Monitor):
         window_property(ACTIVE_PROPERTY)
         window_property(SPEED_DIAL_PROPERTY)
         window_property(BUILDING)
+        window_property(ROWS_PROPERTY)
         # Left by a switch that loaded this profile, or one that never did.
         window_property(SWITCHING)
         # A hop rung as the last service stopped: left set, it swallows every Back.
@@ -251,6 +255,7 @@ class Monitor(xbmc.Monitor):
         self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
+        self.rows = RowServer()
         publish_profiles()
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")
@@ -284,10 +289,12 @@ class Monitor(xbmc.Monitor):
         if gui:
             window_property(ACTIVE_PROPERTY)
             window_property(SPEED_DIAL_PROPERTY)
+            window_property(ROWS_PROPERTY)
             self.player_monitor.release()
             clear_slides()
         self.server.stop()
-        self.player_monitor = self.slideshow = self.server = None
+        self.rows.stop()
+        self.player_monitor = self.slideshow = self.server = self.rows = None
         log.info(f"{self.__class__.__name__} → Inactive, skin left")
 
     def _builder_elements(self, start: bool = False) -> None:

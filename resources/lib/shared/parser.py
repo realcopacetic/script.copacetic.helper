@@ -2,8 +2,8 @@
 
 """
 Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
-Called by plugin/main.py, script/main.py, context.py, service/serve.py and
-plugin/areas (labels, metadata).
+Called by plugin/main.py, script/main.py, context.py, service/rows.py,
+service/serve.py and plugin/areas (labels, metadata).
 """
 
 import re

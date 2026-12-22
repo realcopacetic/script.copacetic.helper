@@ -114,6 +114,14 @@ With the helper's debug logging on, each plugin call logs its steps:
   a handler that asks several at once (speed dial) can show more than its own time.
 - **hand-back**: giving the items to Kodi.
 
+**Rows the service fills.** In a skin that has [opted in](../service/index.md#opting-in),
+the lists of library items (the credits, music and widget rails, `cast`, `seasons`,
+`lyrics` and the like) skip most of this: the call asks the running service, which has
+everything imported, and the service gives Kodi the items. Your paths stay the same.
+Such a row logs `plugin random_genre filled by the service in 1830ms` instead. The call
+runs the handler itself, with the steps above, while the service isn't running yet or
+if the handler fails there.
+
 To see which modules the imports are, run [`import_timing`](../script/actions.md#import_timing).
 
 ---
