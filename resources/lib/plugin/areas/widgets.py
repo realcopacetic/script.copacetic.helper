@@ -165,7 +165,8 @@ class WidgetHandlers:
 
     def _next_up_cards(self, shows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """
-        Lowest unwatched non-special episode per show, in the shows' order.
+        Lowest unwatched non-special episode per show, in the shows' order: a light
+        read of every unwatched one to pick from, then the picks' details.
 
         :param shows: In-progress shows from VideoLibrary.GetTVShows.
         :return: Episode dicts carrying show-level studio, mpaa and art.
@@ -182,7 +183,7 @@ class WidgetHandlers:
             ],
             sort={"order": "ascending", "method": "episode"},
             parent="next_up",
-            properties=trim_properties("episode", HEAVY_FIELDS | {"art"}),
+            properties=["tvshowid", "season", "episode"],
         )
 
         # The bulk result is sorted by episode, so the first hit per show wins.
@@ -191,11 +192,36 @@ class WidgetHandlers:
             sid = ep.get("tvshowid")
             if sid in pending_ids and sid not in first_per_show:
                 first_per_show[sid] = ep
+        if not first_per_show:
+            return []
+
+        # JSON-RPC can't filter by id: these narrow it (numbers first, as they're
+        # quicker to test), the id then decides.
+        picks = [
+            {
+                "and": [
+                    {"field": "season", "operator": "is", "value": str(ep["season"])},
+                    {"field": "episode", "operator": "is", "value": str(ep["episode"])},
+                    title_filter([s["title"]], field="tvshow"),
+                ]
+            }
+            for s in shows
+            if (ep := first_per_show.get(s["tvshowid"]))
+        ]
+        details = fetch_raw(
+            "VideoLibrary.GetEpisodes",
+            "episode",
+            [{"or": picks}],
+            sort=None,
+            parent="next_up",
+            properties=trim_properties("episode", HEAVY_FIELDS | {"art"}),
+        )
+        by_id = {ep["episodeid"]: ep for ep in details}
 
         cards = []
         for s in shows:
-            ep = first_per_show.get(s["tvshowid"])
-            if ep is None:
+            pick = first_per_show.get(s["tvshowid"])
+            if pick is None or (ep := by_id.get(pick["episodeid"])) is None:
                 # Only unwatched specials remain, which the bulk query leaves out.
                 continue
             ep["studio"] = s.get("studio", [])
