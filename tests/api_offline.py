@@ -4455,16 +4455,22 @@ class RandomGenreArtists(unittest.TestCase):
             {"artistid": 2, "songgenres": [{"genreid": 0, "title": ""}]},
         ]
         genres = {"result": {"genres": [{"genreid": 3, "label": "Rock"}]}}
-        picked = []
+        picked, read = [], mock.Mock(return_value=rows)
         patch(
             self,
-            *area_patches("library_rows", lambda *a: rows),
+            *area_patches("library_rows", read),
             *area_patches("json_call", lambda *a, **k: genres),
             (handlers.PluginHandlers, "_random_music", lambda s, *a: picked.append(a)),
         )
+        ApiCacheHandler().clear("library:genres:%")
         params = {"info": "random_genre", "type": "artist", "min_items": "1"}
+        for _ in range(2):  # the second rail counts nothing again
+            handlers.PluginHandlers(params).random_genre()
+        self.assertEqual([pick[2] for pick in picked], ["Rock", "Rock"])
+        read.assert_called_once()
+        ApiCacheHandler().clear("library:genres:%")  # a scan's end (monitor.py)
         handlers.PluginHandlers(params).random_genre()
-        self.assertEqual(picked[0][2], "Rock")
+        self.assertEqual(read.call_count, 2)
 
 
 class FolderFilter(unittest.TestCase):

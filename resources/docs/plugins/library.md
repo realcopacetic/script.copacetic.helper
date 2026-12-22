@@ -308,7 +308,9 @@ for music. The container's content is `movies`, `tvshows`, `albums` or `artists`
 ```
 
 Picking the genre costs one query that reads every item's genres (and one for the genre
-names, for music), then the two queries [`random_movies`](#random_movies) makes.
+names, for music), then the two queries [`random_movies`](#random_movies) makes. For
+music the count is kept for an hour, or until a library scan or clean ends on this
+device, so several lists, and new seeds, share it.
 
 For movies and TV shows, the [`roll_seed`](../script/actions.md#roll_seed) action's
 `genres` picks the same genres, slot for slot, into window properties once per roll, so
