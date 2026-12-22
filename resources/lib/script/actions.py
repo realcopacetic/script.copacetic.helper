@@ -13,14 +13,12 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from functools import cache, partial, reduce
 from urllib.parse import quote, urlsplit
-from uuid import uuid4
 
 import xbmc
 import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
-from resources.lib.apis.cache import busy, cache_only
 from resources.lib.service.trailer import (
     TrailerZoomController,
     enter_fullscreen,
@@ -29,22 +27,6 @@ from resources.lib.service.trailer import (
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.json import write_json
-from resources.lib.shared.mix import (
-    MIX_SIZE,
-    SEED_SHARE,
-    SEEDS,
-    card,
-    genre_ids,
-    genre_mix,
-    heard,
-    kept_mix,
-    lead_id,
-    look_up_similar,
-    mix_songs,
-    played_songs,
-    random_songs,
-    recheck_similar,
-)
 from resources.lib.shared.paths import folder, shown_by, walkable, without_user
 from resources.lib.shared.speed_dial import (
     SpeedDial,
@@ -250,6 +232,7 @@ def art_details_refresh(
     :param ring: A served ring to send once it is found (serve.md), with no is.
     """
     from resources.lib.apis import wikidata
+    from resources.lib.apis.cache import busy
     from resources.lib.shared import art_details as art
     from resources.lib.shared import details
 
@@ -324,6 +307,7 @@ def art_save(path: str, choose: str = "", **kwargs: str) -> None:
     :param choose: "true" asks for the folder and the name.
     """
     from resources.lib.apis import wikidata
+    from resources.lib.apis.cache import busy
     from resources.lib.shared import art_details as art
 
     artist, qid = path.split("/")[-2:]
@@ -2278,6 +2262,8 @@ def _mix_seed(type: str, dbid: int) -> dict | None:
     :param dbid: Library ID of the item.
     :return: Song dict (file, artist, artistid, albumartist, genre), or None.
     """
+    from resources.lib.shared.mix import heard
+
     properties = ["file", "artist", "artistid", "albumartist", "genre"]
     if type == "song":
         return library_details("song", dbid, properties, "start_mix")
@@ -2344,6 +2330,8 @@ def shuffle(id: str = "", type: str = "artist", path: str = "", **kwargs: str) -
     :param path: Playlist path, for types without a library ID.
     """
     if type == "year":
+        from resources.lib.shared.mix import random_songs
+
         # With no songs Kodi starts nothing.
         if songs := random_songs(_year_rule(id)):
             mark_source(None)
@@ -2384,6 +2372,21 @@ def start_mix(id: str = "", type: str = "song", **kwargs: str) -> None:
     :param id: Library ID (defaults to ListItem.DBID); the year for year.
     :param type: song, album, artist, recent, genre, year or daily (id a genre ID).
     """
+    from resources.lib.apis.cache import cache_only
+    from resources.lib.shared.mix import (
+        MIX_SIZE,
+        SEED_SHARE,
+        card,
+        genre_ids,
+        genre_mix,
+        kept_mix,
+        lead_id,
+        look_up_similar,
+        mix_songs,
+        played_songs,
+        recheck_similar,
+    )
+
     if type in ("genre", "daily"):
         # None when the genre left the library since its item or card loaded.
         if not (genre := {v: k for k, v in genre_ids().items()}.get(to_int(id))):
@@ -2447,6 +2450,8 @@ def _recent_songs() -> list[dict]:
 
     :return: Song dicts (file, artist, artistid, albumartist, genre, lastplayed).
     """
+    from resources.lib.shared.mix import SEEDS
+
     songs = json_call(
         "AudioLibrary.GetSongs",
         properties=["file", "artist", "artistid", "albumartist", "genre", "lastplayed"],
@@ -2918,6 +2923,8 @@ def when_settled(then: str, when: str = "", quiet: str = "", **kwargs: str) -> N
     :param when: A condition read just before they run; false runs nothing.
     :param quiet: A condition of the skin's own to wait for as well, e.g. no splash.
     """
+    from uuid import uuid4
+
     from resources.lib.service.clashes import ACTIVE, ASKING
     from resources.lib.shared.settle import BUILDING, SETTLED, holds, settled
 

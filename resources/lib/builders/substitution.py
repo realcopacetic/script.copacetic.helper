@@ -10,7 +10,7 @@ from functools import cache
 from itertools import product
 from typing import Any, Mapping
 
-from resources.lib.shared.utilities import evaluate_expression
+from resources.lib.builders.arithmetic import evaluate_expression
 
 
 def inject_metadata(metadata: dict, substitutions: dict, *keys: str) -> dict:

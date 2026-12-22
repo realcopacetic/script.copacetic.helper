@@ -5,13 +5,17 @@ The helper's HTTP client: JSON or bytes with a contact User-Agent and size limit
 every failure raised as one HttpError. Used by every apis/ client.
 """
 
+from __future__ import annotations
+
 import json
-from typing import Any
-from urllib.error import HTTPError
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode, urlsplit
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, to_int
+
+if TYPE_CHECKING:
+    from urllib.error import HTTPError
 
 USER_AGENT = (
     f"script.copacetic.helper/{ADDON.getAddonInfo('version')}"
@@ -121,6 +125,7 @@ def _read(
     """
     # Imported here, as they pull in ssl and email (about 30 ms) only a request needs.
     from http.client import HTTPException
+    from urllib.error import HTTPError
     from urllib.request import Request, urlopen
 
     request = Request(url, data, headers={"User-Agent": USER_AGENT, **headers})

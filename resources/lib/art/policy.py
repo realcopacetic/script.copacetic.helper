@@ -1,12 +1,14 @@
 # author: realcopacetic
 
 """
-Artwork policy: database field names, which art types each process reads, and
-ColorConfig, the tuning numbers for colour analysis and contrast. Shared by art/.
+Artwork policy: which art types each process reads, and ColorConfig, the tuning
+numbers for colour analysis and contrast. Shared by art/.
 """
 
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Mapping
+
+from resources.lib.shared.sqlite import ART_DB_FIELDS
 
 ART_FIELDS_PALETTE = (
     "palette_primary",
@@ -16,33 +18,6 @@ ART_FIELDS_PALETTE = (
     "palette_darken",
     "palette_logo_darken",
 )
-
-ART_DB_SCHEMA = (
-    ("cache_key", "TEXT NOT NULL"),
-    ("source_url", "TEXT NOT NULL"),
-    ("process", "TEXT NOT NULL"),
-    ("processed_path", "TEXT"),
-    ("cached_file_hash", "TEXT"),
-    ("width", "INTEGER"),
-    ("height", "INTEGER"),
-    ("opaque", "INTEGER"),
-    ("blur_radius", "INTEGER"),
-    ("edge_trim", "REAL"),
-    ("darken_frame", "TEXT"),
-    ("darken_rects", "TEXT"),
-    ("darken_label", "TEXT"),
-    ("darken_label_font", "TEXT"),
-    ("darken_label_pitch", "INTEGER"),
-    ("measure", "TEXT"),
-    ("ratio", "REAL"),
-    ("element_colors", "TEXT"),
-    ("element_color", "TEXT"),
-)
-ART_DB_UNIQUE = ("cache_key",)
-
-ART_DB_INDEXES = (("idx_source_url", ("source_url",)),)
-
-ART_DB_FIELDS = tuple(name for name, _ in ART_DB_SCHEMA)
 
 ART_FIELDS_INPUT = {
     "crop": (),
