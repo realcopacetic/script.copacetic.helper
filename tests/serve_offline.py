@@ -333,10 +333,23 @@ class ServeTest(unittest.TestCase):
             [c.args for c in get.return_value.selectItem.call_args_list], [(4,), (0,)]
         )
 
+    def test_an_info_ring_blocks_no_other(self) -> None:
+        from resources.lib.script import actions
+
+        server, closed, ran = _server(), Event(), Event()
+        calls = {"info": lambda **_: closed.wait(5), "focus": lambda **_: ran.set()}
+        with patch.dict(actions.REGISTRY, calls):
+            server.calls.put(("info", {}))
+            server.calls.put(("focus", {}))
+            server.calls.put(None)
+            server._call()
+        self.assertTrue(ran.is_set())
+        closed.set()
+
     def test_a_ring_keeps_a_comma_and_an_inner_ring_in_its_values(self) -> None:
         from resources.lib.script import actions
 
-        self.assertLessEqual(serve.CALLS, set(actions.REGISTRY))
+        self.assertLessEqual(serve.CALLS | serve.LONG_CALLS, set(actions.REGISTRY))
         heard = []
         listener = serve._Listener(Mock(), heard.append)
         for ring in (

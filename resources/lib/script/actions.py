@@ -1509,11 +1509,12 @@ def _show_info(item: xbmcgui.ListItem | None, key: str = "") -> None:
     :param item: ListItem from _info_item, or None.
     :param key: The item's trail key, which the dialog's onload records.
     """
-    for dialog in INFO_DIALOGS:
-        if condition(f"Window.IsVisible({dialog})"):
-            log.execute(f"Dialog.Close({dialog},true)", wait=True)
+    # Read first: a read waits out a frame, which would show the window under.
+    shown = [d for d in INFO_DIALOGS if condition(f"Window.IsVisible({d})")]
+    stamp = infolabel("Window(home).Property(info_stamp)")
+    for dialog in shown:
+        log.execute(f"Dialog.Close({dialog},true)", wait=True)
     if item:
-        stamp = infolabel("Window(home).Property(info_stamp)")
         xbmcgui.Dialog().info(item)
         # No onload set a new stamp (or, with none, recorded the key): Kodi declined.
         if after := infolabel("Window(home).Property(info_stamp)"):

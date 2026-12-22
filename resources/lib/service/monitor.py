@@ -165,6 +165,8 @@ class Monitor(xbmc.Monitor):
         window_property(BUILDING)
         # Left by a switch that loaded this profile, or one that never did.
         window_property(SWITCHING)
+        # A hop rung as the last service stopped: left set, it swallows every Back.
+        window_property("info_hop")
         clear_leftovers()
         clear_slides()
         move_lookups()

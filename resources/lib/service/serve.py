@@ -3,8 +3,8 @@
 """
 Served focus calls: when an item settles the skin rings, naming lists and the
 probe labels holding their params, and the warm service fills each list in turn.
-Also runs the skin's action rings (CALLS), turns slide families and typed
-lines. The ring: resources/docs/service/serve.md.
+Also runs the skin's action rings, turns slide families and typed lines. The ring:
+resources/docs/service/serve.md.
 """
 
 import math
@@ -52,6 +52,8 @@ CALLS = frozenset(
         "skip_segment",
     }
 )
+# These can last as long as the info dialog they open or watch, so each gets a thread.
+LONG_CALLS = frozenset({"info", "info_back", "info_swap", "rails_reset"})
 LOAD = "serve_load"
 LOAD_DIALOG = "serve_load_dialog"
 PLUGIN = "plugin://script.copacetic.helper/?"
@@ -345,14 +347,14 @@ class _Listener(xbmc.Monitor):
             return
         if verb == VERB:
             self.ring(Request.parse(query))
-        elif verb in CALLS:
+        elif verb in CALLS | LONG_CALLS:
             self.call((verb, parse_plugin_argv(["", "", query])))
 
 
 class Server:
     """
     A listener thread, a pipeline thread (the newest request wins), a rotation
-    thread (the newest family turns) and a call thread (each action ring in turn).
+    thread (the newest family turns) and a call thread (each action ring in turn, but LONG_CALLS).
     """
 
     def __init__(self) -> None:
@@ -630,17 +632,33 @@ class Server:
 
     def _call(self) -> None:
         """
-        The skin's action rings, each run by its script action one at a time: a repeated
-        focus finds the first one's focus, so its from moves nothing. Until stop.
+        The skin's action rings, each run by its script action one at a time (but
+        LONG_CALLS): a repeated focus finds the first one's focus, so its from moves
+        nothing. Until stop.
         """
         from resources.lib.script.actions import REGISTRY
 
         while (call := self.calls.get()) is not None:
             verb, params = call
-            try:
-                REGISTRY[verb](**params)
-            except Exception:
-                log.exception(f"Server → {verb} ring {params}")
+            run = (REGISTRY[verb], verb, params)
+            if verb in LONG_CALLS:
+                Thread(target=self._run, args=run, daemon=True).start()
+            else:
+                self._run(*run)
+
+    @staticmethod
+    def _run(action: Callable, verb: str, params: dict[str, str]) -> None:
+        """
+        One action ring, logged if it fails.
+
+        :param action: The script action.
+        :param verb: Its name.
+        :param params: Its params.
+        """
+        try:
+            action(**params)
+        except Exception:
+            log.exception(f"Server → {verb} ring {params}")
 
     @staticmethod
     def _texts(requests: list[Request]) -> tuple[str, ...]:
