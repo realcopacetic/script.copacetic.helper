@@ -1786,6 +1786,16 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.service.poller()
         self.assertEqual(self.execute.mock_calls, [self.CHECK])
 
+    def test_a_profile_switch_rests_the_slideshow_then_wants_a_slide(self):
+        slideshow = self.service.slideshow
+        window = Mock(**{"getProperty.return_value": "true"})
+        with patch.object(monitor, "home", return_value=window):
+            self.poll()
+        slideshow.tick.assert_not_called()
+        self.assertEqual(slideshow.next_slide_at, 0.0)
+        self.poll()
+        slideshow.tick.assert_called_once()
+
 
 class DailyPrune(unittest.TestCase):
     """

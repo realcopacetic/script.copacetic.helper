@@ -2,7 +2,8 @@
 Offline checks for shared/profiles.py with Kodi stubbed: the other profiles are
 published in Kodi's order without the current one, and a profile gone since the
 last publish has its properties cleared; a profile's folder comes from profiles.xml,
-and its kept copy of the outputs is put back whole or not at all.
+and its kept copy of the outputs is put back whole or not at all; load_profile waits
+out the code prompt, and undoes its holds only if the profile didn't load.
 Run from the helper root: python tests/profiles_offline.py
 """
 
@@ -11,7 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from build_offline import HELPER, install_stubs
 
@@ -19,6 +20,7 @@ STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
 
 sys.path.insert(0, str(HELPER))
+from resources.lib.script import actions  # noqa: E402
 from resources.lib.shared import profiles  # noqa: E402
 
 
@@ -197,6 +199,64 @@ class Outputs(unittest.TestCase):
         self.assertFalse(profiles.restore_outputs("Kids"))
         self.assertEqual({o.read_text() for o in self.outputs}, {"master"})
         self.assertEqual({o.read_text() for o in self.outputs}, {"master"})
+
+
+class LoadProfile(unittest.TestCase):
+    """Kodi's side: each poll is a frame; the prompt stays up for some of them."""
+
+    def switch(self, loads: bool, restored: bool = True) -> tuple[dict, Mock]:
+        """Switch from Ash to Kids behind a two-frame prompt; the properties left."""
+        window = Window()
+        window.props["splash_held"] = "Kids"
+        prompt = iter([True, True])
+        profile = {"name": "Ash"}
+
+        def builtin(command):
+            if command.startswith("SetProperty(helper_load_token,"):
+                window.props["helper_load_token"] = command.split(",")[1]
+
+        def visible(_):
+            up = next(prompt, False)
+            if not up and loads:
+                profile["name"] = "Kids"
+            return up
+
+        def prop(key, value=False):
+            if value:
+                window.props[key] = value
+            else:
+                window.props.pop(key, None)
+
+        monitor = Mock(**{"waitForAbort.return_value": False})
+        monitor.abortRequested.return_value = False
+        with (
+            patch.object(actions, "home", return_value=window),
+            patch.object(actions, "window_property", side_effect=prop),
+            patch.object(actions, "condition", side_effect=visible),
+            patch.object(actions, "infolabel", side_effect=lambda _: profile["name"]),
+            patch.object(actions, "skin_uses_builder", return_value=True),
+            patch.object(actions.xbmc, "executebuiltin", side_effect=builtin),
+            patch.object(actions.xbmc, "Monitor", return_value=monitor, create=True),
+            patch("resources.lib.art.slideshow.clear_slides"),
+            patch.object(profiles, "restore_outputs", return_value=restored) as restore,
+        ):
+            actions.load_profile("Kids", held="splash_held")
+        return window.props, restore
+
+    def test_a_load_keeps_the_holds_for_the_new_profile(self):
+        props, restore = self.switch(loads=True)
+        self.assertEqual(props, {"splash_held": "Kids", profiles.SWITCHING: "true"})
+        restore.assert_called_once_with("Kids")
+
+    def test_a_cancelled_code_puts_everything_back(self):
+        props, restore = self.switch(loads=False)
+        self.assertEqual(props, {})
+        self.assertEqual(restore.mock_calls, [call("Kids"), call("Ash")])
+
+    def test_a_cancelled_code_with_no_copies_restores_nothing(self):
+        props, restore = self.switch(loads=False, restored=False)
+        self.assertEqual(props, {})
+        restore.assert_called_once_with("Kids")
 
 
 if __name__ == "__main__":
