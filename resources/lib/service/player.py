@@ -62,6 +62,9 @@ QUEUE_LOW = 10
 QUEUE_GROWTH = 10
 # The endless queue seeds from its last SEEDS songs played HEARD seconds or more.
 HEARD = 30
+# Seconds a hidden trailer stays loaded, and the user idle, before its stop: a stop
+# soon after a start blocks Kodi's GUI thread, and the next title's request comes first.
+REAP_AFTER = 7
 # Seconds trailer_reaped outlasts a hidden trailer's stop, for the rails' reload.
 REAP_HOLD = 2
 # The keys _publish set last, for the next start to clear if Kodi's abort left them.
@@ -214,7 +217,7 @@ class PlayerMonitor(Player):
         self._ended_trailer = self._replay = ""
         self._dropped_flight = False
         self._resume_waiting = False
-        self._reaped_at = 0.0
+        self._parked_at = self._reaped_at = 0.0
         self._seek_at = 0.0
         self._successor = ""
         self._game_osd = False
@@ -961,6 +964,7 @@ class PlayerMonitor(Player):
         side-effect. Absolute (play=False), so idempotent — a session never
         resumes, only plays through or is reaped.
         """
+        self._parked_at = time.monotonic()
         json_call(
             method="Player.PlayPause",
             params={"playerid": 1, "play": False},
@@ -1005,9 +1009,11 @@ class PlayerMonitor(Player):
             if now > 1 and condition("Player.SeekEnabled"):
                 self.seekTime(0)
                 return
-            # A loaded trailer slows scrolling even hidden, so reap it at first rest.
+            # A loaded trailer slows scrolling even hidden, so reap it at rest.
             # Kodi reloads rails on the stop: trailer_reaped names the focused item.
-            if condition(f"System.IdleTime(1) + !{TRAILER_PENDING}"):
+            if time.monotonic() - self._parked_at >= REAP_AFTER and condition(
+                f"System.IdleTime({REAP_AFTER}) + !{TRAILER_PENDING}"
+            ):
                 self._reaped_at = time.monotonic()
                 window_property(
                     "trailer_reaped", value=infolabel("ListItem.Label") or "true"

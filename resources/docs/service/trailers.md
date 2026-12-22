@@ -73,10 +73,10 @@ A trailer session moves through these states, stored in
      and stopped.
    - `interrupted` or `orphaned`, and the trailer is still the video that is
      playing: if it is not paused, the service pauses it. If it is past its first
-     second and Kodi can seek in it, the service rewinds it to the start. Once the
-     user has been idle for a second (`System.IdleTime(1)`), the service sets
-     `trailer_reaped` and runs `PlayerControl(Stop)`: a loaded trailer slows scrolling
-     even while hidden.
+     second and Kodi can seek in it, the service rewinds it to the start. Once it
+     has been hidden, and the user idle (`System.IdleTime(7)`), for 7 seconds, the
+     service sets `trailer_reaped` and runs `PlayerControl(Stop)`: a loaded trailer
+     slows scrolling even while hidden.
 4. When playback stops, ends or fails, the session is cleared. A newer `pending`
    request is left alone.
 5. Kodi's sleep (`System.OnSleep`; Android TV's off) stores what is playing, a
@@ -323,7 +323,7 @@ stamp written with `$ESCINFO`. It also clears it when it drops a request that pa
 ## What your skin should do
 
 - Set `trailer_state` to `interrupted` when the user moves away from a playing
-  trailer. The service pauses it, rewinds it and stops it after an idle second.
+  trailer. The service pauses it, rewinds it and stops it once it has been hidden, and the user idle, for 7 seconds.
 - Show the video window only while the trailer is playing. Compare `trailer_file`
   with the playing file, so a paused trailer stays hidden.
 - Stop the trailer when the window closes, and set a `pending` request to `cancelled`

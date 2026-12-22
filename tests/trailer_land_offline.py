@@ -1,7 +1,7 @@
 """
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
 Home's properties faked: a landing nobody waits for is parked on Home and stopped
-elsewhere, a stale one parked, a parked one stopped at the first idle second,
+elsewhere, a stale one parked, a parked one stopped after REAP_AFTER seconds hidden and idle,
 one with a newer request behind it paused while that starts; only a true
 trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed
 before it shows; a sleep cancels a pending request, and a wake stops the trailer it
@@ -115,11 +115,20 @@ class LandTest(unittest.TestCase):
 class ReapTest(unittest.TestCase):
     """A parked, rewound trailer is unloaded once idle, trailer_reaped set around it."""
 
+    def test_a_pause_starts_the_wait(self):
+        monitor = object.__new__(player.PlayerMonitor)
+        with (
+            mock.patch.object(player, "json_call"),
+            mock.patch.object(player.time, "monotonic", lambda: 100.0),
+        ):
+            monitor._pause_session()
+        self.assertEqual(monitor._parked_at, 100.0)
+
     def test_reap(self):
         props, did = {"trailer_state": "orphaned"}, []
         idle, clock = False, 100.0
         monitor = object.__new__(player.PlayerMonitor)
-        monitor._reaped_at = 0.0
+        monitor._reaped_at, monitor._parked_at = 0.0, clock
         with (
             mock.patch.object(
                 player,
@@ -136,7 +145,9 @@ class ReapTest(unittest.TestCase):
                 lambda key, value="": props.update({key: value}),
             ),
             mock.patch.object(
-                player, "condition", lambda c: idle and "System.IdleTime(1)" in c
+                player,
+                "condition",
+                lambda c: idle and f"System.IdleTime({player.REAP_AFTER})" in c,
             ),
             mock.patch.object(player.log, "execute", did.append),
             mock.patch.object(player.time, "monotonic", lambda: clock),
@@ -146,7 +157,11 @@ class ReapTest(unittest.TestCase):
         ):
             monitor.watch_trailer_session()
             self.assertEqual((did, props.get("trailer_reaped")), ([], None))
+            # Already at rest as it lands: no stop straight after a start.
             idle = True
+            monitor.watch_trailer_session()
+            self.assertEqual((did, props.get("trailer_reaped")), ([], None))
+            clock += player.REAP_AFTER
             monitor.watch_trailer_session()
             self.assertEqual(did, ["PlayerControl(Stop)"])
             self.assertEqual(props["trailer_reaped"], "Heat")
