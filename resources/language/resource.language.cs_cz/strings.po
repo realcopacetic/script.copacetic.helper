@@ -1,0 +1,1398 @@
+# Kodi Media Center language file
+# Addon Name: Copacetic Helper
+# Addon id: script.copacetic.helper
+# Addon Provider: realcopacetic
+# Machine translated by Claude, not yet checked by a native speaker
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: cs_CZ\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+
+
+
+#########################################################################################################
+#: Contents
+
+#: SETTINGS              320XX
+#: SETTINGS HELP         321XX
+#: DIALOGS AND TOASTS    322XX
+#: SCRIPT                324XX
+#: PLUGIN                326XX
+#: WINDOWS AND MENUS     328XX
+#: MUSIC INFO            329XX
+
+
+
+
+#########################################################################################################
+
+#: SETTINGS              320XX
+# Labels, groups and keyboard headings of the add-on's settings
+
+#########################################################################################################
+
+#. The skin's name, heading the helper's toasts: do not translate.
+#: /resources/lib/script/actions.py
+#: /resources/lib/shared/utilities.py
+msgctxt "#32000"
+msgid "Copacetic"
+msgstr "Copacetic"
+
+#: /resources/settings.xml
+msgctxt "#32001"
+msgid "Troubleshooting"
+msgstr "Řešení potíží"
+
+#: /resources/settings.xml
+msgctxt "#32002"
+msgid "Logs"
+msgstr "Protokoly"
+
+#: /resources/settings.xml
+msgctxt "#32003"
+msgid "Enable extra debug logs"
+msgstr "Povolit podrobné ladicí protokoly"
+
+#: /resources/settings.xml
+msgctxt "#32004"
+msgid "Include json call/response logs"
+msgstr "Zahrnout volání a odpovědi JSON"
+
+#: /resources/settings.xml
+msgctxt "#32005"
+msgid "Developers"
+msgstr "Vývojáři"
+
+#: /resources/settings.xml
+msgctxt "#32006"
+msgid "Dev mode"
+msgstr "Vývojářský režim"
+
+#: /resources/settings.xml
+msgctxt "#32007"
+msgid "Enable Dev mode"
+msgstr "Povolit vývojářský režim"
+
+#. A settings category: the web services the helper can ask.
+#: /resources/settings.xml
+msgctxt "#32008"
+msgid "API"
+msgstr "API"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32009"
+msgid "TMDB"
+msgstr "TMDB"
+
+#: /resources/settings.xml
+msgctxt "#32010"
+msgid "TMDB access token"
+msgstr "Přístupový token TMDB"
+
+#. A keyboard's heading.
+#: /resources/settings.xml
+msgctxt "#32011"
+msgid "Enter a TMDB v3 API key or v4 read access token"
+msgstr "Zadejte klíč TMDB API v3 nebo přístupový token v4 pro čtení"
+
+#: /resources/settings.xml
+msgctxt "#32012"
+msgid "Reset and rebuild"
+msgstr "Obnovit a znovu sestavit"
+
+#: /resources/settings.xml
+msgctxt "#32013"
+msgid "Rebuild now"
+msgstr "Znovu sestavit nyní"
+
+#: /resources/settings.xml
+msgctxt "#32014"
+msgid "Test TMDB access"
+msgstr "Otestovat přístup k TMDB"
+
+#: /resources/settings.xml
+msgctxt "#32015"
+msgid "TMDB language"
+msgstr "Jazyk TMDB"
+
+#. A keyboard's heading.
+#: /resources/settings.xml
+msgctxt "#32016"
+msgid "Enter a TMDB language code"
+msgstr "Zadejte kód jazyka TMDB"
+
+#: /resources/settings.xml
+msgctxt "#32017"
+msgid "Cache"
+msgstr "Mezipaměť"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32018"
+msgid "ListenBrainz"
+msgstr "ListenBrainz"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+#: /resources/lib/shared/utilities.py
+msgctxt "#32019"
+msgid "Clear add-on cache"
+msgstr "Vymazat mezipaměť doplňku"
+
+#: /resources/settings.xml
+msgctxt "#32020"
+msgid "Include verbose builder logs"
+msgstr "Zahrnout podrobné protokoly sestavování"
+
+#: /resources/settings.xml
+msgctxt "#32021"
+msgid "ListenBrainz user token"
+msgstr "Uživatelský token ListenBrainz"
+
+#. A keyboard's heading.
+#: /resources/settings.xml
+msgctxt "#32022"
+msgid "Enter your ListenBrainz user token"
+msgstr "Zadejte svůj uživatelský token ListenBrainz"
+
+#: /resources/settings.xml
+msgctxt "#32023"
+msgid "Test ListenBrainz access"
+msgstr "Otestovat přístup k ListenBrainz"
+
+#: /resources/settings.xml
+msgctxt "#32024"
+msgid "Library"
+msgstr "Knihovna"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32025"
+msgid "Clear artist or album artwork"
+msgstr "Vymazat obrázky interpretů nebo alb"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32027"
+msgid "Remove broken artwork"
+msgstr "Odebrat nefunkční obrázky"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32028"
+msgid "Clean image cache"
+msgstr "Vyčistit mezipaměť obrázků"
+
+#. A choice in a select dialog headed #32025.
+#: /resources/lib/script/actions.py
+msgctxt "#32029"
+msgid "Online artwork only (local files take its place)"
+msgstr "Jen online obrázky (nahradí je místní soubory)"
+
+#. A choice in a select dialog headed #32025.
+#: /resources/lib/script/actions.py
+msgctxt "#32030"
+msgid "All artwork"
+msgstr "Všechny obrázky"
+
+#. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
+#. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
+#: /resources/lib/script/actions.py
+msgctxt "#32031"
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Odebrat online obrázky u všech položek seznamu „%s“ v Kodi? Interpreti tím až do další aktualizace přijdou i o diskografii a odkazy na hudební videoklipy. Poté je všechny aktualizujte: Změnit poskytovatele informací › Nastavit pro všechny zobrazené."
+
+#. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
+#. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
+#: /resources/lib/script/actions.py
+msgctxt "#32032"
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Odebrat všechny obrázky (vložené obaly zůstanou) u všech položek seznamu „%s“ v Kodi? Interpreti tím až do další aktualizace přijdou i o diskografii a odkazy na hudební videoklipy. Poté je všechny aktualizujte: Změnit poskytovatele informací › Nastavit pro všechny zobrazené."
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32033"
+msgid "Clear TMDB data"
+msgstr "Vymazat data TMDB"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32034"
+msgid "Clear ListenBrainz data"
+msgstr "Vymazat data ListenBrainz"
+
+#. %s is a web service's name: TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB or Wikidata.
+#: /resources/lib/script/actions.py
+msgctxt "#32035"
+msgid "Forget every saved %s answer? Each is fetched again when next shown."
+msgstr "Zapomenout všechny uložené odpovědi služby %s? Každá se znovu načte, až bude příště potřeba."
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32036"
+msgid "Clear Deezer data"
+msgstr "Vymazat data Deezer"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32037"
+msgid "Deezer"
+msgstr "Deezer"
+
+#: /resources/settings.xml
+msgctxt "#32038"
+msgid "Rank music with Deezer"
+msgstr "Řadit hudbu podle Deezeru"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32039"
+msgid "TheIntroDB"
+msgstr "TheIntroDB"
+
+#: /resources/settings.xml
+msgctxt "#32040"
+msgid "Find intros and credits with TheIntroDB"
+msgstr "Hledat úvody a závěry v TheIntroDB"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32041"
+msgid "Clear TheIntroDB data"
+msgstr "Vymazat data TheIntroDB"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32042"
+msgid "LRCLIB"
+msgstr "LRCLIB"
+
+#: /resources/settings.xml
+msgctxt "#32043"
+msgid "Find lyrics with LRCLIB"
+msgstr "Hledat texty v LRCLIB"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32044"
+msgid "Clear LRCLIB data"
+msgstr "Vymazat data LRCLIB"
+
+#: /resources/settings.xml
+msgctxt "#32045"
+msgid "Other add-ons"
+msgstr "Ostatní doplňky"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32046"
+msgid "Ask again about add-ons that clash"
+msgstr "Znovu se ptát na kolidující doplňky"
+
+#. A web service's name: do not translate.
+#: /resources/settings.xml
+msgctxt "#32047"
+msgid "Wikidata"
+msgstr "Wikidata"
+
+#: /resources/settings.xml
+msgctxt "#32048"
+msgid "Look up details on Wikidata"
+msgstr "Vyhledávat podrobnosti na Wikidata"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32049"
+msgid "Clear Wikidata data"
+msgstr "Vymazat data Wikidata"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32050"
+msgid "Save artworks to"
+msgstr "Ukládat díla do"
+
+#: /resources/settings.xml
+msgctxt "#32051"
+msgid "Log module import times"
+msgstr "Protokolovat časy importu modulů"
+
+
+
+
+#########################################################################################################
+
+#: SETTINGS HELP         321XX
+# Help text under a setting: id = the setting's label id + 100
+
+#########################################################################################################
+
+#: /resources/settings.xml
+msgctxt "#32103"
+msgid "Diagnostic and informational logs will be included in the Kodi log file to help troubleshooting."
+msgstr "Do souboru protokolu Kodi se zahrnou diagnostické a informační záznamy, které pomohou při řešení potíží."
+
+#: /resources/settings.xml
+msgctxt "#32104"
+msgid "Whenever Kodi's internal database is queried by the add-on using JSON-RPC, the queries and responses will also be logged."
+msgstr "Kdykoli se doplněk dotáže interní databáze Kodi pomocí JSON-RPC, zaprotokolují se i dotazy a odpovědi."
+
+#: /resources/settings.xml
+msgctxt "#32107"
+msgid "This will force all skin builder files to be rebuilt every time Kodi starts."
+msgstr "Při každém spuštění Kodi se vynutí nové sestavení všech souborů vzhledu."
+
+#. Keep themoviedb.org as it is.
+#: /resources/settings.xml
+msgctxt "#32110"
+msgid "Adds TV creators, trailers, missing plots and taglines, and extra art. Paste your own v3 API key or v4 read access token from themoviedb.org. Sends the item's TMDB ID to TMDB. Empty: nothing sent."
+msgstr "Přidá tvůrce seriálů, upoutávky, chybějící děje a mota a další obrázky. Vložte vlastní klíč API v3 nebo přístupový token v4 pro čtení z themoviedb.org. Do TMDB se odesílá TMDB ID položky. Prázdné: nic se neodesílá."
+
+#: /resources/settings.xml
+msgctxt "#32112"
+msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
+msgstr "Vymaže provozní stav aktivního vzhledu a všechny jeho sestavené výstupy, poté je znovu sestaví z výchozích hodnot a vzhled znovu načte."
+
+#. runtime_state is a file's name: keep it as it is.
+#: /resources/settings.xml
+msgctxt "#32113"
+msgid "Rebuild all skin output files immediately and reload the skin. Preserves runtime_state."
+msgstr "Okamžitě znovu sestaví všechny výstupní soubory vzhledu a vzhled znovu načte. Zachová runtime_state."
+
+#: /resources/settings.xml
+msgctxt "#32114"
+msgid "Verify the current token by making a test request and report the result."
+msgstr "Ověří aktuální token zkušebním požadavkem a oznámí výsledek."
+
+#. Keep the codes 'en-US', 'fr-FR' and 'de-DE' as they are.
+#: /resources/settings.xml
+msgctxt "#32115"
+msgid "Language code for TMDB metadata, e.g. 'en-US', 'fr-FR', 'de-DE'."
+msgstr "Kód jazyka pro metadata TMDB, např. „en-US“, „fr-FR“, „de-DE“."
+
+#: /resources/settings.xml
+msgctxt "#32119"
+msgid "Delete all processed artwork (blurred, cropped, text images) and the pictures fetched from Wikimedia Commons, reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), the daily mix cards' kept mixes and saved text truncations. Asks first. Each is made or fetched again when next needed; your library's artwork is unaffected."
+msgstr "Odstraní všechny zpracované obrázky (rozostřené, oříznuté, textové) i obrázky stažené z Wikimedia Commons, vynuluje databázi obrázků a zapomene uložené odpovědi webových služeb (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), uložené denní mixy a zkrácené texty. Nejprve se zeptá. Vše se znovu vytvoří nebo načte, až bude potřeba; obrázky ve vaší knihovně zůstanou beze změny."
+
+#: /resources/settings.xml
+msgctxt "#32120"
+msgid "Logs every per-item builder operation (default applications, fallback resolutions). Very noisy — only useful when debugging template/mapping issues."
+msgstr "Protokoluje každou operaci sestavování u jednotlivých položek (použití výchozích hodnot, náhradní řešení). Velmi obsáhlé – užitečné jen při ladění šablon a mapování."
+
+#. "Top songs", "Discography" and "Start mix" (#32821) are the skin's and the helper's own labels:
+#. use their translations. Keep listenbrainz.org/settings.
+#: /resources/settings.xml
+msgctxt "#32121"
+msgid "Adds Top songs, Discography popularity order and similar artists (the similar rails, Start mix, the endless queue and daily mixes). Paste the token from listenbrainz.org/settings. Sends the artist's MusicBrainz ID and token to ListenBrainz. Empty: nothing sent."
+msgstr "Přidá nejlepší skladby, řazení Diskografie podle popularity a podobné interprety (řady podobného obsahu, Spustit mix, nekonečná fronta a denní mixy). Vložte token z listenbrainz.org/settings. Do ListenBrainz se odesílá MusicBrainz ID interpreta a token. Prázdné: nic se neodesílá."
+
+#: /resources/settings.xml
+msgctxt "#32125"
+msgid "Remove the current artwork of every artist or album in Kodi's list, so refreshing them all fills it again from the folders and the information provider. Image files are not touched."
+msgstr "Odebere stávající obrázky všech interpretů nebo alb v seznamu Kodi, takže je hromadná aktualizace znovu doplní ze složek a od poskytovatele informací. Soubory obrázků zůstanou nedotčené."
+
+#. "Asks first": the action shows a yes/no question before it removes anything.
+#: /resources/settings.xml
+msgctxt "#32127"
+msgid "Check every artwork link of artists, albums, movies, sets, TV shows and seasons, then remove the dead ones (web images no longer there, files moved or deleted). Run it on a device whose share login can read every art folder. Asks first; an artist it changes loses its discography and music video links until refreshed."
+msgstr "Zkontroluje všechny odkazy na obrázky interpretů, alb, filmů, kolekcí, seriálů a sezón a odebere ty nefunkční (webové obrázky, které už neexistují, přesunuté nebo odstraněné soubory). Spusťte na zařízení, jehož přihlášení ke sdílení může číst všechny složky s obrázky. Nejprve se zeptá; změnění interpreti přijdou až do další aktualizace o diskografii a odkazy na hudební videoklipy."
+
+#: /resources/settings.xml
+msgctxt "#32128"
+msgid "Remove this device's cached copies of images that no library item uses and that haven't been shown for 30 days. Asks first. Each Kodi device keeps its own cache."
+msgstr "Odebere z mezipaměti tohoto zařízení kopie obrázků, které nepoužívá žádná položka knihovny a které se 30 dnů nezobrazily. Nejprve se zeptá. Každé zařízení s Kodi má vlastní mezipaměť."
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32133"
+msgid "Forget every saved TMDB answer (details, cast, artwork links), so each is fetched again when next shown. One item: Refresh cached data in its context menu."
+msgstr "Zapomene všechny uložené odpovědi TMDB (podrobnosti, obsazení, odkazy na obrázky), takže se každá znovu načte, až bude potřeba. Pro jednu položku: „Aktualizovat uložená data“ v její místní nabídce."
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32134"
+msgid "Forget every saved ListenBrainz answer (top songs, similar artists), so each is fetched again when next shown. One artist: Refresh cached data in its context menu."
+msgstr "Zapomene všechny uložené odpovědi ListenBrainz (nejlepší skladby, podobní interpreti), takže se každá znovu načte, až bude potřeba. Pro jednoho interpreta: „Aktualizovat uložená data“ v jeho místní nabídce."
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32136"
+msgid "Forget every saved Deezer answer (matched artists, top tracks, similar artists, today's chart), so each is fetched again when next shown. One artist: Refresh cached data in its context menu."
+msgstr "Zapomene všechny uložené odpovědi Deezer (přiřazení interpreti, nejlepší skladby, podobní interpreti, dnešní žebříček), takže se každá znovu načte, až bude potřeba. Pro jednoho interpreta: „Aktualizovat uložená data“ v jeho místní nabídce."
+
+#. "Charting" (#32995), "Popular" (#32996), "Your #3 artist" (#32999), "Your #1 album"
+#. (#32994), "Your #2 song" (#32993) and "Start mix" (#32821) are the helper's own labels: use the
+#. same words as those strings.
+#: /resources/settings.xml
+msgctxt "#32138"
+msgid "Orders Top songs and Discography (Popularity) by what is streamed on Deezer now, alone or blended with ListenBrainz; finds similar artists (the similar rails, Start mix, the endless queue and daily mixes); labels music info Charting or Popular. Sends the artist's name to Deezer and asks for its chart once a day; no account needed. Off: nothing sent, and music info says Your #3 artist, Your #1 album or Your #2 song from your plays."
+msgstr "Řadí nejlepší skladby a Diskografii (Popularita) podle toho, co se právě streamuje na Deezeru, samostatně nebo v kombinaci s ListenBrainz; hledá podobné interprety (řady podobného obsahu, Spustit mix, nekonečná fronta a denní mixy); v informacích o hudbě zobrazuje „V žebříčku“ nebo „Populární“. Do Deezeru odesílá jméno interpreta a jednou denně si vyžádá žebříček; účet není potřeba. Vypnuto: nic se neodesílá a informace o hudbě podle vašeho poslechu ukazují „Váš interpret č. 3“, „Vaše album č. 1“ nebo „Vaše skladba č. 2“."
+
+#. "Play next" is the skin's own label. Keep theintrodb.org as it is.
+#: /resources/settings.xml
+msgctxt "#32140"
+msgid "Where a library movie's or episode's intro, recap, credits and preview are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
+msgstr "Kde má film nebo epizoda z knihovny úvod, rekapitulaci, závěrečné titulky a ukázku, pro tlačítko přeskočení a „Přehrát další“ ve vzhledu. Časy pocházejí z TheIntroDB (theintrodb.org), kam se odesílají identifikátory filmu nebo seriálu a číslo epizody; účet není potřeba. Vypnuto: nic se neodesílá a používají se jen kapitoly."
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32141"
+msgid "Forget every saved TheIntroDB answer (intro, recap and credits times), so each is fetched again when next played. One movie or show: Refresh cached data in its context menu."
+msgstr "Zapomene všechny uložené odpovědi TheIntroDB (časy úvodů, rekapitulací a titulků), takže se každá znovu načte při příštím přehrání. Pro jeden film nebo seriál: „Aktualizovat uložená data“ v jeho místní nabídce."
+
+#. Keep .lrc and lrclib.net as they are.
+#: /resources/settings.xml
+msgctxt "#32143"
+msgid "Lyrics for the playing song, when it has no .lrc file beside it and none in its tags, for the skin's lyrics. They come from LRCLIB (lrclib.net), sent the song's title, artist, album and length. The next song in the queue is asked ahead too, even when it has lyrics of its own. No account needed. Off: nothing sent, and only .lrc files and tags are used."
+msgstr "Texty k přehrávané skladbě pro zobrazení ve vzhledu, pokud vedle ní není soubor .lrc ani nemá text ve štítcích. Pocházejí z LRCLIB (lrclib.net), kam se odesílá název skladby, interpret, album a délka. Předem se zjišťuje i text další skladby ve frontě, i když má vlastní. Účet není potřeba. Vypnuto: nic se neodesílá a používají se jen soubory .lrc a štítky."
+
+#: /resources/settings.xml
+msgctxt "#32144"
+msgid "Forget every saved LRCLIB answer (song lyrics), so each is fetched again when next played."
+msgstr "Zapomene všechny uložené odpovědi LRCLIB (texty skladeb), takže se každá znovu načte při příštím přehrání."
+
+#: /resources/settings.xml
+msgctxt "#32146"
+msgid "Switches back on each add-on the helper switched off for doing a job the skin already does (lyrics, next episode prompts, skip buttons), and asks about each again once Home is shown."
+msgstr "Znovu zapne všechny doplňky, které Copacetic Helper vypnul, protože dělají to, co už umí vzhled (texty, výzvy k další epizodě, tlačítka přeskočení), a po zobrazení úvodní obrazovky se na každý znovu zeptá."
+
+#. "Look up art details" is string #32847: use the same words. Keep Wikidata and Wikipedia as they are.
+#: /resources/settings.xml
+msgctxt "#32148"
+msgid "Artist, year, medium, collection, size and a summary for paintings in your picture folders, from Wikidata and Wikipedia; for movies, TV shows, artists and albums in your library, details such as who wrote the music, the book a story is based on, record labels and producers. Paintings only in folders you choose: Look up art details in a folder's context menu. A file is matched by its name, as Artist - Title (Year), when you first rest on it, or one by one once you choose Look up art details for its folder or one above it; the name is sent to Wikidata. A library item is found by its TMDB, IMDb or MusicBrainz id, which is sent when the skin shows its details. No account needed. Off: nothing sent."
+msgstr "Autor, rok, technika, sbírka, rozměry a souhrn k obrazům ve vašich složkách s obrázky, z Wikidata a Wikipedie; u filmů, seriálů, interpretů a alb v knihovně například kdo složil hudbu, podle jaké knihy příběh vznikl, vydavatelství a producenti. Obrazy se hledají jen ve složkách, které zvolíte: „Vyhledat podrobnosti o dílech“ v místní nabídce složky. Soubor se přiřazuje podle názvu ve tvaru Autor - Název (Rok), když ho poprvé vyberete, nebo postupně, jakmile pro jeho složku nebo složku nad ní zvolíte „Vyhledat podrobnosti o dílech“; název se odesílá do Wikidata. Položka knihovny se vyhledá podle identifikátoru TMDB, IMDb nebo MusicBrainz, který se odešle, když vzhled zobrazí její podrobnosti. Účet není potřeba. Vypnuto: nic se neodesílá."
+
+#. "Refresh cached data" is string #32835: use the same words.
+#: /resources/settings.xml
+msgctxt "#32149"
+msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown. One movie, TV show, artist or album: Refresh cached data in its context menu."
+msgstr "Zapomene všechny uložené odpovědi Wikidata (obrazy přiřazené i nepřiřazené), takže se každý obrázek znovu vyhledá, až se příště zobrazí. Pro jeden film, seriál, interpreta nebo album: „Aktualizovat uložená data“ v místní nabídce."
+
+#. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
+#: /resources/settings.xml
+msgctxt "#32150"
+msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
+msgstr "„Uložit do Obrázků“ ukládá vedle obrázku, ze kterého jste otevřeli stránku autora, nebo do složky autora vedle něj; tato složka slouží pro případ, že takový obrázek není nebo do jeho složky nelze zapisovat. Do ní ukládá „Uložit do Obrázků“ z místní nabídky díla na stránce autora: díla každého autora do vlastní složky, pojmenovaná tak, jak je čtou podrobnosti o dílech, Autor - 'Název' (Rok) [Wikidata id]. Prázdné: zeptá se při prvním uložení. Zvolte pro ni nebo pro složku nad ní „Vyhledat podrobnosti o dílech“, aby se u uložených děl zobrazovaly podrobnosti."
+
+#: /resources/settings.xml
+msgctxt "#32151"
+msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
+msgstr "Zapíše do protokolu Kodi dvacet modulů, které se při načítání seznamů doplňku Copacetic Helper importují nejdéle, i s časy, pro porovnání jednotlivých zařízení."
+
+
+
+
+#########################################################################################################
+
+#: DIALOGS AND TOASTS    322XX
+# Questions, progress text and toasts of the settings' actions
+
+#########################################################################################################
+
+#. %s is a size, e.g. "1.2 MB". A toast (one line, cut if long): keep it short. Keep %s; write a literal % as %%.
+#: /resources/lib/shared/utilities.py
+msgctxt "#32201"
+msgid "Cache cleared, %s freed"
+msgstr "Mezipaměť vymazána, uvolněno %s"
+
+#. A toast under an add-on's id, after it is switched off.
+#: /resources/lib/script/actions.py
+msgctxt "#32205"
+msgid "Disabled"
+msgstr "Vypnuto"
+
+#. A toast under an add-on's id, after it is switched on.
+#: /resources/lib/script/actions.py
+msgctxt "#32206"
+msgid "Enabled"
+msgstr "Zapnuto"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32207"
+msgid "Skin reset and rebuilt"
+msgstr "Vzhled obnoven a sestaven"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32208"
+msgid "No TMDB token set"
+msgstr "Není nastaven token TMDB"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32209"
+msgid "TMDB token valid"
+msgstr "Token TMDB je platný"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32210"
+msgid "TMDB test failed — check token and network"
+msgstr "Test TMDB selhal – zkontrolujte token a síť"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32211"
+msgid "Skin rebuilt"
+msgstr "Vzhled znovu sestaven"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32212"
+msgid "No ListenBrainz token set"
+msgstr "Není nastaven token ListenBrainz"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32213"
+msgid "ListenBrainz token valid"
+msgstr "Token ListenBrainz je platný"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32214"
+msgid "ListenBrainz test failed — check token and network"
+msgstr "Test ListenBrainz selhal – zkontrolujte token a síť"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/shared/utilities.py
+msgctxt "#32215"
+msgid "Skin build failed — check the log"
+msgstr "Sestavení vzhledu selhalo – viz protokol"
+
+#. %d is a number of artists or albums. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32216"
+msgid "Artwork cleared for %d items"
+msgstr "Obrázky vymazány, počet položek: %d"
+
+#. First %d: a number of images; second %d: a number of library items. %s is empty, or a space and
+#. string #32228 in its brackets: keep it straight after the items, before the full stop. "Show song
+#. and album artists" is Kodi's #13414: follow Kodi's translation; \" is a quotation mark.
+#: /resources/lib/script/actions.py
+msgctxt "#32218"
+msgid "Found %d broken images on %d items%s. Remove them? An artist also loses its discography and music video links until refreshed (song-only artists need \"Show song and album artists\" on)."
+msgstr "Nalezeno %d nefunkčních obrázků u %d položek%s. Odebrat je? Interpreti tím až do další aktualizace přijdou i o diskografii a odkazy na hudební videoklipy (u interpretů, kteří mají jen skladby, musí být zapnuto „Zobrazovat interprety skladeb a alb“)."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32219"
+msgid "No broken artwork found"
+msgstr "Žádné nefunkční obrázky"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32220"
+msgid "No internet connection, nothing removed"
+msgstr "Bez připojení k internetu, nic se neodebralo"
+
+#. %d is a number of images. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32221"
+msgid "Removed %d broken images"
+msgstr "Odebráno %d nefunkčních obrázků"
+
+#. %d is a number of images and %.0f their size in megabytes: keep both exactly (%.0f prints a whole
+#. number).
+#: /resources/lib/script/actions.py
+msgctxt "#32222"
+msgid "Found %d cached images (%.0f MB) that nothing has used for 30 days. Remove them?"
+msgstr "Nalezeno %d obrázků v mezipaměti (%.0f MB), které se 30 dnů nepoužily. Odebrat je?"
+
+#. %d is a number of images. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32223"
+msgid "Removed %d cached images"
+msgstr "Odebráno %d obrázků z mezipaměti"
+
+#. A progress dialog's line.
+#: /resources/lib/script/actions.py
+msgctxt "#32224"
+msgid "Reading the library…"
+msgstr "Čtení knihovny…"
+
+#. %d is a number of images. A progress dialog's line.
+#: /resources/lib/script/actions.py
+msgctxt "#32225"
+msgid "Checking %d images…"
+msgstr "Kontrola %d obrázků…"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32226"
+msgid "Nothing to clean"
+msgstr "Není co čistit"
+
+#. %s is a list of server names, e.g. "nas.local, 192.168.1.5"; %d is a number of images.
+#: /resources/lib/script/actions.py
+msgctxt "#32227"
+msgid "No longer found by name: %s, for %d images. Include those images? Say no if any is a server only your network knows."
+msgstr "Tyto servery už nelze podle názvu najít: %s, počet obrázků: %d. Zahrnout i tyto obrázky? Zvolte Ne, pokud některý server zná jen vaše síť."
+
+#. %d is a number of artwork links. Shown after #32218, #32219, #32221 or #32229, so it stays in
+#. brackets and starts in lower case.
+#: /resources/lib/script/actions.py
+msgctxt "#32228"
+msgid "(%d skipped: their server didn't answer)"
+msgstr "(%d přeskočeno: jejich server neodpověděl)"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32229"
+msgid "Nothing removed"
+msgstr "Nic se neodebralo"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32230"
+msgid "Cleared"
+msgstr "Vymazáno"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32231"
+msgid "Fetched again when next shown"
+msgstr "Příště se načte znovu"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32232"
+msgid "Nothing cached for this item"
+msgstr "Pro tuto položku není nic uloženo"
+
+#. "Waveform" is a visualisation add-on's name: do not translate. A toast (one line, cut if long):
+#. keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32233"
+msgid "Waveform couldn't be switched on: the background stays as it is"
+msgstr "Waveform nelze zapnout: pozadí zůstává stejné"
+
+#. A dialog button: keep it short. Switches the other add-on off (see #32236).
+#: /resources/lib/service/clashes.py
+msgctxt "#32234"
+msgid "Switch off"
+msgstr "Vypnout"
+
+#. A dialog button: keep it short. Leaves the other add-on on (see #32236).
+#: /resources/lib/service/clashes.py
+msgctxt "#32235"
+msgid "Keep both"
+msgstr "Ponechat oba"
+
+#. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
+#. the bracket.
+#: /resources/lib/service/clashes.py
+msgctxt "#32236"
+msgid "%(addon)s opens its own lyrics over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
+msgstr "Doplněk %(addon)s otevírá vlastní texty přes texty vzhledu %(skin)s. Vypnout ho, dokud používáte %(skin)s? Při změně vzhledu se znovu zapne."
+
+#. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
+#. the bracket. "Play next" is the skin's own label.
+#: /resources/lib/service/clashes.py
+msgctxt "#32237"
+msgid "%(addon)s shows its own next episode prompt as well as %(skin)s's Play next, and also covers episodes from other add-ons, which Play next doesn't. Switch it off while you use %(skin)s (it comes back on if you change skin), or turn Play next off and use %(addon)s instead?"
+msgstr "Doplněk %(addon)s zobrazuje vlastní výzvu k další epizodě vedle funkce „Přehrát další“ vzhledu %(skin)s a zahrnuje i epizody z jiných doplňků, což „Přehrát další“ neumí. Vypnout ho, dokud používáte %(skin)s (při změně vzhledu se znovu zapne), nebo vypnout „Přehrát další“ a používat %(addon)s?"
+
+#. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
+#. the bracket.
+#: /resources/lib/service/clashes.py
+msgctxt "#32238"
+msgid "%(addon)s shows its own skip and next episode buttons over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
+msgstr "Doplněk %(addon)s zobrazuje vlastní tlačítka přeskočení a další epizody přes tlačítka vzhledu %(skin)s. Vypnout ho, dokud používáte %(skin)s? Při změně vzhledu se znovu zapne."
+
+#. A dialog button: keep it short. Closes the question, which is asked again later (see #32236).
+#: /resources/lib/service/clashes.py
+msgctxt "#32239"
+msgid "Not now"
+msgstr "Teď ne"
+
+#: /resources/lib/script/actions.py
+msgctxt "#32240"
+msgid "Delete all processed artwork and the pictures fetched from Wikimedia Commons, and forget every saved web service answer? Each is made or fetched again when next needed."
+msgstr "Odstranit všechny zpracované obrázky i obrázky stažené z Wikimedia Commons a zapomenout všechny uložené odpovědi webových služeb? Vše se znovu vytvoří nebo načte, až bude potřeba."
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32241"
+msgid "Saved to Pictures"
+msgstr "Uloženo do Obrázků"
+
+#. A toast's heading (one line, cut if long): keep it short. The file is already saved; its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32242"
+msgid "Already in your pictures"
+msgstr "Už je ve vašich obrázcích"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32243"
+msgid "Couldn't save the picture"
+msgstr "Obrázek nelze uložit"
+
+#. The keyboard's heading, over the file name to save an artwork under.
+#: /resources/lib/script/actions.py
+msgctxt "#32244"
+msgid "File name"
+msgstr "Název souboru"
+
+#. A toast's heading, shown for a second as an artwork's download starts: keep it short. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32245"
+msgid "Saving…"
+msgstr "Ukládání…"
+
+#. A toast's heading (one line, cut if long): keep it short. The picture is saved, but its folder's details.json couldn't take its Wikidata id, so the id ends the file's name instead. Its line is the artwork's title.
+#: /resources/lib/script/actions.py
+msgctxt "#32246"
+msgid "Saved; details.json not written"
+msgstr "Uloženo; details.json nezapsán"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) wrote a starter details.json, the file that holds a folder's picture details; keep "details.json" as it is. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32247"
+msgid "details.json made"
+msgstr "Vytvořen details.json"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) found one there already and left it as it is. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32248"
+msgid "Already has a details.json"
+msgstr "details.json už existuje"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) found no pictures to list. Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32249"
+msgid "No pictures in this folder"
+msgstr "V této složce nejsou obrázky"
+
+#. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) couldn't write the file (a read-only folder, a share offline). Its line is the folder's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32250"
+msgid "Couldn't make details.json"
+msgstr "Nelze vytvořit details.json"
+
+#. %s is an installed add-on's name; it stays switched off. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32251"
+msgid "%s couldn't be switched on"
+msgstr "%s nelze zapnout"
+
+#. %(addon)s is the other add-on's name: keep it exactly, with the s after the bracket. A dialog button: keep it short. Turns the skin's Play next off and leaves the other add-on on (see #32237).
+#: /resources/lib/service/clashes.py
+msgctxt "#32252"
+msgid "Use %(addon)s instead"
+msgstr "Použít %(addon)s"
+
+#. A toast (one line, cut if long): keep it short. A "resume last played" shortcut found no part-watched video and no next episode.
+#: /resources/lib/script/actions.py
+msgctxt "#32253"
+msgid "Nothing to carry on with"
+msgstr "Není v čem pokračovat"
+
+#. A toast (one line, cut if long): keep it short. A "play something random" shortcut found no unwatched movie or episode.
+#: /resources/lib/script/actions.py
+msgctxt "#32254"
+msgid "Nothing unwatched to play"
+msgstr "Nic nezhlédnutého k přehrání"
+
+#. A toast (one line, cut if long): keep it short. A mix grown from the songs played last found no song ever played.
+#: /resources/lib/script/actions.py
+msgctxt "#32255"
+msgid "No songs played yet"
+msgstr "Zatím žádné přehrané skladby"
+
+
+
+
+#########################################################################################################
+
+#: SCRIPT                324XX
+# Dialogs a skin opens through RunScript
+
+#########################################################################################################
+
+#. A select dialog's heading.
+#: /resources/lib/script/actions.py
+msgctxt "#32400"
+msgid "Keyboard layout"
+msgstr "Rozložení klávesnice"
+
+
+
+
+#########################################################################################################
+
+#: PLUGIN                326XX
+# Names of the rows and lists the plugin serves, and the units it writes
+
+#########################################################################################################
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32600"
+msgid "Next up"
+msgstr "Další na řadě"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32601"
+msgid "Continue watching"
+msgstr "Pokračovat ve sledování"
+
+#. The name of a list of items sharing a director with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32602"
+msgid "Director credits"
+msgstr "Od stejného režiséra"
+
+#. The name of a list of items sharing an actor with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32603"
+msgid "Actor credits"
+msgstr "Se stejným hercem"
+
+#. The name of a list of items sharing a writer with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32604"
+msgid "Writer credits"
+msgstr "Od stejného autora"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32605"
+msgid "Random movies"
+msgstr "Náhodné filmy"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32606"
+msgid "Random TV shows"
+msgstr "Náhodné seriály"
+
+#. The name of a list of items sharing a genre with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32607"
+msgid "Genre credits"
+msgstr "Ve stejném žánru"
+
+#. The name of a list of items sharing a studio with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32608"
+msgid "Studio credits"
+msgstr "Od stejného studia"
+
+#. The name of a list of items sharing an artist with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32609"
+msgid "Artist credits"
+msgstr "Od stejného interpreta"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32610"
+msgid "Random albums"
+msgstr "Náhodná alba"
+
+#. The name of a row of items, shown as its heading: keep it short. Movies of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32611"
+msgid "Random genre - movies"
+msgstr "Náhodný žánr – filmy"
+
+#. The name of a row of items, shown as its heading: keep it short. TV shows of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32612"
+msgid "Random genre - TV shows"
+msgstr "Náhodný žánr – seriály"
+
+#. The name of a row of items, shown as its heading: keep it short. Albums of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32613"
+msgid "Random genre - albums"
+msgstr "Náhodný žánr – alba"
+
+#. The name of a row of items, shown as its heading: keep it short. Artists of one genre, picked at
+#. random.
+#: /resources/lib/plugin/listing.py
+msgctxt "#32614"
+msgid "Random genre - artists"
+msgstr "Náhodný žánr – interpreti"
+
+#. Hours, right after the number in a time left or a runtime: "1h 23m", "1h".
+#. One letter and no space in every language, so a time left fits the progress row ("1h 23m left").
+#. Use the same as the skin's string 31919.
+#: /resources/lib/shared/progress.py
+msgctxt "#32615"
+msgid "h"
+msgstr "h"
+
+#. Minutes, right after the number in a time left or a runtime: "1h 23m", "48m".
+#. One letter and no space in every language, so a time left fits the progress row ("1h 23m left").
+#. Use the same as the skin's string 31920.
+#: /resources/lib/shared/progress.py
+msgctxt "#32616"
+msgid "m"
+msgstr "m"
+
+#. The name of a list of TV shows sharing a creator with the open one: keep it short.
+#: /resources/lib/plugin/areas/credits.py
+msgctxt "#32617"
+msgid "Creator credits"
+msgstr "Od stejného tvůrce"
+
+#. Leave as - unless Kodi's own short months (its strings 51-62) run past three letters here;
+#. then the twelve months in three letters, January first, separated by spaces.
+#: /resources/lib/plugin/areas/progress.py
+msgctxt "#32618"
+msgid "-"
+msgstr "-"
+
+
+
+
+#########################################################################################################
+
+#: WINDOWS AND MENUS     328XX
+# Content browser, settings editor, context menu, Home's music rows
+
+#########################################################################################################
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32804"
+msgid "Custom path…"
+msgstr "Vlastní cesta…"
+
+#. A line in a select dialog, below Kodi's "None": opens a file browser.
+#: /resources/lib/windows/onclick_actions.py
+msgctxt "#32805"
+msgid "Browse…"
+msgstr "Procházet…"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32806"
+msgid "No sources found"
+msgstr "Žádné zdroje"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32807"
+msgid "Can't open this folder"
+msgstr "Tuto složku nelze otevřít"
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32809"
+msgid "Use this path"
+msgstr "Použít tuto cestu"
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32810"
+msgid "My playlists"
+msgstr "Moje seznamy stop"
+
+#. A line in the content browser's list: keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32811"
+msgid "Skin playlists"
+msgstr "Seznamy stop vzhledu"
+
+#. A progress dialog's line.
+#: /resources/lib/windows/browse.py
+msgctxt "#32812"
+msgid "Finding playlists…"
+msgstr "Vyhledávání seznamů stop…"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32813"
+msgid "No playlists found"
+msgstr "Žádné seznamy stop"
+
+#. A toast in the content browser (one line, cut if long): keep it short.
+#: /resources/lib/windows/browse.py
+msgctxt "#32814"
+msgid "No favourites found"
+msgstr "Žádné oblíbené položky"
+
+#. A progress dialog's line.
+#: /resources/lib/windows/browse.py
+msgctxt "#32815"
+msgid "Getting directory listing…"
+msgstr "Načítání obsahu složky…"
+
+#. A keyboard's heading.
+#: /resources/lib/windows/browse.py
+msgctxt "#32816"
+msgid "Enter content path"
+msgstr "Zadejte cestu k obsahu"
+
+#. A select dialog's heading.
+#: /resources/lib/windows/browse.py
+msgctxt "#32817"
+msgid "Select content"
+msgstr "Vyberte obsah"
+
+#. A line in the content browser's list: keep it short. Opens a list of common shortcuts (Videos,
+#. Movies, Music…).
+#: /resources/lib/windows/browse.py
+msgctxt "#32818"
+msgid "Common"
+msgstr "Běžné"
+
+#. A line in the content browser's list: keep it short. Opens a list of commands (Reboot, Quit,
+#. Update library…).
+#: /resources/lib/windows/browse.py
+msgctxt "#32819"
+msgid "Kodi commands"
+msgstr "Příkazy Kodi"
+
+#. A context menu item: keep it short. Plays the item's songs in a random order.
+#: /addon.xml
+#: /resources/lib/library/music.py
+msgctxt "#32820"
+msgid "Shuffle"
+msgstr "Přehrát náhodně"
+
+#. A context menu item: keep it short. Plays a mix of songs like the item's.
+#: /addon.xml
+#: /resources/lib/library/music.py
+msgctxt "#32821"
+msgid "Start mix"
+msgstr "Spustit mix"
+
+#. A context menu item: keep it short. Rates a song as liked.
+#: /addon.xml
+msgctxt "#32822"
+msgid "Like"
+msgstr "Líbí se mi"
+
+#. A context menu item: keep it short. Takes a song's like away.
+#: /addon.xml
+msgctxt "#32823"
+msgid "Unlike"
+msgstr "Zrušit „Líbí se mi“"
+
+#. A context menu item: keep it short. "Speed dial" is string #32826: use the same words.
+#: /addon.xml
+msgctxt "#32824"
+msgid "Pin to speed dial"
+msgstr "Připnout do rychlé volby"
+
+#. A context menu item: keep it short. Takes an item off the speed dial.
+#: /addon.xml
+#: /resources/lib/library/music.py
+msgctxt "#32825"
+msgid "Unpin"
+msgstr "Odepnout"
+
+#. The name of a row of items, shown as its heading: keep it short. A grid of pinned artists,
+#. albums, songs and playlists.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32826"
+msgid "Speed dial"
+msgstr "Rychlá volba"
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32827"
+msgid "Add a new entry."
+msgstr "Přidat novou položku."
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32828"
+msgid "Move the selected entry up."
+msgstr "Posunout vybranou položku nahoru."
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32829"
+msgid "Move the selected entry down."
+msgstr "Posunout vybranou položku dolů."
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32830"
+msgid "Delete the selected entry."
+msgstr "Odstranit vybranou položku."
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32831"
+msgid "Reset all entries to defaults."
+msgstr "Obnovit výchozí hodnoty všech položek."
+
+#. The description shown for a button of the skin's settings editor.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32832"
+msgid "Save and close."
+msgstr "Uložit a zavřít."
+
+#. A yes/no dialog's heading.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32833"
+msgid "Reset to defaults"
+msgstr "Obnovit výchozí hodnoty"
+
+#. \n\n is an empty line between the two sentences: keep it.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32834"
+msgid "This will reset all entries.\n\nAre you sure you want to continue?"
+msgstr "Tímto se obnoví všechny položky.\n\nOpravdu chcete pokračovat?"
+
+#. A context menu item: keep it short. Also heads its toasts (#32231, #32232).
+#: /addon.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32835"
+msgid "Refresh cached data"
+msgstr "Aktualizovat uložená data"
+
+#. The name of a row of items, shown as its heading: keep it short. Songs once played often or
+#. liked, not played for 90 days.
+#: /resources/lib/plugin/areas/widgets.py
+#: /resources/lib/plugin/listing.py
+msgctxt "#32836"
+msgid "Rediscover"
+msgstr "Znovu objevte"
+
+#. The name of a row of items, shown as its heading: keep it short.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32837"
+msgid "Daily mixes"
+msgstr "Denní mixy"
+
+#. %s is a music genre, e.g. "Rock mix". A card's title: keep it short.
+#: /resources/lib/library/music.py
+msgctxt "#32838"
+msgid "%s mix"
+msgstr "%s mix"
+
+#. %s is a number of songs. Keep the middle dot (·) with a space on each side. One short line.
+#: /resources/lib/library/music.py
+msgctxt "#32839"
+msgid "Daily mix · %s songs"
+msgstr "Denní mix · %s skladeb"
+
+#. First %s: artist names with commas between, e.g. "Blur, Pulp"; second %s: the last name. Reads
+#. "Blur, Pulp and Oasis."
+#: /resources/lib/library/music.py
+msgctxt "#32840"
+msgid "%s and %s."
+msgstr "%s a %s."
+
+#. %s is eight artist names with commas between. Reads "Blur, Pulp, … and more."
+#: /resources/lib/library/music.py
+msgctxt "#32841"
+msgid "%s and more."
+msgstr "%s a další."
+
+#. A context menu item: keep it short. For an album.
+#: /addon.xml
+msgctxt "#32842"
+msgid "Mark as played"
+msgstr "Označit jako přehrané"
+
+#. A context menu item: keep it short. For an album.
+#: /addon.xml
+msgctxt "#32843"
+msgid "Mark as unplayed"
+msgstr "Označit jako nepřehrané"
+
+#. A context menu item: keep it short. For an album part-heard lately: plays it on from its next track.
+#: /addon.xml
+msgctxt "#32844"
+msgid "Resume"
+msgstr "Pokračovat"
+
+#. %s is a track number. A menu choice for an album part-heard lately, beside Kodi's "Play from beginning".
+#: /resources/lib/script/actions.py
+msgctxt "#32845"
+msgid "Resume from track %s"
+msgstr "Pokračovat od stopy %s"
+
+#. First %s: a disc number; second %s: a track number. As "Resume from track %s", for an album of several discs.
+#: /resources/lib/script/actions.py
+msgctxt "#32846"
+msgid "Resume from disc %s, track %s"
+msgstr "Pokračovat od disku %s, stopy %s"
+
+#. A context menu item: keep it short. For a folder of pictures: its paintings are looked up on Wikidata.
+#: /addon.xml
+msgctxt "#32847"
+msgid "Look up art details"
+msgstr "Vyhledat podrobnosti o dílech"
+
+#. A context menu item: keep it short. Turns "Look up art details" (#32847) off for the folder.
+#: /addon.xml
+msgctxt "#32848"
+msgid "Stop looking up art details"
+msgstr "Nevyhledávat podrobnosti o dílech"
+
+#. Where a painting is, when Wikidata knows only that its owner is private.
+#: /resources/lib/plugin/areas/metadata.py
+msgctxt "#32849"
+msgid "Private collection"
+msgstr "Soukromá sbírka"
+
+#. A context menu item: keep it short. For a TV show or season being watched again: hides that on this device until its next play.
+#: /addon.xml
+msgctxt "#32850"
+msgid "Stop rewatch"
+msgstr "Ukončit opakování"
+
+#. A context menu item: keep it short. For an artwork on an artist page: saves it beside the picture the page was opened from, without asking. "Pictures" is Kodi's Pictures.
+#: /addon.xml
+msgctxt "#32851"
+msgid "Save to Pictures"
+msgstr "Uložit do Obrázků"
+
+#. A context menu item: keep it short. As "Save to Pictures" (#32851), asking for the folder and the file name.
+#: /addon.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32852"
+msgid "Save to…"
+msgstr "Uložit do…"
+
+#. A context menu item: keep it short. For a folder of pictures: writes a starter details.json beside them, each picture listed ready to fill in with its title, year and so on.
+#: /addon.xml
+msgctxt "#32853"
+msgid "Make details file"
+msgstr "Vytvořit soubor podrobností"
+
+#. A Home row's name in the content browser: the TV channels watched most recently.
+#: /resources/lib/windows/browse.py
+msgctxt "#32854"
+msgid "Recently played TV channels"
+msgstr "Nedávno přehrané televizní kanály"
+
+#. A Home row's name in the content browser: the radio channels listened to most recently.
+#: /resources/lib/windows/browse.py
+msgctxt "#32855"
+msgid "Recently played radio channels"
+msgstr "Nedávno přehrané rozhlasové kanály"
+
+#. A Home row's name in the content browser: the guide searches saved for TV.
+#: /resources/lib/windows/browse.py
+msgctxt "#32856"
+msgid "Saved TV searches"
+msgstr "Uložená televizní hledání"
+
+#. A Home row's name in the content browser: the guide searches saved for radio.
+#: /resources/lib/windows/browse.py
+msgctxt "#32857"
+msgid "Saved radio searches"
+msgstr "Uložená rozhlasová hledání"
+
+#. %s is an add-on's id: it isn't installed, and no add-on repository Kodi knows has it (often no connection). A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32858"
+msgid "No add-on repository offers %s"
+msgstr "Žádný repozitář nenabízí %s"
+
+#. %s is an add-on's id: Kodi offered to install it, but the user said no or the install failed. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32859"
+msgid "%s wasn't installed"
+msgstr "%s nebyl nainstalován"
+
+#. The description shown for a button of the skin's settings editor. A place is a playlist, folder or TV show with settings of its own.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32860"
+msgid "Remove this place's own settings, so it follows its content type again."
+msgstr "Odebere vlastní nastavení tohoto místa, aby se znovu řídilo svým typem obsahu."
+
+#. A dialog's heading: keep it short.
+#: /resources/lib/windows/dynamiceditor.py
+#: /resources/lib/script/actions.py
+msgctxt "#32861"
+msgid "Own settings"
+msgstr "Vlastní nastavení"
+
+#. {label} is a playlist, folder or TV show and its content type, such as Kids films • Movies: keep it as is.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32862"
+msgid "Remove the settings kept for {label}? It will follow its content type again."
+msgstr "Odebrat uložená nastavení: {label}? Znovu se použije nastavení typu obsahu."
+
+#. The third button of a dialog whose others are Yes and No: keep it short. Removes every place's own settings at once.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32863"
+msgid "Remove all"
+msgstr "Odebrat vše"
+
+#. Shown when no playlist, folder or TV show has settings of its own.
+#: /resources/lib/script/actions.py
+msgctxt "#32864"
+msgid "No playlist, folder or show has its own settings yet."
+msgstr "Žádný seznam stop, složka ani seriál zatím nemá vlastní nastavení."
+
+
+
+
+#########################################################################################################
+
+#: MUSIC INFO            329XX
+# The popularity word on an artist's, album's or song's info
+
+#########################################################################################################
+
+#. %d is a place from 1 to 10 by the user's own plays. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32993"
+msgid "Your #%d song"
+msgstr "Vaše skladba č. %d"
+
+#. By the user's own plays. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32994"
+msgid "Your #1 album"
+msgstr "Vaše album č. 1"
+
+#. An artist in today's chart. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32995"
+msgid "Charting"
+msgstr "V žebříčku"
+
+#. An artist with a million fans or more. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32996"
+msgid "Popular"
+msgstr "Populární"
+
+#. %d is a place from 1 to 10 among its artist's songs. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32997"
+msgid "#%d song"
+msgstr "Skladba č. %d"
+
+#. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32998"
+msgid "#1 album"
+msgstr "Album č. 1"
+
+#. %d is a place from 1 to 10 by the user's own plays. A small label on music info: keep it short.
+#: /resources/lib/plugin/areas/music.py
+msgctxt "#32999"
+msgid "Your #%d artist"
+msgstr "Váš interpret č. %d"
