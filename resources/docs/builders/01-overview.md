@@ -93,6 +93,16 @@ Include each one once from your skin. The addon also keeps three files per skin 
 
 A build of all three files reuses the last one's output for each group of templates (one file's templates for one mapping) whose inputs are unchanged: the group's own templates, its mapping and every mapping it looks up (`items_from`, `{@mapping:item.field}`) read the same, and for a `dynamic` mapping its entries read the same (stored values and config defaults alike). It must also be the same skin, and the content of the helper's build code (`resources/lib/builders/` and the shared modules it imports) unchanged. A new skin or helper version, or a template file that was saved again with the same content, changes nothing by itself. So a skin update rebuilds only the groups it edited, a helper update that leaves the build code alone rebuilds none, closing a settings window rebuilds only the mappings it changed, and a file whose groups all come out as before isn't written out again. A group whose `filter` or rule asked Kodi (`xml()`, `focused()`) is built every time, and `action=rebuild` reuses nothing.
 
+### Shipping the first build
+
+A new user, and every new Kodi profile, has no last build, and one the helper's older build code made can't be reused, so the next one makes every group. A skin can ship that build:
+
+1. From a checkout of the helper version your skin requires, run `python3 tests/build_offline.py <skin> <out> --pieces <file>` (the script isn't in the installed addon).
+2. Copy the three files in `<out>/16x9/` into your skin's `16x9/`, and `<file>` to `extras/factory/build_pieces.json`.
+3. Make them again for each release, just before zipping.
+
+A profile whose `build_pieces_<skin id>.json` is missing, or was made by other build code, then starts from yours, at the start-up check outside dev mode. The rules above still apply: a group whose templates, mappings or entries differ from your build's is built again, as is one that asked Kodi. A missing file, or one made by other build code or for another skin id, is ignored and everything is built.
+
 If a build fails, no `ReloadSkin()` follows and a notification appears. See [Troubleshooting](11-troubleshooting.md#a-notification-says-the-skin-build-failed).
 
 ---

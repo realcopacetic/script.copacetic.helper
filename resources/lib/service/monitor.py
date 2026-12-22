@@ -20,6 +20,7 @@ from resources.lib.art.slideshow import Slideshow, clear_slides
 from resources.lib.art.splash import bake_profiles
 from resources.lib.builders.build_elements import (
     BuildElements,
+    adopt_factory_pieces,
     output_digests,
     output_stats,
 )
@@ -428,6 +429,7 @@ class Monitor(xbmc.Monitor):
         if seeded or not cache_is_current(build.stamp, output_digests()):
             # Fresh ids or a missing or stale resolver
             # cache: full rebuild, one state for all.
+            adopt_factory_pieces()
             return build, False
         if builders:
             build.selected = builders

@@ -4,7 +4,7 @@ Dev-only (excluded from `git archive` via `.gitattributes`). Python 3.11.4+, std
 
 ```sh
 # Build outside Kodi: 16x9/*.xml, runtime_state.json, resolver_cache.json → OUT (never into the skin)
-python tests/build_offline.py ../skin.copacetic2 /tmp/c2-build [--state runtime_state.json] [-v]
+python tests/build_offline.py ../skin.copacetic2 /tmp/c2-build [--state runtime_state.json] [--pieces FILE] [-v]
 
 # Before a patch: skin HEAD vs working tree (exit 1 = outputs differ, 2 = harness/build failed)
 python tests/snapshot_diff.py ../skin.copacetic2 [--base REF] [--head REF] [--helper-base REF] [--state FILE]
