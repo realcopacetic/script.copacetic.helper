@@ -140,7 +140,7 @@ python tests/ensure_addon_offline.py
 
 # The background slideshow's rests (art/slideshow.py): a due slide waits under each
 # full-screen window and the skin's hold; new darken params redarken the shown slide
-# under the visualisation only
+# under the visualisation only; a new source with nothing in it clears the slide
 python tests/slideshow_offline.py
 
 # The other profiles (shared/profiles.py) with Kodi stubbed: published in Kodi's order

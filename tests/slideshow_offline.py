@@ -5,7 +5,8 @@ full-screen windows (video, game, visualisation, picture slideshow) and the skin
 hold; new darken params redarken the shown slide under a visualisation, whose blur
 shows, but wait under the other full-screen windows, which show no slide; the splash
 saves the slide's own blur only when the skin's params ask and the slide was blurred;
-a slide that comes ready during a profile switch isn't shown.
+a slide that comes ready during a profile switch isn't shown; a new source with
+nothing in it clears the slide.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -95,6 +96,21 @@ class Switching(unittest.TestCase):
                 with patch.object(slideshow, "home", return_value=window):
                     show._advance("")
                 self.assertEqual(show._publish.call_count, shown)
+
+
+class EmptySource(unittest.TestCase):
+    def test_a_new_source_with_nothing_clears_the_slide(self):
+        self.addCleanup(slideshow.clear_slides)
+        slideshow.window_property("slideshow_fanart", value="old.jpg")
+        with patch.object(slideshow, "ImageEditor"):
+            show = slideshow.Slideshow()
+        show.shown = "old.jpg"
+        show._config = Mock(return_value=("custom", ""))  # its path not picked yet
+        show._advance("")
+        window = slideshow.home()
+        self.assertEqual(window.getProperty("slideshow_fanart"), "")
+        self.assertEqual(window.getProperty("slideshow_empty"), "true")
+        self.assertIsNone(show.shown)
 
 
 class Splash(unittest.TestCase):
