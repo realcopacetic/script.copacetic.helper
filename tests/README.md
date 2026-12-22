@@ -107,8 +107,8 @@ python tests/multiart_offline.py
 # is retried next start, each skin keeps its own runtime state (a dev reset clears
 # one skin), an
 # output another profile wrote is rebuilt, as is a template edited without a version
-# bump, and a deleted output is built alone; a start shows a slide before its build,
-# unless asleep, and a slide that raises is logged and the start goes on; a start
+# bump, or once a choice saved but never built, and a deleted output is built alone; a
+# start shows a slide before its build, unless asleep, and a slide that raises is logged and the start goes on; a start
 # whose check builds (dev mode too) raises helper_reloading=rebuild before that slide,
 # moves it on to reload with the ReloadSkin (no frame wait) and clears it if no reload
 # follows, and leaves it alone with nothing to build, on a skin update, over a film or

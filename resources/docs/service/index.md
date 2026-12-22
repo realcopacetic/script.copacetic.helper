@@ -79,8 +79,10 @@ interrupted. In order:
    - **Dev mode off (default):** the service seeds the runtime state if needed. It
      rebuilds every output if the runtime state was just seeded, or the resolver
      cache is missing or was built for another skin, another version of the skin
-     or helper, or template files since changed (a file's size or time), or an
-     output on disk isn't the one its build wrote: Kodi profiles
+     or helper, or template files since changed (a file's size or time), or the
+     runtime state changed since that build (a settings window whose close never
+     built, as Kodi was killed, or [`set_runtime_field`](../script/actions.md#set_runtime_field)),
+     or an output on disk isn't the one its build wrote: Kodi profiles
      share the skin's folder, but each keeps its own runtime state and cache, so a
      switch to a profile whose choices differ rebuilds. Otherwise it only builds
      outputs that are missing. A file is written

@@ -26,7 +26,8 @@ whole, and read empty leave trailer and item. A clashing add-on's feature turned
 off queues the clashes check. Clear add-on cache's word has the server serve its lists
 again and the slideshow move on at once; a start publishes the kept count of Clears
 (cache_version), unset at 0. A skin switch, update or reload drops the loaded fonts. A
-template edited without a version bump rebuilds on the next start, and outputs
+template edited without a version bump, or a choice saved but never built, rebuilds on
+the next start, and outputs
 replaced from outside (a same-version zip) are checked once settled. Run from the helper
 root: python tests/service_offline.py
 """
@@ -343,6 +344,14 @@ class BuildBoundary(unittest.TestCase):
             self.assertEqual(self.builds_on_start(), 1)
             self.assertEqual(output.read_bytes(), ours)
             self.assertEqual(self.builds_on_start(), 0)
+
+    def test_a_choice_saved_but_never_built_is_built_once(self):
+        self.current_cache()
+        RuntimeStateManager.from_templates().update_runtime_setting(
+            "test", 0, "size", "large"
+        )  # as an editor writes it, then Kodi is killed before its close builds
+        self.assertEqual(self.builds_on_start(), 1)
+        self.assertEqual(self.builds_on_start(), 0)
 
     def test_an_edited_template_is_rebuilt(self):
         self.current_cache()

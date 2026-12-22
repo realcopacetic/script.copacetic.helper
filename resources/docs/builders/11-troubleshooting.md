@@ -6,7 +6,7 @@ Symptom → likely cause → fix. Grab the log first: enable debug logging in Ko
 
 ## "I changed a template and nothing happened"
 
-In production mode the service builds everything when a template file changed (its size or time), the settings file gains a new mapping, the resolver cache is stale, or another profile rewrote an output; otherwise only files that are **missing**. It checks when Kodi starts or your skin becomes active, so an edit made while the skin runs waits for that. Turn on dev mode, or run:
+In production mode the service builds everything when a template file changed (its size or time), the settings file gains a new mapping or holds a choice not built yet, the resolver cache is stale, or another profile rewrote an output; otherwise only files that are **missing**. It checks when Kodi starts or your skin becomes active, so an edit made while the skin runs waits for that. Turn on dev mode, or run:
 
 ```
 RunScript(script.copacetic.helper,action=rebuild)

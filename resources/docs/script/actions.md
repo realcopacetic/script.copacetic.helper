@@ -2257,8 +2257,8 @@ another category of the same window, or a button outside any window. The entry i
 first one of `item`. If the mapping mirrors the field to a skin setting
 ([`skin_mirrors`](../builders/02-mappings.md#skin_mirrors--let-skin-xml-read-a-runtime-value)), the mirror is written with it,
 and the action waits (up to a second) until Kodi has done that, so a row's `label2`
-that reads the skin setting redraws with the new value. Nothing is rebuilt: use it
-for fields only skin settings read, or let a settings window's close rebuild.
+that reads the skin setting redraws with the new value. Nothing is rebuilt until the
+next start, or a settings window's close: use it for fields only skin settings read.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|

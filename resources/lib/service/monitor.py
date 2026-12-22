@@ -463,7 +463,7 @@ class Monitor(xbmc.Monitor):
         """
         The check's build. Dev: rebuild. Else the missing outputs,
         or all when ids are fresh or the resolver cache is missing or stale (other skin
-        or version, an edited template, a profile's write).
+        or version, an edited template, a profile's write, a choice saved since).
 
         :return: The build, None when nothing is due; whether dev mode is on.
         """
@@ -478,9 +478,10 @@ class Monitor(xbmc.Monitor):
             if (write_path := config.get("write_path"))
             and not validate_path(skin_path(write_path))
         ]
-        if seeded or not cache_is_current(build.stamp, output_digests()):
-            # Fresh ids or a missing or stale resolver
-            # cache: full rebuild, one state for all.
+        state = build.runtime_manager.state_digest
+        if seeded or not cache_is_current(build.stamp, output_digests(), state):
+            # Fresh ids, a missing or stale resolver cache, or choices
+            # saved but not built: full rebuild, one state for all.
             return build, False
         if builders:
             build.selected = builders
