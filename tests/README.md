@@ -189,6 +189,10 @@ python tests/editor_offline.py
 # state is written over in place
 python tests/runtime_field_offline.py
 
+# JSON files (shared/json.py write_json): a missing folder (the helper's add-on data on a
+# new profile) made, only the file left in it, and one already there replaced
+python tests/json_offline.py
+
 # Own rows (builders/runtime.py, windows/dynamiceditor.py, script/actions.py) with Kodi
 # stubbed: a place's row starts from its item's settings and follows the item's rows, its
 # skin string comes and goes with it, Reset keeps it, Remove takes one or all, and one
