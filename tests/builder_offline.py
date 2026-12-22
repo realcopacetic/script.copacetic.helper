@@ -12,7 +12,8 @@ mapping's rows are unchanged, writing what a cold build writes; a group whose fi
 asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
 reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes;
-a field no template names (a setting only the skin reads) rebuilds nothing.
+a field no template names (a setting only the skin reads) rebuilds nothing. The
+code stamp that lets a build reuse them covers every module it imports, by content.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
 A value holding braces (a plugin path with JSON) builds as written, through filters.
 A row whose item a skin update removed is skipped, and the rows after it close up;
@@ -21,7 +22,9 @@ an added custom row stays.
 Run from the helper root: python tests/builder_offline.py
 """
 
+import ast
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -39,6 +42,7 @@ from resources.lib.builders import build_elements, runtime  # noqa: E402
 from resources.lib.builders.build_elements import (  # noqa: E402
     BuildElements,
     BuildStopped,
+    code_stamp,
     output_digests,
 )
 from resources.lib.builders.logic import RuleEngine  # noqa: E402
@@ -704,6 +708,53 @@ class Pieces(unittest.TestCase):
         state.write_text(small)
         _, outputs = self.build()
         self.assertIn(b">small<", outputs["script-copacetic-helper_expressions.xml"])
+
+
+class CodeStamp(unittest.TestCase):
+    """The stamp covers the code a build runs, by content, and nothing else."""
+
+    LIB = HELPER / "resources" / "lib"
+
+    def test_the_list_holds_every_module_a_build_imports(self):
+        listed = {p for name in build_elements.BUILD_CODE for p in self.LIB.glob(name)}
+        for path in listed:
+            for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+                if isinstance(node, ast.ImportFrom):
+                    module = node.module or ""
+                    # A module itself, or what one holds.
+                    names = [f"{module}.{alias.name}" for alias in node.names]
+                    if not (HELPER / module.replace(".", "/")).is_dir():
+                        names = [module]
+                elif isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                else:
+                    continue
+                needed = {
+                    HELPER / f"{name.replace('.', '/')}.py"
+                    for name in names
+                    if name.startswith("resources.")
+                }
+                self.assertLessEqual(needed, listed, f"imported by {path.name}")
+
+    def test_only_an_edit_to_the_build_code_changes_it(self):
+        before = code_stamp()
+        lib = Path(tempfile.mkdtemp()) / "lib"
+        shutil.copytree(self.LIB, lib)
+        module = str(lib / "builders" / "build_elements.py")
+        with patch.object(build_elements, "__file__", module):
+            # Another folder, and below the same text with a new time.
+            self.assertEqual(code_stamp(), before)
+            for name, same in (
+                ("apis/deezer.py", True),
+                ("builders/logic.py", False),
+                ("shared/genres.py", False),
+            ):
+                path = lib / name
+                text = path.read_text("utf-8")
+                path.write_text(f"{text}\n# edited\n", "utf-8")
+                self.assertEqual(code_stamp() == before, same, name)
+                path.write_text(text, "utf-8")
+                self.assertEqual(code_stamp(), before, name)
 
 
 if __name__ == "__main__":
