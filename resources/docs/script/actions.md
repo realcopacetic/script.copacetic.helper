@@ -1024,10 +1024,9 @@ moved to another control meanwhile:
 ### Through the service
 
 A skin that opts in to the builder can ring the running service instead, with the
-same params joined by `&`. It skips the interpreter start, so focus moves within about
-a tenth of a second of the press (Kodi hands the service its notifications every
-100 ms at most). The service runs one ring at a time, so a repeated key's ring finds
-focus already moved and, with `from`, moves nothing.
+same params joined by `&`. It skips the interpreter start, so focus moves almost at
+once: the service hears a ring in about 20 ms. The service runs one ring at a time, so a
+repeated key's ring finds focus already moved and, with `from`, moves nothing.
 
 The service takes these actions as rings: `chapter_focus`, `container_reset`, `focus`,
 `lyrics_seek`, `player_stream_refresh`, `playlist_goto`, `rate_song`,
