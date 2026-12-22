@@ -2,6 +2,7 @@
 # Addon Name: Copacetic Helper
 # Addon id: script.copacetic.helper
 # Addon Provider: realcopacetic
+# Machine translated by Claude, not yet checked by a native speaker
 msgid ""
 msgstr ""
 "MIME-Version: 1.0\n"
@@ -102,7 +103,7 @@ msgstr "Ange en TMDB v3 API-nyckel eller v4-läsåtkomsttoken"
 #: /resources/settings.xml
 msgctxt "#32012"
 msgid "Reset and rebuild"
-msgstr ""
+msgstr "Återställ och bygg om"
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -203,15 +204,15 @@ msgstr "Alla bilder"
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32031"
-msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "Vill du ta bort onlinebilderna från allt i listan %s i Kodi? En artist förlorar också sin diskografi och sina musikvideolänkar tills den uppdateras. Uppdatera sedan alla: Ändra informationsleverantör → Ange för alla visade."
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Vill du ta bort onlinebilderna från allt i listan %s i Kodi? En artist förlorar också sin diskografi och sina musikvideolänkar tills den uppdateras. Uppdatera sedan alla: Ändra informationsleverantör › Ange för alla visade."
 
 #. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32032"
-msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "Vill du ta bort alla bilder (inbäddade omslag finns kvar) från allt i listan %s i Kodi? En artist förlorar också sin diskografi och sina musikvideolänkar tills den uppdateras. Uppdatera sedan alla: Ändra informationsleverantör → Ange för alla visade."
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Vill du ta bort alla bilder (inbäddade omslag finns kvar) från allt i listan %s i Kodi? En artist förlorar också sin diskografi och sina musikvideolänkar tills den uppdateras. Uppdatera sedan alla: Ändra informationsleverantör › Ange för alla visade."
 
 #: /resources/settings.xml
 #: /resources/lib/script/actions.py
@@ -350,12 +351,12 @@ msgstr "Tvingar alla skalets byggfiler att byggas om varje gång Kodi startar."
 #: /resources/settings.xml
 msgctxt "#32110"
 msgid "Adds TV creators, trailers, missing plots and taglines, and extra art. Paste your own v3 API key or v4 read access token from themoviedb.org. Sends the item's TMDB ID to TMDB. Empty: nothing sent."
-msgstr "Lägger till TV-skapare, trailers, saknade handlingar och taglines samt extra bilder. Klistra in din egen v3 API-nyckel eller v4-läsåtkomsttoken från themoviedb.org. Skickar objektets TMDB-ID till TMDB. Tomt: inget skickas."
+msgstr "Lägger till serieskapare, trailers, saknade handlingar och slogans samt extra bilder. Klistra in din egen v3 API-nyckel eller v4-läsåtkomsttoken från themoviedb.org. Skickar objektets TMDB-ID till TMDB. Tomt: inget skickas."
 
 #: /resources/settings.xml
 msgctxt "#32112"
 msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr ""
+msgstr "Rensar det aktiva skalets körtillstånd och alla dess byggda filer, bygger sedan om från standard och laddar om skalet."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -477,7 +478,7 @@ msgstr "Glöm alla sparade Wikidata-svar (målningar som hittats eller inte), s�
 #: /resources/settings.xml
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
-msgstr "Spara i Bilder sparar bredvid bilden som konstnärssidan öppnades från, eller i konstnärens mapp bredvid den; den här mappen används utan en sådan bild eller när dess mapp inte går att skriva till. Mappen som Spara i Bilder sparar ett konstverk i, från dess snabbmeny på en konstnärssida: varje konstnärs verk i en egen mapp, namngivna så som konstdetaljerna läser dem, Konstnär - 'Titel' (År) [Wikidata-id]. Tom: frågas första gången du sparar. Markera den, eller en mapp ovanför, med Slå upp konstdetaljer så att sparade verk visar sina detaljer."
+msgstr "Spara i Bilder sparar bredvid bilden som konstnärssidan öppnades från, eller i konstnärens mapp bredvid den; den här mappen används utan en sådan bild eller när dess mapp inte går att skriva till. Mappen som Spara i Bilder sparar ett konstverk i, från dess innehållsmeny på en konstnärssida: varje konstnärs verk i en egen mapp, namngivna så som konstdetaljerna läser dem, Konstnär - 'Titel' (År) [Wikidata-id]. Tom: frågas första gången du sparar. Markera den, eller en mapp ovanför, med Slå upp konstdetaljer så att sparade verk visar sina detaljer."
 
 #: /resources/settings.xml
 msgctxt "#32151"
@@ -578,7 +579,7 @@ msgstr "Bilder rensade för %d objekt"
 #: /resources/lib/script/actions.py
 msgctxt "#32218"
 msgid "Found %d broken images on %d items%s. Remove them? An artist also loses its discography and music video links until refreshed (song-only artists need \"Show song and album artists\" on)."
-msgstr "Hittade %d trasiga bilder på %d objekt%s. Ta bort dem? En artist förlorar också sin diskografi och sina musikvideolänkar tills den uppdateras (artister med bara låtar kräver att \"Visa låt och albumartister\" är på)."
+msgstr "Hittade %d trasiga bilder på %d objekt%s. Ta bort dem? En artist förlorar också sin diskografi och sina musikvideolänkar tills den uppdateras (artister med bara låtar kräver att ”Visa låt och albumartister” är på)."
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -959,7 +960,7 @@ msgstr "Av skaparen"
 #: /resources/lib/plugin/areas/progress.py
 msgctxt "#32618"
 msgid "-"
-msgstr ""
+msgstr "-"
 
 
 
@@ -1312,6 +1313,37 @@ msgstr "Inget tilläggsförråd erbjuder %s"
 msgctxt "#32859"
 msgid "%s wasn't installed"
 msgstr "%s installerades inte"
+
+#. The description shown for a button of the skin's settings editor. A place is a playlist, folder or TV show with settings of its own.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32860"
+msgid "Remove this place's own settings, so it follows its content type again."
+msgstr "Ta bort platsens egna inställningar så att den följer sin innehållstyp igen."
+
+#. A dialog's heading: keep it short.
+#: /resources/lib/windows/dynamiceditor.py
+#: /resources/lib/script/actions.py
+msgctxt "#32861"
+msgid "Own settings"
+msgstr "Egna inställningar"
+
+#. {label} is a playlist, folder or TV show and its content type, such as Kids films • Movies: keep it as is.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32862"
+msgid "Remove the settings kept for {label}? It will follow its content type again."
+msgstr "Vill du ta bort inställningarna som sparats för {label}? Innehållstypens inställningar gäller då igen."
+
+#. The third button of a dialog whose others are Yes and No: keep it short. Removes every place's own settings at once.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32863"
+msgid "Remove all"
+msgstr "Ta bort alla"
+
+#. Shown when no playlist, folder or TV show has settings of its own.
+#: /resources/lib/script/actions.py
+msgctxt "#32864"
+msgid "No playlist, folder or show has its own settings yet."
+msgstr "Ingen spellista, mapp eller serie har egna inställningar än."
 
 
 

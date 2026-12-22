@@ -33,7 +33,8 @@ from resources.lib.shared.utilities import (
 
 PREFIX = "other_profile"
 PROFILES = "special://masterprofile/profiles.xml"
-# Set by load_profile until the profile loads: the service leaves the outputs alone.
+# Set by load_profile until the profile loads or the switch fails: the service leaves
+# the outputs alone and shows no slide.
 SWITCHING = "helper_profile_switching"
 
 

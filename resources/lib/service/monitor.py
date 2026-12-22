@@ -796,7 +796,10 @@ class Monitor(xbmc.Monitor):
         self.player_monitor.watch_playnext()
         self.player_monitor.watch_segments()
         self.player_monitor.watch_game_osd()
-        if not (self.asleep or self.display_off):
+        if home().getProperty(SWITCHING):
+            # load_profile cleared the slides: a cancelled switch gets one at once.
+            self.slideshow.next_slide_at = 0.0
+        elif not (self.asleep or self.display_off):
             self.slideshow.tick()
         release_refresh()
         self._build_others(now)

@@ -2,6 +2,7 @@
 # Addon Name: Copacetic Helper
 # Addon id: script.copacetic.helper
 # Addon Provider: realcopacetic
+# Machine translated by Claude, not yet checked by a native speaker
 msgid ""
 msgstr ""
 "MIME-Version: 1.0\n"
@@ -97,12 +98,12 @@ msgstr "Token de acceso de TMDB"
 #: /resources/settings.xml
 msgctxt "#32011"
 msgid "Enter a TMDB v3 API key or v4 read access token"
-msgstr "Introduzca una clave API v3 o un token de acceso de lectura API v4 de TMDB"
+msgstr "Introduce una clave API v3 o un token de acceso de lectura API v4 de TMDB"
 
 #: /resources/settings.xml
 msgctxt "#32012"
 msgid "Reset and rebuild"
-msgstr ""
+msgstr "Restablecer y reconstruir"
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -123,7 +124,7 @@ msgstr "Idioma de TMDB"
 #: /resources/settings.xml
 msgctxt "#32016"
 msgid "Enter a TMDB language code"
-msgstr "Introduzca un código de idioma de TMDB"
+msgstr "Introduce un código de idioma de TMDB"
 
 #: /resources/settings.xml
 msgctxt "#32017"
@@ -157,7 +158,7 @@ msgstr "Token de usuario de ListenBrainz"
 #: /resources/settings.xml
 msgctxt "#32022"
 msgid "Enter your ListenBrainz user token"
-msgstr "Introduzca su token de usuario de ListenBrainz"
+msgstr "Introduce tu token de usuario de ListenBrainz"
 
 #: /resources/settings.xml
 msgctxt "#32023"
@@ -203,15 +204,15 @@ msgstr "Todas las ilustraciones"
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32031"
-msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "¿Quitar las ilustraciones en línea de todo lo que hay en la lista %s de Kodi? Un artista también pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza. Después actualícelos todos: Cambiar proveedor de información → Establecer para todos los mostrados."
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "¿Quitar las ilustraciones en línea de todo lo que hay en la lista %s de Kodi? Un artista también pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza. Después actualízalos todos: Cambiar proveedor de información › Establecer para todos los mostrados."
 
 #. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32032"
-msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "¿Quitar todas las ilustraciones (las portadas incrustadas se mantienen) de todo lo que hay en la lista %s de Kodi? Un artista también pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza. Después actualícelos todos: Cambiar proveedor de información → Establecer para todos los mostrados."
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "¿Quitar todas las ilustraciones (las portadas incrustadas se mantienen) de todo lo que hay en la lista %s de Kodi? Un artista también pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza. Después actualízalos todos: Cambiar proveedor de información › Establecer para todos los mostrados."
 
 #: /resources/settings.xml
 #: /resources/lib/script/actions.py
@@ -350,12 +351,12 @@ msgstr "Obliga a reconstruir todos los archivos del generador del skin cada vez 
 #: /resources/settings.xml
 msgctxt "#32110"
 msgid "Adds TV creators, trailers, missing plots and taglines, and extra art. Paste your own v3 API key or v4 read access token from themoviedb.org. Sends the item's TMDB ID to TMDB. Empty: nothing sent."
-msgstr "Añade creadores de series, tráileres, argumentos y eslóganes que faltan, e ilustraciones adicionales. Pegue su propia clave API v3 o token de acceso de lectura v4 de themoviedb.org. Envía a TMDB el ID de TMDB del elemento. Vacío: no se envía nada."
+msgstr "Añade creadores de series, tráileres, argumentos y eslóganes que faltan, e ilustraciones adicionales. Pega tu propia clave API v3 o token de acceso de lectura v4 de themoviedb.org. Envía a TMDB el ID de TMDB del elemento. Vacío: no se envía nada."
 
 #: /resources/settings.xml
 msgctxt "#32112"
 msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr ""
+msgstr "Borra el estado de ejecución del skin activo y todos los archivos de su generador, luego reconstruye a partir de los valores por defecto y recarga el skin."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -389,7 +390,7 @@ msgstr "Registra cada operación del generador por elemento (aplicación de valo
 #: /resources/settings.xml
 msgctxt "#32121"
 msgid "Adds Top songs, Discography popularity order and similar artists (the similar rails, Start mix, the endless queue and daily mixes). Paste the token from listenbrainz.org/settings. Sends the artist's MusicBrainz ID and token to ListenBrainz. Empty: nothing sent."
-msgstr "Añade Mejores canciones, el orden de Popularidad de la Discografía y artistas similares (las filas de similares, Iniciar mix, la cola infinita y los mixes diarios). Pegue el token de listenbrainz.org/settings. Envía a ListenBrainz el ID de MusicBrainz del artista y el token. Vacío: no se envía nada."
+msgstr "Añade Mejores canciones, el orden por popularidad de la Discografía y artistas similares (las filas de similares, Iniciar mix, la cola infinita y los mixes diarios). Pega el token de listenbrainz.org/settings. Envía a ListenBrainz el ID de MusicBrainz del artista y el token. Vacío: no se envía nada."
 
 #: /resources/settings.xml
 msgctxt "#32125"
@@ -400,7 +401,7 @@ msgstr "Quita las ilustraciones actuales de todos los artistas o álbumes de la 
 #: /resources/settings.xml
 msgctxt "#32127"
 msgid "Check every artwork link of artists, albums, movies, sets, TV shows and seasons, then remove the dead ones (web images no longer there, files moved or deleted). Run it on a device whose share login can read every art folder. Asks first; an artist it changes loses its discography and music video links until refreshed."
-msgstr "Comprueba todos los enlaces de ilustraciones de artistas, álbumes, películas, colecciones, series y temporadas, y elimina los que no funcionan (imágenes web que ya no existen, archivos movidos o borrados). Ejecútelo en un dispositivo cuyo inicio de sesión en los recursos compartidos pueda leer todas las carpetas de ilustraciones. Pregunta antes; un artista modificado pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza."
+msgstr "Comprueba todos los enlaces de ilustraciones de artistas, álbumes, películas, colecciones, series y temporadas, y elimina los que no funcionan (imágenes web que ya no existen, archivos movidos o borrados). Ejecútalo en un dispositivo cuyo inicio de sesión en los recursos compartidos pueda leer todas las carpetas de ilustraciones. Pregunta antes; un artista modificado pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza."
 
 #: /resources/settings.xml
 msgctxt "#32128"
@@ -431,13 +432,13 @@ msgstr "Olvida todas las respuestas guardadas de Deezer (artistas encontrados, m
 #: /resources/settings.xml
 msgctxt "#32138"
 msgid "Orders Top songs and Discography (Popularity) by what is streamed on Deezer now, alone or blended with ListenBrainz; finds similar artists (the similar rails, Start mix, the endless queue and daily mixes); labels music info Charting or Popular. Sends the artist's name to Deezer and asks for its chart once a day; no account needed. Off: nothing sent, and music info says Your #3 artist, Your #1 album or Your #2 song from your plays."
-msgstr "Ordena Mejores canciones y la Discografía (Popularidad) según lo que se escucha ahora en Deezer, solo o combinado con ListenBrainz; encuentra artistas similares (las filas de similares, Iniciar mix, la cola infinita y los mixes diarios); etiqueta la información musical con En las listas o Popular. Envía a Deezer el nombre del artista y pide su lista una vez al día; no requiere cuenta. Apagado: no se envía nada, y la información musical indica Su artista n.º 3, Su álbum n.º 1 o Su canción n.º 2 según sus reproducciones."
+msgstr "Ordena Mejores canciones y la Discografía (Popularidad) según lo que se escucha ahora en Deezer, solo o combinado con ListenBrainz; encuentra artistas similares (las filas de similares, Iniciar mix, la cola infinita y los mixes diarios); etiqueta la información musical con En las listas o Popular. Envía a Deezer el nombre del artista y pide su lista una vez al día; no requiere cuenta. Apagado: no se envía nada, y la información musical indica Tu artista n.º 3, Tu álbum n.º 1 o Tu canción n.º 2 según tus reproducciones."
 
 #. "Play next" is the skin's own label. Keep theintrodb.org as it is.
 #: /resources/settings.xml
 msgctxt "#32140"
 msgid "Where a library movie's or episode's intro, recap, credits and preview are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
-msgstr "Dónde están la intro, el resumen, los créditos y el avance de una película o episodio de la biblioteca, para el botón de saltar del skin y Reproducir siguiente. Los tiempos proceden de TheIntroDB (theintrodb.org), al que se envían los ids de la película o serie y el número del episodio; no requiere cuenta. Apagado: no se envía nada y solo se usan los capítulos."
+msgstr "Dónde están la intro, el resumen, los créditos y el avance de una película o episodio de la biblioteca, para el botón de saltar del skin y «Reproducir siguiente episodio». Los tiempos proceden de TheIntroDB (theintrodb.org), al que se envían los identificadores de la película o serie y el número del episodio; no requiere cuenta. Apagado: no se envía nada y solo se usan los capítulos."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
@@ -477,7 +478,7 @@ msgstr "Olvida todas las respuestas guardadas de Wikidata (pinturas encontradas 
 #: /resources/settings.xml
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
-msgstr "Guardar en Imágenes guarda junto a la imagen desde la que se abrió la página del artista, o en la carpeta del artista junto a ella; esta carpeta se usa sin esa imagen o si no se puede escribir en su carpeta. La carpeta en la que Guardar en Imágenes guarda una obra desde su menú contextual en la página de un artista: las obras de cada artista en una carpeta propia, con el nombre que leen los detalles de arte, Artista - 'Título' (Año) [id de Wikidata]. Vacía: se pregunta la primera vez que guardas. Márcala, o una carpeta superior, con Buscar detalles de arte para que las obras guardadas muestren sus detalles."
+msgstr "«Guardar en Imágenes» guarda la obra junto a la imagen desde la que se abrió la página del artista, o en la carpeta del artista junto a ella; esta carpeta se usa si no hay tal imagen o si no se puede escribir en su carpeta. La carpeta en la que «Guardar en Imágenes» guarda una obra desde su menú contextual en la página de un artista: las obras de cada artista en una carpeta propia, con el nombre que leen los detalles de arte, Artista - 'Título' (Año) [id de Wikidata]. Vacía: se pregunta la primera vez que guardas. Márcala, o una carpeta superior, con «Buscar detalles de arte» para que las obras guardadas muestren sus detalles."
 
 #: /resources/settings.xml
 msgctxt "#32151"
@@ -534,7 +535,7 @@ msgstr "Token de TMDB válido"
 #: /resources/lib/script/actions.py
 msgctxt "#32210"
 msgid "TMDB test failed — check token and network"
-msgstr "Prueba de TMDB fallida: revise el token y la red"
+msgstr "Prueba de TMDB fallida: revisa el token y la red"
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -558,13 +559,13 @@ msgstr "Token de ListenBrainz válido"
 #: /resources/lib/script/actions.py
 msgctxt "#32214"
 msgid "ListenBrainz test failed — check token and network"
-msgstr "Prueba de ListenBrainz fallida: revise el token y la red"
+msgstr "Prueba de ListenBrainz fallida: revisa el token y la red"
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/shared/utilities.py
 msgctxt "#32215"
 msgid "Skin build failed — check the log"
-msgstr "Error al generar el skin: revise el registro"
+msgstr "Error al generar el skin: revisa el registro"
 
 #. %d is a number of artists or albums. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -578,7 +579,7 @@ msgstr "Ilustraciones borradas de %d elementos"
 #: /resources/lib/script/actions.py
 msgctxt "#32218"
 msgid "Found %d broken images on %d items%s. Remove them? An artist also loses its discography and music video links until refreshed (song-only artists need \"Show song and album artists\" on)."
-msgstr "Se han encontrado %d imágenes rotas en %d elementos%s. ¿Eliminarlas? Un artista también pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza (los artistas solo de canciones requieren tener activado \"Mostrar artistas de la canción y del álbum\")."
+msgstr "Se han encontrado %d imágenes rotas en %d elementos%s. ¿Eliminarlas? Un artista también pierde sus enlaces de discografía y vídeos musicales hasta que se actualiza (los artistas solo de canciones requieren tener activado «Mostrar artistas de la canción y del álbum»)."
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -633,7 +634,7 @@ msgstr "Nada que limpiar"
 #: /resources/lib/script/actions.py
 msgctxt "#32227"
 msgid "No longer found by name: %s, for %d images. Include those images? Say no if any is a server only your network knows."
-msgstr "Ya no se encuentran por nombre: %s, para %d imágenes. ¿Incluir esas imágenes? Responda que no si alguno es un servidor que solo conoce su red."
+msgstr "Ya no se encuentran por nombre: %s, para %d imágenes. ¿Incluir esas imágenes? Responde que no si alguno es un servidor que solo conoce tu red."
 
 #. %d is a number of artwork links. Shown after #32218, #32219, #32221 or #32229, so it stays in
 #. brackets and starts in lower case.
@@ -690,21 +691,21 @@ msgstr "Mantener ambos"
 #: /resources/lib/service/clashes.py
 msgctxt "#32236"
 msgid "%(addon)s opens its own lyrics over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
-msgstr "%(addon)s abre sus propias letras sobre las de %(skin)s. ¿Desactivarlo mientras usa %(skin)s? Se vuelve a activar si cambia de skin."
+msgstr "%(addon)s abre sus propias letras sobre las de %(skin)s. ¿Desactivarlo mientras usas %(skin)s? Se vuelve a activar si cambias de skin."
 
 #. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
 #. the bracket. "Play next" is the skin's own label.
 #: /resources/lib/service/clashes.py
 msgctxt "#32237"
 msgid "%(addon)s shows its own next episode prompt as well as %(skin)s's Play next, and also covers episodes from other add-ons, which Play next doesn't. Switch it off while you use %(skin)s (it comes back on if you change skin), or turn Play next off and use %(addon)s instead?"
-msgstr "%(addon)s muestra su propio aviso de siguiente episodio además del Reproducir siguiente de %(skin)s, y también cubre episodios de otros add-ons, cosa que Reproducir siguiente no hace. ¿Desactivarlo mientras usa %(skin)s (se vuelve a activar si cambia de skin), o desactivar Reproducir siguiente y usar %(addon)s en su lugar?"
+msgstr "%(addon)s muestra su propio aviso de siguiente episodio además de «Reproducir siguiente episodio» de %(skin)s, y también cubre episodios de otros add-ons, cosa que esta función no hace. ¿Desactivarlo mientras usas %(skin)s (se vuelve a activar si cambias de skin), o desactivar «Reproducir siguiente episodio» y usar %(addon)s en su lugar?"
 
 #. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
 #. the bracket.
 #: /resources/lib/service/clashes.py
 msgctxt "#32238"
 msgid "%(addon)s shows its own skip and next episode buttons over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
-msgstr "%(addon)s muestra sus propios botones de saltar y de siguiente episodio sobre los de %(skin)s. ¿Desactivarlo mientras usa %(skin)s? Se vuelve a activar si cambia de skin."
+msgstr "%(addon)s muestra sus propios botones de saltar y de siguiente episodio sobre los de %(skin)s. ¿Desactivarlo mientras usas %(skin)s? Se vuelve a activar si cambias de skin."
 
 #. A dialog button: keep it short. Closes the question, which is asked again later (see #32236).
 #: /resources/lib/service/clashes.py
@@ -959,7 +960,7 @@ msgstr "Del mismo creador"
 #: /resources/lib/plugin/areas/progress.py
 msgctxt "#32618"
 msgid "-"
-msgstr ""
+msgstr "-"
 
 
 
@@ -1041,7 +1042,7 @@ msgstr "Obteniendo el contenido de la carpeta…"
 #: /resources/lib/windows/browse.py
 msgctxt "#32816"
 msgid "Enter content path"
-msgstr "Introduzca la ruta de contenido"
+msgstr "Introduce la ruta de contenido"
 
 #. A select dialog's heading.
 #: /resources/lib/windows/browse.py
@@ -1156,7 +1157,7 @@ msgstr "Restablecer valores por defecto"
 #: /resources/lib/windows/dynamiceditor.py
 msgctxt "#32834"
 msgid "This will reset all entries.\n\nAre you sure you want to continue?"
-msgstr "Se restablecerán todas las entradas.\n\n¿Está seguro de que desea continuar?"
+msgstr "Se restablecerán todas las entradas.\n\n¿Seguro que quieres continuar?"
 
 #. A context menu item: keep it short. Also heads its toasts (#32231, #32232).
 #: /addon.xml
@@ -1313,6 +1314,37 @@ msgctxt "#32859"
 msgid "%s wasn't installed"
 msgstr "%s no se instaló"
 
+#. The description shown for a button of the skin's settings editor. A place is a playlist, folder or TV show with settings of its own.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32860"
+msgid "Remove this place's own settings, so it follows its content type again."
+msgstr "Quita los ajustes propios de este lugar para que vuelva a seguir los de su tipo de contenido."
+
+#. A dialog's heading: keep it short.
+#: /resources/lib/windows/dynamiceditor.py
+#: /resources/lib/script/actions.py
+msgctxt "#32861"
+msgid "Own settings"
+msgstr "Ajustes propios"
+
+#. {label} is a playlist, folder or TV show and its content type, such as Kids films • Movies: keep it as is.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32862"
+msgid "Remove the settings kept for {label}? It will follow its content type again."
+msgstr "¿Quitar los ajustes guardados para {label}? Volverán a aplicarse los de su tipo de contenido."
+
+#. The third button of a dialog whose others are Yes and No: keep it short. Removes every place's own settings at once.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32863"
+msgid "Remove all"
+msgstr "Quitar todos"
+
+#. Shown when no playlist, folder or TV show has settings of its own.
+#: /resources/lib/script/actions.py
+msgctxt "#32864"
+msgid "No playlist, folder or show has its own settings yet."
+msgstr "Ninguna lista de reproducción, carpeta o serie tiene ajustes propios todavía."
+
 
 
 
@@ -1327,13 +1359,13 @@ msgstr "%s no se instaló"
 #: /resources/lib/plugin/areas/music.py
 msgctxt "#32993"
 msgid "Your #%d song"
-msgstr "Su canción n.º %d"
+msgstr "Tu canción n.º %d"
 
 #. By the user's own plays. A small label on music info: keep it short.
 #: /resources/lib/plugin/areas/music.py
 msgctxt "#32994"
 msgid "Your #1 album"
-msgstr "Su álbum n.º 1"
+msgstr "Tu álbum n.º 1"
 
 #. An artist in today's chart. A small label on music info: keep it short.
 #: /resources/lib/plugin/areas/music.py
@@ -1363,4 +1395,4 @@ msgstr "Álbum n.º 1"
 #: /resources/lib/plugin/areas/music.py
 msgctxt "#32999"
 msgid "Your #%d artist"
-msgstr "Su artista n.º %d"
+msgstr "Tu artista n.º %d"

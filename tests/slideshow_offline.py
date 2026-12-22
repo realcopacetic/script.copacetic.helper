@@ -4,7 +4,8 @@ Kodi's conditions read from the active windows: a due slide waits under each of 
 full-screen windows (video, game, visualisation, picture slideshow) and the skin's
 hold; new darken params redarken the shown slide under a visualisation, whose blur
 shows, but wait under the other full-screen windows, which show no slide; the splash
-saves the slide's own blur only when the skin's params ask and the slide was blurred.
+saves the slide's own blur only when the skin's params ask and the slide was blurred;
+a slide that comes ready during a profile switch isn't shown.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -77,6 +78,23 @@ class Rests(unittest.TestCase):
                     self.show._redarken.assert_called_once_with("darken=1")
                 else:
                     self.show._redarken.assert_not_called()
+
+
+class Switching(unittest.TestCase):
+    def test_a_slide_ready_mid_switch_is_not_shown(self):
+        for switching, shown in (("true", 0), ("", 1)):
+            with self.subTest(switching=switching):
+                with patch.object(slideshow, "ImageEditor"):
+                    show = slideshow.Slideshow()
+                show._process, show._publish = Mock(return_value="slide"), Mock()
+                show._config = Mock(return_value="global")
+                show._interval, show.profile = Mock(return_value=10), "global"
+                show._fanart_url = Mock(return_value="a.jpg")
+                show.art, show.splash_due = [{"fanart": "a.jpg"}], False
+                window = Mock(**{"getProperty.return_value": switching})
+                with patch.object(slideshow, "home", return_value=window):
+                    show._advance("")
+                self.assertEqual(show._publish.call_count, shown)
 
 
 class Splash(unittest.TestCase):

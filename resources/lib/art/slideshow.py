@@ -15,9 +15,11 @@ from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
 from resources.lib.shared import logger as log
+from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.utilities import (
     FULL_SCREEN,
     condition,
+    home,
     infolabel,
     json_call,
     parse_bool,
@@ -154,7 +156,10 @@ class Slideshow:
         self.seen.add(item["fanart"])
         fanart = self._fanart_url(item)
         with log.muted():
-            if slide := self._process(item, fanart, query):
+            slide = self._process(item, fanart, query)
+            if home().getProperty(SWITCHING):
+                return
+            if slide:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
                 if self.splash_due:

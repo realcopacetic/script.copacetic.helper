@@ -2,6 +2,7 @@
 # Addon Name: Copacetic Helper
 # Addon id: script.copacetic.helper
 # Addon Provider: realcopacetic
+# Machine translated by Claude, not yet checked by a native speaker
 msgid ""
 msgstr ""
 "MIME-Version: 1.0\n"
@@ -59,7 +60,7 @@ msgstr "Activer les journaux de débogage supplémentaires"
 #: /resources/settings.xml
 msgctxt "#32004"
 msgid "Include json call/response logs"
-msgstr "Inclure les journaux d'appels/réponses JSON"
+msgstr "Inclure les journaux d’appels/réponses JSON"
 
 #: /resources/settings.xml
 msgctxt "#32005"
@@ -91,18 +92,18 @@ msgstr "TMDB"
 #: /resources/settings.xml
 msgctxt "#32010"
 msgid "TMDB access token"
-msgstr "Jeton d'accès TMDB"
+msgstr "Jeton d’accès TMDB"
 
 #. A keyboard's heading.
 #: /resources/settings.xml
 msgctxt "#32011"
 msgid "Enter a TMDB v3 API key or v4 read access token"
-msgstr "Saisissez une clé API v3 ou un jeton d'accès en lecture API v4 TMDB"
+msgstr "Saisissez une clé API v3 ou un jeton d’accès en lecture API v4 TMDB"
 
 #: /resources/settings.xml
 msgctxt "#32012"
 msgid "Reset and rebuild"
-msgstr ""
+msgstr "Réinitialiser et reconstruire"
 
 #: /resources/settings.xml
 msgctxt "#32013"
@@ -112,7 +113,7 @@ msgstr "Reconstruire maintenant"
 #: /resources/settings.xml
 msgctxt "#32014"
 msgid "Test TMDB access"
-msgstr "Tester l'accès TMDB"
+msgstr "Tester l’accès TMDB"
 
 #: /resources/settings.xml
 msgctxt "#32015"
@@ -141,7 +142,7 @@ msgstr "ListenBrainz"
 #: /resources/lib/shared/utilities.py
 msgctxt "#32019"
 msgid "Clear add-on cache"
-msgstr "Vider le cache de l'extension"
+msgstr "Vider le cache de l’extension"
 
 #: /resources/settings.xml
 msgctxt "#32020"
@@ -162,7 +163,7 @@ msgstr "Saisissez votre jeton utilisateur ListenBrainz"
 #: /resources/settings.xml
 msgctxt "#32023"
 msgid "Test ListenBrainz access"
-msgstr "Tester l'accès ListenBrainz"
+msgstr "Tester l’accès ListenBrainz"
 
 #: /resources/settings.xml
 msgctxt "#32024"
@@ -173,7 +174,7 @@ msgstr "Médiathèque"
 #: /resources/lib/script/actions.py
 msgctxt "#32025"
 msgid "Clear artist or album artwork"
-msgstr "Effacer les illustrations d'artiste ou d'album"
+msgstr "Effacer les illustrations d’artiste ou d’album"
 
 #: /resources/settings.xml
 #: /resources/lib/script/actions.py
@@ -185,7 +186,7 @@ msgstr "Supprimer les illustrations cassées"
 #: /resources/lib/script/actions.py
 msgctxt "#32028"
 msgid "Clean image cache"
-msgstr "Nettoyer le cache d'images"
+msgstr "Nettoyer le cache d’images"
 
 #. A choice in a select dialog headed #32025.
 #: /resources/lib/script/actions.py
@@ -203,15 +204,15 @@ msgstr "Toutes les illustrations"
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32031"
-msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "Supprimer les illustrations en ligne de tous les éléments de la liste %s de Kodi ? Un artiste perd aussi ses liens de discographie et de vidéos musicales jusqu'à son actualisation. Actualisez-les ensuite tous : Changer le fournisseur d'informations → Définir pour tous les artistes/albums affichés."
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Supprimer les illustrations en ligne de tous les éléments de la liste %s de Kodi ? Un artiste perd aussi ses liens de discographie et de vidéos musicales jusqu’à son actualisation. Actualisez-les ensuite tous : Changer le fournisseur d’informations › Définir pour tous les artistes/albums affichés."
 
 #. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32032"
-msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
-msgstr "Supprimer toutes les illustrations (les pochettes intégrées restent) de tous les éléments de la liste %s de Kodi ? Un artiste perd aussi ses liens de discographie et de vidéos musicales jusqu'à son actualisation. Actualisez-les ensuite tous : Changer le fournisseur d'informations → Définir pour tous les artistes/albums affichés."
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
+msgstr "Supprimer toutes les illustrations (les pochettes intégrées restent) de tous les éléments de la liste %s de Kodi ? Un artiste perd aussi ses liens de discographie et de vidéos musicales jusqu’à son actualisation. Actualisez-les ensuite tous : Changer le fournisseur d’informations › Définir pour tous les artistes/albums affichés."
 
 #: /resources/settings.xml
 #: /resources/lib/script/actions.py
@@ -229,7 +230,7 @@ msgstr "Effacer les données ListenBrainz"
 #: /resources/lib/script/actions.py
 msgctxt "#32035"
 msgid "Forget every saved %s answer? Each is fetched again when next shown."
-msgstr "Oublier toutes les réponses %s enregistrées ? Chacune est récupérée à nouveau au prochain affichage."
+msgstr "Oublier toutes les réponses %s enregistrées ? Chacune est récupérée à nouveau au prochain affichage."
 
 #: /resources/settings.xml
 #: /resources/lib/script/actions.py
@@ -319,7 +320,7 @@ msgstr "Enregistrer les œuvres dans"
 #: /resources/settings.xml
 msgctxt "#32051"
 msgid "Log module import times"
-msgstr "Journaliser les temps d'import des modules"
+msgstr "Journaliser les temps d’import des modules"
 
 
 
@@ -334,34 +335,34 @@ msgstr "Journaliser les temps d'import des modules"
 #: /resources/settings.xml
 msgctxt "#32103"
 msgid "Diagnostic and informational logs will be included in the Kodi log file to help troubleshooting."
-msgstr "Les journaux de diagnostic et d'information seront inclus dans le fichier journal de Kodi pour faciliter le dépannage."
+msgstr "Les journaux de diagnostic et d’information seront inclus dans le fichier journal de Kodi pour faciliter le dépannage."
 
 #: /resources/settings.xml
 msgctxt "#32104"
 msgid "Whenever Kodi's internal database is queried by the add-on using JSON-RPC, the queries and responses will also be logged."
-msgstr "Chaque fois que l'extension interroge la base de données interne de Kodi via JSON-RPC, les requêtes et les réponses seront aussi journalisées."
+msgstr "Chaque fois que l’extension interroge la base de données interne de Kodi via JSON-RPC, les requêtes et les réponses seront aussi journalisées."
 
 #: /resources/settings.xml
 msgctxt "#32107"
 msgid "This will force all skin builder files to be rebuilt every time Kodi starts."
-msgstr "Force la reconstruction de tous les fichiers du générateur de l'habillage à chaque démarrage de Kodi."
+msgstr "Force la reconstruction de tous les fichiers du générateur de l’habillage à chaque démarrage de Kodi."
 
 #. Keep themoviedb.org as it is.
 #: /resources/settings.xml
 msgctxt "#32110"
 msgid "Adds TV creators, trailers, missing plots and taglines, and extra art. Paste your own v3 API key or v4 read access token from themoviedb.org. Sends the item's TMDB ID to TMDB. Empty: nothing sent."
-msgstr "Ajoute les créateurs de séries, les bandes-annonces, les intrigues et accroches manquantes, et des illustrations supplémentaires. Collez votre propre clé API v3 ou jeton d'accès en lecture v4 de themoviedb.org. Envoie l'ID TMDB de l'élément à TMDB. Vide : rien n'est envoyé."
+msgstr "Ajoute les créateurs de séries, les bandes-annonces, les intrigues et accroches manquantes, et des illustrations supplémentaires. Collez votre propre clé API v3 ou jeton d’accès en lecture v4 de themoviedb.org. Envoie l’ID TMDB de l’élément à TMDB. Vide : rien n’est envoyé."
 
 #: /resources/settings.xml
 msgctxt "#32112"
 msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr ""
+msgstr "Efface l’état d’exécution de l’habillage actif et tous les fichiers créés par son générateur, puis reconstruit à partir des valeurs par défaut et recharge l’habillage."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
 msgctxt "#32113"
 msgid "Rebuild all skin output files immediately and reload the skin. Preserves runtime_state."
-msgstr "Reconstruit immédiatement tous les fichiers générés de l'habillage et recharge celui-ci. Conserve runtime_state."
+msgstr "Reconstruit immédiatement tous les fichiers générés de l’habillage et recharge celui-ci. Conserve runtime_state."
 
 #: /resources/settings.xml
 msgctxt "#32114"
@@ -377,7 +378,7 @@ msgstr "Code de langue des métadonnées TMDB, p. ex. 'en-US', 'fr-FR', 'de-DE'.
 #: /resources/settings.xml
 msgctxt "#32119"
 msgid "Delete all processed artwork (blurred, cropped, text images) and the pictures fetched from Wikimedia Commons, reset the artwork lookup database, and forget saved web service answers (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), the daily mix cards' kept mixes and saved text truncations. Asks first. Each is made or fetched again when next needed; your library's artwork is unaffected."
-msgstr "Supprime toutes les illustrations traitées (images floutées, recadrées, textuelles) et les images récupérées sur Wikimedia Commons, réinitialise la base de recherche d'illustrations et oublie les réponses enregistrées des services web (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), les mix conservés des cartes Mix du jour et les troncatures de texte enregistrées. Demande d'abord. Chaque élément est recréé ou récupéré à nouveau au prochain besoin ; les illustrations de votre médiathèque ne sont pas modifiées."
+msgstr "Supprime toutes les illustrations traitées (images floutées, recadrées, textuelles) et les images récupérées sur Wikimedia Commons, réinitialise la base de recherche d’illustrations et oublie les réponses enregistrées des services web (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata), les mix conservés des cartes Mix du jour et les troncatures de texte enregistrées. Demande d’abord. Chaque élément est recréé ou récupéré à nouveau au prochain besoin ; les illustrations de votre médiathèque ne sont pas modifiées."
 
 #: /resources/settings.xml
 msgctxt "#32120"
@@ -389,41 +390,41 @@ msgstr "Journalise chaque opération du générateur par élément (applications
 #: /resources/settings.xml
 msgctxt "#32121"
 msgid "Adds Top songs, Discography popularity order and similar artists (the similar rails, Start mix, the endless queue and daily mixes). Paste the token from listenbrainz.org/settings. Sends the artist's MusicBrainz ID and token to ListenBrainz. Empty: nothing sent."
-msgstr "Ajoute Titres phares, l'ordre de popularité de la Discographie et les artistes similaires (rangées similaires, Lancer un mix, la file sans fin et les mix du jour). Collez le jeton de listenbrainz.org/settings. Envoie l'ID MusicBrainz de l'artiste et le jeton à ListenBrainz. Vide : rien n'est envoyé."
+msgstr "Ajoute Titres phares, l’ordre de popularité de la Discographie et les artistes similaires (rangées similaires, Lancer un mix, la file sans fin et les mix du jour). Collez le jeton de listenbrainz.org/settings. Envoie l’ID MusicBrainz de l’artiste et le jeton à ListenBrainz. Vide : rien n’est envoyé."
 
 #: /resources/settings.xml
 msgctxt "#32125"
 msgid "Remove the current artwork of every artist or album in Kodi's list, so refreshing them all fills it again from the folders and the information provider. Image files are not touched."
-msgstr "Supprime les illustrations actuelles de chaque artiste ou album de la liste de Kodi, afin que leur actualisation les remplisse à nouveau depuis les dossiers et le fournisseur d'informations. Les fichiers image ne sont pas touchés."
+msgstr "Supprime les illustrations actuelles de chaque artiste ou album de la liste de Kodi, afin que leur actualisation les remplisse à nouveau depuis les dossiers et le fournisseur d’informations. Les fichiers image ne sont pas touchés."
 
 #. "Asks first": the action shows a yes/no question before it removes anything.
 #: /resources/settings.xml
 msgctxt "#32127"
 msgid "Check every artwork link of artists, albums, movies, sets, TV shows and seasons, then remove the dead ones (web images no longer there, files moved or deleted). Run it on a device whose share login can read every art folder. Asks first; an artist it changes loses its discography and music video links until refreshed."
-msgstr "Vérifie chaque lien d'illustration des artistes, albums, films, sagas, séries et saisons, puis supprime les liens morts (images web disparues, fichiers déplacés ou supprimés). Lancez-le sur un appareil dont l'identifiant de partage peut lire tous les dossiers d'illustrations. Demande d'abord ; un artiste modifié perd ses liens de discographie et de vidéos musicales jusqu'à son actualisation."
+msgstr "Vérifie chaque lien d’illustration des artistes, albums, films, sagas, séries et saisons, puis supprime les liens morts (images web disparues, fichiers déplacés ou supprimés). Lancez-le sur un appareil dont l’identifiant de partage peut lire tous les dossiers d’illustrations. Demande d’abord ; un artiste modifié perd ses liens de discographie et de vidéos musicales jusqu’à son actualisation."
 
 #: /resources/settings.xml
 msgctxt "#32128"
 msgid "Remove this device's cached copies of images that no library item uses and that haven't been shown for 30 days. Asks first. Each Kodi device keeps its own cache."
-msgstr "Supprime les copies en cache sur cet appareil des images qu'aucun élément de la médiathèque n'utilise et qui n'ont pas été affichées depuis 30 jours. Demande d'abord. Chaque appareil Kodi a son propre cache."
+msgstr "Supprime les copies en cache sur cet appareil des images qu’aucun élément de la médiathèque n’utilise et qui n’ont pas été affichées depuis 30 jours. Demande d’abord. Chaque appareil Kodi a son propre cache."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32133"
 msgid "Forget every saved TMDB answer (details, cast, artwork links), so each is fetched again when next shown. One item: Refresh cached data in its context menu."
-msgstr "Oublie toutes les réponses TMDB enregistrées (détails, distribution, liens d'illustrations), afin que chacune soit récupérée à nouveau au prochain affichage. Pour un seul élément : Actualiser les données en cache dans son menu contextuel."
+msgstr "Oublie toutes les réponses TMDB enregistrées (détails, distribution, liens d’illustrations), afin que chacune soit récupérée à nouveau au prochain affichage. Pour un seul élément : Actualiser les données en cache dans son menu contextuel."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32134"
 msgid "Forget every saved ListenBrainz answer (top songs, similar artists), so each is fetched again when next shown. One artist: Refresh cached data in its context menu."
-msgstr "Oublie toutes les réponses ListenBrainz enregistrées (titres phares, artistes similaires), afin que chacune soit récupérée à nouveau au prochain affichage. Pour un seul artiste : Actualiser les données en cache dans son menu contextuel."
+msgstr "Oublie toutes les réponses ListenBrainz enregistrées (titres phares, artistes similaires), afin que chacune soit récupérée à nouveau au prochain affichage. Pour un seul artiste : Actualiser les données en cache dans son menu contextuel."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32136"
 msgid "Forget every saved Deezer answer (matched artists, top tracks, similar artists, today's chart), so each is fetched again when next shown. One artist: Refresh cached data in its context menu."
-msgstr "Oublie toutes les réponses Deezer enregistrées (artistes associés, meilleurs titres, artistes similaires, classement du jour), afin que chacune soit récupérée à nouveau au prochain affichage. Pour un seul artiste : Actualiser les données en cache dans son menu contextuel."
+msgstr "Oublie toutes les réponses Deezer enregistrées (artistes associés, meilleurs titres, artistes similaires, classement du jour), afin que chacune soit récupérée à nouveau au prochain affichage. Pour un seul artiste : Actualiser les données en cache dans son menu contextuel."
 
 #. "Charting" (#32995), "Popular" (#32996), "Your #3 artist" (#32999), "Your #1 album"
 #. (#32994), "Your #2 song" (#32993) and "Start mix" (#32821) are the helper's own labels: use the
@@ -431,25 +432,25 @@ msgstr "Oublie toutes les réponses Deezer enregistrées (artistes associés, me
 #: /resources/settings.xml
 msgctxt "#32138"
 msgid "Orders Top songs and Discography (Popularity) by what is streamed on Deezer now, alone or blended with ListenBrainz; finds similar artists (the similar rails, Start mix, the endless queue and daily mixes); labels music info Charting or Popular. Sends the artist's name to Deezer and asks for its chart once a day; no account needed. Off: nothing sent, and music info says Your #3 artist, Your #1 album or Your #2 song from your plays."
-msgstr "Classe Titres phares et la Discographie (Popularité) selon ce qui est écouté sur Deezer actuellement, seul ou combiné avec ListenBrainz ; trouve des artistes similaires (rangées similaires, Lancer un mix, la file sans fin et les mix du jour) ; marque les infos musicales En tendance ou Populaire. Envoie le nom de l'artiste à Deezer et demande son classement une fois par jour ; aucun compte requis. Désactivé : rien n'est envoyé, et les infos musicales indiquent Votre artiste nº 3, Votre album nº 1 ou Votre titre nº 2 d'après vos écoutes."
+msgstr "Classe Titres phares et la Discographie (Popularité) selon ce qui est écouté sur Deezer actuellement, seul ou combiné avec ListenBrainz ; trouve des artistes similaires (rangées similaires, Lancer un mix, la file sans fin et les mix du jour) ; marque les infos musicales En tendance ou Populaire. Envoie le nom de l’artiste à Deezer et demande son classement une fois par jour ; aucun compte requis. Désactivé : rien n’est envoyé, et les infos musicales indiquent Votre artiste nº 3, Votre album nº 1 ou Votre titre nº 2 d’après vos écoutes."
 
 #. "Play next" is the skin's own label. Keep theintrodb.org as it is.
 #: /resources/settings.xml
 msgctxt "#32140"
 msgid "Where a library movie's or episode's intro, recap, credits and preview are, for the skin's skip button and Play next. Times come from TheIntroDB (theintrodb.org), sent the movie's or show's ids and the episode's number; no account needed. Off: nothing sent, and only chapters are used."
-msgstr "Où se trouvent l'intro, le récap, le générique et l'aperçu d'un film ou d'un épisode de la médiathèque, pour le bouton de saut et Lire ensuite de l'habillage. Les horaires viennent de TheIntroDB (theintrodb.org), qui reçoit les identifiants du film ou de la série et le numéro de l'épisode ; aucun compte requis. Désactivé : rien n'est envoyé, et seuls les chapitres sont utilisés."
+msgstr "Où se trouvent l’intro, le récap, le générique et l’aperçu d’un film ou d’un épisode de la médiathèque, pour le bouton de saut et « Lire l’épisode suivant » de l’habillage. Les repères temporels viennent de TheIntroDB (theintrodb.org), qui reçoit les identifiants du film ou de la série et le numéro de l’épisode ; aucun compte requis. Désactivé : rien n’est envoyé, et seuls les chapitres sont utilisés."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32141"
 msgid "Forget every saved TheIntroDB answer (intro, recap and credits times), so each is fetched again when next played. One movie or show: Refresh cached data in its context menu."
-msgstr "Oublie toutes les réponses TheIntroDB enregistrées (horaires d'intro, de récap et de générique), afin que chacune soit récupérée à nouveau à la prochaine lecture. Pour un seul film ou une seule série : Actualiser les données en cache dans son menu contextuel."
+msgstr "Oublie toutes les réponses TheIntroDB enregistrées (repères d’intro, de récap et de générique), afin que chacune soit récupérée à nouveau à la prochaine lecture. Pour un seul film ou une seule série : Actualiser les données en cache dans son menu contextuel."
 
 #. Keep .lrc and lrclib.net as they are.
 #: /resources/settings.xml
 msgctxt "#32143"
 msgid "Lyrics for the playing song, when it has no .lrc file beside it and none in its tags, for the skin's lyrics. They come from LRCLIB (lrclib.net), sent the song's title, artist, album and length. The next song in the queue is asked ahead too, even when it has lyrics of its own. No account needed. Off: nothing sent, and only .lrc files and tags are used."
-msgstr "Paroles du titre en cours, quand il n'a pas de fichier .lrc à côté ni de paroles dans ses balises, pour les paroles de l'habillage. Elles viennent de LRCLIB (lrclib.net), qui reçoit le titre, l'artiste, l'album et la durée du morceau. Le titre suivant de la file est aussi demandé à l'avance, même s'il a ses propres paroles. Aucun compte requis. Désactivé : rien n'est envoyé, et seuls les fichiers .lrc et les balises sont utilisés."
+msgstr "Paroles du titre en cours, quand il n’a pas de fichier .lrc à côté ni de paroles dans ses balises, pour les paroles de l’habillage. Elles viennent de LRCLIB (lrclib.net), qui reçoit le titre, l’artiste, l’album et la durée du morceau. Le titre suivant de la file est aussi demandé à l’avance, même s’il a ses propres paroles. Aucun compte requis. Désactivé : rien n’est envoyé, et seuls les fichiers .lrc et les balises sont utilisés."
 
 #: /resources/settings.xml
 msgctxt "#32144"
@@ -459,25 +460,25 @@ msgstr "Oublie toutes les réponses LRCLIB enregistrées (paroles), afin que cha
 #: /resources/settings.xml
 msgctxt "#32146"
 msgid "Switches back on each add-on the helper switched off for doing a job the skin already does (lyrics, next episode prompts, skip buttons), and asks about each again once Home is shown."
-msgstr "Réactive chaque extension que Copacetic Helper a désactivée parce qu'elle fait un travail que l'habillage fait déjà (paroles, invites d'épisode suivant, boutons de saut), et redemande pour chacune une fois l'Accueil affiché."
+msgstr "Réactive chaque extension que Copacetic Helper a désactivée parce qu’elle fait un travail que l’habillage fait déjà (paroles, invites d’épisode suivant, boutons de saut), et redemande pour chacune une fois l’Accueil affiché."
 
 #. "Look up art details" is string #32847: use the same words. Keep Wikidata and Wikipedia as they are.
 #: /resources/settings.xml
 msgctxt "#32148"
 msgid "Artist, year, medium, collection, size and a summary for paintings in your picture folders, from Wikidata and Wikipedia; for movies, TV shows, artists and albums in your library, details such as who wrote the music, the book a story is based on, record labels and producers. Paintings only in folders you choose: Look up art details in a folder's context menu. A file is matched by its name, as Artist - Title (Year), when you first rest on it, or one by one once you choose Look up art details for its folder or one above it; the name is sent to Wikidata. A library item is found by its TMDB, IMDb or MusicBrainz id, which is sent when the skin shows its details. No account needed. Off: nothing sent."
-msgstr "Artiste, année, technique, collection, dimensions et un résumé pour les tableaux de vos dossiers d'images, depuis Wikidata et Wikipédia ; pour les films, séries, artistes et albums de votre médiathèque, des détails comme l'auteur de la musique, le livre dont une histoire est tirée, les labels et les producteurs. Tableaux seulement dans les dossiers choisis : Rechercher les détails de l'œuvre dans le menu contextuel d'un dossier. Un fichier est identifié par son nom, sous la forme Artiste - Titre (Année), quand vous vous y arrêtez pour la première fois, ou un à un dès que vous choisissez Rechercher les détails de l'œuvre pour son dossier ou un dossier au-dessus ; le nom est envoyé à Wikidata. Un élément de la médiathèque est trouvé par son identifiant TMDB, IMDb ou MusicBrainz, envoyé quand l'habillage affiche ses détails. Aucun compte requis. Désactivé : rien n'est envoyé."
+msgstr "Artiste, année, technique, collection, dimensions et un résumé pour les tableaux de vos dossiers d’images, depuis Wikidata et Wikipédia ; pour les films, séries, artistes et albums de votre médiathèque, des détails comme l’auteur de la musique, le livre dont une histoire est tirée, les labels et les producteurs. Tableaux seulement dans les dossiers choisis : Rechercher les détails de l'œuvre dans le menu contextuel d’un dossier. Un fichier est identifié par son nom, sous la forme Artiste - Titre (Année), quand vous vous y arrêtez pour la première fois, ou un à un dès que vous choisissez Rechercher les détails de l'œuvre pour son dossier ou un dossier au-dessus ; le nom est envoyé à Wikidata. Un élément de la médiathèque est trouvé par son identifiant TMDB, IMDb ou MusicBrainz, envoyé quand l’habillage affiche ses détails. Aucun compte requis. Désactivé : rien n’est envoyé."
 
 #. "Refresh cached data" is string #32835: use the same words.
 #: /resources/settings.xml
 msgctxt "#32149"
 msgid "Forget every saved Wikidata answer (paintings matched or not), so each picture is looked up again when next shown. One movie, TV show, artist or album: Refresh cached data in its context menu."
-msgstr "Oublie toutes les réponses Wikidata enregistrées (tableaux trouvés ou non), afin que chaque image soit recherchée à nouveau au prochain affichage. Pour un seul film, une seule série, un seul artiste ou un seul album : Actualiser les données en cache dans son menu contextuel."
+msgstr "Oublie toutes les réponses Wikidata enregistrées (tableaux trouvés ou non), afin que chaque image soit recherchée à nouveau au prochain affichage. Pour un seul film, une seule série, un seul artiste ou un seul album : Actualiser les données en cache dans son menu contextuel."
 
 #. "Save to Pictures" is string #32851 and "Look up art details" #32847: use the same words. Keep Artist - 'Title' (Year) [Wikidata id] in this shape.
 #: /resources/settings.xml
 msgctxt "#32150"
 msgid "Save to Pictures saves beside the picture its artist page was opened from, or in the artist's folder beside it; this folder is for when there is no such picture, or its folder can't be written. The folder Save to Pictures saves an artwork into, from its context menu on an artist page: each artist's works in a folder of their own, named as art details reads them, Artist - 'Title' (Year) [Wikidata id]. Empty: asked the first time you save. Mark it with Look up art details, or one above it, so saved works show their details."
-msgstr "Enregistrer dans Images enregistre à côté de l'image depuis laquelle la page d'artiste a été ouverte, ou dans le dossier de l'artiste à côté ; ce dossier sert sans une telle image ou quand son dossier n'est pas accessible en écriture. Le dossier où Enregistrer dans Images enregistre une œuvre depuis son menu contextuel sur une page d'artiste : les œuvres de chaque artiste dans un dossier à part, nommées comme les détails de l'œuvre les lisent, Artiste - 'Titre' (Année) [identifiant Wikidata]. Vide : demandé au premier enregistrement. Marquez-le, ou un dossier au-dessus, avec Rechercher les détails de l'œuvre pour que les œuvres enregistrées affichent leurs détails."
+msgstr "« Enregistrer dans Images » place l'œuvre à côté de l’image depuis laquelle la page d’artiste a été ouverte, ou dans le dossier de l’artiste à côté ; ce dossier sert s’il n’y a pas d’image de départ ou quand son dossier n’est pas accessible en écriture. Le dossier où « Enregistrer dans Images » enregistre une œuvre depuis son menu contextuel sur une page d’artiste : les œuvres de chaque artiste dans un dossier à part, nommées comme les détails de l'œuvre les lisent, Artiste - 'Titre' (Année) [identifiant Wikidata]. Vide : demandé au premier enregistrement. Marquez-le, ou un dossier au-dessus, avec « Rechercher les détails de l'œuvre » pour que les œuvres enregistrées affichent leurs détails."
 
 #: /resources/settings.xml
 msgctxt "#32151"
@@ -578,7 +579,7 @@ msgstr "Illustrations effacées pour %d éléments"
 #: /resources/lib/script/actions.py
 msgctxt "#32218"
 msgid "Found %d broken images on %d items%s. Remove them? An artist also loses its discography and music video links until refreshed (song-only artists need \"Show song and album artists\" on)."
-msgstr "%d images cassées trouvées sur %d éléments%s. Les supprimer ? Un artiste perd aussi ses liens de discographie et de vidéos musicales jusqu'à son actualisation (les artistes présents uniquement sur des titres nécessitent \"Afficher les artistes de l'album et du titre\" activé)."
+msgstr "%d images cassées trouvées sur %d éléments%s. Les supprimer ? Un artiste perd aussi ses liens de discographie et de vidéos musicales jusqu’à son actualisation (les artistes présents uniquement sur des titres nécessitent que « Afficher les artistes de l’album et du titre » soit activé)."
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -590,7 +591,7 @@ msgstr "Aucune illustration cassée trouvée"
 #: /resources/lib/script/actions.py
 msgctxt "#32220"
 msgid "No internet connection, nothing removed"
-msgstr "Pas de connexion Internet, rien n'a été supprimé"
+msgstr "Pas de connexion Internet, rien n’a été supprimé"
 
 #. %d is a number of images. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -603,7 +604,7 @@ msgstr "%d images cassées supprimées"
 #: /resources/lib/script/actions.py
 msgctxt "#32222"
 msgid "Found %d cached images (%.0f MB) that nothing has used for 30 days. Remove them?"
-msgstr "%d images en cache (%.0f Mo) inutilisées depuis 30 jours ont été trouvées. Les supprimer ?"
+msgstr "%d images en cache (%.0f Mo) inutilisées depuis 30 jours ont été trouvées. Les supprimer ?"
 
 #. %d is a number of images. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -633,20 +634,20 @@ msgstr "Rien à nettoyer"
 #: /resources/lib/script/actions.py
 msgctxt "#32227"
 msgid "No longer found by name: %s, for %d images. Include those images? Say no if any is a server only your network knows."
-msgstr "Introuvables par leur nom : %s, pour %d images. Inclure ces images ? Répondez non si l'un d'eux est un serveur que seul votre réseau connaît."
+msgstr "Introuvables par leur nom : %s, pour %d images. Inclure ces images ? Répondez non si l’un d’eux est un serveur que seul votre réseau connaît."
 
 #. %d is a number of artwork links. Shown after #32218, #32219, #32221 or #32229, so it stays in
 #. brackets and starts in lower case.
 #: /resources/lib/script/actions.py
 msgctxt "#32228"
 msgid "(%d skipped: their server didn't answer)"
-msgstr "(%d ignorés : leur serveur n'a pas répondu)"
+msgstr "(%d ignorés : leur serveur n’a pas répondu)"
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
 msgctxt "#32229"
 msgid "Nothing removed"
-msgstr "Rien n'a été supprimé"
+msgstr "Rien n’a été supprimé"
 
 #. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
@@ -671,7 +672,7 @@ msgstr "Rien en cache pour cet élément"
 #: /resources/lib/script/actions.py
 msgctxt "#32233"
 msgid "Waveform couldn't be switched on: the background stays as it is"
-msgstr "Waveform n'a pas pu être activé : l'arrière-plan reste inchangé"
+msgstr "Waveform n’a pas pu être activé : l’arrière-plan reste inchangé"
 
 #. A dialog button: keep it short. Switches the other add-on off (see #32236).
 #: /resources/lib/service/clashes.py
@@ -690,21 +691,21 @@ msgstr "Garder les deux"
 #: /resources/lib/service/clashes.py
 msgctxt "#32236"
 msgid "%(addon)s opens its own lyrics over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
-msgstr "%(addon)s ouvre ses propres paroles par-dessus celles de %(skin)s. Le désactiver pendant que vous utilisez %(skin)s ? Il se réactive si vous changez d'habillage."
+msgstr "%(addon)s ouvre ses propres paroles par-dessus celles de %(skin)s. Le désactiver pendant que vous utilisez %(skin)s ? Il se réactive si vous changez d’habillage."
 
 #. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
 #. the bracket. "Play next" is the skin's own label.
 #: /resources/lib/service/clashes.py
 msgctxt "#32237"
 msgid "%(addon)s shows its own next episode prompt as well as %(skin)s's Play next, and also covers episodes from other add-ons, which Play next doesn't. Switch it off while you use %(skin)s (it comes back on if you change skin), or turn Play next off and use %(addon)s instead?"
-msgstr "%(addon)s affiche sa propre invite d'épisode suivant en plus de Lire ensuite de %(skin)s, et couvre aussi les épisodes d'autres extensions, ce que Lire ensuite ne fait pas. Le désactiver pendant que vous utilisez %(skin)s (il se réactive si vous changez d'habillage), ou désactiver Lire ensuite et utiliser %(addon)s à la place ?"
+msgstr "%(addon)s affiche sa propre invite d’épisode suivant en plus de « Lire l’épisode suivant » de %(skin)s, et couvre aussi les épisodes d’autres extensions, ce que cette fonction ne fait pas. Le désactiver pendant que vous utilisez %(skin)s (il se réactive si vous changez d’habillage), ou désactiver « Lire l’épisode suivant » et utiliser %(addon)s à la place ?"
 
 #. %(addon)s is the other add-on's name and %(skin)s the skin's: keep both exactly, with the s after
 #. the bracket.
 #: /resources/lib/service/clashes.py
 msgctxt "#32238"
 msgid "%(addon)s shows its own skip and next episode buttons over %(skin)s's. Switch it off while you use %(skin)s? It comes back on if you change skin."
-msgstr "%(addon)s affiche ses propres boutons de saut et d'épisode suivant par-dessus ceux de %(skin)s. Le désactiver pendant que vous utilisez %(skin)s ? Il se réactive si vous changez d'habillage."
+msgstr "%(addon)s affiche ses propres boutons de saut et d’épisode suivant par-dessus ceux de %(skin)s. Le désactiver pendant que vous utilisez %(skin)s ? Il se réactive si vous changez d’habillage."
 
 #. A dialog button: keep it short. Closes the question, which is asked again later (see #32236).
 #: /resources/lib/service/clashes.py
@@ -715,7 +716,7 @@ msgstr "Pas maintenant"
 #: /resources/lib/script/actions.py
 msgctxt "#32240"
 msgid "Delete all processed artwork and the pictures fetched from Wikimedia Commons, and forget every saved web service answer? Each is made or fetched again when next needed."
-msgstr "Supprimer toutes les illustrations traitées et les images récupérées sur Wikimedia Commons, et oublier toutes les réponses enregistrées des services web ? Chacune est recréée ou récupérée à nouveau au prochain besoin."
+msgstr "Supprimer toutes les illustrations traitées et les images récupérées sur Wikimedia Commons, et oublier toutes les réponses enregistrées des services web ? Chacune est recréée ou récupérée à nouveau au prochain besoin."
 
 #. A toast's heading (one line, cut if long): keep it short. Its line is the artwork's title.
 #: /resources/lib/script/actions.py
@@ -733,7 +734,7 @@ msgstr "Déjà dans vos images"
 #: /resources/lib/script/actions.py
 msgctxt "#32243"
 msgid "Couldn't save the picture"
-msgstr "Impossible d'enregistrer l'image"
+msgstr "Impossible d’enregistrer l’image"
 
 #. The keyboard's heading, over the file name to save an artwork under.
 #: /resources/lib/script/actions.py
@@ -751,7 +752,7 @@ msgstr "Enregistrement…"
 #: /resources/lib/script/actions.py
 msgctxt "#32246"
 msgid "Saved; details.json not written"
-msgstr "Enregistré ; details.json non écrit"
+msgstr "Enregistré ; details.json non écrit"
 
 #. A toast's heading (one line, cut if long): keep it short. "Make details file" (#32853) wrote a starter details.json, the file that holds a folder's picture details; keep "details.json" as it is. Its line is the folder's name.
 #: /resources/lib/script/actions.py
@@ -781,7 +782,7 @@ msgstr "Impossible de créer details.json"
 #: /resources/lib/script/actions.py
 msgctxt "#32251"
 msgid "%s couldn't be switched on"
-msgstr "%s n'a pas pu être activé"
+msgstr "%s n’a pas pu être activé"
 
 #. %(addon)s is the other add-on's name: keep it exactly, with the s after the bracket. A dialog button: keep it short. Turns the skin's Play next off and leaves the other add-on on (see #32237).
 #: /resources/lib/service/clashes.py
@@ -805,7 +806,7 @@ msgstr "Rien de non vu à lire"
 #: /resources/lib/script/actions.py
 msgctxt "#32255"
 msgid "No songs played yet"
-msgstr "Aucun morceau écouté pour l'instant"
+msgstr "Aucun titre écouté pour l’instant"
 
 
 
@@ -993,7 +994,7 @@ msgstr "Aucune source trouvée"
 #: /resources/lib/windows/browse.py
 msgctxt "#32807"
 msgid "Can't open this folder"
-msgstr "Impossible d'ouvrir ce dossier"
+msgstr "Impossible d’ouvrir ce dossier"
 
 #. A line in the content browser's list: keep it short.
 #: /resources/lib/windows/browse.py
@@ -1011,7 +1012,7 @@ msgstr "Mes listes de lecture"
 #: /resources/lib/windows/browse.py
 msgctxt "#32811"
 msgid "Skin playlists"
-msgstr "Listes de l'habillage"
+msgstr "Listes de l’habillage"
 
 #. A progress dialog's line.
 #: /resources/lib/windows/browse.py
@@ -1081,19 +1082,19 @@ msgstr "Lancer un mix"
 #: /addon.xml
 msgctxt "#32822"
 msgid "Like"
-msgstr "J'aime"
+msgstr "J’aime"
 
 #. A context menu item: keep it short. Takes a song's like away.
 #: /addon.xml
 msgctxt "#32823"
 msgid "Unlike"
-msgstr "Je n'aime plus"
+msgstr "Je n’aime plus"
 
 #. A context menu item: keep it short. "Speed dial" is string #32826: use the same words.
 #: /addon.xml
 msgctxt "#32824"
 msgid "Pin to speed dial"
-msgstr "Épingler à l'accès rapide"
+msgstr "Épingler à l’accès rapide"
 
 #. A context menu item: keep it short. Takes an item off the speed dial.
 #: /addon.xml
@@ -1120,19 +1121,19 @@ msgstr "Ajouter une nouvelle entrée."
 #: /resources/lib/windows/dynamiceditor.py
 msgctxt "#32828"
 msgid "Move the selected entry up."
-msgstr "Déplacer l'entrée sélectionnée vers le haut."
+msgstr "Déplacer l’entrée sélectionnée vers le haut."
 
 #. The description shown for a button of the skin's settings editor.
 #: /resources/lib/windows/dynamiceditor.py
 msgctxt "#32829"
 msgid "Move the selected entry down."
-msgstr "Déplacer l'entrée sélectionnée vers le bas."
+msgstr "Déplacer l’entrée sélectionnée vers le bas."
 
 #. The description shown for a button of the skin's settings editor.
 #: /resources/lib/windows/dynamiceditor.py
 msgctxt "#32830"
 msgid "Delete the selected entry."
-msgstr "Supprimer l'entrée sélectionnée."
+msgstr "Supprimer l’entrée sélectionnée."
 
 #. The description shown for a button of the skin's settings editor.
 #: /resources/lib/windows/dynamiceditor.py
@@ -1156,7 +1157,7 @@ msgstr "Réinitialiser"
 #: /resources/lib/windows/dynamiceditor.py
 msgctxt "#32834"
 msgid "This will reset all entries.\n\nAre you sure you want to continue?"
-msgstr "Cette action va réinitialiser toutes les entrées.\n\nVoulez-vous vraiment continuer ?"
+msgstr "Cette action va réinitialiser toutes les entrées.\n\nVoulez-vous vraiment continuer ?"
 
 #. A context menu item: keep it short. Also heads its toasts (#32231, #32232).
 #: /addon.xml
@@ -1305,13 +1306,44 @@ msgstr "Recherches radio enregistrées"
 #: /resources/lib/script/actions.py
 msgctxt "#32858"
 msgid "No add-on repository offers %s"
-msgstr "Aucun dépôt d'extensions ne propose %s"
+msgstr "Aucun dépôt d’extensions ne propose %s"
 
 #. %s is an add-on's id: Kodi offered to install it, but the user said no or the install failed. A toast (one line, cut if long): keep it short.
 #: /resources/lib/script/actions.py
 msgctxt "#32859"
 msgid "%s wasn't installed"
-msgstr "%s n'a pas été installé"
+msgstr "%s n’a pas été installé"
+
+#. The description shown for a button of the skin's settings editor. A place is a playlist, folder or TV show with settings of its own.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32860"
+msgid "Remove this place's own settings, so it follows its content type again."
+msgstr "Supprimer les paramètres propres à cet emplacement, qui suivra de nouveau son type de contenu."
+
+#. A dialog's heading: keep it short.
+#: /resources/lib/windows/dynamiceditor.py
+#: /resources/lib/script/actions.py
+msgctxt "#32861"
+msgid "Own settings"
+msgstr "Paramètres propres"
+
+#. {label} is a playlist, folder or TV show and its content type, such as Kids films • Movies: keep it as is.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32862"
+msgid "Remove the settings kept for {label}? It will follow its content type again."
+msgstr "Supprimer les paramètres enregistrés pour {label} ? Ceux du type de contenu s’appliqueront de nouveau."
+
+#. The third button of a dialog whose others are Yes and No: keep it short. Removes every place's own settings at once.
+#: /resources/lib/windows/dynamiceditor.py
+msgctxt "#32863"
+msgid "Remove all"
+msgstr "Tout supprimer"
+
+#. Shown when no playlist, folder or TV show has settings of its own.
+#: /resources/lib/script/actions.py
+msgctxt "#32864"
+msgid "No playlist, folder or show has its own settings yet."
+msgstr "Aucune liste de lecture, aucun dossier ni aucune série n’a encore ses propres paramètres."
 
 
 
