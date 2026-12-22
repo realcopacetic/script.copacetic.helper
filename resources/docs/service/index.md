@@ -506,7 +506,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `serve_load`, `serve_load_dialog` | Window property | When the service starts listening for rings | [Served lists](serve.md#the-service-starting) |
 | `serve?…` rings | `NotifyAll` message | When the skin sends one; the lists and probes it names are read then | [Served lists](serve.md) |
 | `focus?…` rings | `NotifyAll` message | When the skin sends one, in turn; the controls it names are read then | [`focus`](../script/actions.md#through-the-service) |
-| `container_reset?…` and the other action rings | `NotifyAll` message | When the skin sends one, in turn with the focus rings (the info dialog's on threads of their own) | [Through the service](../script/actions.md#through-the-service) |
+| `container_reset?…` and the other action rings | `NotifyAll` message | When the skin sends one, in turn with the focus rings (the long ones on threads of their own) | [Through the service](../script/actions.md#through-the-service) |
 
 The service expects no control ids of its own but a plugin progress bar's container
 (`9010`, read for `progress_version`). The trailer feature uses the control ids your
