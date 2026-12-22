@@ -11,6 +11,7 @@ import sqlite3
 import sys
 import time
 from threading import Thread, Timer
+from typing import Any, Callable
 
 import xbmc
 
@@ -84,6 +85,8 @@ RELOAD_COVER_SECS = 0.2
 PLUGIN_BAR = 9010
 # A video update's rebuilt listing rings in the same second, so re-serve this late.
 VIDEO_UPDATE_SECS = 1.0
+# Between tries of an activation that keeps failing; the first retry comes at once.
+ACTIVATE_RETRY_SECS = 30
 # When the other profiles' outputs may be built, and how often that is asked.
 QUIET = "System.IdleTime(30) + !Player.HasVideo"
 QUIET_POLL_SECS = 10
@@ -137,6 +140,11 @@ class Monitor(xbmc.Monitor):
         self.asleep = bool(home().getProperty(SLEEP_PROPERTY))
         self._publish_asleep()
         self.skin = None, None
+        # An activation has begun and not ended: one that raised is tried again.
+        self.activating = False
+        self.activate_due = 0.0
+        # The loop's errors logged so far (log.exception_once).
+        self.failures = set()
         self.reload_due = False
         # The start-up check raised helper_reloading's rebuild dots, not yet handed on.
         self.rebuilding = False
@@ -179,18 +187,24 @@ class Monitor(xbmc.Monitor):
 
     def _run(self) -> None:
         """
-        Service loop: follow the loaded skin's folder, and a new version in it unless
-        empty (Kodi unregisters a skin it is installing); while it opts in, poll at
-        most 1 s apart (lyrics only under the screensaver), else every 2 s.
+        Service loop, a raising pass logged: follow the skin's folder, and a new version
+        in it unless empty (Kodi unregisters a skin it is installing); while it opts in,
+        poll at most 1 s apart (lyrics only under the screensaver), else every 2 s.
         """
-        try:
-            while not self.abortRequested():
+        while not self.abortRequested():
+            try:
                 skin = skin_path()
                 version = skin_version(skin)
-                if skin != self.skin[0] or version and version != self.skin[1]:
+                if (
+                    self.activating
+                    and time.monotonic() >= self.activate_due
+                    or skin != self.skin[0]
+                    or version
+                    and version != self.skin[1]
+                ):
                     self._follow(skin, version)
                 elif self.player_monitor and version:
-                    self._watch_outputs()
+                    self._guard(self._watch_outputs)
                 if self.player_monitor and not self.idle:
                     self.poller()
                 elif self.player_monitor and self.player_monitor.isPlayingAudio():
@@ -198,17 +212,32 @@ class Monitor(xbmc.Monitor):
                     self.waitForAbort(self.player_monitor.watch_lyrics())
                 else:
                     self.waitForAbort(2)
-        except Exception:
-            # Else helper_active sends the skin's rings to no one. Not on Kodi's kill
-            # (SystemExit), which can land after a restarted service has set it again.
-            if self.player_monitor:
-                self._deactivate(gui=not self.abortRequested())
-            raise
+            except Exception:
+                # Kodi never restarts a service that ends, so one bad pass isn't fatal.
+                log.exception_once(
+                    f"{self.__class__.__name__} → Pass failed", self.failures
+                )
+                self.waitForAbort(1)
         # A log off from a key press holds the GUI lock until this stop times
         # out (M836): the next start clears Home's properties instead.
         if self.player_monitor:
             self._deactivate(gui=False)
         log.info(f"{self.__class__.__name__} → Stopped")
+
+    def _guard(self, step: Callable, *args: Any) -> None:
+        """
+        Run one step of a pass; its error is logged once, so it never holds up the
+        steps after it.
+
+        :param step: The step to call.
+        :param args: Its arguments.
+        """
+        try:
+            step(*args)
+        except Exception:
+            log.exception_once(
+                f"{self.__class__.__name__} → Step failed", self.failures
+            )
 
     def _follow(self, skin: str, version: str) -> None:
         """
@@ -219,6 +248,8 @@ class Monitor(xbmc.Monitor):
         :param skin: Loaded skin's folder.
         :param version: Its registered version, "" when unreadable.
         """
+        retry = self.activating and self.skin == (skin, version)
+        self.activating = False
         # Cached by special://skin, which follows the skin.
         load_font.cache_clear()
         if skin != self.skin[0]:
@@ -233,20 +264,38 @@ class Monitor(xbmc.Monitor):
                 SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true"
             )
         elif version and skin_uses_builder():
-            self._activate()
+            self.activating = True
+            try:
+                self._activate(retry)
+            except Exception:
+                # Half active, it would take the skin's rings and never poll.
+                if self.server:
+                    self.server.stop()
+                self.player_monitor = self.server = None
+                if not self.abortRequested():
+                    window_property(ACTIVE_PROPERTY)
+                    window_property(SPEED_DIAL_PROPERTY)
+                self.activate_due = (
+                    time.monotonic() + ACTIVATE_RETRY_SECS if retry else 0.0
+                )
+                raise
+            self.activating = False
         elif version:
             clashes.restore()
 
-    def _activate(self) -> None:
+    def _activate(self, retry: bool) -> None:
         """
         Entering an opted-in skin: check the builder outputs (a slide before any build;
         reload if any changed), start the player monitor and server, publish the other
         profiles, bake login blurs, show context items, then check clashing add-ons.
+
+        :param retry: The last pass's attempt raised after its check: don't repeat that.
         """
-        path, version = self.skin
-        log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
-        self.slideshow = Slideshow()
-        self._builder_elements(start=True)
+        if not (retry and self.slideshow):
+            path, version = self.skin
+            log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
+            self.slideshow = Slideshow()
+            self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
         publish_profiles()
@@ -255,7 +304,11 @@ class Monitor(xbmc.Monitor):
         window_property(ACTIVE_PROPERTY, value="true")
         # A check killed mid-run would block the rest.
         window_property(clashes.ASKING)
-        self._check_clashes()
+        try:
+            self._check_clashes()
+        except Exception:
+            # Not worth the activation; the poller checks again.
+            log.exception(f"{self.__class__.__name__} → Clashes check failed")
 
     def _check_clashes(self, answers: dict | None = None) -> None:
         """
@@ -783,26 +836,30 @@ class Monitor(xbmc.Monitor):
         """
         # Wall-clock, so it runs on through suspend.
         if (now := time.time()) >= self.prune_due:
+            # First, so one that raises waits its hour too.
+            self.prune_due = now + 3600
             try:
                 ApiCacheHandler().prune()
-            except sqlite3.OperationalError as e:
-                log.warning(f"{self.__class__.__name__} → API cache prune: {e}")
-                self.prune_due = now + 3600
+            except sqlite3.DatabaseError:
+                log.exception(f"{self.__class__.__name__} → API cache prune failed")
             else:
                 commons.prune()
                 self.prune_due = now + 86400
-        self.player_monitor.watch_trailer_session()
-        self.player_monitor.expire_seek_offset()
-        self.player_monitor.watch_playnext()
-        self.player_monitor.watch_segments()
-        self.player_monitor.watch_game_osd()
+        for step in (
+            self.player_monitor.watch_trailer_session,
+            self.player_monitor.expire_seek_offset,
+            self.player_monitor.watch_playnext,
+            self.player_monitor.watch_segments,
+            self.player_monitor.watch_game_osd,
+        ):
+            self._guard(step)
         if home().getProperty(SWITCHING):
             # load_profile cleared the slides: a cancelled switch gets one at once.
             self.slideshow.next_slide_at = 0.0
         elif not (self.asleep or self.display_off):
-            self.slideshow.tick()
-        release_refresh()
-        self._build_others(now)
+            self._guard(self.slideshow.tick)
+        self._guard(release_refresh)
+        self._guard(self._build_others, now)
         # A minute apart: its conditions each pause Kodi's frame.
         if now >= self.clash_due:
             self.clash_due = now + 60
