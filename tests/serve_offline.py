@@ -2368,6 +2368,8 @@ class ThreadsTest(unittest.TestCase):
         thread.join()
         self.assertIs(mine[0]._conn, mine[1]._conn)
         self.assertIsNot(mine[0]._conn, theirs[0])
+        # NORMAL (1): no disk flush per commit.
+        self.assertEqual(mine[0]._conn.execute("PRAGMA synchronous").fetchone()[0], 1)
 
     def test_schema_once_per_process(self) -> None:
         path = str(STAGE / "schema.db")

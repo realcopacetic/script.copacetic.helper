@@ -173,6 +173,9 @@ class SQLiteHandler:
                 conn = sqlite3.connect(self.db_path, timeout=5, factory=_Connection)
                 conn.path, conn.inode = self.db_path, os.stat(self.db_path).st_ino
                 conn.execute("PRAGMA journal_mode=WAL;")
+                # No flush per commit: a power cut can lose a cache's last rows, never
+                # corrupt a WAL file. Per connection, as SQLite doesn't keep it.
+                conn.execute("PRAGMA synchronous=NORMAL;")
             conn.row_factory = sqlite3.Row
             # Kept only once it works.
             conns[self.db_path] = conn
