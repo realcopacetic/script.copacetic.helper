@@ -13,9 +13,35 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any, Collection, Mapping
 
-from resources.lib.art import policy
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import LOOKUPS, create_dir, log_json
+
+ART_DB_SCHEMA = (
+    ("cache_key", "TEXT NOT NULL"),
+    ("source_url", "TEXT NOT NULL"),
+    ("process", "TEXT NOT NULL"),
+    ("processed_path", "TEXT"),
+    ("cached_file_hash", "TEXT"),
+    ("width", "INTEGER"),
+    ("height", "INTEGER"),
+    ("opaque", "INTEGER"),
+    ("blur_radius", "INTEGER"),
+    ("edge_trim", "REAL"),
+    ("darken_frame", "TEXT"),
+    ("darken_rects", "TEXT"),
+    ("darken_label", "TEXT"),
+    ("darken_label_font", "TEXT"),
+    ("darken_label_pitch", "INTEGER"),
+    ("measure", "TEXT"),
+    ("ratio", "REAL"),
+    ("element_colors", "TEXT"),
+    ("element_color", "TEXT"),
+)
+ART_DB_UNIQUE = ("cache_key",)
+
+ART_DB_INDEXES = (("idx_source_url", ("source_url",)),)
+
+ART_DB_FIELDS = tuple(name for name, _ in ART_DB_SCHEMA)
 
 TRUNCATE_DB_SCHEMA = (
     ("cache_key", "TEXT NOT NULL UNIQUE"),
@@ -172,8 +198,8 @@ class ArtworkCacheHandler(SQLiteHandler):
         Create artwork cache table and indexes, adding any columns an older
         cache lacks so writes of every ART_DB_FIELDS column succeed.
         """
-        cols_sql = ",\n".join(f"{name} {decl}" for name, decl in policy.ART_DB_SCHEMA)
-        unique_sql = ", ".join(policy.ART_DB_UNIQUE)
+        cols_sql = ",\n".join(f"{name} {decl}" for name, decl in ART_DB_SCHEMA)
+        unique_sql = ", ".join(ART_DB_UNIQUE)
 
         with self._conn as conn:
             conn.execute(f"""
@@ -187,7 +213,7 @@ class ArtworkCacheHandler(SQLiteHandler):
             have = {
                 row[1] for row in conn.execute(f"PRAGMA table_info({self.TABLE_NAME})")
             }
-            missing = [(n, d) for n, d in policy.ART_DB_SCHEMA if n not in have]
+            missing = [(n, d) for n, d in ART_DB_SCHEMA if n not in have]
             for name, decl in missing:
                 conn.execute(f"ALTER TABLE {self.TABLE_NAME} ADD COLUMN {name} {decl}")
             # An older cache: drop its rows from before two-pass, once.
@@ -198,7 +224,7 @@ class ArtworkCacheHandler(SQLiteHandler):
                     " OR (process = 'darken' AND measure IS NULL)"
                 )
 
-            for idx_name, cols in policy.ART_DB_INDEXES:
+            for idx_name, cols in ART_DB_INDEXES:
                 idx_cols_sql = ", ".join(cols)
                 conn.execute(f"""
                     CREATE INDEX IF NOT EXISTS {idx_name}
@@ -211,8 +237,8 @@ class ArtworkCacheHandler(SQLiteHandler):
 
         :param attributes: Canonical artwork attributes for ART_DB_FIELDS.
         """
-        row = tuple(attributes.get(col) for col in policy.ART_DB_FIELDS)
-        self._insert_or_replace(policy.ART_DB_FIELDS, row)
+        row = tuple(attributes.get(col) for col in ART_DB_FIELDS)
+        self._insert_or_replace(ART_DB_FIELDS, row)
 
     def get_entry(self, cache_key: str) -> dict[str, Any] | None:
         """

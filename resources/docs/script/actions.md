@@ -521,7 +521,7 @@ light the chapter focused in Kodi's bookmarks dialog, whose chapter items carry 
 number as `ListItem.Property(chapter)` (1-based, the same n; bookmark items have none,
 so call it for chapter items only). Kodi lists no pair for a first chapter that starts
 at 0, so that chapter and no playing video empty the property. Clear it yourself when
-the list opens: a script still running as it closes can write after its unload.
+the list opens: a call still running as it closes can write after its unload.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -532,7 +532,7 @@ the list opens: a script still running as it closes can write after its unload.
 | Property | Value |
 |---|---|
 | `player_chapter_focus` | `start,end` percentages ending at the chapter's start; empty without one |
-| `player_chapter_focus_number` | The `chapter` it was set for (the script starts a moment after focus moves, so compare it with the focused item's to hide a tick that lags) |
+| `player_chapter_focus_number` | The `chapter` it was set for (the helper runs a moment after focus moves, so compare it with the focused item's to hide a tick that lags) |
 
 ```xml
 <!-- VideoOSDBookmarks.xml: a hidden button in list 11's focused layout, focused on each
@@ -540,7 +540,7 @@ the list opens: a script still running as it closes can write after its unload.
      onfocus condition a bare ListItem is the window's, so name the list -->
 <control type="button">
   <visible allowhiddenfocus="true">false</visible>
-  <onfocus condition="!String.IsEmpty(Container(11).ListItem.Property(chapter))">RunScript(script.copacetic.helper,action=chapter_focus,chapter=$INFO[Container(11).ListItem.Property(chapter)])</onfocus>
+  <onfocus condition="!String.IsEmpty(Container(11).ListItem.Property(chapter))">NotifyAll(script.copacetic.helper,chapter_focus?chapter=$INFO[Container(11).ListItem.Property(chapter)])</onfocus>
   <animation effect="slide" end="0,0" time="150" reversible="false">Focus</animation>
 </control>
 <!-- the tick, while the list has focus and the property is this chapter's -->
@@ -1025,13 +1025,19 @@ a tenth of a second of the press (Kodi hands the service its notifications every
 100 ms at most). The service runs one ring at a time, so a repeated key's ring finds
 focus already moved and, with `from`, moves nothing.
 
+The service takes these actions as rings: `chapter_focus`, `container_reset`, `focus`,
+`lyrics_seek`, `player_stream_refresh`, `playlist_goto`, `rate_song`,
+`search_backspace`, `set_search_query`, `size_identity` and `skip_segment`. Any other
+action needs its `RunScript`.
+
 ```
 NotifyAll(script.copacetic.helper,focus?target=<id>&select_container=<id>&…)
 ```
 
 Only a service that is running hears it, and Kodi drops a ring nobody hears. So
 send it only while `Window(home).Property(helper_active)` is set, which the service
-sets as it starts listening and clears before it stops, and the `RunScript` otherwise. A
+sets as it starts listening and clears before it stops, and the `RunScript` otherwise.
+Copacetic rings without that check where a press lost at Kodi start does no harm. A
 variable can choose, as Kodi resolves `$VAR` in an action when it runs:
 
 ```xml
@@ -1042,7 +1048,8 @@ variable can choose, as Kodi resolves `$VAR` in an action when it runs:
 <onleft>$VAR[action_switcher_left]</onleft>
 ```
 
-Commas split a builtin's params, so a ring's values can't hold one.
+Commas split a builtin's params, so write one inside a value as `%2C`; an `&` inside a
+value, as in a `ring` param, is `%26`.
 
 ---
 
@@ -1301,7 +1308,7 @@ Seeks the playing song to a lyric line: OK on a line of the
 | `time` | Milliseconds | required | Where to seek to |
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=lyrics_seek,time=$INFO[ListItem.Property(time)])</onclick>
+<onclick>NotifyAll(script.copacetic.helper,lyrics_seek?time=$INFO[ListItem.Property(time)])</onclick>
 ```
 
 ---
@@ -1724,9 +1731,9 @@ playback stops), it empties the property.
 
 ```xml
 <!-- VideoOSD.xml -->
-<onload>RunScript(script.copacetic.helper,action=player_stream_refresh,lang=$INFO[Skin.String(subtitle_language)],kind=$INFO[Skin.String(subtitle_kind)])</onload>
+<onload>NotifyAll(script.copacetic.helper,player_stream_refresh?lang=$INFO[Skin.String(subtitle_language)]&amp;kind=$INFO[Skin.String(subtitle_kind)])</onload>
 <!-- DialogSettings.xml, which Kodi also uses for the subtitle and audio settings -->
-<onunload condition="Window.IsVisible(videoosd)">RunScript(script.copacetic.helper,action=player_stream_refresh,lang=$INFO[Skin.String(subtitle_language)],kind=$INFO[Skin.String(subtitle_kind)])</onunload>
+<onunload condition="Window.IsVisible(videoosd)">NotifyAll(script.copacetic.helper,player_stream_refresh?lang=$INFO[Skin.String(subtitle_language)]&amp;kind=$INFO[Skin.String(subtitle_kind)])</onunload>
 ```
 
 ---
@@ -1744,7 +1751,7 @@ clicked song on its own, through `PlayMedia`.
 Example from Copacetic, the music OSD's Playlist rail:
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=playlist_goto,position=$INFO[Container(3220).CurrentItem])</onclick>
+<onclick>NotifyAll(script.copacetic.helper,playlist_goto?position=$INFO[Container(3220).CurrentItem])</onclick>
 ```
 
 ---
@@ -1920,8 +1927,8 @@ list refetches after a like: Kodi skips the library's update for a list that was
 Example: like and unlike the playing song from a button in the music OSD:
 
 ```xml
-<onclick>RunScript(script.copacetic.helper,action=rate_song,id=$INFO[MusicPlayer.DBID])</onclick>
-<altclick>RunScript(script.copacetic.helper,action=rate_song,id=$INFO[MusicPlayer.DBID],rating=0)</altclick>
+<onclick>NotifyAll(script.copacetic.helper,rate_song?id=$INFO[MusicPlayer.DBID])</onclick>
+<altclick>NotifyAll(script.copacetic.helper,rate_song?id=$INFO[MusicPlayer.DBID]&amp;rating=0)</altclick>
 ```
 
 ---
@@ -2132,8 +2139,8 @@ Example from Copacetic, on window load:
 
 For an on-screen keyboard whose keys append to `Window(home).Property(search_query)`
 in XML rather than typing into an edit control. XML can't remove a character, so the
-delete key needs a script, and a script starts a moment after the click (about 0.25 s
-on a Mac, longer on slower boxes). Until its first write the deleted character is still
+delete key needs the helper, which runs a moment after the click (up to 0.1 s as a ring
+through the service, longer as a script). Until its first write the deleted character is still
 in the query, and anything reading the query, such as search rails, sees it.
 
 So every key also appends to a log, `Window(home).Property(search_log)`, in the same
@@ -2173,7 +2180,7 @@ Examples from Copacetic:
 <onclick>SetProperty(search_log,"$INFO[Window(home).Property(search_log)]a",home)</onclick>
 <!-- delete key -->
 <onclick>SetProperty(search_log,"$INFO[Window(home).Property(search_log)]←",home)</onclick>
-<onclick>RunScript(script.copacetic.helper,action=search_backspace)</onclick>
+<onclick>NotifyAll(script.copacetic.helper,search_backspace)</onclick>
 ```
 
 ---
@@ -2294,7 +2301,7 @@ Example from Copacetic:
 
 ```xml
 <!-- on the edit control: typing and Kodi's keyboard -->
-<ontextchange>RunScript(script.copacetic.helper,action=set_search_query,id=4200,min_length=1)</ontextchange>
+<ontextchange>NotifyAll(script.copacetic.helper,set_search_query?id=4200&amp;min_length=1)</ontextchange>
 <!-- on a results container: movies whose title contains the query -->
 <content>videodb://movies/titles/?xsp=%7B%22rules%22%3A%7B%22and%22%3A%5B%7B%22field%22%3A%22title%22%2C%22operator%22%3A%22contains%22%2C%22value%22%3A%5B$ESCINFO[Window(home).Property(search_query)]%5D%7D%5D%7D%2C%22type%22%3A%22movies%22%7D</content>
 ```
@@ -2510,12 +2517,13 @@ the seek bar dialog, opened when video goes full screen (and after a skin reload
 itself and has the OSD size again on its next open:
 
 ```xml
-<onload condition="!String.IsEqual(Window(home).Property(player_identity_videoosd),Window(home).Property(player_clearlogo))">RunScript(script.copacetic.helper,action=size_identity,fit=600,90,id=4045)</onload>
+<onload condition="!String.IsEqual(Window(home).Property(player_identity_videoosd),Window(home).Property(player_clearlogo))">NotifyAll(script.copacetic.helper,size_identity?fit=600%2C90&amp;id=4045)</onload>
 ```
 
 ```xml
 <onload>ClearProperty(player_identity_videoosd,home)</onload>
-<onload>RunScript(script.copacetic.helper,action=size_identity,fit=600,90,id=4045,window=seekbar)</onload>
+<onload condition="String.IsEmpty(Window(home).Property(helper_active))">RunScript(script.copacetic.helper,action=size_identity,fit=600,90,id=4045,window=seekbar)</onload>
+<onload condition="!String.IsEmpty(Window(home).Property(helper_active))">NotifyAll(script.copacetic.helper,size_identity?fit=600%2C90&amp;id=4045&amp;window=seekbar)</onload>
 ```
 
 ---
@@ -2538,7 +2546,7 @@ Example from Copacetic, the skip button's OK (`skip_live` compares the held star
 checks the playhead is still inside):
 
 ```xml
-<onclick condition="$EXP[skip_live]">RunScript(script.copacetic.helper,action=skip_segment,seek=$INFO[Window(home).Property(player_skip_seek)])</onclick>
+<onclick condition="$EXP[skip_live]">NotifyAll(script.copacetic.helper,skip_segment?seek=$INFO[Window(home).Property(player_skip_seek)])</onclick>
 ```
 
 ---

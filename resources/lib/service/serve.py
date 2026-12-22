@@ -3,8 +3,8 @@
 """
 Served focus calls: when an item settles the skin rings, naming lists and the
 probe labels holding their params, and the warm service fills each list in turn.
-Also runs the skin's action rings (focus, container_reset), turns slide families and
-typed lines. The ring: resources/docs/service/serve.md.
+Also runs the skin's action rings (CALLS), turns slide families and typed
+lines. The ring: resources/docs/service/serve.md.
 """
 
 import math
@@ -36,7 +36,22 @@ from resources.lib.shared.utilities import (
 
 VERB = "serve"
 # Script actions a ring runs in the service, skipping the interpreter start.
-CALLS = frozenset({"focus", "container_reset"})
+# They run one at a time, so only quick ones belong here.
+CALLS = frozenset(
+    {
+        "chapter_focus",
+        "container_reset",
+        "focus",
+        "lyrics_seek",
+        "player_stream_refresh",
+        "playlist_goto",
+        "rate_song",
+        "search_backspace",
+        "set_search_query",
+        "size_identity",
+        "skip_segment",
+    }
+)
 LOAD = "serve_load"
 LOAD_DIALOG = "serve_load_dialog"
 PLUGIN = "plugin://script.copacetic.helper/?"

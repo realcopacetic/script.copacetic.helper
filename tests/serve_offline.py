@@ -333,6 +333,33 @@ class ServeTest(unittest.TestCase):
             [c.args for c in get.return_value.selectItem.call_args_list], [(4,), (0,)]
         )
 
+    def test_a_ring_keeps_a_comma_and_an_inner_ring_in_its_values(self) -> None:
+        from resources.lib.script import actions
+
+        self.assertLessEqual(serve.CALLS, set(actions.REGISTRY))
+        heard = []
+        listener = serve._Listener(Mock(), heard.append)
+        for ring in (
+            "size_identity?fit=600%2C90&id=4045&window=seekbar",
+            "set_search_query?hold_while=Control.IsVisible(6008)&id=4200"
+            "&ring=serve?lists=9040:6904%26mark=moved_primary%26wait=225",
+        ):
+            listener.onNotification("script.copacetic.helper", f"Other.{ring}", "null")
+        self.assertEqual(
+            heard,
+            [
+                ("size_identity", {"fit": "600,90", "id": "4045", "window": "seekbar"}),
+                (
+                    "set_search_query",
+                    {
+                        "hold_while": "Control.IsVisible(6008)",
+                        "id": "4200",
+                        "ring": "serve?lists=9040:6904&mark=moved_primary&wait=225",
+                    },
+                ),
+            ],
+        )
+
     def test_a_bind_names_the_arrival_and_its_item(self) -> None:
         self.assertEqual(serve.Server._item(SETTLE), "54/3/12/")  # a kept item's
         self.assertEqual(serve.Server._item(MOVE), "")  # a token names none

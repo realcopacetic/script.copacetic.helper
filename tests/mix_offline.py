@@ -595,22 +595,22 @@ class Click(unittest.TestCase):
         mocks = {
             "kept_mix": mock.Mock(side_effect=draw),
             "genre_mix": mock.Mock(side_effect=draw),
-            "play_files": mock.Mock(),
             "recheck_similar": mock.Mock(),
             "look_up_similar": mock.Mock(),
             "mix_songs": mock.Mock(return_value=[{"file": "/m/2.flac"}]),
         }
         dialog = mock.Mock()
         with (
-            mock.patch.object(actions, "genre_ids", lambda: {"Slowcore": 3}),
-            mock.patch.object(actions, "played_songs", lambda genres: []),
+            mock.patch.object(mix, "genre_ids", lambda: {"Slowcore": 3}),
+            mock.patch.object(mix, "played_songs", lambda genres: []),
             mock.patch.object(actions, "mark_source"),
             mock.patch.object(actions.xbmcgui, "Dialog", lambda: dialog),
-            mock.patch.multiple(actions, **mocks),
+            mock.patch.object(actions, "play_files") as played,
+            mock.patch.multiple(mix, **mocks),
         ):
             actions.start_mix(id=id, type=type)
         toasts = [c.args[1] for c in dialog.notification.call_args_list]
-        return mocks | {"offline": offline, "toasts": toasts}
+        return mocks | {"play_files": played, "offline": offline, "toasts": toasts}
 
     def test_a_card_plays_its_buckets_kept_mix_stale_or_not(self):
         calls = self.start("daily")

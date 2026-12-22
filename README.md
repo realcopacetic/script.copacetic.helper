@@ -117,7 +117,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`multiart.py`](resources/lib/art/multiart.py) — Multiart: builds each item's slide sequence from library art and TMDb extras, and fills the skin's FadeLabel controls that rotate it.
 - [`names.py`](resources/lib/art/names.py) — The art types an artwork serve handles and their URL params, with no imports, so plugin.py reads them without opts.py.
 - [`opts.py`](resources/lib/art/opts.py) — Artwork options from plugin params: which art URLs are read whole and what each art type runs (crop, blur, darken, palette).
-- [`policy.py`](resources/lib/art/policy.py) — Artwork policy: database field names, which art types each process reads, and ColorConfig, the tuning numbers for colour analysis and contrast.
+- [`policy.py`](resources/lib/art/policy.py) — Artwork policy: which art types each process reads, and ColorConfig, the tuning numbers for colour analysis and contrast.
 - [`processor.py`](resources/lib/art/processor.py) — PIL transforms for one art: crop, blur and the darken measurement compose reads.
 - [`slideshow.py`](resources/lib/art/slideshow.py) — The global background slideshow: picks art from the skin's chosen source and publishes one set of window properties per slide on an interval.
 - [`splash.py`](resources/lib/art/splash.py) — Splash and login-screen backgrounds: blurred fanart saved in the master profile's add-on data for every profile.
@@ -125,6 +125,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 
 **`builders/`**
 
+- [`arithmetic.py`](resources/lib/builders/arithmetic.py) — Arithmetic in the builder's tokens ("{count*100}"), worked out from the values around them.
 - [`build_elements.py`](resources/lib/builders/build_elements.py) — Runs the skin's template build: merges mappings, hands each template folder to its builder and writes the outputs.
 - [`builder_config.py`](resources/lib/builders/builder_config.py) — Which builder handles each template folder and how its output is written, plus the resolvers' read-side folders.
 - [`logic.py`](resources/lib/builders/logic.py) — RuleEngine: evaluates template conditions (constants, xml(), focused(), | and +, named evaluators) and builds inversion expressions.
