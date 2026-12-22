@@ -63,6 +63,9 @@ WAIT_MAX = 5
 # A slide shows for the dwell it replaces (4.8 s pause, 0.2 s fade), made LEAD s early.
 DWELL = 5.0
 LEAD = 1.5
+# The listener's wait in seconds: Kodi delivers rings only between waits, its own up to
+# 100 ms long. Shorter hears a ring sooner, but every wait costs CPU.
+LISTEN_POLL = 0.02
 # How often a held turn asks whether its trailer request is still on its way.
 HOLD_POLL = 0.25
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
@@ -381,7 +384,7 @@ class Server:
         Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
-        """Release the threads: the listener within a second, the others at once."""
+        """Release the threads: the listener within LISTEN_POLL, the others at once."""
         self.stopped = True
         self.rung.set()
         self.handed.set()
@@ -625,7 +628,7 @@ class Server:
         listener = _Listener(self._ring, self.calls.put)
         # Once it hears, so a load after this rings it.
         self._load()
-        while not self.stopped and not listener.waitForAbort(1):
+        while not self.stopped and not listener.waitForAbort(LISTEN_POLL):
             pass
 
     def _call(self) -> None:
