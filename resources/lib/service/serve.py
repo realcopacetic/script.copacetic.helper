@@ -52,8 +52,10 @@ CALLS = frozenset(
         "skip_segment",
     }
 )
-# These can last as long as the info dialog they open or watch, so each gets a thread.
-LONG_CALLS = frozenset({"info", "info_back", "info_swap", "rails_reset"})
+# These can last as long as an info dialog or a web fetch, so each gets a thread.
+LONG_CALLS = frozenset(
+    {"info", "info_back", "info_swap", "play_trailer", "rails_reset"}
+)
 LOAD = "serve_load"
 LOAD_DIALOG = "serve_load_dialog"
 PLUGIN = "plugin://script.copacetic.helper/?"

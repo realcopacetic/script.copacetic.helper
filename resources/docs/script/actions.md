@@ -1028,8 +1028,9 @@ focus already moved and, with `from`, moves nothing.
 The service takes these actions as rings: `chapter_focus`, `container_reset`, `focus`,
 `lyrics_seek`, `player_stream_refresh`, `playlist_goto`, `rate_song`,
 `search_backspace`, `set_search_query`, `size_identity` and `skip_segment`, and, each on
-a thread of its own as they can last as long as the info dialog, `info`, `info_back`,
-`info_swap` and `rails_reset`. Any other action needs its `RunScript`.
+a thread of its own as they can last as long as an info dialog or a web fetch, `info`,
+`info_back`, `info_swap`, `play_trailer` and `rails_reset`. Any other action needs its
+`RunScript`.
 
 ```
 NotifyAll(script.copacetic.helper,focus?target=<id>&select_container=<id>&…)
