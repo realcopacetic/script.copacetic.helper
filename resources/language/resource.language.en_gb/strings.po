@@ -203,14 +203,14 @@ msgstr ""
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32031"
-msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
+msgid "Remove the online artwork from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
 msgstr ""
 
 #. %s is Kodi's own "Artists" or "Albums". "Change information provider" is Kodi's #20195 and "Set
 #. for all shown" stands for its #38065 and #38067: follow Kodi's translation of them. Keep %s; write a literal % as %%.
 #: /resources/lib/script/actions.py
 msgctxt "#32032"
-msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider → Set for all shown."
+msgid "Remove all the artwork (embedded covers stay) from everything in Kodi's %s list? An artist also loses its discography and music video links until refreshed. Then refresh them all: Change information provider › Set for all shown."
 msgstr ""
 
 #: /resources/settings.xml
