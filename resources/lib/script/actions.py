@@ -2026,6 +2026,7 @@ def roll_seed(
     min_items: str = "10",
     folders: str = "",
     folders_mode: str = "",
+    folders_rule: str = "",
     **kwargs: str,
 ) -> None:
     """
@@ -2039,6 +2040,7 @@ def roll_seed(
     :param min_items: Fewest items a genre must hold to be picked.
     :param folders: Path fragments split on ";" the picks and paths keep to.
     :param folders_mode: "hide" to leave the folders out instead.
+    :param folders_rule: Skin string to keep the folders' URL-encoded xsp rule in.
     """
     if not prop:
         log.debug("roll_seed → 'prop' kwarg is required")
@@ -2046,11 +2048,18 @@ def roll_seed(
     seed = str(random.randrange(2**31))
     window_id = to_int(window_id, HOME_WINDOW)
     window_property(prop, value=seed, window_id=window_id)
-    if not genres:
+    if not (genres or folders_rule):
         return
     from resources.lib.library.library import folder_rules
 
     rules = folder_rules(folders, folders_mode)
+    if folders_rule:
+        rule = quote(json.dumps(rules[0]), safe="") if rules else ""
+        # A write saves the skin's settings, so only a changed rule is written.
+        if rule != infolabel(f"Skin.String({folders_rule})"):
+            skin_string(folders_rule, rule)
+    if not genres:
+        return
     for name, value in _genre_picks(genres, to_int(min_items, 10), seed, rules).items():
         window_property(name, value=value, window_id=window_id)
 

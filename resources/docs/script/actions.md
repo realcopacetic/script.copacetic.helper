@@ -2110,6 +2110,7 @@ make random choices in XML that stay the same until you roll again.
 | `genres` | `type:count` pairs joined by `\|`, types `movie`, `tvshow` | none | Also pick that many genres of each type, as [`random_genre`](../plugins/library.md#random_genre) does for slots `0` to `count - 1` with the new seed, so no plugin call is needed. A count left empty picks none; a pair of another type is logged and skipped. |
 | `min_items` | whole number | `10` | Fewest items a genre must hold to be picked |
 | `folders`, `folders_mode` | as in [`in_progress`](../plugins/library.md#in_progress) | none | Count genres within those folders (or outside them, with `hide`), and add the same rule to each `_options` playlist |
+| `folders_rule` | skin string name | none | Also keep that folder rule in this skin string, URL-encoded, for your own `videodb://` paths. Written only when it changes, and cleared without `folders`. |
 
 The seed is written first, so lists keyed on it don't wait for the genre reads. With
 `genres`, each pick then goes to `random_genre_{type}_{slot}` (the genre's name, for
@@ -2125,6 +2126,15 @@ every roll:
 ```xml
 <onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:2|tvshow:1)</onload>
 <content sortby="random" limit="20">$INFO[Window(home).Property(random_genre_movie_0_options),videodb://movies/titles/?]</content>
+```
+
+`folders_rule` holds one smart playlist rule. Put it in the `and` list of a path's own
+`xsp=`, after another rule (here, unwatched). With no folders the string is empty, so the
+path stays as it was. A separate `filter=` option also works, but Kodi treats that as a
+filter the viewer set, so Back clears it before it leaves a show opened from the list:
+
+```xml
+<content>videodb://movies/titles/?xsp=%7B%22type%22%3A%22movies%22%2C%22rules%22%3A%7B%22and%22%3A%5B%7B%22field%22%3A%22playcount%22%2C%22operator%22%3A%22is%22%2C%22value%22%3A%220%22%7D$INFO[Skin.String(my_rule),%2C]%5D%7D%7D</content>
 ```
 
 Example from Copacetic, on window load:

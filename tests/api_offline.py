@@ -38,6 +38,7 @@ import unittest
 import urllib.request
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
+from functools import partial
 from operator import itemgetter
 from pathlib import Path
 from unittest import mock
@@ -4547,6 +4548,37 @@ class RollSeedGenres(unittest.TestCase):
             xsp["rules"]["and"][1],
             {"field": "path", "operator": "doesnotcontain", "value": ["/kids/"]},
         )
+
+    def test_folders_rule_is_kept_in_its_skin_string(self):
+        strings = {"rule": ""}
+        writes = []
+
+        def write(key, value):
+            writes.append(value)
+            strings[key] = value
+
+        patch(
+            self,
+            (actions, "skin_string", write),
+            (actions, "infolabel", lambda label: strings[label[12:-1]]),
+        )
+        roll = partial(actions.roll_seed, prop="random_seed", folders_rule="rule")
+        roll()
+        self.assertEqual(writes, [])
+        for _ in range(2):
+            roll(folders="/kids & co/;/Séries, 4K/", folders_mode="hide")
+        self.assertEqual(len(writes), 1)
+        self.assertRegex(writes[0], r"^[\w%.~-]+$")
+        self.assertEqual(
+            json.loads(unquote(writes[0])),
+            {
+                "field": "path",
+                "operator": "doesnotcontain",
+                "value": ["/kids & co/", "/Séries, 4K/"],
+            },
+        )
+        roll()
+        self.assertEqual(writes[1:], [""])
 
     def test_bad_pair_is_skipped_after_the_seed(self):
         actions.roll_seed(prop="random_seed", genres="album:2|movie|tvshow:1|")
