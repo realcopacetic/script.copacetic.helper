@@ -114,6 +114,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
+| [`set_kodi_setting`](#set_kodi_setting) | Writes one of Kodi's own settings |
 | [`set_runtime_field`](#set_runtime_field) | Writes one field of a builder mapping's entry, and waits for its skin setting |
 | [`set_search_query`](#set_search_query) | Copies an edit control's text into a window property |
 | [`shuffle`](#shuffle) | Plays an artist, album, genre, year or music playlist, shuffled |
@@ -2249,6 +2250,24 @@ Example from Copacetic, the view menu's clear button, which empties the filter b
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=set_edit,id=19,return_id=19)</onclick>
+```
+
+---
+
+## set_kodi_setting
+
+Writes one of Kodi's own settings (JSON-RPC `Settings.SetSettingValue`), so a skin can
+offer it in a [wizard](#wizard) step or a row of its own settings. The value is read as
+the type the setting holds now: on/off, a whole number, a number or text. It isn't for
+settings that hold a list. Read an on/off one back with `System.GetBool(<id>)`.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | a Kodi setting's id | required | The setting, e.g. `filelists.showparentdiritems` |
+| `value` | text | required | The value to store. For an on/off setting, `true`, `1`, `yes` and `on` (any case) switch it on, anything else off |
+
+```json
+{ "type": "runtime_script", "action": "set_kodi_setting", "kwargs": { "id": "filelists.showparentdiritems", "value": "false" } }
 ```
 
 ---

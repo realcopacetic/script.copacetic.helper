@@ -189,6 +189,10 @@ python tests/editor_offline.py
 # state is written over in place
 python tests/runtime_field_offline.py
 
+# set_kodi_setting (script/actions.py) with JSON-RPC stubbed: the value sent as the type
+# the setting holds now
+python tests/kodi_setting_offline.py
+
 # JSON files (shared/json.py write_json): a missing folder (the helper's add-on data on a
 # new profile) made, only the file left in it, and one already there replaced
 python tests/json_offline.py
