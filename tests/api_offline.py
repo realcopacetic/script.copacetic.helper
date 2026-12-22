@@ -3743,6 +3743,12 @@ class ProgressbarTest(unittest.TestCase):
         self.handler.params["date_format"] = "%-d %b %Y, %d"
         self.assertEqual(self.handler._air_day(Day(2027, 3, 4)), "4 #53 2027, 04")
 
+    def test_air_day_puts_the_month_first_where_the_language_does(self):
+        area = sys.modules[type(self.handler)._air_day.__module__]
+        for month, text in (("11月", "11月28日"), ("11월", "11월28일"), ("Nov", "28 Nov")):
+            with mock.patch.object(area, "getLocalizedString", {61: month}.get):
+                self.assertEqual(self.handler._air_day(date(2027, 11, 28)), text)
+
     def test_follow_tmdb_is_opt_in_and_masked(self):
         asks, followed = [], [False]
 
