@@ -45,6 +45,20 @@ GIL_SHARE_SECS = 0.05
 # Seconds a build for a profile that isn't loaded sleeps instead, so it takes half a
 # core at most while Kodi is in use.
 QUIET_SECS = 0.05
+# The builders and every shared module they import, directly or through another
+# (tests/builder_offline.py checks the list), in resources/lib.
+BUILD_CODE = (
+    "builders/*.py",
+    "shared/genres.py",
+    "shared/hash.py",
+    "shared/json.py",
+    "shared/logger.py",
+    "shared/notices.py",
+    "shared/profiles.py",
+    "shared/sqlite.py",
+    "shared/utilities.py",
+    "shared/xml.py",
+)
 
 
 class BuildStopped(Exception):
@@ -53,17 +67,15 @@ class BuildStopped(Exception):
 
 def code_stamp() -> str:
     """
-    Digest of the helper's Python files (paths, sizes, times), so a build reuses no
-    piece an edited builder made, though its version is unchanged.
+    Digest of the Python code a build runs (BUILD_CODE), by content: an edited builder
+    reuses no piece it made before, while an update that leaves it alone reuses them all.
 
     :return: Short hex digest.
     """
-    files = sorted(
-        (str(path), stat.st_size, stat.st_mtime_ns)
-        for path in Path(__file__).parents[2].rglob("*.py")
-        if (stat := path.stat())
-    )
-    return short_hash(repr(files), 12)
+    lib = Path(__file__).parents[1]
+    files = sorted(path for pattern in BUILD_CODE for path in lib.glob(pattern))
+    digests = [(path.relative_to(lib).as_posix(), file_hash(path)) for path in files]
+    return short_hash(repr(digests), 12)
 
 
 def output_path(config: dict, copies: Path | None = None) -> str:
@@ -417,7 +429,7 @@ class BuildElements:
         """
         xbmcvfs.delete(resolver_cache_path(self.folder))
         self.runtime_manager.initialize_runtime_state()
-        # Not the stamp, which every update changes (skin version, template times).
+        # Not the stamp, which every update changes (versions, template times).
         key = f"{skin_id(skin_path())}/{code_stamp()}"
         whole = len(self.selected) == len(BUILDER_CONFIG)
         last = read_json(build_pieces_path(self.folder), {}) if whole else {}
