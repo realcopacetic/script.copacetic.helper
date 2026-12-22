@@ -94,6 +94,7 @@ DETAILS = {
 # Relative to the active skin: resolve with skin_path() when used, never at import.
 SKINXML = "16x9"
 TEMPLATES = "extras/templates"
+FACTORY_PIECES = "extras/factory/build_pieces.json"
 VARIABLES = f"{SKINXML}/script-copacetic-helper_variables.xml"
 EXPRESSIONS = f"{SKINXML}/script-copacetic-helper_expressions.xml"
 INCLUDES = f"{SKINXML}/script-copacetic-helper_includes.xml"
