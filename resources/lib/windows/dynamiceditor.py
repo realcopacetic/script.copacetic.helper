@@ -213,12 +213,14 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             return
 
         if self.listitems:
+            # Queued behind the list's items; SetFocus() can overtake them, and Kodi
+            # won't focus an empty list.
             if focus := self.first_focus or self.host_focus:
-                log.execute(f"SetFocus({focus})")
+                self.setFocusId(int(focus))
                 # onAction runs after Kodi moves focus, so seed the focus it leaves.
                 self._prev_focus_id = int(focus)
             else:
-                log.execute(f"SetFocus({self._list_container.getId()})")
+                self.setFocusId(self._list_container.getId())
             self._update_mgmt_buttons()
             self._refresh_ui(update_row=False)
 
