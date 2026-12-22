@@ -632,7 +632,9 @@ class MusicHandlers:
             and (found[0], found[1][f"{found[0]}id"]) == (media, dbid)
         ]
         known = {album["albumid"] for album in albums}
-        for album in self._soundtrack_links(media, item["uniqueid"], properties):
+        for album in self._soundtrack_links(
+            media, item.get("uniqueid", {}), properties
+        ):
             if album["albumid"] not in known and (
                 linked := claim(album["title"])
             ).covers(season):
@@ -719,7 +721,7 @@ class MusicHandlers:
         """
         from resources.lib.shared import wikidata_details as wd
 
-        found = wd.linked(wd.video_key(fit[0], fit[1]["uniqueid"]))
+        found = wd.linked(wd.video_key(fit[0], fit[1].get("uniqueid", {})))
         return (
             album["musicbrainzreleasegroupid"] in found.get("soundtracks", []),
             not set(album["musicbrainzalbumartistid"]).isdisjoint(
@@ -780,7 +782,7 @@ class MusicHandlers:
             )
             for row in rows:
                 if any(
-                    kind in (type, "") and row["uniqueid"].get(name) == value
+                    kind in (type, "") and row.get("uniqueid", {}).get(name) == value
                     for kind, name, value in films
                 ):
                     dbid, properties = row[f"{type}id"], JSON_PROPERTIES[type]

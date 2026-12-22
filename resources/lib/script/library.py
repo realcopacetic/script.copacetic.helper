@@ -180,7 +180,7 @@ def api_rows(type: str, dbid: int) -> tuple[list[str], list[str]]:
         type, dbid = "tvshow", _details(type, dbid, "tvshowid")["tvshowid"]
     if type not in ("movie", "tvshow"):
         return [], []
-    ids = _details(type, dbid, "uniqueid")["uniqueid"]
+    ids = _details(type, dbid, "uniqueid").get("uniqueid", {})
     tmdb = ids.get("tmdb")
     from resources.lib.apis.theintrodb import IDS
 
