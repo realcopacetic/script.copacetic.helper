@@ -404,31 +404,52 @@ def bake_profiles(**kwargs: str) -> None:
 
 
 @action
-def load_profile(name: str, **kwargs: str) -> None:
+def load_profile(name: str, held: str = "", **kwargs: str) -> None:
     """
     Load profile name, asking for a locked one's code, with this profile's slides
     cleared so none shows in it. A builder skin gets its outputs back first, so it
-    starts without a rebuild; ours return if it hasn't loaded a minute on.
+    starts without a rebuild; ours return if the code is cancelled or wrong.
+
+    :param name: Profile name.
+    :param held: Home property the skin holds through the switch, cleared if it fails.
     """
     from resources.lib.art.slideshow import clear_slides
     from resources.lib.shared.profiles import SWITCHING, restore_outputs
 
     current = infolabel("System.ProfileName")
-    clear_slides()
+    # Set first, so a slide on its way isn't published after the clear.
     window_property(SWITCHING, value="true")
+    clear_slides()
     restored = skin_uses_builder() and restore_outputs(name)
-    if not restored:
-        window_property(SWITCHING)
-    xbmc.executebuiltin(f'LoadProfile("{name}",prompt)')
-    if not restored:
+    xbmc.executebuiltin(f"LoadProfile({paramify(name)},prompt)")
+    _await_load()
+    # The new profile's service clears SWITCHING.
+    if infolabel("System.ProfileName") != current or xbmc.Monitor().abortRequested():
         return
-    monitor = xbmc.Monitor()
-    for _ in range(60):
-        # The new profile's service clears SWITCHING.
-        if monitor.waitForAbort(1) or infolabel("System.ProfileName") != current:
-            return
-    restore_outputs(current)
+    if restored:
+        restore_outputs(current)
+    if held:
+        window_property(held)
     window_property(SWITCHING)
+
+
+def _await_load() -> None:
+    """
+    Wait until a LoadProfile just sent has loaded or been given up: two builtins in a
+    row land with no dialog up. Kodi runs builtins under its code prompt too, and queues
+    the load as the prompt closes; wait=True would hold the GIL.
+    """
+    monitor, quiet = xbmc.Monitor(), 0
+    while quiet < 2:
+        token = str(time.monotonic_ns())
+        xbmc.executebuiltin(f"SetProperty(helper_load_token,{token},home)")
+        while home().getProperty("helper_load_token") != token:
+            if monitor.waitForAbort(0.1):
+                return
+        quiet = 0 if condition("System.HasVisibleModalDialog") else quiet + 1
+        if monitor.waitForAbort(0.1):
+            return
+    window_property("helper_load_token")
 
 
 @action
