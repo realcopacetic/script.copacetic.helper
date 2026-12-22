@@ -110,32 +110,32 @@
     <assets>
       <icon>resources/icon.png</icon>
       <fanart>resources/fanart.jpg</fanart>
-      <screenshot>resources/Copacetic_Helper.jpg</screenshot>
-      <screenshot>resources/Synced_lyrics_from_LRCLIB.jpg</screenshot>
-      <screenshot>resources/Daily_mixes_based_on_your_listening_activity.jpg</screenshot>
-      <screenshot>resources/Trailers_play_in_place_as_you_browse_and_go_full_screen_without_restarting.jpg</screenshot>
-      <screenshot>resources/Skip_intro,_recap_and_credits,_and_play_next,_with_TheIntroDB.jpg</screenshot>
-      <screenshot>resources/Artwork_cropped,_blurred,_darkened_and_turned_into_colour_palettes.jpg</screenshot>
-      <screenshot>resources/Every_view,_widget_and_menu_built_from_templates_and_your_settings.jpg</screenshot>
-      <screenshot>resources/Details_from_TMDB,_ListenBrainz,_Deezer,_TheIntroDB,_LRCLIB_and_Wikidata.jpg</screenshot>
-      <screenshot>resources/Background_slideshow_from_your_library_or_a_folder.jpg</screenshot>
-      <screenshot>resources/Endless_queue_from_similar_artists.jpg</screenshot>
+      <screenshot>resources/Backstage,_so_you_can_sit_back.jpg</screenshot>
+      <screenshot>resources/Sing_along,_line_by_line.jpg</screenshot>
+      <screenshot>resources/A_fresh_mix_every_day,_made_from_what_you_play.jpg</screenshot>
+      <screenshot>resources/Try_the_trailer_before_you_commit.jpg</screenshot>
+      <screenshot>resources/Go_on_then,_one_more_episode.jpg</screenshot>
+      <screenshot>resources/Every_film_brings_its_own_colours.jpg</screenshot>
+      <screenshot>resources/Something_for_every_mood.jpg</screenshot>
+      <screenshot>resources/Two_free_keys,_a_lot_more_to_explore.jpg</screenshot>
+      <screenshot>resources/Something_beautiful_while_you_decide.jpg</screenshot>
+      <screenshot>resources/The_album_ends,_the_music_carries_on.jpg</screenshot>
     </assets>
-    <summary lang="en_GB">Does the background work for the Copacetic 2 skin.</summary>
-    <description lang="en_GB">Copacetic Helper does the background work for the Copacetic 2 skin. It builds its views and Home rows from your settings, prepares artwork, plays trailers as you browse, skips intros and credits, finds synced lyrics and makes daily mixes.[CR]TMDB and ListenBrainz need your own token in its settings; Deezer, TheIntroDB, LRCLIB and Wikidata need none, and each can be turned off.[CR]This product uses the TMDB API but is not endorsed or certified by TMDB (https://www.themoviedb.org).</description>
-    <summary lang="de_DE">Der Motor hinter dem Skin Copacetic 2.</summary>
-    <description lang="de_DE">Copacetic Helper erstellt die Layouts und das Artwork des Skins Copacetic 2. TMDB- und ListenBrainz-Token in seinen Einstellungen schalten Extras frei.[CR]Dieses Produkt verwendet die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert (https://www.themoviedb.org).</description>
-    <summary lang="es_ES">El motor de la skin Copacetic 2.</summary>
-    <description lang="es_ES">Copacetic Helper crea los diseños y la ilustración de la skin Copacetic 2. Los tokens de TMDB y ListenBrainz en sus ajustes añaden extras.[CR]Este producto utiliza la API de TMDB, pero no está respaldado ni certificado por TMDB (https://www.themoviedb.org).</description>
-    <summary lang="fr_FR">Le moteur de l'habillage Copacetic 2.</summary>
-    <description lang="fr_FR">Copacetic Helper construit les dispositions et les illustrations de l'habillage Copacetic 2. Des jetons TMDB et ListenBrainz dans ses paramètres ajoutent des extras.[CR]Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB (https://www.themoviedb.org).</description>
-    <summary lang="it_IT">Il motore della skin Copacetic 2.</summary>
-    <description lang="it_IT">Copacetic Helper crea i layout e l'artwork della skin Copacetic 2. I token TMDB e ListenBrainz nelle sue impostazioni aggiungono funzioni extra.[CR]Questo prodotto utilizza l'API di TMDB ma non è approvato né certificato da TMDB (https://www.themoviedb.org).</description>
-    <summary lang="pl_PL">Silnik skóry Copacetic 2.</summary>
-    <description lang="pl_PL">Copacetic Helper buduje układy i grafiki skóry Copacetic 2. Tokeny TMDB i ListenBrainz w jego ustawieniach dodają dodatkowe funkcje.[CR]Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB (https://www.themoviedb.org).</description>
-    <summary lang="sv_SE">Motorn bakom skalet Copacetic 2.</summary>
-    <description lang="sv_SE">Copacetic Helper bygger skalet Copacetic 2:s layouter och bilder. TMDB- och ListenBrainz-token i dess inställningar ger extra funktioner.[CR]Den här produkten använder TMDB API men är inte godkänd eller certifierad av TMDB (https://www.themoviedb.org).</description>
-    <summary lang="zh_CN">为 Copacetic 2 皮肤完成后台工作。</summary>
-    <description lang="zh_CN">Copacetic Helper 为 Copacetic 2 皮肤完成后台工作：按你的设置构建视图和主界面行，处理图片，浏览时播放预告片，跳过片头和片尾，查找同步歌词，并生成每日歌单。[CR]TMDB 和 ListenBrainz 需要在其设置中填写你自己的令牌；Deezer、TheIntroDB、LRCLIB 和 Wikidata 无需令牌，且每项都可关闭。[CR]本产品使用 TMDB API，但未经 TMDB 认可或认证 (https://www.themoviedb.org)。</description>
+    <summary lang="en_GB">Every real good time needs a little help.</summary>
+    <description lang="en_GB">Stay on the sofa. Copacetic Helper works behind the scenes of the Copacetic 2 skin: trailers play as you browse, one press skips the intro, lyrics keep time with the song, and there's a fresh mix of your music every day.[CR]TMDB and ListenBrainz need your own free token in its settings; Deezer, TheIntroDB, LRCLIB and Wikidata need none, and each can be turned off.[CR]This product uses the TMDB API but is not endorsed or certified by TMDB (https://www.themoviedb.org).</description>
+    <summary lang="de_DE">Für eine richtig gute Zeit braucht es ein wenig Hilfe.</summary>
+    <description lang="de_DE">Einfach auf dem Sofa bleiben. Copacetic Helper arbeitet im Hintergrund des Skins Copacetic 2: Trailer laufen beim Stöbern, ein Tastendruck überspringt das Intro, Liedtexte laufen im Takt mit, und jeden Tag wartet ein neuer Mix aus der eigenen Musik.[CR]TMDB und ListenBrainz benötigen einen eigenen kostenlosen Token in den Einstellungen; Deezer, TheIntroDB, LRCLIB und Wikidata benötigen keinen, und jeder Dienst lässt sich abschalten.[CR]Dieses Produkt verwendet die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert (https://www.themoviedb.org).</description>
+    <summary lang="es_ES">Todo buen rato necesita un poco de ayuda.</summary>
+    <description lang="es_ES">Quédese en el sofá. Copacetic Helper trabaja entre bastidores para el skin Copacetic 2: los tráileres se reproducen mientras navega, una pulsación salta la intro, las letras siguen el ritmo de la canción y cada día le espera un nuevo mix de su música.[CR]TMDB y ListenBrainz requieren que introduzca su propio token gratuito en los ajustes; Deezer, TheIntroDB, LRCLIB y Wikidata no necesitan ninguno, y cada servicio se puede desactivar.[CR]Este producto utiliza la API de TMDB, pero no está respaldado ni certificado por TMDB (https://www.themoviedb.org).</description>
+    <summary lang="fr_FR">Un vrai bon moment, ça demande un petit coup de main.</summary>
+    <description lang="fr_FR">Restez sur le canapé. Copacetic Helper travaille en coulisses pour l'habillage Copacetic 2 : les bandes-annonces se lancent pendant que vous naviguez, un appui passe l'intro, les paroles suivent la chanson et chaque jour apporte un nouveau mix de votre musique.[CR]TMDB et ListenBrainz demandent votre propre jeton gratuit dans les paramètres ; Deezer, TheIntroDB, LRCLIB et Wikidata n'en demandent pas, et chaque service peut être désactivé.[CR]Ce produit utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB (https://www.themoviedb.org).</description>
+    <summary lang="it_IT">Per un vero divertimento serve un piccolo aiuto.</summary>
+    <description lang="it_IT">Resta sul divano. Copacetic Helper lavora dietro le quinte della skin Copacetic 2: i trailer partono mentre navighi, basta un tasto per saltare l'intro, i testi seguono la canzone e ogni giorno ti aspetta un nuovo mix della tua musica.[CR]TMDB e ListenBrainz richiedono un tuo token gratuito nelle impostazioni; Deezer, TheIntroDB, LRCLIB e Wikidata non ne richiedono, e ogni servizio si può disattivare.[CR]Questo prodotto utilizza l'API di TMDB ma non è approvato né certificato da TMDB (https://www.themoviedb.org).</description>
+    <summary lang="pl_PL">Naprawdę dobry czas wymaga odrobiny pomocy.</summary>
+    <description lang="pl_PL">Zostań na kanapie. Copacetic Helper pracuje za kulisami skóry Copacetic 2: zwiastuny odtwarzają się podczas przeglądania, jedno naciśnięcie pomija czołówkę, tekst podąża za piosenką, a każdego dnia czeka nowy miks twojej muzyki.[CR]TMDB i ListenBrainz wymagają własnego darmowego tokenu w ustawieniach; Deezer, TheIntroDB, LRCLIB i Wikidata go nie wymagają, a każdą usługę można wyłączyć.[CR]Ten produkt korzysta z API TMDB, ale nie jest wspierany ani certyfikowany przez TMDB (https://www.themoviedb.org).</description>
+    <summary lang="sv_SE">En riktigt skön stund behöver lite hjälp.</summary>
+    <description lang="sv_SE">Sitt kvar i soffan. Copacetic Helper jobbar bakom kulisserna åt skalet Copacetic 2: trailers spelas medan du bläddrar, ett tryck hoppar över introt, låttexten följer med i sången och varje dag väntar en ny mix av din musik.[CR]TMDB och ListenBrainz kräver en egen gratis token i inställningarna; Deezer, TheIntroDB, LRCLIB och Wikidata kräver ingen, och varje tjänst kan stängas av.[CR]Den här produkten använder TMDB API men är inte godkänd eller certifierad av TMDB (https://www.themoviedb.org).</description>
+    <summary lang="zh_CN">美好时光，也需要一点小帮手。</summary>
+    <description lang="zh_CN">安心坐在沙发上就好。Copacetic Helper 在幕后为 Copacetic 2 皮肤效力：浏览时预告片自动播放，按一下即可跳过片头，歌词与歌曲同步，每天还有一份取自你音乐库的新歌单。[CR]TMDB 和 ListenBrainz 需要在其设置中填写你自己的免费令牌；Deezer、TheIntroDB、LRCLIB 和 Wikidata 无需令牌，且每项都可关闭。[CR]本产品使用 TMDB API，但未经 TMDB 认可或认证 (https://www.themoviedb.org)。</description>
   </extension>
 </addon>
