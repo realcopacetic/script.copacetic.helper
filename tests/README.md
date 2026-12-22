@@ -237,7 +237,8 @@ python tests/settle_offline.py
 
 # Skip segments (service/segments.py): chapter starts from Player.Chapters, TheIntroDB's
 # times snapped to chapter marks (another cut only on marks), the tick pattern, named
-# chapters taking over on entry, and what is published as the playhead moves
+# chapters taking over on entry, and what is published as the playhead moves;
+# TheIntroDB asked on a thread, its answer landing on a later tick
 python tests/segments_offline.py
 
 # The live channel list's guide (library/pvr.py, info=broadcasts) with JSON-RPC

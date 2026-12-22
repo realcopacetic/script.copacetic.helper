@@ -301,14 +301,15 @@ def library(song: dict[str, Any], again: Asker | None) -> str | None:
 class Fetch(Thread):
     """
     A song's LRCLIB lookup off the service thread, the only one in flight for that
-    song (in _fetches until done); found holds its payload once it has ended.
+    song (in _fetches until done), or a video's TheIntroDB one (service/segments.py);
+    found holds its payload once it has ended.
     """
 
     def __init__(self, song: Song, ask: Callable, aborted: Callable[[], bool]) -> None:
         """
         Start the lookup, unless Kodi is exiting: then it reads as done, with none.
 
-        :param song: (artist, title, album, seconds).
+        :param song: (artist, title, album, seconds), or a video's arguments for ask.
         :param ask: lrclib.lyrics for the playing song, lrclib.prefetch for the next.
         :param aborted: abortRequested of a Monitor made on the service thread.
         """
@@ -327,7 +328,7 @@ class Fetch(Thread):
         except lrclib.Aborted:
             log.debug(f"lyrics → Kodi is exiting: stopped asking for {self.song}")
         except sqlite3.Error:
-            log.exception(f"lyrics → the LRCLIB cache failed for {self.song}")
+            log.exception(f"lyrics → the API cache failed for {self.song}")
         finally:
             del _fetches[self.song]
 

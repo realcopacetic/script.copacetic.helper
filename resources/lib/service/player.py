@@ -227,8 +227,6 @@ class PlayerMonitor(Player):
         # A Monitor hears Kodi's abort only if it
         # exists then, so lyrics threads ask this one.
         self._monitor = Monitor()
-        # Files started; a lookup lands only for its own file.
-        self._starts = 0
         self._queue_songs = (None, set())
         self._growing = False
         self._album_queue = (None, False)
@@ -338,7 +336,7 @@ class PlayerMonitor(Player):
         _publish_seek()
         self._close_song()
         self._end_listen()
-        self._segments, self._starts = None, self._starts + 1
+        self._segments = None
         segments.clear()
         self._lyrics = False
         if (source := take_source()) is not False:
@@ -599,7 +597,6 @@ class PlayerMonitor(Player):
         for window in ("videoosd", "fullscreeninfo"):
             if condition(f"Window.IsVisible({window})"):
                 size_identity(window)
-        # After the props, so a lookup's wait never holds them back.
         segments.clear()
         # An add-on's film by its ids; not episodes (often the episode's own), nor Play
         # trailer: it copies the film's tag, file path too, so both paths are compared.
@@ -611,11 +608,9 @@ class PlayerMonitor(Player):
             and (not trailer or trailer not in (path, playing))
         ):
             ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
-        # The lookup's wait runs queued callbacks: land only if no other file started.
-        started = self._starts
-        found = segments.lookup(total, *library, ids=ids)
-        if started == self._starts:
-            self._segments = found
+        self._segments = segments.lookup(
+            self._monitor.abortRequested, total, *library, ids=ids
+        )
 
     @cached_property
     def _image_editor(self) -> ImageEditor:
@@ -1129,7 +1124,7 @@ class PlayerMonitor(Player):
             self._publish({})
             self._dropped_flight = False
             self._successor = ""
-            self._segments, self._starts = None, self._starts + 1
+            self._segments = None
             self._lyrics = None
             segments.clear()
             lyrics.clear()
