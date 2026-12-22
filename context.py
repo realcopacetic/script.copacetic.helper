@@ -8,6 +8,7 @@ passing its id, media type and path.
 import sys
 
 from resources.lib.script.actions import REGISTRY
+from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_script_argv
 
 if __name__ == "__main__":
@@ -17,9 +18,16 @@ if __name__ == "__main__":
     tag = music if music.getMediaType() else sys.listitem.getVideoInfoTag()
     # Year nodes report a media type of year or originalyear.
     year = tag.getMediaType().endswith("year")
-    REGISTRY[params.pop("action")](
-        id=str(tag.getYear() if year else tag.getDbId()),
-        type="year" if year else tag.getMediaType(),
-        path=sys.listitem.getPath(),
-        **params,
-    )
+    action = params.pop("action")
+    try:
+        REGISTRY[action](
+            id=str(tag.getYear() if year else tag.getDbId()),
+            type="year" if year else tag.getMediaType(),
+            path=sys.listitem.getPath(),
+            **params,
+        )
+    except Exception:
+        log.exception(f"Action '{action}' raised with params {params}")
+        # A tester with the add-on's debug logging on still gets Kodi's notice.
+        if log.debug_logging():
+            raise

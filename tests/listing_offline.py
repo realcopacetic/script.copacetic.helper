@@ -3,7 +3,7 @@ Offline checks for the add-on's own directory (plugin/listing.py): the root's tw
 group folders (one, opened in Videos or Music) and each group's folders, all plain
 folders (no info tag, content files), on the Home rails' paths with no stamps, every
 one a listing handler that needs no input; a path with no randomise= takes
-Copacetic's live seed.
+Copacetic's live seed; a handler that raises closes an empty list.
 Run from the helper root: python tests/listing_offline.py
 """
 
@@ -32,7 +32,7 @@ vars(sys.modules["xbmc"]).update(  # imported names; listing's are patched below
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0  # handlers imports it
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.plugin import listing  # noqa: E402
+from resources.lib.plugin import listing, main  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.handlers import PluginHandlers  # noqa: E402
@@ -264,6 +264,48 @@ class Seed(unittest.TestCase):
     def test_an_empty_param_or_no_live_seed_is_a_fresh_order(self):
         self.assertEqual(self.seed({"randomise": ""})[0], "")
         self.assertEqual(self.seed({}, live="")[0], "")
+
+
+class HandlerRaises(unittest.TestCase):
+    """plugin/main.py: a handler that raises closes an empty, uncached directory."""
+
+    def run_main(
+        self, debug: bool, query: str = "?info=next_up", **handler: object
+    ) -> None:
+        argv = [BASE, "7", query]
+        broken = mock.Mock(side_effect=ValueError("bad row"))
+        handler = handler or {"return_value": broken}
+        with (
+            mock.patch.object(sys, "argv", argv),
+            mock.patch.object(main, "info_handler", **handler),
+            mock.patch.object(main.PluginListing, "build", broken),
+            mock.patch.object(main, "xbmcplugin") as self.kodi,
+            mock.patch.object(main.log, "exception") as self.logged,
+            mock.patch.object(main.log, "debug_logging", return_value=debug),
+        ):
+            main.Main()
+
+    def closed_empty(self, named: str = "next_up") -> None:
+        self.kodi.addDirectoryItems.assert_called_once_with(7, [])
+        self.kodi.endOfDirectory.assert_called_once_with(
+            handle=7, succeeded=True, updateListing=False, cacheToDisc=False
+        )
+        self.assertIn(named, self.logged.call_args.args[0])
+
+    def test_it_is_logged_and_the_list_is_empty(self):
+        self.run_main(debug=False)
+        self.closed_empty()
+
+    def test_an_area_that_fails_to_import_or_the_root_does_the_same(self):
+        self.run_main(debug=False, side_effect=ImportError("no area"))
+        self.closed_empty()
+        self.run_main(debug=False, query="")
+        self.closed_empty("listing")
+
+    def test_under_debug_logging_kodi_still_shows_its_notice(self):
+        with self.assertRaises(ValueError):
+            self.run_main(debug=True)
+        self.closed_empty()
 
 
 if __name__ == "__main__":

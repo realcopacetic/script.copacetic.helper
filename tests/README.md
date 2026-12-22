@@ -263,7 +263,8 @@ python tests/lyrics_offline.py
 # The add-on's own directory (plugin/listing.py): the root's Videos and Music folders
 # (one group when opened in Videos or Music),
 # each group's plain folders on the Home rails' paths (live params read only when a
-# group lists, none at the root), and every handler offered or excluded on purpose
+# group lists, none at the root), and every handler offered or excluded on purpose; a
+# handler that raises (plugin/main.py) is logged and closes an empty, uncached list
 python tests/listing_offline.py
 
 # Clean names (shared/utilities.py clean_name) against a port of Kodi's CleanString:
