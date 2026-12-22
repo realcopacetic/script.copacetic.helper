@@ -44,6 +44,7 @@ Ten variables out — `texture_primary_poster-3` through `...poster6` — each w
 | `templates_from` | Stamp this template once per listed mapping, filling each one's `tokens` — see below |
 | `values` | The rows — `{condition, value}` dicts, or lists of them (blocks, below). A row may also carry a `filter` — see [Row filters](#row-filters) |
 | `filter` | Skip loop passes at build time — see [Filtering](#filtering) |
+| `split` | Give each guard's rows a variable of their own — see [Splitting a long variable](#splitting-a-long-variable) |
 
 Whether the template loops the mapping's items or its settings-file entries is decided by the mapping's `mode`, not by the template. A `mode` key on a template is ignored.
 
@@ -117,6 +118,42 @@ The first row with no condition also ends the variable: Kodi stops reading `<val
 ### Empty terminators
 
 A row with `"value": ""` becomes a self-closing `<value condition="..."/>`. Kodi reads that as: stop here, resolve to nothing. Use it to force a clean exit partway down a chain instead of falling through to a default.
+
+### Splitting a long variable
+
+Kodi 22 copies every row of a variable each time a control reads it, so a variable with a row per container per case costs more the more containers there are. `split` names the condition that opens each pass's rows, written as the rows write it:
+
+```json
+"label_{region}": {
+  "split": "{guard}",
+  "values": [
+    [
+      { "condition": "{guard} + String.IsEqual({listitem}.DBType,movie)", "value": "film" },
+      { "condition": "{guard}", "value": "other" }
+    ],
+    { "value": "none" }
+  ]
+}
+```
+
+```xml
+<variable name="label_widgets">
+    <value condition="Control.HasFocus(3200)">$VAR[label_widgets__0]</value>
+    <value condition="Control.HasFocus(3201)">$VAR[label_widgets__1]</value>
+    <value>none</value>
+</variable>
+<variable name="label_widgets__0">
+    <value condition="String.IsEqual(Container(3200).ListItem.DBType,movie)">film</value>
+    <value>other</value>
+</variable>
+```
+
+- Only for guards of which **one at most is true at a time** (which rail has focus). With two true, the first one's variable answers alone.
+- Every row from the first block that opens with the guard to the last must open with it. Rows before stay in the main variable; rows after go in both, so a guard whose rows all fail still falls through to them.
+- Kodi keeps a nested variable's conditions once for all windows and answers them once a frame, for the window that reads it first. Don't split where two windows that draw in the same frame need different answers.
+- Each part takes one of the 2,499 variables Kodi can hold at a time: one per name for each window that reads it, one per nested name, all kept until the skin reloads. Past that, a variable shows other text, with nothing in the log. Split only variables that are long and read every frame.
+- `split_filter` is a build-time rule like [`filter`](#filtering), such as `"not equals({scope}, infoscreen)"`. A variable with a pass that fails it stays whole.
+- With one guard or none, nothing is split. It works the same in clusters, for each output.
 
 ### Variables that always exist
 

@@ -246,6 +246,62 @@ class BracedValue(unittest.TestCase):
             self.build(self.TEMPLATE | {"filter": "{is_plugin}"})
 
 
+class Split(unittest.TestCase):
+    """``split`` gives each guard's rows a variable of their own."""
+
+    BLOCK = [
+        {"condition": "{window} + {match}", "value": "{content_type}"},
+        {"condition": "{window}", "value": "{window}"},
+    ]
+    TEMPLATE = {
+        "split": "{window}",
+        "values": [{"condition": "First", "value": "1"}, BLOCK, {"value": "last"}],
+    }
+    LAST = {"value": "last"}
+
+    def test_the_variable_keeps_one_row_a_guard(self):
+        made = built(VariablesBuilder, TYPES, "label", self.TEMPLATE)
+        self.assertEqual(
+            made["label"],
+            [
+                {"condition": "First", "value": "1"},
+                {"condition": "programs", "value": "$VAR[label__0]"},
+                {"condition": "games", "value": "$VAR[label__1]"},
+                self.LAST,
+            ],
+        )
+        games = TYPES["metadata"]["games"]["match"]
+        self.assertEqual(
+            made["label__1"],
+            [{"condition": games, "value": "games"}, {"value": "games"}],
+        )
+
+    def test_rows_after_the_guards_close_a_split_variable(self):
+        idle = {"condition": "idle_{window}", "value": "{window}"}
+        template = self.TEMPLATE | {"values": [self.BLOCK[0], idle, self.LAST]}
+        made = built(VariablesBuilder, TYPES, "label", template)
+        for name in ("label", "label__0", "label__1"):
+            conditions = [row.get("condition") for row in made[name][-3:]]
+            self.assertEqual(conditions, ["idle_programs", "idle_games", None])
+
+    def test_one_guard_is_not_split(self):
+        template = self.TEMPLATE | {"filter": "equals({window}, games)"}
+        made = built(VariablesBuilder, TYPES, "label", template)
+        self.assertEqual(list(made), ["label"])
+
+    def test_split_filter_leaves_a_variable_whole(self):
+        template = self.TEMPLATE | {"split_filter": "not equals({content_type}, games)"}
+        made = built(VariablesBuilder, TYPES | {"items": ["games"]}, "label", template)
+        self.assertEqual(list(made), ["label"])
+
+    def test_a_cluster_splits_each_output(self):
+        rows = [{"condition": "{window} + {match}", "a": "{window}", "b": "2"}]
+        template = {"split": "{window}", "outputs": {"a": "a", "b": "b"}, "rows": rows}
+        made = built(VariablesBuilder, TYPES, "_cluster", template)
+        self.assertEqual(sorted(made), ["a", "a__0", "a__1", "b", "b__0", "b__1"])
+        self.assertEqual(made["a__1"][0]["value"], "games")
+
+
 class RemovedItem(unittest.TestCase):
     """An editable list's row for an item the mapping no longer has."""
 
