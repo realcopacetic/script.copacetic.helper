@@ -1027,8 +1027,9 @@ focus already moved and, with `from`, moves nothing.
 
 The service takes these actions as rings: `chapter_focus`, `container_reset`, `focus`,
 `lyrics_seek`, `player_stream_refresh`, `playlist_goto`, `rate_song`,
-`search_backspace`, `set_search_query`, `size_identity` and `skip_segment`. Any other
-action needs its `RunScript`.
+`search_backspace`, `set_search_query`, `size_identity` and `skip_segment`, and, each on
+a thread of its own as they can last as long as the info dialog, `info`, `info_back`,
+`info_swap` and `rails_reset`. Any other action needs its `RunScript`.
 
 ```
 NotifyAll(script.copacetic.helper,focus?target=<id>&select_container=<id>&…)
@@ -1126,7 +1127,8 @@ the dialog's own item. A `focus` param from an older skin is ignored.
 
 ```xml
 <onclick condition="Integer.IsGreater(Container(3200).ListItem.DBID,0) + String.IsEmpty(Window(home).Property(info_hop))">SetProperty(info_hop,forward,home)</onclick>
-<onclick condition="Integer.IsGreater(Container(3200).ListItem.DBID,0) + String.IsEmpty(Window(home).Property(info_hop))">RunScript(script.copacetic.helper,action=info,"dbtype=$INFO[ListItem.DBType]","dbid=$INFO[ListItem.DBID]")</onclick>
+<onclick condition="Integer.IsGreater(Container(3200).ListItem.DBID,0) + String.IsEmpty(Window(home).Property(info_hop)) + !String.IsEmpty(Window(home).Property(helper_active))">NotifyAll(script.copacetic.helper,info?dbtype=$INFO[ListItem.DBType]&amp;dbid=$INFO[ListItem.DBID])</onclick>
+<onclick condition="Integer.IsGreater(Container(3200).ListItem.DBID,0) + String.IsEmpty(Window(home).Property(info_hop)) + String.IsEmpty(Window(home).Property(helper_active))">RunScript(script.copacetic.helper,action=info,"dbtype=$INFO[ListItem.DBType]","dbid=$INFO[ListItem.DBID]")</onclick>
 ```
 
 ### The trail
@@ -1184,7 +1186,8 @@ parameters.
 
 ```xml
 <onback condition="!String.IsEmpty(Window(home).Property(info_trail)) + String.IsEmpty(Window(home).Property(info_hop))">SetProperty(info_hop,back,home)</onback>
-<onback condition="!String.IsEmpty(Window(home).Property(info_trail)) + String.IsEmpty(Window(home).Property(info_hop))">RunScript(script.copacetic.helper,action=info_back)</onback>
+<onback condition="!String.IsEmpty(Window(home).Property(info_trail)) + String.IsEmpty(Window(home).Property(info_hop)) + !String.IsEmpty(Window(home).Property(helper_active))">NotifyAll(script.copacetic.helper,info_back)</onback>
+<onback condition="!String.IsEmpty(Window(home).Property(info_trail)) + String.IsEmpty(Window(home).Property(info_hop)) + String.IsEmpty(Window(home).Property(helper_active))">RunScript(script.copacetic.helper,action=info_back)</onback>
 ```
 
 Copacetic puts these on a control in the dialog, with a third `<onback>` that moves
@@ -1892,8 +1895,8 @@ an episode's season rail (3200) opens on the episode, and every other rail on it
 first item:
 
 ```xml
-<onload condition="!Window.Is(addoninformation) + !String.IsEqual(ListItem.DBType,episode)">RunScript(script.copacetic.helper,action=rails_reset,ids=$INFO[Window.Property(rail_ids)])</onload>
-<onload condition="String.IsEqual(ListItem.DBType,episode)">RunScript(script.copacetic.helper,action=rails_reset,ids=$INFO[Window.Property(rail_ids)],match=3200,dbid=$INFO[ListItem.DBID])</onload>
+<onload condition="!Window.Is(addoninformation) + !String.IsEqual(ListItem.DBType,episode)">NotifyAll(script.copacetic.helper,rails_reset?ids=$INFO[Window.Property(rail_ids)])</onload>
+<onload condition="String.IsEqual(ListItem.DBType,episode)">NotifyAll(script.copacetic.helper,rails_reset?ids=$INFO[Window.Property(rail_ids)]&amp;match=3200&amp;dbid=$INFO[ListItem.DBID])</onload>
 ```
 
 ---
