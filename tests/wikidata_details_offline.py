@@ -2482,7 +2482,7 @@ class SoundtracksTest(WikidataCase):
         }
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
-            *area_patches("library_item", lambda album, type: album["albumid"]),
+            *area_patches("details_item", lambda type, dbid, parent: dbid),
             *area_patches("set_plugincontent", lambda **kwargs: None),
             *area_patches(
                 "build_items",
@@ -2507,6 +2507,8 @@ class SoundtracksTest(WikidataCase):
                 details["season"] = 2
             return json.dumps({"result": {"seasondetails": details}})
         rows = self.library[kind]
+        if kind == "album":  # art costs Kodi a query per album: the matches' alone
+            self.assertNotIn("art", params["properties"])
         if method.endswith("Details"):
             row = next(r for r in rows if r[f"{kind}id"] == params[f"{kind}id"])
             return json.dumps({"result": {f"{kind}details": row}})
