@@ -457,6 +457,7 @@ class BuildElements:
             self.controls_data,
             self.stamp,
             {**on_disk, **made},
+            self.runtime_manager.state_digest,
             resolver_cache_path(self.folder),
         )
         if not self.copies:
