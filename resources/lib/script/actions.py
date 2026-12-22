@@ -2790,6 +2790,26 @@ def open_settings(id: str, **kwargs: str) -> None:
 
 
 @action
+def set_kodi_setting(id: str, value: str, **kwargs: str) -> None:
+    """
+    Write one of Kodi's own settings, as its settings window does; the value is read
+    as the type the setting holds now. Not for a list setting.
+
+    :param id: The setting's id, e.g. filelists.showparentdiritems.
+    :param value: The value to store: 'true' for on, anything else off, for a bool.
+    """
+    current = json_call(
+        "Settings.GetSettingValue", params={"setting": id}, parent="set_kodi_setting"
+    )["result"]["value"]
+    value = parse_bool(value) if isinstance(current, bool) else type(current)(value)
+    json_call(
+        "Settings.SetSettingValue",
+        params={"setting": id, "value": value},
+        parent="set_kodi_setting",
+    )
+
+
+@action
 def set_runtime_field(
     mapping: str, item: str, field: str, value: str = "", **kwargs: str
 ) -> None:
