@@ -2,8 +2,8 @@
 
 """
 Every RunScript action the skin and context menu call, registered in REGISTRY by
-@action. Run by script/main.py and context.py; focus and container_reset by
-service/serve.py too.
+@action. Run by script/main.py and context.py; those in serve's CALLS and LONG_CALLS
+by service/serve.py too.
 """
 
 import json
@@ -267,7 +267,7 @@ def art_artist(prop: str, qid: str = "", ring: str = "", **kwargs: str) -> None:
     """
     from resources.lib.shared.notices import ARTIST_STEP
 
-    # Each press runs a script of its own: two reading the history at once lose a step
+    # Each RunScript press runs on its own: two reading the history at once lose a step
     json_call(
         "JSONRPC.NotifyAll",
         params={

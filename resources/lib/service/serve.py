@@ -39,6 +39,7 @@ VERB = "serve"
 # They run one at a time, so only quick ones belong here.
 CALLS = frozenset(
     {
+        "art_artist",
         "chapter_focus",
         "container_reset",
         "focus",
@@ -52,9 +53,23 @@ CALLS = frozenset(
         "skip_segment",
     }
 )
-# These can last as long as an info dialog or a web fetch, so each gets a thread.
+# These can wait on a dialog, a player or the web, so each gets a thread.
 LONG_CALLS = frozenset(
-    {"info", "info_back", "info_swap", "play_trailer", "rails_reset"}
+    {
+        "info",
+        "info_back",
+        "info_swap",
+        "play_album_resume",
+        "play_item",
+        "play_items",
+        "play_trailer",
+        "player_stream",
+        "rails_reset",
+        "shuffle",
+        "start_mix",
+        "trailer_fullscreen",
+        "trailer_return",
+    }
 )
 LOAD = "serve_load"
 LOAD_DIALOG = "serve_load_dialog"
