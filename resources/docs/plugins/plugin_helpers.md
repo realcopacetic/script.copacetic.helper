@@ -114,6 +114,9 @@ With the helper's debug logging on, each plugin call logs its steps:
   a handler that asks several at once (speed dial) can show more than its own time.
 - **hand-back**: giving the items to Kodi.
 
+A handler that raises logs its traceback and hands back an empty list; Kodi's red
+error notice shows only with the helper's debug logging on.
+
 To see which modules the imports are, run [`import_timing`](../script/actions.md#import_timing).
 
 ---

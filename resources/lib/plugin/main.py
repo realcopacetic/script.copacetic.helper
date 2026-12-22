@@ -42,8 +42,15 @@ class Main:
         return parse_plugin_argv(sys.argv, raw=ART_URLS)
 
     def run_handler(self) -> None:
-        """Dispatch a plugin handler (from ?info=...) and emit its items."""
-        fn = info_handler(self.params, query=sys.argv[2], lean=True)
+        """
+        Dispatch a plugin handler (from ?info=...) and emit its items; one that raises
+        is logged and emits none.
+        """
+        try:
+            # Imports the info's area.
+            fn = info_handler(self.params, query=sys.argv[2], lean=True)
+        except Exception:
+            return self._close_failed()
         if not fn:
             log.debug(f"Ignoring unknown info: {self.info}")
             # An empty listing, not Kodi's "Error getting".
@@ -55,7 +62,10 @@ class Main:
         log.debug(
             f"{LOG_TAG} initialized ({imports_ms:.0f}ms imports) with params: {self.params}"
         )
-        items = fn() or []
+        try:
+            items = fn() or []
+        except Exception:
+            return self._close_failed()
         handled = time.perf_counter()
         self._additems(items)
         calls = JSON_RPC["calls"]
@@ -71,10 +81,22 @@ class Main:
     def run_listing(self) -> None:
         """Emit the add-on's own directory: the root, or a group's folders."""
         log.debug("PluginListing initialized")
-        items = PluginListing().build(
-            self.params.get("group"), self.params.get("content_type")
-        )
+        try:
+            items = PluginListing().build(
+                self.params.get("group"), self.params.get("content_type")
+            )
+        except Exception:
+            return self._close_failed()
         self._additems(items)
+
+    def _close_failed(self) -> None:
+        """In an except block: log its error and close an empty directory."""
+        what = self.info or "listing"
+        log.exception(f"{LOG_TAG} {what} raised with params {self.params}")
+        self._additems([])
+        # A tester with the add-on's debug logging on still gets Kodi's notice.
+        if log.debug_logging():
+            raise
 
     def _additems(self, items: list[tuple]) -> None:
         """Flush (url, ListItem, isFolder) tuples to Kodi and close the directory."""
