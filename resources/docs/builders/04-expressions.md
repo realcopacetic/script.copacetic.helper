@@ -141,6 +141,8 @@ The builder writes `script-copacetic-helper_expressions.xml`. Include it once:
 
 Then use `$EXP[name]` anywhere. Expressions rebuild on every dev-mode start, whenever a settings window closes with changes, and on a manual rebuild.
 
+An expression that is always true or always false once built (a setting baked in, or only constants under it) is written as `true` or `false`, and the generated expressions that read it are simplified to match: `false + x` becomes `false`, `a | true` becomes `true`, and so on up the chain. So Kodi never checks a test that can't change. Live tests, `Window.IsVisible(...)` and the like, are always kept. An expression holding any `$` other than `$EXP[]` and `$LOCALIZE[]`, or one Kodi couldn't read either, is left as written.
+
 ---
 
 ## Next
