@@ -18,6 +18,7 @@ from collections import Counter, deque
 from datetime import date, datetime, timedelta
 from operator import itemgetter
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -801,13 +802,24 @@ class EndlessQueue(unittest.TestCase):
         draw=None,
         song: dict = PLAYING,
         heard: tuple = (),
+        meanwhile=None,
+        enabled: bool = True,
     ) -> tuple[Playlist, object, mock.Mock]:
         playlist = self.playlist = Playlist(size)
         grown = [{"songid": 100 + n, "file": f"/m/{n}"} for n in range(10)]
         monitor = object.__new__(player.PlayerMonitor)
         monitor._queue_songs = (player._queue_key(playlist), set(range(size)))
         monitor._dial_queue = player._queue_key(playlist)
-        monitor._growing = False
+        monitor._growth, monitor._lyrics = None, None
+        monitor._album_path = lambda albumid: ""
+        monitor._monitor = mock.Mock(**{"abortRequested.return_value": False})
+        answered = threading.Event()
+
+        def similar(*args):  # out until the queue's low check is over
+            self.assertIsNot(threading.current_thread(), threading.main_thread())
+            answered.wait(5)
+            return ["Sleep"]
+
         monitor._heard = deque(heard, maxlen=player.SEEDS)
         answer = {"result": {"position": position}}
         with (
@@ -818,7 +830,8 @@ class EndlessQueue(unittest.TestCase):
                 "add_songs",
                 lambda pl, songs, **props: [pl.add(s["file"], props) for s in songs],
             ),
-            mock.patch.object(music, "similar_artists", lambda *a: ["Sleep"]),
+            mock.patch.object(player, "condition", lambda key: enabled),
+            mock.patch.object(music, "similar_artists", similar),
             mock.patch.object(music, "artist_names", lambda *a, **k: {}),
             # MusicPlayer.Property(mix_genres): the playing song's
             mock.patch.object(player, "infolabel", lambda label: genres),
@@ -827,6 +840,18 @@ class EndlessQueue(unittest.TestCase):
             ) as mixed,
         ):
             monitor._extend_queue(song)
+            if growth := monitor._growth:
+                if song["artistid"]:
+                    monitor.watch_queue()  # still asking: nothing yet
+                    mixed.assert_not_called()
+                    monitor._extend_queue(song)  # nor asked twice
+                    self.assertIs(monitor._growth[0], growth[0])
+                if meanwhile:
+                    meanwhile(monitor)
+                answered.set()
+                growth[0].join(5)
+            monitor.watch_queue()
+            monitor.watch_queue()  # an answer is used once
         return playlist, monitor, mixed
 
     def test_grows_below_ten_left(self):
@@ -855,6 +880,35 @@ class EndlessQueue(unittest.TestCase):
         playlist, _, _ = self.grow(20, 10, draw=replaced)
         self.assertEqual(playlist.size(), 50)  # none of the old mix's songs added
 
+    def test_a_late_answer_is_dropped_once_the_queue_changed(self):
+        def replace(monitor):
+            self.playlist.paths[:] = ["/new/0.flac"] * 20
+
+        def started(monitor):  # an album, a film or the queue's next song
+            monitor._replay, monitor._listening, monitor._song = "", None, None
+            with mock.patch.object(player, "take_source", return_value=False):
+                monitor.onPlayBackStarted()
+
+        def stopped(monitor):
+            monitor._song = monitor._listening = monitor._landed = None
+            monitor.isPlaying = lambda: False
+            monitor._publish = monitor._clear_trailer_props = mock.Mock()
+            monitor.onPlayBackStopped()
+
+        for meanwhile in (
+            replace,
+            lambda monitor: self.playlist.paths.clear(),
+            started,
+            stopped,
+        ):
+            with self.subTest(meanwhile):
+                playlist, _, _ = self.grow(20, 10, meanwhile=meanwhile)
+                self.assertNotIn("/m/0", playlist.paths)
+
+    def test_the_setting_turned_off_meanwhile_adds_nothing(self):
+        playlist, _, _ = self.grow(20, 10, enabled=False)
+        self.assertEqual(playlist.size(), 20)
+
     def test_a_song_with_no_artist_ids_grows_without_similar(self):
         playlist, _, mixed = self.grow(20, 10, song=PLAYING | {"artistid": []})
         self.assertEqual(mixed.call_args.kwargs["similar"], [])
@@ -866,7 +920,7 @@ class EndlessQueue(unittest.TestCase):
         with mock.patch.object(player, "lead_id", wraps=player.lead_id) as lead:
             playlist, _, mixed = self.grow(20, 10, heard=(older, newer))
         self.assertEqual(mixed.call_args.args[0], [newer, older])
-        lead.assert_called_once_with(newer)
+        lead.assert_called_with(newer)
         self.assertEqual(playlist.properties["added_from"], "Kyuss / Om / Sleep")
 
     def test_songs_heard_outside_this_queue_are_left_out(self):

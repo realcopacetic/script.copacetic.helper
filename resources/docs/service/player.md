@@ -277,8 +277,8 @@ Each song is looked up when it starts (`lyrics_state` reads `searching` meanwhil
 LRCLIB answer show at once; a request to LRCLIB runs in the background and its
 answer shows within 0.2 seconds of arriving, so nothing else the service does waits
 on it. The next song in the queue is asked for in the background too, so it is ready
-when it starts; that includes a song the [endless queue](#endless-queue) adds as the
-playing one starts. Only an answer is saved then, so a failed request can't hide that
+when it starts; that includes a song the [endless queue](#endless-queue) adds while the
+playing one plays. Only an answer is saved then, so a failed request can't hide that
 song's lyrics, and one song is never asked for twice at once. Turning the setting on
 mid-song looks the song up then; off clears everything. The properties stay up until
 the next song's are ready, and clear when playback stops or a video starts.
@@ -384,7 +384,8 @@ list refreshed by Kodi keeps its selected line. To jump to a line, call
 
 With `Skin.HasSetting(endless_queue)` on, the music queue never runs out. When a
 library song starts from the music queue and fewer than 10 songs follow it, the
-service adds 10 more to the end: a mix seeded by the last three songs of this queue
+service adds 10 more to the end, once it has looked up similar artists in the
+background (nothing else waits on it, and it works under the screensaver too): a mix seeded by the last three songs of this queue
 you listened to (each played 30 seconds or more, pauses not counted, so a skipped
 song never steers it; the song just started when none is yet), as
 [`start_mix`](../script/actions.md#start_mix) makes one (two by their artists, the
@@ -411,7 +412,9 @@ It does nothing in party mode (Kodi fills that queue itself), with repeat all on
 queue loops), for a song outside the library (there is no seed), and when Kodi isn't
 playing from the music queue (a library window's song with Kodi's *Play next song
 automatically* off). A single song started some other way, from a widget for example,
-is a queue of one, so it grows. Speed dial treats the grown queue as the same queue,
+is a queue of one, so it grows. Songs looked up are dropped, not added, if meanwhile
+another item started, playback stopped, the queue changed or the setting was turned
+off. Speed dial treats the grown queue as the same queue,
 so the songs added are not recorded as a new play.
 
 ## Speed dial

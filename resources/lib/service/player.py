@@ -20,6 +20,7 @@ from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.shared.placement import size_identity
 from resources.lib.apis import theintrodb
+from resources.lib.apis.cache import while_live
 from resources.lib.service import games, lyrics, playnext, segments
 from resources.lib.service.trailer import (
     TRAILER_PENDING,
@@ -152,6 +153,23 @@ def _queue_key(playlist: PlayList) -> tuple[int, str] | None:
     return (playlist.size(), playlist[0].getPath()) if playlist.size() else None
 
 
+def _similar(artistid: int | None, aborted: Callable[[], bool]) -> list[str]:
+    """
+    Library artists like one, for the endless queue, on a lyrics.Fetch's thread.
+
+    :param artistid: Library artist id; None for a song with none.
+    :param aborted: abortRequested of a Monitor made on the service thread.
+    :return: Artist names, closest first.
+    """
+    from resources.lib.library.music import artist_names, similar_artists
+
+    if not artistid:
+        return []
+    with while_live(lambda: not aborted()):
+        owned = artist_names("endless_queue", album_artists=True)
+        return similar_artists(artistid, "endless_queue", owned)
+
+
 def _publish_seek(offset: str = "", chapter: str = "") -> None:
     """
     Publish the last seek: its jump, or the chapter a chapter jump went to.
@@ -228,7 +246,9 @@ class PlayerMonitor(Player):
         # exists then, so lyrics threads ask this one.
         self._monitor = Monitor()
         self._queue_songs = (None, set())
-        self._growing = False
+        # The endless queue's growth due, dropped by a start or stop: its lookup, the
+        # queue's key and song ids, the seeds, the playing song's album id.
+        self._growth = None
         self._album_queue = (None, False)
         # Songs heard, latest last; the song playing, seconds played before its last
         # resume, and when it resumed (None while paused).
@@ -336,7 +356,7 @@ class PlayerMonitor(Player):
         _publish_seek()
         self._close_song()
         self._end_listen()
-        self._segments = None
+        self._segments = self._growth = None
         segments.clear()
         self._lyrics = False
         if (source := take_source()) is not False:
@@ -736,32 +756,14 @@ class PlayerMonitor(Player):
             | {f"player_artist_{i}": a for i, a in enumerate(artists[:3], 1)}
             | {f"player_artistid_{i}": str(a) for i, a in enumerate(artistids[:3], 1)}
         )
-        # Before the queue grows, which may wait on ListenBrainz.
         if condition(lyrics.ENABLED):
             self._lyrics = lyrics.lookup(self._monitor.abortRequested)
         else:
             self._lyrics = None
             lyrics.clear()
-        queued = lyrics.song("MusicPlayer.offset(1).") if self._lyrics else None
         self._record_speed_dial(songid)
-        if (
-            songid > 0
-            and item
-            and condition(ENDLESS_QUEUE)
-            and self._extend_queue(item | {"songid": songid})
-        ):
-            try:
-                playing = self.isPlayingAudio() and self.getMusicInfoTag().getDbId()
-            except RuntimeError:
-                return
-            if playing != songid:
-                return
-            # The lookup asked for the next song then; ask again only for a new one.
-            if queued and lyrics.song("MusicPlayer.offset(1).") != queued:
-                lyrics.prefetch(self._monitor.abortRequested)
-            # The album path compared the queue before it grew.
-            album_path = self._album_path(item.get("albumid", 0))
-            window_property("player_album_path", value=album_path)
+        if songid > 0 and item and condition(ENDLESS_QUEUE):
+            self._extend_queue(item | {"songid": songid})
 
     def _album_path(self, albumid: int) -> str:
         """
@@ -805,14 +807,14 @@ class PlayerMonitor(Player):
             self._queue_songs = (queue, ids)
         return self._queue_songs[1]
 
-    def _extend_queue(self, song: dict) -> bool:
+    def _extend_queue(self, song: dict) -> None:
         """
-        Endless queue: once fewer than QUEUE_LOW songs follow the playing one, append
-        QUEUE_GROWTH from a mix seeded by the queue's last SEEDS songs heard (else the
-        playing one), none queued, kept to a genre mix's genre; added_from names them.
+        Endless queue: once fewer than QUEUE_LOW songs follow the playing one, look up
+        artists like the queue's last SEEDS songs heard (else the playing one) on a
+        thread, for watch_queue to grow it with.
 
-        :param song: The playing song: songid, artist, artistid, albumartist, genre.
-        :return: True when the queue grew.
+        :param song: The playing song: songid, albumid, artist, artistid, albumartist,
+            genre.
         """
         # -1 unless playing from the music queue (a song played alone is a queue of 1).
         position = (
@@ -825,29 +827,35 @@ class PlayerMonitor(Player):
             .get("position", -1)
         )
         playlist = PlayList(PLAYLIST_MUSIC)
-        if self._growing or position < 0 or playlist.size() - position - 1 >= QUEUE_LOW:
-            return False
-        from resources.lib.library.music import artist_names, similar_artists
-
+        if position < 0 or playlist.size() - position - 1 >= QUEUE_LOW:
+            return
         queued, queue = self._queue_ids(), _queue_key(playlist)
-        genres = infolabel("MusicPlayer.Property(mix_genres)")
         # Latest first, only heard songs this queue holds (a shuffle keeps them).
         seeds = [h for h in reversed(self._heard) if h["songid"] in queued] or [song]
-        # A ListenBrainz wait runs queued callbacks: a skip's onAVStarted can land here.
-        self._growing = True
-        try:
-            if artistid := lead_id(seeds[0]):
-                owned = artist_names("endless_queue", album_artists=True)
-                similar = similar_artists(artistid, "endless_queue", owned)
-            else:
-                similar = []
-            keep = genre_rule(json.loads(genres)) if genres else None
-            songs = mix_songs(seeds, QUEUE_GROWTH, queued, similar=similar, keep=keep)
-        finally:
-            self._growing = False
+        asked = (lead_id(seeds[0]),)
+        fetch = lyrics._fetches.get(asked) or lyrics.Fetch(
+            asked, _similar, self._monitor.abortRequested
+        )
+        self._growth = fetch, queue, queued, seeds, song.get("albumid", 0)
+
+    def watch_queue(self) -> None:
+        """
+        Poller hook: once _extend_queue's lookup ends, append QUEUE_GROWTH songs from a
+        mix of its seeds, none queued, kept to a genre mix's genre; added_from names the
+        seeds. Dropped if the queue changed or the setting went off meanwhile.
+        """
+        if not self._growth or self._growth[0].is_alive():
+            return
+        (fetch, queue, queued, seeds, albumid), self._growth = self._growth, None
+        genres = infolabel("MusicPlayer.Property(mix_genres)")
+        keep = genre_rule(json.loads(genres)) if genres else None
+        similar = fetch.found or []
+        songs = mix_songs(seeds, QUEUE_GROWTH, queued, similar=similar, keep=keep)
+        playlist = PlayList(PLAYLIST_MUSIC)
         # Another queue started meanwhile (a mix, an album), so these aren't its songs.
-        if not songs or _queue_key(playlist) != queue:
-            return False
+        if not songs or _queue_key(playlist) != queue or not condition(ENDLESS_QUEUE):
+            return
+        upcoming = lyrics.song("MusicPlayer.offset(1).") if self._lyrics else None
         added_from = " / ".join(dict.fromkeys(a for s in seeds for a in s["artist"]))
         add_songs(playlist, songs, added_from=added_from, mix_genres=genres)
         if condition("Window.IsActive(musicplaylist)"):
@@ -856,7 +864,11 @@ class PlayerMonitor(Player):
         # The same queue, grown: keep its reads, and speed dial mustn't count it as new.
         self._dial_queue = _queue_key(playlist)
         self._queue_songs = (self._dial_queue, queued | {s["songid"] for s in songs})
-        return True
+        # The song's start asked for the next song then; ask again only for a new one.
+        if upcoming and lyrics.song("MusicPlayer.offset(1).") != upcoming:
+            lyrics.prefetch(self._monitor.abortRequested)
+        # The album path compared the queue before it grew.
+        window_property("player_album_path", value=self._album_path(albumid))
 
     def _record_speed_dial(self, songid: int) -> None:
         """
@@ -1124,7 +1136,7 @@ class PlayerMonitor(Player):
             self._publish({})
             self._dropped_flight = False
             self._successor = ""
-            self._segments = None
+            self._segments = self._growth = None
             self._lyrics = None
             segments.clear()
             lyrics.clear()

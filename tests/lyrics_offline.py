@@ -633,34 +633,44 @@ class PollerHookTest(Kodi):
         self.assertEqual(self.monitor.watch_lyrics(), 1)
         self.assertEqual(self.props, {"lyrics_state": "searching"})
 
-    def start(self, grow):
-        """An audio start whose endless queue grows, as grow(song) does."""
+    def start(self, grown):
+        """An audio start, then its endless queue growing: the labels it changes."""
         self.conditions |= {lyrics.ENABLED, player.ENDLESS_QUEUE}
         tag = SimpleNamespace(getDbId=lambda: 5, getGenres=list, getDisc=int)
         tag.getArtist = tag.getAlbumArtist = tag.getAlbum = str
         monitor = self.monitor
         monitor.getMusicInfoTag = lambda: tag
         monitor._publish = monitor._record_speed_dial = monitor._album_path = str
-        monitor._extend_queue = grow
+        done = SimpleNamespace(is_alive=lambda: False, found=["Low"])
+        song = {"songid": 9, "artist": ["Low"]}
+
+        def extend(song_started):
+            monitor._growth = done, None, set(), [song], 0
+
+        monitor._extend_queue = extend
         item = {"result": {"item": {"albumid": 0}}}
         with (
             patch.object(player, "json_call", lambda *a, **k: item),
             patch.object(player, "window_property", lambda *a, **k: None),
+            patch.object(player, "infolabel", lambda key: ""),
+            patch.object(player, "PlayList", lambda kind: None),
+            patch.object(player, "_queue_key", lambda playlist: None),
+            patch.object(player, "mix_songs", lambda *a, **k: [song]),
+            patch.object(
+                player, "add_songs", lambda *a, **k: self.labels.update(grown)
+            ),
         ):
             monitor._handle_audio_start()
+            self.assertEqual(self.lookups, [self.abortRequested])
+            monitor.watch_queue()
 
     def test_a_song_the_endless_queue_adds_is_prefetched(self):
-        def grow(song):  # the last song queued: the lookup found none next
-            self.assertEqual(self.lookups, [self.abortRequested])
-            self.labels |= QUEUED
-            return True
-
-        self.start(grow)
+        self.start(QUEUED)  # the last song queued: the lookup found none next
         self.assertEqual(self.asked, [("prefetch", NEXT)])
 
     def test_a_growth_behind_the_next_song_asks_nothing_again(self):
         self.labels |= QUEUED  # its prefetch fails: nothing is cached for it
-        self.start(lambda song: True)  # songs added after it
+        self.start({})  # songs added after it
         self.assertEqual(self.asked, [("prefetch", NEXT)])
 
     def test_off_clears_and_a_start_waits_for_its_av_start(self):

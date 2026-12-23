@@ -1253,7 +1253,7 @@ class PlayedVersion(unittest.TestCase):
 
 
 class LyricsUnderTheScreensaver(unittest.TestCase):
-    def test_only_lyrics_follow_while_audio_plays(self):
+    def test_only_the_queue_and_lyrics_follow_while_audio_plays(self):
         service = object.__new__(monitor.Monitor)
         service.idle, service.skin = True, ("skin", "1")
         service.activating = False
@@ -1261,8 +1261,10 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
             **{
                 "isPlayingAudio.side_effect": [True, False],
                 "watch_lyrics.return_value": 0.2,
+                "watch_queue.side_effect": ValueError,  # holds up no lyrics
             }
         )
+        service.failures = set()
         waits = []
         service.waitForAbort = waits.append
         service.abortRequested = Mock(side_effect=[False, False, True])
@@ -1274,6 +1276,7 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
         ):
             service._run()
         self.assertEqual(waits, [0.2, 2])  # a song, then nothing playing
+        service.player_monitor.watch_queue.assert_called_once()
         service.poller.assert_not_called()
         service._deactivate.assert_called_once()
 
@@ -1959,6 +1962,7 @@ class DailyPrune(unittest.TestCase):
         self.service.poller()
         self.service.poller()
         self.assertEqual(player.watch_segments.call_count, 2)
+        self.assertEqual(player.watch_queue.call_count, 2)
         self.assertEqual(monitor.release_refresh.call_count, 2)
         self.assertEqual(player.watch_lyrics.call_count, 2)
         self.assertEqual(COUNTS["ERROR"], errors + 2)  # once each
