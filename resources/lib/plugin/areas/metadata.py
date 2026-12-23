@@ -936,9 +936,9 @@ class MetadataHandlers:
 
     def art_rail(self) -> list[DirectoryItem]:
         """
-        An artist's rail from Wikidata (qid=, kind=, ask=, focused=): each picture's
-        local file as thumb once fetched (tiles counts those), full, qid, rail, a work's
-        creator, no Add to favourites; a path of the artist's, per rail.
+        An artist's rail from Wikidata (qid=, kind=, ask=, focused=, list=): a picture's
+        local file as thumb once fetched (tiles counts those), else an icon, full, qid,
+        rail, a work's creator, no Add to favourites; a path of the artist's, per rail.
 
         :return: The rail's items, none until its answer lands.
         """
@@ -957,9 +957,16 @@ class MetadataHandlers:
         found = found or []
         # focused=false, a rail that hasn't had focus, fetches its first two screens.
         first = None if parse_bool(self.params.get("focused"), True) else 2 * art.SCREEN
-        thumbs = art.tiles([image for _, _, image, _ in found], again, first=first)
+        thumbs = art.tiles(
+            [image for _, _, image, _ in found],
+            again,
+            first=first,
+            list_id=self.params.get("list", ""),
+        )
         creator = {"creator": qid} if kind == "gallery" else {}
         untitled = art.UNTITLED if kind == "gallery" else ""
+        # A name, as Kodi gives an item with no thumb one of its own that never loads.
+        pending = "DefaultPicture.png" if kind == "gallery" else "DefaultActor.png"
         # Changes as pictures land, so a list whose path reads it lists them anew.
         landed = str(sum(map(bool, thumbs)))
         # Without ask and focused, so a skin flipping them doesn't re-list its rail.
@@ -969,7 +976,7 @@ class MetadataHandlers:
                 "file": plugin_path(f"art_rail/{qid}/{item}"),
                 "label": label or untitled,
                 "label2": year,
-                "art": {"thumb": thumb},
+                "art": {"thumb": thumb or pending},
                 # Kodi's Add to favourites would keep a helper path that opens nothing.
                 "properties": {
                     "qid": item,
