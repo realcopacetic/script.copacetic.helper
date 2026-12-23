@@ -487,13 +487,21 @@ class WidgetHandlers:
         if not path:
             return
         listed = json_call(
-            "Files.GetDirectory", params={"directory": path}, parent="shuffled"
+            "Files.GetDirectory",
+            ["genre"],
+            params={"directory": path},
+            parent="shuffled",
         )
-        files = listed.get("result", {}).get("files", [])
-        return [
-            (item["file"], ListItem(item["label"], offscreen=True), True)
-            for item in seeded_sort(files, self.randomise, key=itemgetter("file"))
-        ]
+        items = []
+        for item in listed.get("result", {}).get("files", []):
+            li = ListItem(item["label"], offscreen=True)
+            url = item["file"]
+            if item.get("type") == "tvshow" and "id" in item:
+                # Kodi gives a show's folder on disk as its file.
+                url = f"{_TITLES}{item['id']}/"
+                li.getVideoInfoTag().setGenres(item["genre"])
+            items.append((url, li, True))
+        return seeded_sort(items, self.randomise, key=itemgetter(0))
 
     @log.duration
     def speed_dial(self) -> list[DirectoryItem] | None:
