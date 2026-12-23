@@ -30,6 +30,11 @@ _NO_MODAL_OR_BUSY = frozenset({NO_DIALOG, BUSY_DIALOG, BUSY_NOCANCEL_DIALOG})
 # skin stacks zoom animations instead (percent), coarse x fine: 1% steps to x1.47.
 LADDER_COARSE = (100, 109, 118, 127, 136)
 LADDER_FINE = tuple(range(100, 109))
+# Our own trailer, paused and hidden in the player.
+TRAILER_PARKED = (
+    "Player.Paused + String.IsEqual("
+    "Player.Filenameandpath,Window(home).Property(trailer_file))"
+)
 # A request on its way: from play_trailer until its trailer plays, fails or is reaped.
 TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
 
@@ -66,6 +71,9 @@ def start_flight(trailer: str) -> None:
     window_property("trailer_pending_since", value=str(time.time()))
     # Kodi < 22: YouTube sets this before a resolve, and a cancelled one strands it.
     window_property("plugin.video.youtube-busy")
+    # Kodi unpauses the old video just before it opens the next, so it would be heard.
+    if condition(TRAILER_PARKED):
+        log.execute("PlayerControl(Stop)")
     log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
 
 

@@ -112,6 +112,27 @@ class LandTest(unittest.TestCase):
                 self.assertEqual(self.props["trailer_state"], "playing")
 
 
+class FlightTest(unittest.TestCase):
+    """A parked trailer is stopped before the next is asked for, so it isn't heard."""
+
+    def test_only_a_parked_trailer_is_stopped(self):
+        for parked in (True, False):
+            did = []
+            with (
+                mock.patch.object(
+                    trailer,
+                    "condition",
+                    lambda c: parked and c == trailer.TRAILER_PARKED,
+                ),
+                mock.patch.object(trailer, "infolabel", lambda label: ""),
+                mock.patch.object(trailer, "window_property"),
+                mock.patch.object(trailer.log, "execute", did.append),
+            ):
+                trailer.start_flight("heat.mp4")
+            self.assertEqual(did[:-1], ["PlayerControl(Stop)"] * parked)
+            self.assertIn("PlayMedia", did[-1])
+
+
 class ReapTest(unittest.TestCase):
     """A parked, rewound trailer is unloaded once idle, trailer_reaped set around it."""
 
