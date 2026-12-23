@@ -479,6 +479,10 @@ python tests/builder_offline.py
 # emulator of each kind
 python tests/games_offline.py [../skin.copacetic2]
 
+# The GUI's scale (service/gui_scale.py): skin zoom, calibration of the screen's own
+# mode and not of others, a limited GUI size, Apple, no file yet and one half written
+python tests/gui_scale_offline.py
+
 # The content browser's folders (windows/browse.py): menu mode's Media sources (Videos,
 # Music, Pictures; a source's folder opening in that media's window; ".." back to the
 # media), a widget's Pictures opt-in, Video and Music playlists (a skin folder the skin
