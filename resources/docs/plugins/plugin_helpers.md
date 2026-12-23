@@ -101,7 +101,7 @@ harm. The other side of this: a `&` at the very end of a value is dropped, so
 ### Where a plugin call's time goes
 
 With the helper's debug logging on, each plugin call logs its steps:
-`plugin random_genre steps: 412ms imports, 1830ms handler (JSON-RPC 1210ms over 14 calls), 95ms hand-back`.
+`plugin random_genre steps: 412ms imports, 1830ms handler (JSON-RPC 1210ms over 14 calls), 95ms hand-back, GUI locks: 3 door (4ms), 2 gfx (12ms)`.
 
 - **imports**: from `plugin.py`'s first line to the handler's start. Kodi starts a new
   Python interpreter for every plugin call before that; with Kodi's own debug log on,
@@ -113,6 +113,12 @@ With the helper's debug logging on, each plugin call logs its steps:
   on Kodi's library answers, parsing included, summed over the handler's threads, so
   a handler that asks several at once (speed dial) can show more than its own time.
 - **hand-back**: giving the items to Kodi.
+- **GUI locks**: the calls that had to wait for one of Kodi's GUI locks, and their
+  time. `door` calls (a condition check, or setting a control's position, size,
+  visibility or image) hold up Kodi's drawing for a moment. `gfx` calls (window
+  properties, `getControl`, the focused control, the current window or dialog) wait
+  for the frame to end. A call that took 20 ms or more is named in `[slow: …]`. With
+  none, the line ends `0 GUI-locked calls`.
 
 A handler that raises logs its traceback and hands back an empty list; Kodi's red
 error notice shows only with the helper's debug logging on.
@@ -121,7 +127,7 @@ error notice shows only with the helper's debug logging on.
 the lists of library items (the credits, music and widget rails, `cast`, `seasons`,
 `lyrics` and the like) skip most of this: the call asks the running service, which has
 everything imported, and the service gives Kodi the items. Your paths stay the same.
-Such a row logs `plugin random_genre filled by the service in 1830ms` instead. The call
+Such a row logs `plugin random_genre filled by the service in 1830ms`, with its GUI locks, instead. The call
 runs the handler itself, with the steps above, while the service isn't running yet or
 if the handler fails there.
 
