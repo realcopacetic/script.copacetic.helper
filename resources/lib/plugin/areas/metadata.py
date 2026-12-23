@@ -51,13 +51,11 @@ from resources.lib.shared.utilities import (
     to_int,
     window_property,
 )
+from resources.lib.plugin.areas.base import SEARCH_LIMIT
 
 BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
 SHOW_PARTS = ("season", "episode")
 STORIES = ("movie", "tvshow", *SHOW_PARTS)
-_JSON_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))")
-# Search's longest rail, the count art_search lists when no limit= is given.
-SEARCH_LIMIT = 30
 
 
 class MetadataHandlers:
@@ -916,14 +914,7 @@ class MetadataHandlers:
 
         if not ADDON.getSettingBool("wikidata"):
             return []
-        # Undo the URL and set_search_query's JSON escapes: "Rhône" is found as typed.
-        query = _JSON_ESCAPE.sub(
-            lambda m: chr(int(m[1], 16)) if m[1] else m[2], self.params.get("query", "")
-        )
-        query = query.encode("utf-16", "surrogatepass").decode(
-            "utf-16", "surrogatepass"
-        )
-        limit = to_int(self.params.get("limit"), SEARCH_LIMIT)
+        limit = SEARCH_LIMIT if self.limit is None else self.limit
         return set_items(
             {
                 "file": path,
@@ -936,7 +927,7 @@ class MetadataHandlers:
                     if key != "art_summary"
                 },
             }
-            for path, fields in art.search(query, limit)
+            for path, fields in art.search(self.search_query, limit)
         )
 
     def art_rail(self) -> list[DirectoryItem]:

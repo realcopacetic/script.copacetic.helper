@@ -7,6 +7,7 @@ dialog reads every area leans on. Mixed into PluginHandlers (plugin/handlers.py)
 
 from __future__ import annotations
 
+import re
 from functools import cached_property
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -47,6 +48,9 @@ _VIDEO_METHODS = {
     "set": "MovieSet",
 }
 _MUSIC_NAMES = {"album": "album", "artist": "artist", "song": "title"}
+# Search's longest rail, the count a search lists when no limit= is given.
+SEARCH_LIMIT = 30
+_JSON_ESCAPE = re.compile(r"\\(?:u([0-9a-fA-F]{4})|(.))")
 _INFO_OPEN = " | ".join(f"Window.IsVisible({wid})" for wid in INFO_DIALOGS)
 # Also the music OSD (10120), PVR guide info (10600) and recording info (10601).
 _SERVE_DIALOGS = (*INFO_DIALOGS, 10120, 10600, 10601)
@@ -279,6 +283,16 @@ class BaseHandlers:
         return folder_rules(
             self.params.get("folders", ""), self.params.get("folders_mode", "")
         )
+
+    @cached_property
+    def search_query(self) -> str:
+        """
+        query= as typed: the JSON escapes set_search_query writes ("Rh\\u00f4ne") undone.
+        """
+        query = _JSON_ESCAPE.sub(
+            lambda m: chr(int(m[1], 16)) if m[1] else m[2], self.params.get("query", "")
+        )
+        return query.encode("utf-16", "surrogatepass").decode("utf-16", "surrogatepass")
 
     @cached_property
     def randomise(self) -> str:

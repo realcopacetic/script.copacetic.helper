@@ -33,6 +33,8 @@ _DETAILS = {
     "artist": ["born", "died", "disbanded", "formed", "genre", "type", "yearsactive"],
     "song": [
         "album",
+        # Kodi finds a song's art quicker with it (AudioLibrary.cpp).
+        "albumid",
         "artist",
         "duration",
         "file",
@@ -62,7 +64,6 @@ _PROPERTIES = {
 ALBUM_RANK_PROPERTIES = [*_DETAILS["album"], "art", "artistid"]
 SONG_RANK_PROPERTIES = [
     *_DETAILS["song"],
-    "albumid",
     "art",
     "musicbrainztrackid",
     "playcount",

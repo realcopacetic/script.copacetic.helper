@@ -87,6 +87,7 @@ EXCLUDED = {
     "popularity_label",
     "progressbar",
     "reposition",
+    "search_songs",
     "seasons",
     "similar_music",
     "soundtracks",

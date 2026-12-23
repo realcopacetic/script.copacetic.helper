@@ -1,7 +1,7 @@
 # Library Listings
 
 These plugin paths fill a container with items from your video library (`random_albums`,
-`rediscover`, `similar_music`, `daily_mixes`, `genre_music`, `random_genre` with a music type, `top_songs`, `discography`: your music library; `soundtracks`: both). Use them as widgets or in any list. Each item carries the usual
+`rediscover`, `similar_music`, `daily_mixes`, `genre_music`, `random_genre` with a music type, `top_songs`, `search_songs`, `discography`: your music library; `soundtracks`: both). Use them as widgets or in any list. Each item carries the usual
 library infolabels and artwork, so your existing layouts work with them.
 
 | `info=` | What it lists |
@@ -26,6 +26,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
 | `similar_music` | Library artists, albums or songs by an artist's similar artists (Deezer, ListenBrainz), then in its genres. |
 | `top_songs` | A library artist's most popular songs (ListenBrainz all-time, Deezer now, blended), then its most played. |
+| `search_songs` | Library songs matching a search, or the songs added last. |
 | `discography` | A library artist's albums, most popular (ListenBrainz and Deezer, blended) first. |
 | `soundtracks` | A movie's, TV show's or season's soundtrack albums, or the movie or TV show an album is from. |
 
@@ -601,6 +602,22 @@ add-on setting **Include json call/response logs** on, the payload follows it.
 
 ```xml
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=top_songs&amp;id=$INFO[ListItem.DBID]&amp;limit=10</content>
+```
+
+## `search_songs`
+
+The library songs whose title, album, artist or genre holds the search text, added last
+first. With no text, the songs added last. Kodi ignores a limit in a `musicdb://songs/`
+path and builds every match before the list shows any, seconds of work in a library of
+tens of thousands; this path asks Kodi for the limit alone.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `limit` | a number | `30` | The most songs listed |
+| `query` | search text, last | none | The text to find, as [`set_search_query`](../script/actions.md#set_search_query) writes it, or plain; none lists the songs added last |
+
+```xml
+<content sortby="userpreference">plugin://script.copacetic.helper/?info=search_songs&amp;limit=30&amp;query=$INFO[Window(home).Property(search_query)]</content>
 ```
 
 ## `discography`

@@ -65,7 +65,7 @@ from resources.lib.shared.utilities import (
     set_plugincontent,
     to_int,
 )
-from resources.lib.plugin.areas.base import _VIDEO_METHODS, _MUSIC_NAMES
+from resources.lib.plugin.areas.base import SEARCH_LIMIT, _VIDEO_METHODS, _MUSIC_NAMES
 
 _LABEL = "popularity_label"
 
@@ -255,6 +255,29 @@ class MusicHandlers:
             return
         set_plugincontent(content="songs")
         rows = rank_songs(rankings, songs)[: self.limit]
+        return [library_item(row, "song") for row in rows] or None
+
+    @log.duration
+    def search_songs(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the library songs added last (limit=), or of those whose
+        title, album, artist or genre holds query=. Kodi's own musicdb://songs/ reads
+        every match, whatever the limit.
+
+        :return: List of directory items for Kodi, or None if none match.
+        """
+        set_plugincontent(content="songs")
+        rules = [
+            {"field": field, "operator": "contains", "value": self.search_query}
+            for field in ("title", "album", "artist", "genre")
+        ]
+        rows = library_rows(
+            "song",
+            {"or": rules} if self.search_query else None,
+            {"method": "dateadded", "order": "descending"},
+            SEARCH_LIMIT if self.limit is None else self.limit,
+            "search_songs",
+        )
         return [library_item(row, "song") for row in rows] or None
 
     @log.duration

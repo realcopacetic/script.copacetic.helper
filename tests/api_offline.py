@@ -4479,6 +4479,24 @@ class RandomGenreArtists(unittest.TestCase):
         self.assertEqual(read.call_count, 2)
 
 
+class SearchSongs(unittest.TestCase):
+    """search_songs: the search text as typed, or the songs added last with none."""
+
+    def test_query_and_limit(self):
+        read = mock.Mock(return_value=[])
+        patch(
+            self,
+            *area_patches("library_rows", read),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+        )
+        for params in ({"query": "Rh\\u00f4ne", "limit": "5"}, {"query": ""}):
+            params = {"info": "search_songs"} | params
+            self.assertIsNone(handlers.PluginHandlers(params).search_songs())
+        typed, opened = [call.args for call in read.call_args_list]
+        self.assertEqual({rule["value"] for rule in typed[1]["or"]}, {"Rhône"})
+        self.assertEqual((typed[3], opened[1], opened[3]), (5, None, 30))
+
+
 class FolderFilter(unittest.TestCase):
     """folders= keeps a profile's helper rows to some folders, or leaves them out."""
 

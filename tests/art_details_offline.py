@@ -89,7 +89,7 @@ from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor  # noqa: E402
 from resources.lib.shared import art_details as art  # noqa: E402
 from resources.lib.shared import paths, utilities  # noqa: E402
-from resources.lib.plugin.areas.metadata import SEARCH_LIMIT  # noqa: E402
+from resources.lib.plugin.areas.base import SEARCH_LIMIT  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
