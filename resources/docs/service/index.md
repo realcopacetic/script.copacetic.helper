@@ -57,7 +57,8 @@ any time without restarting Kodi.
 
 Kodi starts the service at its own start, at each profile load and after a helper
 update. Before the service looks at the skin, it clears `scan_version_video` and
-`scan_version_music` (see [On library scans](#on-library-scans)), empties the images as a
+`scan_version_music` (see [On library scans](#on-library-scans)) and
+`helper_profile_switching` (see [Other profiles](#other-profiles)), empties the images as a
 Clear does the first time after the update that moved the lookup database beside them
 ([clear_cache](../script/actions.md#clear_cache)), sets `cache_version`
 to the count of Clears the helper keeps (cleared if none), and takes up a sleep the
@@ -88,7 +89,8 @@ interrupted. In order:
      built, as Kodi was killed, or [`set_runtime_field`](../script/actions.md#set_runtime_field)),
      or an output on disk isn't the one its build wrote: Kodi profiles
      share the skin's folder, but each keeps its own runtime state and cache, so a
-     switch to a profile whose choices differ rebuilds. Otherwise it only builds
+     switch to a profile whose choices differ rebuilds, unless its own copy of the
+     files was put back first ([Other profiles](#other-profiles)). Otherwise it only builds
      outputs that are missing. A file is written
      only when its content changed; if one was, it then runs `ReloadSkin()`, so the
      skin loads the new files at once. The reload first waits until Kodi has run the
@@ -141,7 +143,8 @@ interrupted. In order:
    listening for the skin's [served list](serve.md) and
    [focus](../script/actions.md#through-the-service) rings and for the helper's own
    plugin calls (`helper_rows`), and serves the load ring
-   left in `serve_load` (or `serve_load_dialog`) once it can hear them. It then blurs each
+   left in `serve_load` (or `serve_load_dialog`) once it can hear them. It sets the
+   other profiles' `other_profile.N.label` and `other_profile.N.thumb`, then blurs each
    profile's picture for a login screen, in the background (see
    [`bake_profiles`](../script/actions.md#bake_profiles)).
 3. It sets `helper_active`, which shows the helper's
@@ -197,7 +200,8 @@ Each pass it:
    `game_blur_off`) and clears it when the OSD closes
    (see [Games](games.md#when-the-game-osd-opens));
 5. moves the slideshow on if the interval has passed, except while the device sleeps
-   or the display is off (see [Asleep](#asleep) and [Slideshow](slideshow.md));
+   or the display is off (see [Asleep](#asleep) and [Slideshow](slideshow.md)), or
+   while [`load_profile`](../script/actions.md#load_profile) switches profile;
 6. moves a held speed dial update from `speed_dial_held` to `speed_dial_version` once
    focus is no longer on a speed dial item (see
    [Speed dial](../plugins/speed_dial.md#plays-dont-reload-a-focused-list));
@@ -214,7 +218,11 @@ Each pass it:
    [Add-ons that clash](#add-ons-that-clash));
 9. publishes the playing song's current lyric line and moves the lyric list in view
    to it, or looks the song's lyrics up if the skin's `lyrics` setting was just
-   turned on, or clears them if it was turned off (see [Lyrics](player.md#lyrics)).
+   turned on, or clears them if it was turned off (see [Lyrics](player.md#lyrics));
+10. after a build check, once Kodi has been idle for 30 seconds with no video playing
+    (asked every 10 seconds), builds in the background the
+    [other profiles' copies](#other-profiles) of the output files that an update left
+    out of date.
 
 When the screensaver starts, the loop pauses; when it stops, the loop resumes. While
 paused, only the endless queue and lyrics carry on, while a song plays (a dim
@@ -232,7 +240,31 @@ it rebuilds and reloads, with `helper_reloading` set to `reload`. Files written 
 settings window's own rebuild are on record in the resolver cache, so they start no
 check; a missing output file always does. Nothing is read while `helper_reloading` is
 set, as a script's rebuild (`rebuild`, a settings window) records what it wrote only
-when it ends.
+when it ends, nor while `helper_profile_switching` is set (see
+[Other profiles](#other-profiles)). A change found while the screensaver or Kodi's
+login screen is active waits until both have gone, as
+[`ready_profile`](../script/actions.md#ready_profile) changes the files on the login
+screen.
+
+### Other profiles
+
+Kodi profiles share the skin's folder, so the builder output files are those of the
+profile that built last. After each build the helper keeps a copy of the files in the
+profile's own add-on data folder. [`load_profile`](../script/actions.md#load_profile)
+and [`ready_profile`](../script/actions.md#ready_profile) put a profile's copy back
+before Kodi loads it, so it starts without a rebuild. A copy is used only when it is
+complete and was built by this skin, helper version and templates.
+
+An update of the skin, the helper or the templates leaves the other profiles' copies
+out of date. So after a build check, once Kodi has been idle for 30 seconds with no
+video playing, the service builds a fresh copy for each profile that has used the skin
+and whose copy is out of date, one at a time, in the background. A new build check,
+leaving the skin, the service stopping or a video starting stops it; it tries again
+the next time Kodi is idle.
+
+For a skin's profile switcher, the service also sets `other_profile.N.label` and
+`other_profile.N.thumb` (see the table below and
+[`bake_profiles`](../script/actions.md#bake_profiles)).
 
 ### Asleep
 
@@ -422,7 +454,8 @@ Whenever the active skin changes, and when the service starts (for what a stop l
 the service also clears
 `helper_active`, `helper_rows`, `helper_speed_dial` and the trailer session, `player_*`, `lyrics_*`,
 `speed_dial_*` and `slideshow_*` properties below; `trailer_return`, `info_hop` and
-`trailer_played_item` are left. If the new skin opts in, `helper_active`,
+`trailer_played_item` are left, though a start also clears `info_hop`, as one left set
+by a hop rung while the last service stopped would swallow every Back. If the new skin opts in, `helper_active`,
 `helper_speed_dial` (if it uses speed dial), the pinned-item properties and, if
 something is playing, the `player_*` properties are set again at once. The others come
 back with the next play, speed dial change or slide.
@@ -437,6 +470,8 @@ back with the next play, speed dial change or slide.
 | `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
+| `helper_profile_switching` | Set by [`load_profile`](../script/actions.md#load_profile) as it starts a switch, in any skin | `true` | When the service starts (in the new profile, or after a stop); by `load_profile` when the profile didn't change | [Other profiles](#other-profiles) |
+| `other_profile.N.label`, `other_profile.N.thumb` | A skin that opts in becomes active; [`bake_profiles`](../script/actions.md#bake_profiles) | Each other profile's name and picture, N from 1 in Kodi's profile order, the loaded profile left out | Those past the last profile, when they are set again | [Other profiles](#other-profiles) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |
 | `playlist_revision` | Songs are added to, removed from or cleared out of the music queue (`Playlist.OnAdd`, `OnRemove`, `OnClear` for playlist 0), or it is shuffled or unshuffled (`Player.OnPropertyChanged` `shuffled`, player 0), while a skin that opts in is active. A move announces nothing: bump it from the skin where songs are moved. Not while the helper itself refills the queue (`playlist_replacing`, set by its play actions until the songs are in): the play that follows refetches the lists | A number that changes each time: put it in a queue list's path (`playlistmusic://?revision=…`), as Kodi's list providers refresh on play, resume and stop, not when the queue changes | Never | [On music queue edits](#on-music-queue-edits) |
 | `progress_version` | Half a second after the last of a burst of library song updates outside a scan (`AudioLibrary.OnUpdate`, type `song`, no `transaction`) or library song closes (a song's stop, end, or the next song's start: Kodi saves the play count only once the song has drained, so a close waits the crossfade plus 2 seconds, which an update meanwhile doesn't cut), unless, when it fires, the bar on top (the list the topmost window last [served](serve.md) its progress bar in, else container 9010 of the topmost dialog, else of the active window) serves a bar for something other than an album (its item has a `plugin://` path and no `ListItem.Property(album)`): a song heard, however it was queued, a Like, [`mark_album`](../script/actions.md#mark_album) | A number that changes each time | Never | [Progress bar: albums](../plugins/progressbar.md#albums) |
@@ -447,7 +482,7 @@ back with the next play, speed dial change or slide.
 | `trailer_file` | A requested trailer starts | The trailer's `Player.Filenameandpath` | As `trailer_state` | [Trailers](trailers.md) |
 | `trailer_flight` | A request that waited behind an earlier trailer is handed to Kodi (`play_trailer` sets it too) | The trailer Kodi is resolving or opening | Its audio and video are up, its stream fails to open, other media starts during its resolve, or the poll after it is cancelled as hung | [Trailers](trailers.md) |
 | `trailer_return` | A trailer requested with `fullscreen` starts and goes full screen | The `info_current` key at that moment | By the `trailer_return` action | [Trailers](trailers.md#full-screen) |
-| `info_hop` | As `trailer_return`, when `info_current` is set and is not a season | `fullscreen` | The info dialog's `<onload>`, or the `trailer_return` action | [Trailers](trailers.md#full-screen) |
+| `info_hop` | As `trailer_return`, when `info_current` is set and is not a season | `fullscreen` | The info dialog's `<onload>`, or the `trailer_return` action; when the service starts | [Trailers](trailers.md#full-screen) |
 | `trailer_played_item` | Never set by the service | — | A trailer fails to play with no newer request waiting, or a request for the item it names never starts; `play_trailer` drops a request for the item it names because a modal dialog is up | [Trailers](trailers.md) |
 | `player_set`, `player_set_path` | A library movie in a set starts | The set's name, and a `videodb://` URL of its other films | Playback stops, ends or fails and nothing else starts; the next file replaces it | [Player properties](player.md) |
 | `player_next_path`, `player_season_path` | A library episode starts, not a special | `videodb://` URLs of the next 20 episodes and of the season's unwatched, less the playing file | As above | [Player properties](player.md) |
@@ -528,6 +563,9 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `slideshow_start`, `slideshow2_start` | Skin string | Each poll, when `slideshow2` is on | [Slideshow](slideshow.md) |
 | `slideshow_interval` | Skin string | After each slide | [Slideshow](slideshow.md) |
 | `slideshow_artwork_params` | Window property | Before each slide | [Slideshow](slideshow.md) |
+| `slideshow_hold` | Window property | Each poll | [Slideshow](slideshow.md#when-it-runs) |
+| `helper_profile_switching` | Window property | Each poll (slideshow), before each slide is published, and before the output files are read | [Other profiles](#other-profiles) |
+| `Window.IsActive(loginscreen)` | Boolean condition | When the output files have changed, before they are checked | [Outputs changed from outside](#outputs-changed-from-outside) |
 | `serve_load`, `serve_load_dialog` | Window property | When the service starts listening for rings | [Served lists](serve.md#the-service-starting) |
 | `serve?…` rings | `NotifyAll` message | When the skin sends one; the lists and probes it names are read then | [Served lists](serve.md) |
 | `focus?…` rings | `NotifyAll` message | When the skin sends one, in turn; the controls it names are read then | [`focus`](../script/actions.md#through-the-service) |
