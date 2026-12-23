@@ -48,7 +48,7 @@ Ten variables out — `texture_primary_poster-3` through `...poster6` — each w
 
 Whether the template loops the mapping's items or its settings-file entries is decided by the mapping's `mode`, not by the template. A `mode` key on a template is ignored.
 
-**`index` numbers the passes; `range` and `items` multiply them.** Expansion order: the mapping's items (or entries) make the passes → `index` stamps each with a number → the mapping's `tokens` are filled in → `range` repeats every pass per value → `items_from` repeats every pass per borrowed item → `items` repeats every pass per value → `filter` prunes → `{count}`, `{is_first}`, `{is_last}` and `{instance}` are set on what's left. So `range` and `items` combine into every pairing, while `index` alone never adds passes — a template with `mapping: "none"` and only an `index` emits exactly one variable. In dynamic mode, `{index}` numbers the settings entries, and a declared `index` sets its starting value.
+**`index` numbers the passes; `range` and `items` multiply them.** Expansion order: the mapping's items (or entries) make the passes → `index` stamps each with a number → the mapping's `tokens` are filled in → `range` repeats every pass per value → `items_from` repeats every pass per borrowed item → `items` repeats every pass per value → `filter` prunes → `{count}`, `{is_first}`, `{is_last}`, `{instance}` and `{parent_instance}` are set on what's left. So `range` and `items` combine into every pairing, while `index` alone never adds passes — a template with `mapping: "none"` and only an `index` emits exactly one variable. In dynamic mode, `{index}` numbers the settings entries, and a declared `index` sets its starting value.
 
 Rows: `condition` is optional — leave it off for an unconditional row (a bare `<value>`). Kodi reads top to bottom and uses the first match, exactly like a hand-written variable. A condition that fills in as just `true` is dropped too, and a `true` joined to the rest of its term by ` + ` is removed wherever it sits (`a + true + b` becomes `a + b`) — so a token that is `"true"` for some mappings leaves a clean condition. Write `+` and `|` with a space on each side for this to work. A `true` on its own between two `|` is kept, as removing it would change the condition.
 
@@ -124,7 +124,7 @@ A row with `"value": ""` becomes a self-closing `<value condition="..."/>`. Kodi
 Kodi 22 copies every row of a variable each time a control reads it, so a variable with a row per container per case costs more the more containers there are. `split` names the condition that opens each pass's rows, written as the rows write it:
 
 ```json
-"label_{region}": {
+"label_{name}": {
   "split": "{guard}",
   "values": [
     [
