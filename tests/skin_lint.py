@@ -136,7 +136,7 @@ MEDIA_MESSAGE = (
     "{info} reads only the active media window: empty on Home and search, and in"
     " dialogs over them [{where}]"
 )
-JUMPBARLESS = ", ".join(  # the non-media windows reaching both accepted hits below
+JUMPBARLESS = ", ".join(  # the non-media windows reaching the accepted hit below
     ("DialogAddonInfo.xml", "DialogMusicInfo.xml", "DialogVideoInfo.xml", "Home.xml")
     + ("MusicOSD.xml", "custom_artist.xml", "custom_search.xml")
 )
@@ -352,10 +352,9 @@ ACCEPTED = {  # (rule, file, message start): why it stands
             MEDIA_MESSAGE.format(
                 info="Container.NumItems with no id in expression"
                 f" base_lag_primary_{way}",
-                where=JUMPBARLESS,
+                where="Home.xml",
             ),
-        ): "the primary view's own scroll: Home has its widgets' term, and nothing"
-        " scrolls a primary list under search or a dialog"
+        ): "the primary view's own scroll: Home has its widgets' term"
         for way in ("next", "prev")
     },
 }
