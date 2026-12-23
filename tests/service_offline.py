@@ -69,6 +69,9 @@ class Editor:
     def doModal(self):
         pass
 
+    def release(self):
+        pass
+
 
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
 _module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
