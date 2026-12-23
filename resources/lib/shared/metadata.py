@@ -134,6 +134,7 @@ class DataHandler:
         compilation_artists: bool = False,
         name_counts: bool = True,
         one_track_album: bool = False,
+        artist_links: int = 0,
     ) -> dict[str, object]:
         """
         Build a normalized metadata dictionary.
@@ -148,6 +149,7 @@ class DataHandler:
         :param compilation_artists: A compilation's main track artists (its own).
         :param name_counts: Whether compilation_artists counts the rest (+N).
         :param one_track_album: Whether a song is its album's only one (a single).
+        :param artist_links: Artists to link an album or song to (_artist_links).
         :return: Dictionary with art, resume, contributors, etc.
         """
         label = self.infolabels["Label"]
@@ -173,6 +175,8 @@ class DataHandler:
             properties |= self._compilation_artists(name_counts)
         if one_track_album and self.dbtype == "song":
             properties |= self._one_track_album()
+        if artist_links and self.dbtype in ("album", "song"):
+            properties |= self._artist_links(artist_links)
         if pick_genre or pick_director:
             # Seeded per item and Kodi session, so a refire keeps the rails it fed;
             # drawing the genre first makes a genre-only pick match a full one's.
@@ -225,13 +229,13 @@ class DataHandler:
     @cached_property
     def _music_details(self) -> dict[str, Any]:
         """
-        An album's or song's library details for _albumartist and _one_track_album,
-        in one call: its album artists, and a song's album.
+        An album's or song's library details for _albumartist, _one_track_album and
+        _artist_links, in one call: its album artists, and a song's artists and album.
 
         :return: The details; {} for an id Kodi no longer has.
         """
         fields = (
-            ["albumartistid", "albumartist", "albumid"]
+            ["albumartistid", "albumartist", "albumid", "artistid", "artist", "album"]
             if self.dbtype == "song"
             else ["artistid", "artist"]
         )
@@ -323,6 +327,58 @@ class DataHandler:
             return {}
         return {"one_track_album": "true"}
 
+    @cached_property
+    def _track_artists(self) -> list[tuple[int, str]]:
+        """
+        The album's track artists, those on the most tracks first (ties in Kodi's order).
+
+        :return: Id and name pairs.
+        """
+        songs = json_call(
+            "AudioLibrary.GetSongs",
+            properties=["artistid", "artist"],
+            query_filter={"albumid": to_int(self.dbid)},
+            parent=self.__class__.__name__,
+        )
+        tracks = Counter(
+            credit
+            for song in songs.get("result", {}).get("songs", [])
+            for credit in zip(song["artistid"], song["artist"])
+        )
+        return [credit for credit, _ in tracks.most_common()]
+
+    def _artist_links(self, limit: int) -> dict[str, str]:
+        """
+        The library items an album or song leads to: its artists (a song's own, then
+        its album's; a Various Artists album's track artists) and a song's album.
+
+        :param limit: Most artists to return.
+        :return: artist_1 … and album_1, each with its _dbtype and _dbid.
+        """
+        found = self._music_details
+        credits = [*zip(found.get("artistid", []), found.get("artist", []))]
+        links = {}
+        if self.dbtype == "song":
+            credits += zip(found.get("albumartistid", []), found.get("albumartist", []))
+            if found.get("album"):
+                links["album_1"] = ("album", found["albumid"], found["album"])
+        # Kodi files untagged music under an artist with no name.
+        skipped = ("", "various artists")
+        artists = [c for c in dict.fromkeys(credits) if c[1].casefold() not in skipped]
+        if not artists and self.dbtype == "album":
+            artists = [c for c in self._track_artists if c[1].casefold() not in skipped]
+        for n, credit in enumerate(artists[:limit], 1):
+            links[f"artist_{n}"] = ("artist", *credit)
+        return {
+            key: value
+            for name, (dbtype, dbid, label) in links.items()
+            for key, value in (
+                (name, label),
+                (f"{name}_dbtype", dbtype),
+                (f"{name}_dbid", str(dbid)),
+            )
+        }
+
     def _compilation_artists(self, counts: bool) -> dict[str, str]:
         """
         A compilation's track artists, those on the most tracks first (ties in Kodi's
@@ -345,18 +401,7 @@ class DataHandler:
             or VARIOUS_ARTISTS in found.get("musicbrainzalbumartistid", [])
         ):
             return {}
-        songs = json_call(
-            "AudioLibrary.GetSongs",
-            properties=["artist"],
-            query_filter={"albumid": to_int(self.dbid)},
-            parent=self.__class__.__name__,
-        )
-        tracks = Counter(
-            name
-            for song in songs.get("result", {}).get("songs", [])
-            for name in song["artist"]
-        )
-        if not (names := [name for name, _ in tracks.most_common()]):
+        if not (names := [name for _, name in self._track_artists]):
             return {}
         shown = names[:COMPILATION_NAMES]
         more = len(names) - len(shown) if counts else 0

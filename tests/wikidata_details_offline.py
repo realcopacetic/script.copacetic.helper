@@ -2375,11 +2375,11 @@ class CompilationTest(unittest.TestCase):
         self.album = {"compilation": False}
         self.album["musicbrainzalbumartistid"] = [metadata.VARIOUS_ARTISTS]
         self.songs = [
-            {"artist": ["Travis Scott"]},
-            {"artist": ["Glorilla", "Travis Scott"]},
-            {"artist": ["Glorilla"]},
-            {"artist": ["Glorilla"]},
-            *({"artist": [f"Artist {n}"]} for n in range(18)),
+            {"artistid": [1], "artist": ["Travis Scott"]},
+            {"artistid": [2, 1], "artist": ["Glorilla", "Travis Scott"]},
+            {"artistid": [2], "artist": ["Glorilla"]},
+            {"artistid": [2], "artist": ["Glorilla"]},
+            *({"artistid": [n], "artist": [f"Artist {n}"]} for n in range(3, 21)),
         ]
         self.assertIsNone(self.fetch())  # opt-in
         self.assertEqual(
@@ -2393,7 +2393,10 @@ class CompilationTest(unittest.TestCase):
 
     def test_kodis_flag_and_not_one(self):
         self.album = {"compilation": True, "musicbrainzalbumartistid": [""]}
-        self.songs = [{"artist": ["A"]}, {"artist": ["B"]}]
+        self.songs = [
+            {"artistid": [1], "artist": ["A"]},
+            {"artistid": [2], "artist": ["B"]},
+        ]
         self.assertEqual(self.fetch(compilation_artists=True), "A, B")
         self.album = {"compilation": False, "musicbrainzalbumartistid": [DAFT_PUNK]}
         self.assertIsNone(self.fetch(compilation_artists=True))
