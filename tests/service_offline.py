@@ -928,6 +928,11 @@ class ReloadGate(unittest.TestCase):
                 and reopened in prop.call_args_list,
             ),
             patch.object(actions, "window_property", prop),
+            patch.object(
+                actions.xbmc,
+                "Monitor",
+                return_value=Mock(**{"abortRequested.return_value": False}),
+            ),
         ):
             action(**kwargs)
         cleared = call("helper_reloading") in prop.call_args_list

@@ -812,6 +812,9 @@ def _wait_top_dialog(until: Callable[[int], bool]) -> bool:
     :return: True when Kodi asked the add-on to stop meanwhile.
     """
     monitor = xbmc.Monitor()
+    # First, as a stopping service closes its windows and mustn't start a rebuild.
+    if monitor.abortRequested():
+        return True
     for _ in range(50):
         if until(xbmcgui.getCurrentWindowDialogId()):
             return False
@@ -877,6 +880,8 @@ def dynamic_settings_window(**kwargs: str) -> None:
     previous_editor = infolabel("Window(home).Property(active_editor_name)")
     previous_label = infolabel("Window(home).Property(editor_label)")
     previous_mapping = infolabel(f"Window(home).Property({mapping_slot})")
+    if name == infolabel("Window(home).Property(closed_editor)"):
+        window_property("closed_editor")
 
     myWindow = DynamicEditor(f"{name}.xml", skin_path(SKINXML), "Default", "")
     myWindow.parent_filter = parent_filter
@@ -924,6 +929,13 @@ def dynamic_settings_window(**kwargs: str) -> None:
         # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
         aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)
 
+        # The service stopped and closed the editor under this one: now the outermost.
+        if previous_editor and previous_editor == infolabel(
+            "Window(home).Property(closed_editor)"
+        ):
+            window_property("closed_editor")
+            previous_editor = previous_label = previous_mapping = ""
+
         # Leave the host before the rebuild's reload re-fires its onload.
         if not previous_editor and host:
             # ReplaceWindow and Back don't reach the host past a modal, e.g. busy.
@@ -951,10 +963,14 @@ def dynamic_settings_window(**kwargs: str) -> None:
                 written = _rebuild()
                 manager.clear_override_strings(myWindow._runtime_state_snapshot)
     finally:
-        # active_editor_name goes last, as it reopens the host's onload gate.
-        window_property(mapping_slot, value=previous_mapping)
-        window_property("editor_label", value=previous_label)
-        window_property("active_editor_name", value=previous_editor)
+        # A script's editor open over this one still reads them, and ends them.
+        if infolabel("Window(home).Property(active_editor_name)") not in (name, ""):
+            window_property("closed_editor", value=name)
+        else:
+            # active_editor_name goes last, as it reopens the host's onload gate.
+            window_property(mapping_slot, value=previous_mapping)
+            window_property("editor_label", value=previous_label)
+            window_property("active_editor_name", value=previous_editor)
         if myWindow in _EDITORS:
             _EDITORS.remove(myWindow)
         myWindow.release()
