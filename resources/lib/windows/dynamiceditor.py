@@ -953,6 +953,13 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         """
         self.close()
 
+    def release(self) -> None:
+        """
+        Drops what the window holds, which refers back to it: Kodi 22 can't free such a
+        loop, and works on a closed window every frame until it goes.
+        """
+        vars(self).clear()
+
     def _finalize_selection(
         self, mapping_changed: bool = False, list_rebuilt: bool = False
     ) -> None:

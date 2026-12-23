@@ -26,14 +26,17 @@ Close the skin names (optional_buttons; both by default), skipping a missing one
 only a button it found responds to a press; an editor's restores wait for its own
 dialog to leave the top (a nested one's parent stays on), and one whose onInit never
 ran doesn't wait; a hosted exit then waits for no modal dialog to be left (a busy
-one over the host); a stop meanwhile skips only the host's exit and its rebuild.
+one over the host); a stop meanwhile skips only the host's exit and its rebuild; a
+closed editor is released, which frees it without a garbage collection.
 Run from the helper root: python tests/editor_offline.py
 """
 
+import gc
 import json
 import sys
 import tempfile
 import unittest
+import weakref
 from functools import partial
 from pathlib import Path
 from unittest.mock import Mock, call, patch
@@ -992,6 +995,19 @@ class CloseWait(unittest.TestCase):
         self.assertEqual(events[0], ("top", 9999))
         self.assertEqual(events[1], ("current_mapping", ""))
         self.monitor.waitForAbort.assert_not_called()
+
+    def test_a_closed_editor_is_released(self):
+        _, editor, _ = self.run_editor([9999])
+        editor.release.assert_called_once()
+
+    def test_a_released_editor_is_freed_at_once(self):
+        gc.disable()
+        self.addCleanup(gc.enable)
+        editor = DynamicEditor("", "", "", "")
+        freed = weakref.ref(editor)
+        editor.release()
+        del editor
+        self.assertIsNone(freed())
 
     def test_a_nested_editor_restores_once_its_parent_is_on_top(self):
         events, _, _ = self.run_editor([13002, 13002, 13001], previous="parent")

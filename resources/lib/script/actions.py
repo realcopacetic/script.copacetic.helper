@@ -879,6 +879,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
     added = None
     if override == "all":
         if not manager.override_rows(mapping):
+            myWindow.release()
             del myWindow
             xbmcgui.Dialog().ok(
                 ADDON.getLocalizedString(32861), ADDON.getLocalizedString(32864)
@@ -938,6 +939,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
         window_property(mapping_slot, value=previous_mapping)
         window_property("editor_label", value=previous_label)
         window_property("active_editor_name", value=previous_editor)
+        myWindow.release()
         del myWindow
 
     # After the restores, as a host may have skipped its onload while the gate was shut.
