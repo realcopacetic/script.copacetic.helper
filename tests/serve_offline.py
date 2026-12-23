@@ -2505,6 +2505,22 @@ class FontsTest(unittest.TestCase):
         self.assertNotIn("body", keys[0])
         self.assertIn("a.ttf|30", keys[0])
 
+    def test_a_clamped_line_leaves_room_for_kodis_shaping(self) -> None:
+        with (
+            patch.object(text, "infolabel", return_value="1920"),
+            patch.object(text, "_font_entry", return_value=("a.ttf", 30)),
+            patch.object(text, "font_file"),
+            patch.object(text, "load_font"),
+            patch.object(text, "KodiMetric", return_value=Mock(getlength=len)),
+            patch("resources.lib.shared.sqlite.TruncateCacheHandler") as cache,
+        ):
+            cache.return_value.get_entry.return_value = None
+            for width, clamped in ((9, "one[CR]three"), (10, "one three")):
+                fitted = text.clamp_text(
+                    text="one three", font="body", max_width=width, max_lines=2
+                )
+                self.assertEqual(fitted, clamped)
+
 
 class ThreadsTest(unittest.TestCase):
     def test_sqlite_keeps_a_connection_per_thread(self) -> None:
