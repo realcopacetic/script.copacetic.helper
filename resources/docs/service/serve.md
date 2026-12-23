@@ -390,6 +390,11 @@ during an artwork call's art reads, is waited out and the list read again.
   are served again: a listing rebuilt within its visit's second rings a repeat. A scan or
   clean marks every update made meanwhile, a watched toggle's too, so its end serves
   them once.
+- **Neighbours.** When an artwork row that names `ahead=<n>` binds, the service makes
+  the same images (blur, crop, measures) for the next items, on a thread of its own,
+  while no list is being served. The first is the way focus came, so a steady scroll
+  finds each item cached. A serve, a move or a dialog stops it before the next image.
+  Web art Kodi hasn't cached yet is left to the item's own serve.
 - **Multiart.** When an artwork row that names `slides=<list>:<probe>` binds a family
   (`multiart`, `multiart1` …, two images or more), the service turns it on that list:
   every 5 s it makes the next slide with the params in that probe and binds one item

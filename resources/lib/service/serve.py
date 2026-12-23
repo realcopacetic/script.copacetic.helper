@@ -36,6 +36,7 @@ from resources.lib.shared.utilities import (
     parse_bool,
     plugin_path,
     to_float,
+    to_int,
     topmost_window_id,
 )
 
@@ -114,6 +115,8 @@ DWELL = 5.0
 LEAD = 1.5
 # How often a held turn asks whether its trailer request is still on its way.
 HOLD_POLL = 0.25
+# The most columns a grid has: a longer move is a jump.
+ROW_MAX = 12
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
@@ -191,6 +194,15 @@ class Turn(NamedTuple):
     identity: str
     family: tuple[str, ...]
     hold: bool = False
+
+
+class Ahead(NamedTuple):
+    """An artwork list bound for an arrival, whose neighbours' images are still to make."""
+
+    request: Request
+    window_id: int
+    query: str
+    offsets: tuple[int, ...]
 
 
 class Again(NamedTuple):
@@ -476,7 +488,8 @@ class _Listener(xbmc.Monitor):
 class Server:
     """
     A listener thread, a pipeline thread (the newest request wins), a rotation
-    thread (the newest family turns) and a call thread (each action ring in turn, but LONG_CALLS).
+    thread (the newest family turns), a thread making neighbours' images (ahead) and a
+    call thread (each action ring in turn, but LONG_CALLS).
     """
 
     def __init__(self) -> None:
@@ -497,12 +510,16 @@ class Server:
         self.binds = 0
         self.quiet = {}
         self.turn, self.handed = None, Event()
+        # The neighbours to make, as the worker leaves the thread free to.
+        self.next, self.noted, self.free = None, Event(), Event()
+        self.places = {}
         self.kept = {}
         self.calls = SimpleQueue()
         self.wire = None
         Thread(target=self._listen, daemon=True).start()
         Thread(target=self._work, daemon=True).start()
         Thread(target=self._rotate, daemon=True).start()
+        Thread(target=self._prepare, daemon=True).start()
         Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
@@ -513,6 +530,8 @@ class Server:
                 wire.shutdown(socket.SHUT_RDWR)
         self.rung.set()
         self.handed.set()
+        self.noted.set()
+        self.free.set()
         self.calls.put(None)
 
     def again(self, list_id: int, value: str = "", window_id: int = 0) -> None:
@@ -876,7 +895,9 @@ class Server:
     def _pass(self) -> None:
         """One pass of the worker: free it, wait for a ring and serve it."""
         self._idle()
+        self.free.set()
         self.rung.wait()
+        self.free.clear()
         # Before the clear, so a net ring in between is let be.
         self.busy = True
         # Clear and take in one hold, so a ring between finds rung set.
@@ -918,6 +939,64 @@ class Server:
                     log.debug(f"{self.__class__.__name__} → net let be: {texts}")
                     self.quiet[window_id] = texts
 
+    def _look_ahead(
+        self, request: Request, window_id: int, query: str, fields: dict[str, str]
+    ) -> None:
+        """
+        Note an artwork list's neighbours to prepare (ahead): the way focus came, one
+        step and two, then one step back; across a grid's rows, the next row then the
+        items either side.
+
+        :param request: The arrival bound.
+        :param window_id: Its window.
+        :param query: The artwork probe's text.
+        :param fields: Its params.
+        """
+        place = window_id, fields.get("target")
+        position = to_int(fields.get("focus_guard"), 0)
+        last, step = self.places.get(place, (0, 1))
+        # Another jump, a wrap or a letter, says nothing of the way on.
+        if (moved := position - last) and last:
+            step = moved if abs(moved) <= ROW_MAX else 1
+        self.places[place] = position, step
+        steps = (step, 2 * step, -step) if abs(step) == 1 else (step, 1, -1)
+        steps = steps[: to_int(fields["ahead"], 0)]
+        self.next = Ahead(request, window_id, query, steps)
+        self.noted.set()
+
+    def _prepare(self) -> None:
+        """
+        Make the last artwork list's neighbours' images while the worker is free or
+        waits on a probe. A serve, a move or a dialog ends it between images; what is
+        made stays cached, and the rest goes on once the worker is free again.
+        """
+        while self.noted.wait() and self.free.wait() and not self.stopped:
+            from resources.lib.art.opts import ART_URLS
+            from resources.lib.plugin.handlers import PluginHandlers
+
+            self.noted.clear()
+            request, window_id, query, offsets = ahead = self.next
+            over = lambda: (
+                self.stopped
+                or self.next is not ahead
+                or topmost_window_id() != window_id
+                or not request.live()
+            )
+            busy = lambda: not self.free.is_set() or over()
+            params = parse_plugin_argv(["", "", query], raw=ART_URLS)
+            # Named as a dialog's serve is; a window's reads the active one.
+            window = window_id if request.windows else 0
+            try:
+                if not over():
+                    PluginHandlers(params, busy, window=window)._prepare_neighbours(
+                        offsets
+                    )
+            except Exception:
+                log.exception(f"{self.__class__.__name__} → neighbours of {request}")
+                continue
+            if not self.free.is_set() and not over():
+                self.noted.set()
+
     def _serve(self, arrival: Request, net: bool = False) -> None:
         """
         Each list in turn while the arrival is the newest and live, in its window; one
@@ -955,6 +1034,7 @@ class Server:
             self.ahead = place, request.ids[i + 1 :], request.again
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
+                self.free.clear()
                 if not params:
                     break
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
@@ -1049,6 +1129,8 @@ class Server:
                         self.owed.pop((window_id, list_id), None)
                         if info:
                             self.infos[(window_id, info)] = list_id
+                    if fields.get("ahead"):
+                        self._look_ahead(request, window_id, params, fields)
                     # Format: <list>:<probe>.
                     slides = fields.get("slides", "")
                     if slides or (self.turn and self.turn[1:3] == (window_id, list_id)):
@@ -1215,6 +1297,7 @@ class Server:
                     return params
                 if until is None:
                     log.debug(f"{self.__class__.__name__} → {probe} says wait")
+                    self.free.set()
                     until = time.monotonic() + WAIT_MAX
                 if time.monotonic() > until:
                     log.debug(f"{self.__class__.__name__} → {probe} waited out: none")

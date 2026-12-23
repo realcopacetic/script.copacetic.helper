@@ -15,7 +15,8 @@ lands only with two images or more; under Kodi's slideshow a run stops once its
 picture has moved on;
 the TV guide's time left (epg_time_left) from the programme's start and runtime,
 across midnight too, only while the URL's channel is on air and before its end;
-art_jobs measures a logo only where a darken names it or a palette reads it.
+art_jobs measures a logo only where a darken names it or a palette reads it; the
+neighbours' images (ahead) read by the keys the item's own came from.
 Run from the helper root:
 python tests/artwork_serve_offline.py
 """
@@ -43,7 +44,7 @@ vars(sys.modules["xbmc"]).update(  # imported names; nothing here calls them
 sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.art import editor, multiart  # noqa: E402
+from resources.lib.art import cache, editor, multiart  # noqa: E402
 from resources.lib.art import opts  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 from resources.lib.plugin.areas import artwork as areas_artwork  # noqa: E402
@@ -911,6 +912,110 @@ class ArtJobs(unittest.TestCase):
 
     def test_other_arts_keep_their_measure(self):
         self.assertEqual(self.jobs()["background"], ["blur", "darken"])
+
+
+class Neighbours(unittest.TestCase):
+    """The images made ahead for the items next to the served one, in view 50."""
+
+    PARAMS = {
+        "info": "artwork",
+        "target": "50",
+        "background_source": PROBE,
+        "background_blur": "true",
+        "background_darken": "true",
+        "clearlogo_source": SOURCE,
+        "clearlogo_crop": "true",
+        "icon_source": ICON_SOURCE,
+        "icon_blur": "true",
+        "icon_darken": "true",
+        "icon_darken_label": "Heat • 1995",
+    }
+
+    def made(
+        self,
+        near: dict[str, str],
+        cached: bool = True,
+        over: tuple[bool, ...] = (),
+        **params: str,
+    ) -> list[tuple[dict, dict, str | None]]:
+        """
+        Prepare the item one on, and return each run's jobs, URLs and band label.
+
+        :param near: The neighbour's labels, by field (Art(poster), Label, Year).
+        :param cached: Whether Kodi has a copy of every image.
+        :param over: Whether the serve is over, at each ask; then not.
+        :param params: Params over PARAMS.
+        """
+        own = {
+            "Art(poster)": "p0.jpg",
+            "Art(fanart)": "f0.jpg",
+            "Art(clearlogo)": "l0.png",
+            "Label": "Heat",
+            "Year": "1995",
+        }
+        labels = {f"Container(50).ListItem(0).{k}": v for k, v in own.items()}
+        labels |= {f"Container(50).ListItem(1).{k}": v for k, v in near.items()}
+        labels |= {PROBE: "f0.jpg", SOURCE: "l0.png"}
+        runs, over = [], iter(over)
+
+        def images(jobs, art_opts, alive):
+            urls = {art: opts.url for art, opts in art_opts.items() if opts.url}
+            runs.append((jobs, urls, art_opts["icon"].darken.label))
+
+        handler = handlers.PluginHandlers(
+            self.PARAMS | params, superseded=lambda: next(over, False)
+        )
+        handler.__dict__["window_id"] = WINDOW
+        with (
+            patch_areas(
+                infolabel=lambda label: labels.get(label, ""),
+                topmost_window_id=lambda: WINDOW,
+            ),
+            mock.patch.object(cache, "kodi_cached_file", lambda url: cached),
+            mock.patch.object(
+                editor, "ImageEditor", lambda: SimpleNamespace(image_processor=images)
+            ),
+        ):
+            handler._prepare_neighbours((1,))
+        return runs
+
+    NEAR = {
+        "Art(poster)": "p1.jpg",
+        "Art(fanart)": "f1.jpg",
+        "Art(clearlogo)": "l1.png",
+        "Label": "Ronin",
+        "Year": "1998",
+    }
+
+    def test_each_image_by_the_key_its_own_came_from(self):
+        ((jobs, urls, label),) = self.made(self.NEAR)
+        self.assertEqual(
+            urls, {"background": "f1.jpg", "clearlogo": "l1.png", "icon": "p1.jpg"}
+        )
+        self.assertEqual(jobs["background"], ["blur", "darken"])
+        self.assertEqual(jobs["icon"], ["blur", "darken"])
+        self.assertEqual(label, "Ronin • 1998")
+
+    def test_a_label_of_other_words_leaves_the_band(self):
+        ((jobs, _, label),) = self.made(
+            self.NEAR, icon_darken_label="A crew of thieves"
+        )
+        self.assertEqual((jobs["icon"], label), (["blur"], None))
+
+    def test_no_art_under_the_key_no_image(self):
+        ((jobs, urls, _),) = self.made(self.NEAR | {"Art(fanart)": ""})
+        self.assertNotIn("background", jobs)
+        self.assertEqual(urls["icon"], "p1.jpg")
+
+    def test_web_art_kodi_lacks_is_left(self):
+        near = self.NEAR | {"Art(fanart)": "https://x/f1.jpg"}
+        ((jobs, *_),) = self.made(near, cached=False)
+        self.assertEqual(set(jobs), {"clearlogo", "icon"})
+        ((jobs, *_),) = self.made(near)
+        self.assertIn("background", jobs)
+
+    def test_a_move_during_the_reads_makes_nothing(self):
+        self.assertEqual(self.made(self.NEAR, over=(True,)), [])
 
 
 if __name__ == "__main__":
