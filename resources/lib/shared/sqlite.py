@@ -94,6 +94,18 @@ def _replace_damaged(path: str, inode: int) -> None:
             handler(path)
 
 
+class _Connections(dict):
+    """
+    A thread's connections by path, closed as the thread ends: each is in a reference
+    loop with its statement cache, so Python frees a dropped one only now and then.
+    """
+
+    def __del__(self) -> None:
+        """The thread has ended, and its locals with it."""
+        for conn in self.values():
+            conn.close()
+
+
 class _Connection(sqlite3.Connection):
     """A connection that replaces its file when a statement finds it damaged."""
 
@@ -167,7 +179,7 @@ class SQLiteHandler:
         This thread's connection to db_path, opened on first use and kept while the
         thread lives. WAL mode persists in the file, so it is set once per connection.
         """
-        conns = vars(_threads).setdefault("conns", {})
+        conns = vars(_threads).setdefault("conns", _Connections())
         if (conn := conns.get(self.db_path)) is None:
             with _replacing:
                 conn = sqlite3.connect(self.db_path, timeout=5, factory=_Connection)

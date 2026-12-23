@@ -39,7 +39,8 @@ dropped once that dialog closes, and binds its echo; clean_name reads the query 
 served with, not argv; a favourite with no library item answers the blank item; a
 guard's superseded test comes first; Font.xml is read once per version, and a clamp is
 keyed by the font's file and size; a bind sets each item's path and uses a new Window;
-SQLite keeps one connection per thread, and cache_only holds one thread only; served
+SQLite keeps one connection per thread, closed as it ends, and cache_only holds one
+thread only; served
 artwork fetches TMDb's extras aside, noting no miss; a thumb's digest is kept by its
 file's identity; a serve's opened images are closed; an artwork row naming slides hands
 the rotation its family (one image stops it; an again of the same family keeps the
@@ -2511,8 +2512,11 @@ class ThreadsTest(unittest.TestCase):
             handler.db_path = path
         theirs = []
         thread = Thread(target=lambda: theirs.append(mine[0]._conn))
-        thread.start()
-        thread.join()
+        # Closed as the thread ends, not at some later garbage collection.
+        with patch.object(sqlite._Connection, "close") as close:
+            thread.start()
+            thread.join()
+        close.assert_called_once_with()
         self.assertIs(mine[0]._conn, mine[1]._conn)
         self.assertIsNot(mine[0]._conn, theirs[0])
         # NORMAL (1): no disk flush per commit.
