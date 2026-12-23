@@ -3,9 +3,9 @@ Offline checks for library_open (script/actions.py): the path it opens, read bac
 Kodi reads it (options split on a raw "&", each "+" a space and %xx a byte), matches
 the title's name with "&", "+" or "%" in it, and its year when known (an album's
 artists instead); onfound's builtins, then Dialog.Close, then Container.Update when
-the window shows, else ActivateWindow, waited on; the focus param last; nothing for
-an id Kodi no longer has; nothing while another run is under way. Run from the
-helper root:
+the window shows (with replace if asked), else ActivateWindow, waited on; the focus
+param last; only onmissing for an id Kodi no longer has; nothing while another run
+is under way. Run from the helper root:
 python tests/library_open_offline.py
 """
 
@@ -183,6 +183,20 @@ class LibraryOpenTest(unittest.TestCase):
         run = self.open("movie", title="", focus="6001", onfound="SetProperty(A,true)")
         self.assertEqual(run, [])
         self.assertEqual(actions.home().getProperty(actions._LIBRARY_OPENING), "")
+
+    def test_gone_title_runs_onmissing(self):
+        run = self.open("movie", title="", onmissing="ClearProperty(A)|SetFocus(3)")
+        self.assertEqual(run, [("ClearProperty(A)", False), ("SetFocus(3)", False)])
+
+    def test_cancelled_open_skips_onmissing(self):
+        run = self.open("movie", title="", dialogs=(12003, 9999), onmissing="X")
+        self.assertEqual(run, [])
+
+    def test_replace_resets_the_open_window_history(self):
+        builtin = self.navigation(self.open("movie", visible=True, replace="true"))
+        self.assertTrue(builtin.endswith(",replace)"))
+        builtin = self.navigation(self.open("movie", visible=True))
+        self.assertFalse(builtin.endswith(",replace)"))
 
     def test_second_press_during_a_run_does_nothing(self):
         actions.home().setProperty(actions._LIBRARY_OPENING, "true")

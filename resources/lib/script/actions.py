@@ -1604,6 +1604,8 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     :param dbid: Library id.
     :param focus: Control to focus once the listing has loaded.
     :param onfound: Builtins, separated by |, run once the title is found.
+    :param onmissing: Builtins, separated by |, run when the library lacks the title.
+    :param replace: true to replace the open window's history with the listing.
     """
     home_window = home()
     # A second press during the lookup would open a second listing.
@@ -1621,11 +1623,13 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
             "library_open",
         )
         # Back (still topmost while it fades out) or another dialog cancels the open.
-        if (
-            not found
-            or xbmcgui.getCurrentWindowDialogId() != dialog
-            or not condition(f"Window.IsActive({dialog})")
+        if xbmcgui.getCurrentWindowDialogId() != dialog or not condition(
+            f"Window.IsActive({dialog})"
         ):
+            return
+        if not found:
+            for builtin in filter(None, kwargs.get("onmissing", "").split("|")):
+                log.execute(builtin)
             return
         rules = [{"field": field, "operator": "is", "value": [found["title"]]}]
         # An album's year can come from a date its rule skips, so its album artists
@@ -1653,7 +1657,8 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
         # Kodi refuses ActivateWindow while a modal dialog is open (GUIWindowManager).
         log.execute("Dialog.Close(all,true)")
         if condition(f"Window.IsVisible({window})"):
-            log.execute(f"Container.Update({path})", wait=True)
+            replace = ",replace" if kwargs.get("replace") == "true" else ""
+            log.execute(f"Container.Update({path}{replace})", wait=True)
         else:
             log.execute(f"ActivateWindow({window},{path})", wait=True)
         if focus := kwargs.get("focus"):

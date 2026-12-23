@@ -1278,8 +1278,8 @@ the helper runs the `onfound` builtins, closes every dialog (Kodi refuses
 `Container.Update` if the window is showing, or opens it with `ActivateWindow`. The
 listing is sorted by sort title.
 
-An id that isn't in the library, or a lookup that fails, does nothing: an open
-dialog stays as it is and `onfound` doesn't run. A second call while one is still
+An id that isn't in the library, or a lookup that fails, runs only the `onmissing`
+builtins: an open dialog stays as it is and `onfound` doesn't run. A second call while one is still
 under way does nothing, so a second press during the lookup can't open another title.
 If the dialog closes or another opens during the lookup (Back, even mid-fade), the
 helper does nothing, so that press isn't overridden.
@@ -1290,6 +1290,8 @@ helper does nothing, so that press isn't overridden.
 | `dbid` | database id | required | The title's `ListItem.DBID` |
 | `focus` | control id | none | A control to focus once the listing has loaded |
 | `onfound` | builtins, separated by `\|` | none | Run once the title is found, before the dialogs close |
+| `onmissing` | builtins, separated by `\|` | none | Run when the library no longer has the title (not when the open is cancelled) |
+| `replace` | `true` | off | With the window already showing, the listing replaces its history (`Container.Update(…,replace)`), so Back leaves the window rather than returning to the old listing |
 
 The action runs after the rest of the click, so leave `Dialog.Close` out of the
 click: closing the dialog there leaves the window behind it taking keys during the
