@@ -47,6 +47,7 @@ CALLS = frozenset(
     {
         "art_artist",
         "chapter_focus",
+        "close_editors",
         "container_reset",
         "focus",
         "lyrics_seek",

@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Syötä TMDB:n v3 API -avain tai v4-lukutoken"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Palauta ja luo uudelleen"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Luo uudelleen nyt"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Teosten tallennuskansio"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Kirjaa moduulien tuontiajat"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Kumoa viimeisin palautus"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Lisää sarjojen luojat, trailerit, puuttuvat juonikuvaukset ja iskulaus
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Tyhjentää käytössä olevan ulkoasun ajonaikaisen tilan ja kaikki luodut tiedostot, luo ne uudelleen oletuksista ja lataa ulkoasun uudelleen."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Palauttaa kaiken ulkoasuun määrittämäsi (aloitusnäytön valikon ja rivit, asettelut, haun) oletuksiin, luo sitten ulkoasun uudelleen ja lataa sen. Kysyy ensin."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "”Tallenna Kuviin” tallentaa teoksen sen kuvan viereen, josta taiteil
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Kirjoittaa Kodin lokiin kaksikymmentä apulisäosan luetteloiden hitaimmin tuotavaa moduulia aikoineen, jotta laitteita voi vertailla."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Tuo takaisin määritykset, jotka olivat käytössä ennen viimeisintä ”Palauta ja luo uudelleen” -toimintoa, luo sitten ulkoasun uudelleen ja lataa sen. Suorita uudelleen vaihtaaksesi takaisin."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Ei katsomatonta toistettavaa"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Ei toistettuja kappaleita"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Palautetaanko kaikki tähän ulkoasuun määrittämäsi oletuksiin? Menetät aloitusnäytön valikon, rivit, asettelut, haun ja muut valinnat. Kirjasto, kiinnitetyt kohteet ja tilit säilyvät. ”Kumoa viimeisin palautus” tuo kaiken takaisin, kunnes palautat uudelleen."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Ei kumottavaa palautusta"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Kirjoitettu Kodin lokiin"
 
 
 
