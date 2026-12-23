@@ -13,10 +13,10 @@ by its MusicBrainz id, else any artist by its exact name; a film's own set); an
 album's or song's About band (story_bio: library values, an album's awards); the
 heading's lines (heading_*); a collection's short name (set_suffix); Music by; a
 show's creators where TMDb names none, a season's by its show's ids; an artist's
-labels (+N), place and instruments, and its years active (years_present); an
-album's producers and awards; details and items kept by an older helper asked
-again; Refresh cached data on a film and an artist (their details and answers
-stale, another item's kept); a compilation's track artists from the
+labels (+N), place and instruments, its years active (years_present) and albums
+(album_count); an album's producers and awards; details and items kept by an older
+helper asked again; Refresh cached data on a film and an artist (their details and
+answers stale, another item's kept); a compilation's track artists from the
 library; a served item's details kept, missing ones asked aside; a call with none of
 those params given nothing of them; the soundtrack id link both ways and the
 composer tie-break, and the title matching alone with the setting off or Wikidata
@@ -2290,6 +2290,20 @@ class HeadingTest(unittest.TestCase):
         self.assertEqual(served(), "1990s / 2000s")  # Kodi's own first
         self.assertNotIn("artist_years", self.served("artist"))  # not asked
         self.assertNotIn("artist_years", self.served("movie", years_present="now"))
+
+    def test_album_count(self):
+        # 3 is another artist's album, which this one features on
+        owners = {1: [7], 2: [7, 9], 3: [9]}
+        rows = [{"albumid": n, "artistid": ids} for n, ids in owners.items()]
+        served = lambda dbtype="artist": self.served(dbtype, album_count="true")
+        with patch_areas(library_rows=lambda *args: rows, condition=lambda test: False):
+            self.assertEqual(served()["album_count"], "2")
+            self.assertNotIn("album_count", self.served("artist"))  # not asked
+            self.assertNotIn("album_count", served("album"))
+        with patch_areas(library_rows=lambda *args: rows, condition=lambda test: True):
+            self.assertEqual(served()["album_count"], "3")
+        with patch_areas(library_rows=lambda *args: [], condition=lambda test: True):
+            self.assertNotIn("album_count", served())  # no "0"
 
     def test_another_skins_call(self):
         self.labels |= {
