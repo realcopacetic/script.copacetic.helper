@@ -77,6 +77,8 @@ from resources.lib.shared.utilities import (
 )
 
 REGISTRY = {}
+# Settings windows open in this interpreter: close_editors.
+_EDITORS = []
 
 _LIBRARY_ITEMS = {"album": "albumid", "artist": "artistid", "genre": "genreid"}
 # A modal dialog is up, busy spinners aside: the skin's modal_open spelt out.
@@ -818,6 +820,15 @@ def _wait_top_dialog(until: Callable[[int], bool]) -> bool:
     return False
 
 
+def close_editors() -> None:
+    """
+    Closes the settings windows a ring opened, as the service stops: Kodi waits five
+    seconds for one, then kills its thread and leaves the window up.
+    """
+    for editor in _EDITORS:
+        editor.close()
+
+
 @action
 def dynamic_settings_window(**kwargs: str) -> None:
     """
@@ -900,6 +911,7 @@ def dynamic_settings_window(**kwargs: str) -> None:
         # host's onload gate, the service's reload wait).
         window_property("active_editor_name", value=name)
         window_property(mapping_slot, value=mapping)
+        _EDITORS.append(myWindow)
         myWindow.doModal()
         # Left as it opened: the place keeps its item's settings and nothing builds.
         if added:
@@ -943,6 +955,8 @@ def dynamic_settings_window(**kwargs: str) -> None:
         window_property(mapping_slot, value=previous_mapping)
         window_property("editor_label", value=previous_label)
         window_property("active_editor_name", value=previous_editor)
+        if myWindow in _EDITORS:
+            _EDITORS.remove(myWindow)
         myWindow.release()
         del myWindow
 

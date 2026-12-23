@@ -61,6 +61,7 @@ CALLS = frozenset(
 # These can wait on a dialog, a player or the web, so each gets a thread.
 LONG_CALLS = frozenset(
     {
+        "dynamic_settings_window",
         "info",
         "info_back",
         "info_swap",
@@ -507,7 +508,10 @@ class Server:
 
     def stop(self) -> None:
         """Release the threads: a Monitor's listener within a second, the rest at once."""
+        from resources.lib.script.actions import close_editors
+
         self.stopped = True
+        close_editors()
         if wire := self.wire:
             with suppress(OSError):
                 wire.shutdown(socket.SHUT_RDWR)
