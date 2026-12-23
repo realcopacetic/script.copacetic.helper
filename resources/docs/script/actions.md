@@ -1045,9 +1045,10 @@ The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
 `rate_song`, `search_backspace`, `set_search_query`, `size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
-`info`, `info_back`, `info_swap`, `play_album_resume`, `play_item`, `play_items`,
-`play_trailer`, `player_stream`, `rails_reset`, `shuffle`, `start_mix`,
-`trailer_fullscreen` and `trailer_return`. Any other action needs its `RunScript`.
+`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `play_album_resume`,
+`play_item`, `play_items`, `play_trailer`, `player_stream`, `rails_reset`, `shuffle`,
+`start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
+`RunScript`. A settings window opened this way closes if the service stops.
 
 ```
 NotifyAll(script.copacetic.helper,focus?target=<id>&select_container=<id>&…)
