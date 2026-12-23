@@ -172,7 +172,7 @@ class MetadataHandlers:
         Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
         genre_chips, genre_row, genre_paths, mood_chips, album_format, most_played,
         wikidata, compilation_artists, name_counts, one_track_album, place_chips,
-        story_*, original_language, heading_*, set_suffix, years_present.
+        story_*, original_language, heading_*, set_suffix, years_present, album_count.
 
         :return: List of directory items for Kodi, or None if aborted/failed.
         """
@@ -345,7 +345,7 @@ class MetadataHandlers:
     ) -> None:
         """
         Add the story and heading properties to data: Wikidata, bio, band info, heading
-        lines, the set's short name and an artist's years, each as the params ask.
+        lines, the set's short name, an artist's years and albums, as the params ask.
         """
         if parse_bool(self.params.get("wikidata")):
             data["properties"] |= self._wikidata(
@@ -368,6 +368,10 @@ class MetadataHandlers:
             fields = ("yearsactive", "type", "born", "formed", "died", "disbanded")
             artist = {f: infolabel(f"{target}.Property(artist_{f})") for f in fields}
             data["properties"]["artist_years"] = artist_years(artist, present)
+        if self.dbtype == "artist" and parse_bool(self.params.get("album_count")):
+            artistid = to_int(self.dbid)
+            if albums := self._artist_albums(artistid, "metadata", ["artistid"]):
+                data["properties"]["album_count"] = str(len(albums))
 
     def _wikidata(
         self, title: str, writers: list[str], counts: bool, language: str = ""

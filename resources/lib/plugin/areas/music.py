@@ -305,7 +305,9 @@ class MusicHandlers:
         return [library_item(row, "album") for row in rows] or None
 
     @staticmethod
-    def _artist_albums(artistid: int, parent: str) -> list[dict]:
+    def _artist_albums(
+        artistid: int, parent: str, properties: list[str] = ALBUM_RANK_PROPERTIES
+    ) -> list[dict]:
         """
         A library artist's albums as its folder shows them: albums it only features on
         need Kodi's "Show song and album artists" (the artistid filter takes song
@@ -313,10 +315,11 @@ class MusicHandlers:
 
         :param artistid: Library artist id.
         :param parent: Caller name for logging.
-        :return: Album rows with ALBUM_RANK_PROPERTIES, possibly empty.
+        :param properties: Properties to fetch, artistid among them.
+        :return: Album rows, possibly empty.
         """
         albums = library_rows(
-            "album", {"artistid": artistid}, None, None, parent, ALBUM_RANK_PROPERTIES
+            "album", {"artistid": artistid}, None, None, parent, properties
         )
         if condition("System.GetBool(musiclibrary.showcompilationartists)"):
             return albums
