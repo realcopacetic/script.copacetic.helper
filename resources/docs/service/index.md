@@ -20,6 +20,10 @@ Each feature has its own page:
 - [Served lists](serve.md) — fills the focused item's helper lists (details, artwork,
   progress bar, typewriter) when the skin rings, in place of a plugin call per list.
 
+- [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) — fills the
+  helper's lists of library items for their plugin calls, over a socket only this
+  device can reach.
+
 The handlers it runs are the plugin paths' own ([artwork](../plugins/artwork.md),
 [metadata](../plugins/metadata.md) and the rest): a list your skin keeps on
 `<content>` is still a plugin call.
@@ -135,7 +139,8 @@ interrupted. In order:
    [speed dial](../plugins/speed_dial.md#window-properties) pinned-item properties and,
    if something is already playing, that file's player properties. It starts
    listening for the skin's [served list](serve.md) and
-   [focus](../script/actions.md#through-the-service) rings, and serves the load ring
+   [focus](../script/actions.md#through-the-service) rings and for the helper's own
+   plugin calls (`helper_rows`), and serves the load ring
    left in `serve_load` (or `serve_load_dialog`) once it can hear them. It then blurs each
    profile's picture for a login screen, in the background (see
    [`bake_profiles`](../script/actions.md#bake_profiles)).
@@ -163,7 +168,7 @@ waits for scripts to stop (a log off from a key press does, which held it for 5 
 the next start of the service releases the same things instead, before it does
 anything else. A helper that is disabled has no next start, so until Kodi restarts
 `helper_active` stays set: a skin can test `System.AddonIsEnabled(script.copacetic.helper)`
-as well. Releasing clears `helper_active` and
+as well. Releasing clears `helper_rows`, `helper_active` and
 `helper_speed_dial`, so the context menu items hide. It stops the trailer it started,
 whether it is playing, paused or full screen (rewound first, so nothing is marked
 watched), clears the trailer,
@@ -405,7 +410,7 @@ All window properties are on the Home window (`10000`). In XML, read them with
 
 Whenever the active skin changes, and when the service starts (for what a stop left),
 the service also clears
-`helper_active`, `helper_speed_dial` and the trailer session, `player_*`, `lyrics_*`,
+`helper_active`, `helper_rows`, `helper_speed_dial` and the trailer session, `player_*`, `lyrics_*`,
 `speed_dial_*` and `slideshow_*` properties below; `trailer_return`, `info_hop` and
 `trailer_played_item` are left. If the new skin opts in, `helper_active`,
 `helper_speed_dial` (if it uses speed dial), the pinned-item properties and, if
@@ -418,6 +423,7 @@ back with the next play, speed dial change or slide.
 | `helper_speed_dial` | As `helper_active`, when the skin's templates or `16x9/` XML name `info=speed_dial`; checked again on a skin update | `true` | As `helper_active`; a skin update that drops `info=speed_dial` | [Context menu items](../script/actions.md#items-the-helper-adds-to-the-context-menu) |
 | `helper_reloading` | Just before the service reloads the skin after an in-place update; on a start, a switch into the skin or a helper restart, as soon as the check knows it will build (before the first slide), if it's empty. Never while `fullscreenvideo`, `fullscreengame`, `visualisation` or `slideshow` is active | `reload` after an update; `rebuild` through a start's build, then `reload` just before its reload | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed, or a start's build fails or writes nothing | [Script actions](../script/actions.md#dynamic_settings_window) |
 | `helper_building` | Each time the service checks its outputs: on a start, a switch into the skin, a helper restart, a skin update or outputs replaced from outside, from the start of the check (while it plans the build) until the reload after a build has been sent (or no build or reload follows), in any window | `true` | When the check, its build and its reload are done, or any of them fails; so every check clears one left set | [`when_settled`](../script/actions.md#when_settled) |
+| `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |

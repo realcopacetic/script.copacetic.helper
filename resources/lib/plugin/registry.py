@@ -2,8 +2,8 @@
 
 """
 Plugin handlers by info= name: PluginHandlers' public methods, looked up for
-plugin/main.py and service/serve.py, the area each info lives in (a plugin call imports
-only that area), and the ongoing mark.
+plugin/main.py, service/rows.py and service/serve.py, the area each info lives in (a
+plugin call imports only that area), and the ongoing mark.
 """
 
 from __future__ import annotations

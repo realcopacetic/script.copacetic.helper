@@ -73,6 +73,7 @@ class Editor:
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
 _module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
 _module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
+_module("resources.lib.service.rows", RowServer=Mock)
 _module("resources.lib.service.serve", Server=Mock)
 _module(
     "resources.lib.shared.profiles",
@@ -1288,6 +1289,7 @@ class LoopRaises(unittest.TestCase):
         service.activating = service.reload_due = False
         service.player_monitor, service.slideshow = Mock(), None
         service.server, service.activate_due, service.failures = None, 0.0, set()
+        service.rows = None
         service.abortRequested = Mock(side_effect=[False] * passes + [True] * 9)
         service._deactivate, service._watch_outputs = Mock(), Mock()
         self.waits = []
@@ -1403,6 +1405,7 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
         service.activating, service.failures = False, set()
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.server = server = Mock()
+        service.rows = Mock()
         service.song_bump, service.video_bump = Mock(), None
         self.server, self.bump = server, service.song_bump
         return service
@@ -1451,7 +1454,11 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
             service._deactivate()
         self.assertEqual(
             [c.args for c in prop.call_args_list],
-            [(monitor.ACTIVE_PROPERTY,), (monitor.SPEED_DIAL_PROPERTY,)],
+            [
+                (monitor.ACTIVE_PROPERTY,),
+                (monitor.SPEED_DIAL_PROPERTY,),
+                (monitor.ROWS_PROPERTY,),
+            ],
         )
         player_monitor.release.assert_called_once()
         slides.assert_called_once()

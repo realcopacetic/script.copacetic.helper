@@ -16,6 +16,7 @@ import time
 import unicodedata
 import urllib.parse as urllib
 from contextlib import suppress
+from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
 from typing import Any, Iterable
@@ -108,6 +109,8 @@ _JSON_RESPONSE_LIMIT = 5
 # json_call's calls and seconds, summed over threads; plugin/main.py logs them for its
 # one plugin call.
 JSON_RPC = {"calls": 0, "seconds": 0.0}
+# The plugin handle of the row a service thread is filling (service/rows.py).
+PLUGIN_HANDLE = ContextVar("plugin_handle", default=None)
 
 
 """ADDON"""
@@ -901,6 +904,13 @@ def pretty_print(obj: object) -> str:
 """PLUGINS"""
 
 
+def plugin_handle() -> int:
+    """The running plugin call's handle: PLUGIN_HANDLE's in the service, else argv's."""
+    if (handle := PLUGIN_HANDLE.get()) is not None:
+        return handle
+    return int(sys.argv[1]) if len(sys.argv) > 1 else 0
+
+
 def set_plugincontent(
     content: str | None = None,
     category: str | None = None,
@@ -908,13 +918,13 @@ def set_plugincontent(
 ) -> None:
     """
     Set directory-level metadata (category/content) and optional sort method.
-    This wraps xbmcplugin calls and pulls the handle from sys.argv[1].
+    This wraps xbmcplugin calls on the running call's plugin_handle().
 
     :param content: e.g. "videos", "movies", "tvshows", "episodes".
     :param category: Displayed category label in the UI.
     :param sort_method: xbmcplugin.SORT_METHOD_* constant to add sorting.
     """
-    handle = int(sys.argv[1]) if len(sys.argv) > 1 else 0
+    handle = plugin_handle()
     if category:
         setPluginCategory(handle, category)
     if content:

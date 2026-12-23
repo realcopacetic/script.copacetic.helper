@@ -26,16 +26,17 @@ What each Python file is for, from its docstring. Everything but the entry point
 **Entry points (root)**
 
 - [`context.py`](context.py) — Context-menu entry: runs a script action on the clicked library item, passing its id, media type and path.
-- [`plugin.py`](plugin.py) — Plugin entry (plugin://script.copacetic.helper/): notes the start time, then hands over to plugin/main.py.
+- [`plugin.py`](plugin.py) — Plugin entry (plugin://script.copacetic.helper/): notes the start time, then asks the running service to fill the row, or hands over to plugin/main.py.
 - [`script.py`](script.py) — RunScript entry: hands the call to script/main.py, which runs the named action from script/actions.py.
 - [`service.py`](service.py) — Service entry Kodi starts with the add-on: runs the background monitor in service/monitor.py.
 
 **`plugin/`**
 
+- [`ask.py`](resources/lib/plugin/ask.py) — A plugin call's ask for the running service to fill its row (service/rows.py), with next to no imports: Kodi starts a new Python for every call.
 - [`handlers.py`](resources/lib/plugin/handlers.py) — The plugin's info handlers: PluginHandlers, one method per info= request, built from the area classes in plugin/areas/ and looked up by registry.py for plugin.py and for the service's served lists.
 - [`listing.py`](resources/lib/plugin/listing.py) — The add-on's own directory, shown when the helper opens with no info=: group folders leading to its Home rails' listings.
 - [`main.py`](resources/lib/plugin/main.py) — The plugin entry behind plugin.py: parses the URL, runs the handler its info= names or lists the add-on's own directory, and hands the items to Kodi.
-- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: PluginHandlers' public methods, looked up for plugin/main.py and service/serve.py, the area each info lives in (a plugin call imports only that area), and the ongoing mark.
+- [`registry.py`](resources/lib/plugin/registry.py) — Plugin handlers by info= name: PluginHandlers' public methods, looked up for plugin/main.py, service/rows.py and service/serve.py, the area each info lives in (a plugin call imports only that area), and the ongoing mark.
 
 **`plugin/areas/`**
 
@@ -85,6 +86,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`monitor.py`](resources/lib/service/monitor.py) — The helper's service: watches Kodi's notifications and settings, builds and reloads an opted-in skin, and runs the player monitor and the serve worker.
 - [`player.py`](resources/lib/service/player.py) — The player monitor: publishes the playing item's properties, runs trailer flights, the endless music queue, skip segments, lyrics and Play next.
 - [`playnext.py`](resources/lib/service/playnext.py) — Play next: queues the next episode after the playing one and withdraws it again.
+- [`rows.py`](resources/lib/service/rows.py) — Rows filled by the running service: a plugin call passes its handle and query over a local socket (plugin/ask.py) and the handler runs here, where everything is imported.
 - [`segments.py`](resources/lib/service/segments.py) — Skip segments (intro, recap, credits, preview) for the playing video, from TheIntroDB and the file's chapters, published as the playhead moves.
 - [`serve.py`](resources/lib/service/serve.py) — Served focus calls: when an item settles the skin rings, naming lists and the probe labels holding their params, and the warm service fills each list in turn. Also runs the skin's action rings (focus, container_reset), turns slide families and typed lines.
 - [`trailer.py`](resources/lib/service/trailer.py) — Trailer playback for service/player.py and script/actions.py: starts a trailer flight, goes full screen, and zooms the frame to fit the content's aspect ratio.
