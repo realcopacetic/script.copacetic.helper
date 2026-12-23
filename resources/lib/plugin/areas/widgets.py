@@ -546,13 +546,14 @@ class WidgetHandlers:
         logo = (
             json_call(
                 "PVR.GetChannelDetails",
-                properties=["thumbnail"],
+                # Not thumbnail: on Kodi 22 that's the picture of what's on now.
+                properties=["icon"],
                 params=params,
                 parent="broadcasts",
             )
             .get("result", {})
             .get("channeldetails", {})
-            .get("thumbnail", "")
+            .get("icon", "")
         )
         items = broadcast_items(
             broadcasts, params["channelid"], logo, datetime.now(timezone.utc)
