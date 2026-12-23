@@ -51,7 +51,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 
 **`library/`**
 
-- [`favourites.py`](resources/lib/library/favourites.py) — Kodi favourites read as Kodi reads them (exec strings ported from Omega) and the library item each one opens.
+- [`favourites.py`](resources/lib/library/favourites.py) — Kodi favourites read as Kodi reads them (exec strings ported from Omega and Piers) and the library item each one opens.
 - [`json_map.py`](resources/lib/library/json_map.py) — Kodi JSON-RPC video library rows as the helper's canonical item dicts, and the properties each media type asks for.
 - [`library.py`](resources/lib/library/library.py) — Video library reads for the plugin: JSON-RPC fetches with filters and seeded random order built into directory items, genre picks, and role credits.
 - [`music.py`](resources/lib/library/music.py) — Music library reads and rankings: library items, daily mix cards, Top songs and albums fused from Deezer and ListenBrainz, play places and similar artists.
@@ -83,7 +83,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`games.py`](resources/lib/service/games.py) — Game playback for service/player.py: an emulator's display name and system from the skin's mapping, and a blurred picture of the latest autosave for the OSD.
 - [`gui_scale.py`](resources/lib/service/gui_scale.py) — Whether the GUI fills the screen exactly, with no skin zoom or calibration, read from Kodi's saved settings.
 - [`lyrics.py`](resources/lib/service/lyrics.py) — Lyrics for the playing song: the file beside it, its tags or LRCLIB, published line by line to Home properties while the service keeps the skin's lyric lists in step.
-- [`matte.py`](resources/lib/service/matte.py) — A YouTube trailer's painted-in bars, measured from YouTube's three still frames and kept per video, so the trailer zoom fills its berth. Called by script/actions.py (play_trailer); service/trailer.py reads the trailer_matte_ar it sets.
+- [`matte.py`](resources/lib/service/matte.py) — A YouTube trailer's painted-in bars, measured from YouTube's three still frames and kept per video, so the trailer zoom fills the space the skin gives it. Called by script/actions.py (play_trailer); service/trailer.py reads the trailer_matte_ar it sets.
 - [`monitor.py`](resources/lib/service/monitor.py) — The helper's service: watches Kodi's notifications and settings, builds and reloads an opted-in skin, and runs the player monitor and the serve worker.
 - [`player.py`](resources/lib/service/player.py) — The player monitor: publishes the playing item's properties, runs trailer flights, the endless music queue, skip segments, lyrics and Play next.
 - [`playnext.py`](resources/lib/service/playnext.py) — Play next: queues the next episode after the playing one and withdraws it again.
@@ -98,7 +98,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`import_timing.py`](resources/lib/script/import_timing.py) — The debug action import_timing: times each module a plugin call imports, as a fresh plugin interpreter loads it, and logs the twenty slowest, for one info=, to set devices side by side.
 - [`library.py`](resources/lib/script/library.py) — Library art upkeep for script/actions.py: lists items' art, checks links for broken ones, removes Kodi's cached textures and refreshes an item's API answers.
 - [`main.py`](resources/lib/script/main.py) — Parses a RunScript call and runs the action it names from the registry script.py passes in.
-- [`wizard.py`](resources/lib/script/wizard.py) — A skin's wizard: a run of Kodi's yes/no dialogs read from a JSON file in the skin, each answer running onclick entries.
+- [`wizard.py`](resources/lib/script/wizard.py) — A skin's wizard: a run of Kodi's yes/no and select dialogs read from a JSON file in the skin, each answer running onclick entries.
 
 **`windows/`**
 
@@ -144,6 +144,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`chips.py`](resources/lib/shared/chips.py) — The info screen's chips: the names two chips hold, a row's fit and each chip's start, and each genre's listing in the item's library (genre ids cached to a scan's end).
 - [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
 - [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
+- [`guimeter.py`](resources/lib/shared/guimeter.py) — Counts calls that take Kodi's GUI locks, per thread, for the debug timing lines; a slow call is named.
 - [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.
 - [`hash.py`](resources/lib/shared/hash.py) — File and text hashes: a file's SHA-256, kept by path, mtime and size, and short hashes for cache keys.
 - [`json.py`](resources/lib/shared/json.py) — JSON files: read_json and write_json for one file, json_files for a folder's, and JSONMerger, which merges a folder's.
@@ -156,11 +157,11 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
 - [`paths.py`](resources/lib/shared/paths.py) — Folder paths as Kodi shows them: a folder's path with its separator, a path without its user details, whether a listed folder shows a file and whether a folder's subfolders are named paths.
 - [`placement.py`](resources/lib/shared/placement.py) — Controls set in place from Python: a control's geometry on a window, and the player windows' identity logo fitted to the playing item's.
-- [`profiles.py`](resources/lib/shared/profiles.py) — The other profiles, for a skin's profile switcher: Home window properties other_profile.N.label and other_profile.N.thumb in Kodi's profile order, N from 1.
+- [`profiles.py`](resources/lib/shared/profiles.py) — The other profiles, for a skin's profile switcher: Home window properties other_profile.N.label and other_profile.N.thumb in Kodi's profile order, N from 1. Each profile keeps a copy of the builder outputs it last built, so a switch can put them back before Kodi loads the skin, and the new profile needs no rebuild.
 - [`progress.py`](resources/lib/shared/progress.py) — The progress bar: an item's progress and its controls placed (ProgressBarManager), an album's part heard and where it resumes, a show's rewatch pass and this device's Stop rewatch marks, and durations as the bar's labels show them.
 - [`settle.py`](resources/lib/shared/settle.py) — Waiting for Home to settle before asking or opening anything over it, with a guard property so one wait runs at a time.
 - [`speed_dial.py`](resources/lib/shared/speed_dial.py) — Speed dial: the music a user pins and recently played (albums, artists, songs, playlists), kept in add-on data and published for the skin's widgets.
-- [`sqlite.py`](resources/lib/shared/sqlite.py) — The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped text and API answers, a handler per table, one connection per thread.
+- [`sqlite.py`](resources/lib/shared/sqlite.py) — The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped text and API answers, a handler per table, one connection per thread. A damaged file is deleted and made again.
 - [`streams.py`](resources/lib/shared/streams.py) — The playing video's audio and subtitle streams, and the subtitle to pick for a preferred language and kind (forced, full, impaired).
 - [`tags.py`](resources/lib/shared/tags.py) — A song file's embedded lyrics, from the tags Kodi's own loader reads them from (music/tags/TagLoaderTagLib.cpp): ID3v2 USLT, Vorbis LYRICS and APEv2 Lyrics.
 - [`text.py`](resources/lib/shared/text.py) — Text measured as Kodi draws it (skin fonts in Pillow, wrapping, fitting, clamping, the GUI's scale) and label clean-up: Kodi tags, Markdown, quotes, sentence case.
