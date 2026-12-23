@@ -917,12 +917,16 @@ class CloseWait(unittest.TestCase):
         target="",
         window_id="13002",
         host_active=True,
+        closed="",
+        nested="",
     ):
         """
         Events after doModal: each top dialog read, property written and builtin.
         The host reads as active until doModal, with host_active, and never after.
+        closed is closed_editor once doModal returns, nested the editor over this one.
         """
         events = []
+        read_now = {"active_editor_name": previous, "host_exit_target": target}
         tops = iter(tops)
 
         def top():
@@ -931,13 +935,20 @@ class CloseWait(unittest.TestCase):
 
         def write(key, value=""):
             events.append((key, value))
+            read_now[key] = value
 
         def read(label):
-            if "active_editor_name" in label:
-                return previous
-            return target if "host_exit_target" in label else ""
+            return next((v for k, v in read_now.items() if k in label), "")
 
-        monitor = Mock(**{"waitForAbort.return_value": abort})
+        def do_modal():
+            events.clear()
+            read_now["closed_editor"] = closed
+            if nested:
+                read_now["active_editor_name"] = nested
+
+        monitor = Mock(
+            **{"waitForAbort.return_value": abort, "abortRequested.return_value": False}
+        )
         with (
             patch.object(dynamiceditor, "DynamicEditor") as window,
             patch.object(actions.xbmc, "Monitor", create=True, return_value=monitor),
@@ -955,7 +966,7 @@ class CloseWait(unittest.TestCase):
             editor = window.return_value
             editor._window_id = window_id
             editor._runtime_state_snapshot = editor.runtime_manager.runtime_state
-            editor.doModal.side_effect = events.clear
+            editor.doModal.side_effect = do_modal
             actions.dynamic_settings_window(mapping="menu", name="child", host=host)
         self.monitor = monitor
         return events, editor, log
@@ -1030,6 +1041,26 @@ class CloseWait(unittest.TestCase):
         self.assertEqual(events[-1], ("active_editor_name", ""))
         log.execute.assert_not_called()
         editor.runtime_manager.reload_state.assert_not_called()
+
+    def test_an_editor_closed_under_a_scripts_one_leaves_it_the_gate(self):
+        events, _, _ = self.run_editor(
+            [13002], host="skinsettings", abort=True, nested="menusettings"
+        )
+        self.assertEqual(events, [("top", 13002), ("closed_editor", "child")])
+
+    def test_the_one_over_it_then_ends_the_gate_and_checks_for_a_rebuild(self):
+        events, editor, _ = self.run_editor([9999], previous="parent", closed="parent")
+        self.assertEqual(
+            events,
+            [
+                ("top", 9999),
+                ("closed_editor", ""),
+                ("current_mapping", ""),
+                ("editor_label", ""),
+                ("active_editor_name", ""),
+            ],
+        )
+        editor.runtime_manager.reload_state.assert_called_once()
 
     def test_a_stop_without_a_host_still_checks_for_a_rebuild(self):
         events, editor, _ = self.run_editor([13002], abort=True)
