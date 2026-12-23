@@ -1203,8 +1203,8 @@ _UNSAFE = str.maketrans(
 )
 # A spaced dash in a saved artist name would end the name when parse reads it back.
 _SPACED_DASH = re.compile(r"\s+([-–—])(?:\s+|$)")
-# What parts an artist's initials, so J. M. W. Turner is JMW Turner.
-_INITIALS = re.compile(r"(?<=\b\w)[.\s]+(?=\w\b)")
+# An artist's initials written as one word (JMW Turner).
+_INITIALS = re.compile(r"\b[A-Z]{2,3}\b")
 
 
 def safe(text: str) -> str:
@@ -1270,13 +1270,15 @@ def _named(name: str, artist: str) -> bool:
     """
     Whether a name (a folder's, or a file's artist) is an artist's: the whole name or
     as a save cuts it, its last words (Munch, Van Gogh; the Elder dropped), or its
-    words in another order; initials match with or without their points.
+    words in another order; JMW is J. M. W. too.
     """
-    mine, *names = (
-        words(_INITIALS.sub("", text)) for text in (name, artist, save_artist(artist))
-    )
+    if _INITIALS.search(name + " " + artist):
+        spaced = [_INITIALS.sub(lambda m: " ".join(m[0]), n) for n in (name, artist)]
+        if _named(*spaced):
+            return True
+    mine, names = words(name), (words(artist), words(save_artist(artist)))
     # "Bruegel" is Pieter Bruegel the Elder's folder too.
-    names += [n[:-1] for n in names if n[-1:] and n[-1] in _SUFFIXES]
+    names += tuple(n[:-1] for n in names if n[-1:] and n[-1] in _SUFFIXES)
     return bool(mine) and any(
         theirs[-len(mine) :] == mine or sorted(theirs) == sorted(mine)
         for theirs in names
