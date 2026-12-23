@@ -23,7 +23,9 @@ A trailer session moves through these states, stored in
 | `fullscreen` | `action=trailer_fullscreen`, or the service when a request made with `fullscreen=true` starts | The trailer left its window for full screen and keeps playing. The service only stops it near its end. |
 
 1. Your skin runs `action=play_trailer`. The action sets `trailer_state` to `pending`
-   and stores the request properties below. Then it hands the trailer to Kodi, unless
+   and stores the request properties below. A paused trailer still in the player is
+   stopped first: Kodi unpauses it just before opening the next, so a sliver of its
+   sound would be heard. Then the action hands the trailer to Kodi, unless
    an earlier trailer is still resolving: Kodi resolves a plugin path on its main
    thread, inside the busy dialog's wait, and a second `PlayMedia` would run inside
    that wait. The trailer Kodi is resolving is `trailer_flight`; a newer request waits
@@ -51,7 +53,7 @@ A trailer session moves through these states, stored in
    - Not wanted any more (see [Stale trailers](#stale-trailers)): the trailer is paused
      and `trailer_state` becomes `orphaned`.
    - A newer request is waiting (`trailer_request` is another trailer): this one is
-     paused and the waiting one flies, replacing it in the same player.
+     paused, then stopped as the waiting one flies.
    - Still wanted and `trailer_fullscreen` on (`true`, `1`, `yes` or `on`): the trailer
      goes full screen (see [Full screen](#full-screen)).
    - Still wanted otherwise: the zoom is applied, then `trailer_state` becomes
