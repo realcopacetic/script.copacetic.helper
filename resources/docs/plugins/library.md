@@ -175,7 +175,8 @@ item added or removed moves no other.
 | `randomise` | any text | Copacetic's own seed, else a new order each time | The seed for the order. |
 | `path` | a folder's path, such as `videodb://movies/genres/` | required | The folder to list. Put it **last**: everything after `path=` belongs to it, its own options included. |
 
-Each item has only its label and path, and opens as a folder. For a new order each day:
+Each item has only its label and path, a TV show its `ListItem.Genre` too, and opens as a
+folder. For a new order each day:
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=shuffled&amp;randomise=$INFO[System.Date(dd)]&amp;path=videodb://movies/genres/</content>

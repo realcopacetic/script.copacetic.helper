@@ -3317,6 +3317,21 @@ class ShuffledTest(unittest.TestCase):
         self.assertNotEqual(order, self.shuffled("24"))
         self.assertEqual(order, [f for f in self.shuffled("23", 10) if f != "g/9/"])
 
+    def test_a_show_opens_in_the_library(self):
+        show = {"file": "smb://nas/A/", "label": "A", "type": "tvshow", "id": 7}
+        answer = {"result": {"files": [show | {"genre": ["Drama"]}]}}
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", lambda _: json.dumps(answer)),
+            *area_patches("ListItem", mock.MagicMock()),
+        )
+        query = f"info=shuffled&randomise=1&path={self.path}"
+        ((url, item, _),) = handlers.PluginHandlers(
+            {"randomise": "1"}, query=query
+        ).shuffled()
+        self.assertEqual(url, "videodb://tvshows/titles/7/")
+        item.getVideoInfoTag().setGenres.assert_called_with(["Drama"])
+
     def test_no_path(self):
         self.assertIsNone(handlers.PluginHandlers({"info": "shuffled"}).shuffled())
 
