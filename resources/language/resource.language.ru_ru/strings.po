@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Введите ключ API v3 или токен чтения v4 TMDB"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Сбросить и пересобрать"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Пересобрать сейчас"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Папка для сохранения картин"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Записывать время импорта модулей"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Отменить последний сброс"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Добавляет авторов сериалов, трейлеры, н
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Сбрасывает рабочее состояние текущей обложки и все файлы сборщика, затем пересобирает их с настройками по умолчанию и перезагружает обложку."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Возвращает всё, что настроено в обложке (меню и ряды главного экрана, макеты, поиск), к значениям по умолчанию, затем пересобирает и перезагружает обложку. Сначала спрашивает."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "«Сохранить в изображения» сохраняет ка
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Записывает в журнал Kodi двадцать модулей, которые дольше всего импортируются для списков Copacetic Helper, и их время, чтобы сравнивать устройства."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Возвращает настройки, которые были до последнего «Сбросить и пересобрать», затем пересобирает и перезагружает обложку. Запустите ещё раз, чтобы поменять обратно."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Нет ничего непросмотренного"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Вы ещё не слушали песен"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Вернуть всё, что настроено в этой обложке, к значениям по умолчанию? Будут потеряны меню главного экрана, ряды, макеты, поиск и другие настройки. Медиатека, закреплённые элементы и учётные записи сохранятся. «Отменить последний сброс» вернёт всё обратно, пока вы не выполните сброс ещё раз."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Нет сброса для отмены"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Записано в журнал Kodi"
 
 
 

@@ -118,8 +118,9 @@ PLUGIN_HANDLE = ContextVar("plugin_handle", default=None)
 
 def reset_dev_state() -> None:
     """
-    Delete the active skin's builder outputs, runtime_state and resolver cache to
-    force a clean rebuild. Imports BUILDER_CONFIG locally (circular import).
+    Delete the active skin's builder outputs and resolver cache and set its
+    runtime_state aside for undo_reset, to force a clean rebuild. Imports
+    BUILDER_CONFIG locally (circular import).
     """
     from resources.lib.builders.builder_config import BUILDER_CONFIG
 
@@ -127,10 +128,24 @@ def reset_dev_state() -> None:
         write_path = config.get("write_path")
         if write_path:
             xbmcvfs.delete(skin_path(write_path))
-    xbmcvfs.delete(runtime_state_path())
+    with suppress(FileNotFoundError):
+        os.replace(runtime_state_path(), before_reset_path())
     xbmcvfs.delete(resolver_cache_path())
-    xbmcvfs.delete(build_pieces_path())
-    log.info("reset_dev_state → outputs and runtime_state cleared")
+    log.info("reset_dev_state → outputs cleared, runtime_state set aside")
+
+
+def undo_reset() -> None:
+    """
+    Swap the active skin's runtime_state with the one its last reset set aside, so a
+    second undo brings the first one's back.
+    """
+    state, before = runtime_state_path(), before_reset_path()
+    with suppress(FileNotFoundError):
+        os.replace(state, f"{state}.swap")
+    os.replace(before, state)
+    with suppress(FileNotFoundError):
+        os.replace(f"{state}.swap", before)
+    log.info("undo_reset → runtime_state from before the last reset put back")
 
 
 def runtime_state_path(folder: str | Path = ADDONDATA) -> str:
@@ -142,6 +157,15 @@ def runtime_state_path(folder: str | Path = ADDONDATA) -> str:
     :return: Absolute path, ``runtime_state_<skin id>.json`` in it.
     """
     return _skin_file("runtime_state", folder)
+
+
+def before_reset_path() -> str:
+    """
+    The active skin's runtime state from before its last reset; one is kept.
+
+    :return: Absolute path, ``before_reset_<skin id>.json`` in the add-on's data.
+    """
+    return _skin_file("before_reset", ADDONDATA)
 
 
 def resolver_cache_path(folder: str | Path = ADDONDATA) -> str:

@@ -73,7 +73,7 @@ The builder writes three files into your skin's `16x9/` folder:
 | `script-copacetic-helper_expressions.xml` | `$EXP[name]` |
 | `script-copacetic-helper_includes.xml` | `<include>name</include>` |
 
-Include each one once from your skin. The addon also keeps three files per skin in its own profile folder (`special://profile/addon_data/script.copacetic.helper/`), named after your skin's add-on id: `runtime_state_<skin id>.json` (the settings file), `resolver_cache_<skin id>.json` (a copy of your mappings, configs and controls that the settings windows read) and `build_pieces_<skin id>.json` (the last build's output, kept by template group). A folder `outputs_<skin id>/` there holds that profile's own copy of the output files, which [`load_profile`](../script/actions.md#load_profile) puts back on a switch.
+Include each one once from your skin. The addon also keeps three files per skin in its own profile folder (`special://profile/addon_data/script.copacetic.helper/`), named after your skin's add-on id: `runtime_state_<skin id>.json` (the settings file), `resolver_cache_<skin id>.json` (a copy of your mappings, configs and controls that the settings windows read) and `build_pieces_<skin id>.json` (the last build's output, kept by template group). A folder `outputs_<skin id>/` there holds that profile's own copy of the output files, which [`load_profile`](../script/actions.md#load_profile) puts back on a switch. After a reset, `before_reset_<skin id>.json` holds the settings file as it was, for an undo.
 
 ---
 
@@ -113,14 +113,15 @@ If a build fails, no `ReloadSkin()` follows and a notification appears. See [Tro
 
 **Dev mode** (Addon Settings → Developers): rebuild everything each time your skin becomes active (Kodi start, switching to it, or an in-place update), then reload the skin.
 
-**Reset and rebuild** (a button under dev mode, the `rebuild` action with `reset=true`): deletes the active skin's settings file, resolver cache and all outputs, then rebuilds from defaults and reloads the skin. You need a reset only when the *list of entries* should change: a new `items` or `default_order` on an existing dynamic mapping, or a changed `parent` in metadata. Other metadata and `config_fields` are read live, so a rebuild picks them up. A brand-new dynamic mapping gets its entries on the next start without a reset.
+**Reset and rebuild** (a button under dev mode, the `rebuild` action with `reset=true`): asks first, then sets the active skin's settings file aside, deletes its resolver cache and all outputs, rebuilds from defaults and reloads the skin. **Undo last reset** (`undo=true`) brings the settings file back; only the last reset's is kept. You need a reset only when the *list of entries* should change: a new `items` or `default_order` on an existing dynamic mapping, or a changed `parent` in metadata. Other metadata and `config_fields` are read live, so a rebuild picks them up. A brand-new dynamic mapping gets its entries on the next start without a reset.
 
 **Rebuild from anywhere:**
 
 | Script | Effect |
 |---|---|
 | `RunScript(script.copacetic.helper,action=rebuild)` | Rebuild everything, keep user settings, reload |
-| `RunScript(script.copacetic.helper,action=rebuild,reset=true)` | Delete the settings file, resolver cache and outputs, rebuild from defaults, reload |
+| `RunScript(script.copacetic.helper,action=rebuild,reset=true)` | Ask, set the settings file aside, delete the resolver cache and outputs, rebuild from defaults, reload |
+| `RunScript(script.copacetic.helper,action=rebuild,undo=true)` | Bring back the settings file from before the last reset, rebuild, reload |
 
 ---
 

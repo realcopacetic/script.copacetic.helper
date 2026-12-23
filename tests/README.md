@@ -114,7 +114,8 @@ python tests/multiart_offline.py
 # follows, and leaves it alone with nothing to build, on a skin update, over a film or
 # over another's dots; a script
 # rebuild (script/actions.py) sets helper_reloading and clears it on failure
-# (action=rebuild reusing no template group), and the editor close and delete_orphans
+# (action=rebuild reusing no template group, one at a time, dialogs closed first, a reset
+# asked about and undone), and the editor close and delete_orphans
 # reload only when the build wrote a file (or for a host open once the session has
 # closed), else clear it; an editor that fails to open leaves no editor named; the
 # service's reload waits while a settings editor's session runs, ten minutes at most,

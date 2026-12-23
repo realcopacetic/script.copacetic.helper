@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Introduce una clave API v3 o un token de acceso de lectura API v4 de TMDB"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Restablecer y reconstruir"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Reconstruir ahora"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Guardar obras en"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Registrar los tiempos de importación de módulos"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Deshacer último restablecimiento"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Añade creadores de series, tráileres, argumentos y eslóganes que falt
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Borra el estado de ejecución del skin activo y todos los archivos de su generador, luego reconstruye a partir de los valores por defecto y recarga el skin."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Devuelve todo lo que has configurado en el skin (menú y filas de Inicio, diseños, búsqueda) a los valores por defecto, luego reconstruye y recarga el skin. Pregunta antes."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "«Guardar en Imágenes» guarda la obra junto a la imagen desde la que s
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Escribe en el registro de Kodi los veinte módulos que las listas del helper tardan más en importar, con sus tiempos, para comparar un dispositivo con otro."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Recupera la configuración que tenías antes del último «Restablecer y reconstruir», luego reconstruye y recarga el skin. Ejecútalo otra vez para volver a cambiar."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Nada sin ver que reproducir"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Aún no se ha reproducido ninguna canción"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "¿Devolver todo lo que has configurado en este skin a los valores por defecto? Perderás el menú de Inicio, las filas, los diseños, la búsqueda y otras opciones. Se conservan tu biblioteca, los elementos fijados y las cuentas. «Deshacer último restablecimiento» lo recupera todo, hasta que vuelvas a restablecer."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "No hay nada que deshacer"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Escrito en el registro de Kodi"
 
 
 

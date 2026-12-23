@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "输入 TMDB v3 API 密钥或 v4 读取访问令牌"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "重置并重建"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "立即重建"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "图片保存到"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "记录模块导入时间"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "撤销上次重置"
 
 
 
@@ -355,8 +364,8 @@ msgstr "添加电视剧主创、预告片、缺失的简介和标语，以及更
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "清除当前皮肤的运行状态及其所有构建输出，然后按默认值重建并重载皮肤。"
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "将你在皮肤中设置的所有内容（主界面菜单和行、布局、搜索）恢复为默认值，然后重建并重载皮肤。执行前会询问。"
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "“保存到图片”会保存到打开画家页面的那张图片旁边
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "将助手的列表导入最慢的二十个模块及其耗时写入 Kodi 日志，用于比较不同设备。"
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "恢复上次“重置并重建”之前的设置，然后重建并重载皮肤。再次运行可换回。"
 
 
 
@@ -807,6 +822,24 @@ msgstr "没有未观看的内容可播放"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "尚未播放过歌曲"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "要将你在此皮肤中设置的所有内容恢复为默认值吗？主界面菜单、行、布局、搜索和其他选择都会丢失。资料库、固定的项目和账户会保留。在下次重置之前，可用“撤销上次重置”全部恢复。"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "没有可撤销的重置"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "已写入 Kodi 日志"
 
 
 

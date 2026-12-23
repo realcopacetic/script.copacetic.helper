@@ -124,8 +124,8 @@ interrupted. In order:
 
    Dev mode (`dev_mode`) is a setting of the helper add-on, in its *Developers*
    category: one switch for every skin in the profile, so it applies to whichever
-   skin is active. *Reset and rebuild*, beside it, runs `rebuild` with `reset=true`
-   for the active skin at once.
+   skin is active. *Reset and rebuild*, beside it, asks, then runs `rebuild`
+   with `reset=true` for the active skin; *Undo last reset* brings its settings back.
 
    Unless the device sleeps or the display is off, the first
    [slide](slideshow.md) shows once the check knows what it will build and before

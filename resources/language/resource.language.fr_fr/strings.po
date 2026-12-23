@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Saisissez une clé API v3 ou un jeton d’accès en lecture API v4 TMDB"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Réinitialiser et reconstruire"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Reconstruire maintenant"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Enregistrer les œuvres dans"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Journaliser les temps d’import des modules"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Annuler la dernière réinitialisation"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Ajoute les créateurs de séries, les bandes-annonces, les intrigues et 
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Efface l’état d’exécution de l’habillage actif et tous les fichiers créés par son générateur, puis reconstruit à partir des valeurs par défaut et recharge l’habillage."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Remet tout ce que vous avez configuré dans l’habillage (menu et rangées de l’Accueil, dispositions, recherche) à ses valeurs par défaut, puis reconstruit et recharge l’habillage. Demande d’abord confirmation."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "« Enregistrer dans Images » place l'œuvre à côté de l’image de
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Écrit dans le journal de Kodi les vingt modules que les listes de Copacetic Helper mettent le plus de temps à importer, avec leurs temps, pour comparer un appareil à un autre."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Rétablit la configuration d’avant le dernier « Réinitialiser et reconstruire », puis reconstruit et recharge l’habillage. Relancez pour revenir en arrière."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Rien de non vu à lire"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Aucun titre écouté pour l’instant"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Remettre tout ce que vous avez configuré dans cet habillage à ses valeurs par défaut ? Vous perdrez le menu de l’Accueil, les rangées, les dispositions, la recherche et d’autres choix. Votre médiathèque, vos éléments épinglés et vos comptes sont conservés. « Annuler la dernière réinitialisation » rétablit tout, jusqu’à la prochaine réinitialisation."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Aucune réinitialisation à annuler"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Écrit dans le journal de Kodi"
 
 
 

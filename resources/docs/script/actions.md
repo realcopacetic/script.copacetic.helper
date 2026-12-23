@@ -71,6 +71,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`clear_art`](#clear_art) | Removes the current artwork of every artist or album in Kodi's list, ready for a refresh |
 | [`clear_cache`](#clear_cache) | Deletes the helper's processed artwork, the Commons pictures it fetched and its saved web service answers |
 | [`clear_label`](#clear_label) | Empties one or more fadelabel controls |
+| [`close_editors`](#close_editors) | Closes the settings windows the service opened |
 | [`container_reset`](#container_reset) | Selects a container's first item, or another, without focusing it |
 | [`delete_orphans`](#delete_orphans) | Removes builder entries whose parent entry is gone |
 | [`dialog_textviewer`](#dialog_textviewer) | Shows an infolabel's text in Kodi's text viewer |
@@ -743,6 +744,19 @@ fadelabel controls. Several ids, comma-separated, are emptied in one script run.
 
 ---
 
+## close_editors
+
+Closes every settings window the service opened (a
+[`dynamic_settings_window`](#dynamic_settings_window) sent as a ring), as Back out of
+them would: their changes are kept, and the outermost then rebuilds if there are any.
+Send it as a ring too: a `RunScript` can't reach the service's windows. No parameters.
+
+```
+NotifyAll(script.copacetic.helper,close_editors)
+```
+
+---
+
 ## container_reset
 
 Selects a container's first item, or another, in the topmost dialog (else the active
@@ -1042,7 +1056,7 @@ once: the service hears a ring within a millisecond
 so a repeated key's ring finds focus already moved and, with `from`, moves nothing.
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
-`container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
+`close_editors`, `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
 `rate_song`, `search_backspace`, `set_search_query`, `size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
 `dynamic_settings_window`, `info`, `info_back`, `info_swap`, `play_album_resume`,
@@ -1079,7 +1093,7 @@ param, is `%26`.
 A tool for comparing devices. Times every module a plugin call imports before its
 handler runs (`plugin.py`'s imports, then the one handler area its `info` needs, as
 the lookup loads it), as a new plugin interpreter loads them, and writes the twenty
-slowest to the Kodi log at info level. Each line gives the module's own time (self),
+slowest to the Kodi log at info level, with a notification once done. Each line gives the module's own time (self),
 its time with what it imports (cumulative, as `python -X importtime` counts them), its
 name and the module that imported it, under a line with the info, the count, the total
 and the Python version:
@@ -2044,17 +2058,21 @@ new mappings, refreshes the resolver cache and reloads the skin. Every template 
 built again: unlike a settings window's rebuild or the service's checks, which reuse
 the template groups that haven't changed, it reuses nothing from the last build. User settings are
 kept unless you ask for a reset. A notification confirms it, or says the build failed,
-with no reload; the next start tries again. The rebuild sets
+with no reload; the next start tries again. It runs one at a time, under a progress
+bar, and a call while one runs does nothing. As Kodi puts a skin reload off until every
+dialog has closed, it first closes them all, settings windows included. The rebuild sets
 [`helper_reloading`](#dynamic_settings_window), so the skin can cover it. See [Runtime State →
 Reset vs rebuild](../builders/09-runtime-state.md#reset-vs-rebuild).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `reset` | `true` | off | First delete all settings and output files, so everything is rebuilt from your template defaults. |
+| `reset` | `true` | off | Ask first, then set the settings file aside and delete the output files, so everything is rebuilt from your template defaults. |
+| `undo` | `true` | off | Swap the settings file with the one the last reset set aside, then rebuild. A second undo swaps them back; with no reset to undo, only a notification says so. |
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=rebuild)</onclick>
 <onclick>RunScript(script.copacetic.helper,action=rebuild,reset=true)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=rebuild,undo=true)</onclick>
 ```
 
 ---

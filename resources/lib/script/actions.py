@@ -49,6 +49,7 @@ from resources.lib.shared.utilities import (
     NO_DIALOG,
     PVR_CHANNEL_MANAGER,
     SKINXML,
+    before_reset_path,
     build_pieces_path,
     clear_cache as _clear_cache_util,
     clear_label as _clear_label_util,
@@ -71,6 +72,7 @@ from resources.lib.shared.utilities import (
     to_float,
     to_int,
     topmost_window_id,
+    undo_reset,
     url_decode_path,
     window_property,
     xsp_path,
@@ -97,6 +99,8 @@ API_SOURCES = {
 SHADERTOY = "visualization.shadertoy"
 WAVEFORM = "visualization.waveform"
 WHEN_SETTLED = "helper_when_settled"
+# Set while the rebuild action runs; "reloaded" once Kodi is past its skin reload.
+REBUILDING = "helper_rebuilding"
 # 250 points a line is calmest unresampled; Waveform can't blend: lines ghost, no fill.
 WAVEFORM_LOOK = {
     "points-per-line": 250,
@@ -832,10 +836,11 @@ def _open_editors() -> list[str]:
     return infolabel("Window(home).Property(open_editors)").split()
 
 
-def close_editors() -> None:
+@action
+def close_editors(**kwargs: str) -> None:
     """
-    Closes the settings windows a ring opened, as the service stops: Kodi waits five
-    seconds for one, then kills its thread and leaves the window up.
+    Closes the settings windows a ring opened: as the service stops, since Kodi waits
+    five seconds for one, then kills its thread and leaves the window up; and on a ring.
     """
     for editor in _EDITORS:
         editor.close()
@@ -3075,6 +3080,9 @@ def import_timing(info: str = "next_up", **kwargs: str) -> None:
     from resources.lib.script.import_timing import time_plugin_imports
 
     time_plugin_imports(info)
+    xbmcgui.Dialog().notification(
+        ADDON.getLocalizedString(32051), ADDON.getLocalizedString(32258)
+    )
 
 
 @action
@@ -3264,26 +3272,71 @@ def _waveform_look(look: dict[str, int | float]) -> None:
             waveform.setSettingNumber(key, value)
 
 
+def _wait_property(name: str, value: str, seconds: float) -> None:
+    """
+    Wait until a Home property holds a value, or Kodi quits.
+
+    :param name: Property name.
+    :param value: The value to wait for.
+    :param seconds: Longest wait.
+    """
+    window, monitor = home(), xbmc.Monitor()
+    deadline = time.monotonic() + seconds
+    while window.getProperty(name) != value and time.monotonic() < deadline:
+        if monitor.waitForAbort(0.1):
+            return
+
+
 @action
 def rebuild(**kwargs: str) -> None:
     """
-    Rebuild builder outputs and reload the skin. Regenerates all output XML (reusing
-    no template group from the last build), seeds missing runtime state mappings,
-    and refreshes the resolver cache; runtime state is kept unless reset is asked.
+    Rebuild every builder output, reusing no template group, and reload the skin,
+    under a progress bar. One runs at a time; a call meanwhile does nothing. Closes
+    every dialog first: Kodi holds a reload while one is open.
 
-    :param reset: 'true' to delete runtime state and outputs, then rebuild fresh.
+    :param reset: 'true' to ask, then start from the skin's defaults.
+    :param undo: 'true' to bring back the runtime state the last reset set aside.
     """
-    reset = kwargs.get("reset") == "true"
-    if reset:
-        # Before the outputs go, so the service doesn't take their loss for a zip's.
-        window_property("helper_reloading", value="rebuild")
-        reset_dev_state()
-
-    xbmcvfs.delete(build_pieces_path())
-    _rebuild()
-    _reload_skin()
-    xbmcgui.Dialog().notification(
-        ADDON.getLocalizedString(32000),
-        ADDON.getLocalizedString(32207 if reset else 32211),
-        time=4000,
+    reset, undo = kwargs.get("reset") == "true", kwargs.get("undo") == "true"
+    window, dialog = home(), xbmcgui.Dialog()
+    if window.getProperty(REBUILDING):
+        log.info("rebuild: one is already running")
+        return
+    heading = ADDON.getLocalizedString(32012 if reset else 32052 if undo else 32013)
+    window.setProperty(REBUILDING, "true")
+    try:
+        if reset and not dialog.yesno(heading, ADDON.getLocalizedString(32256)):
+            return
+        if undo and not os.path.exists(before_reset_path()):
+            dialog.notification(heading, ADDON.getLocalizedString(32257))
+            return
+        progress = xbmcgui.DialogProgressBG()
+        progress.create(heading)
+        try:
+            # An open editor would write its own copy of the state back, and a reload
+            # under one leaves the skin's settings blank until Kodi restarts.
+            if window.getProperty("active_editor_name"):
+                log.execute("NotifyAll(script.copacetic.helper,close_editors)")
+                _wait_property("active_editor_name", "", 60)
+                # One closed with changes builds and reloads first: let that end.
+                _wait_property("helper_reloading", "", 15)
+            log.execute("Dialog.Close(all,true)")
+            # Before the outputs go, so the service doesn't take their loss for a zip's.
+            window_property("helper_reloading", value="rebuild")
+            if reset:
+                reset_dev_state()
+            elif undo:
+                undo_reset()
+            xbmcvfs.delete(build_pieces_path())
+            _rebuild()
+            _reload_skin()
+            # Queued behind the reload, so it lands once that is done.
+            log.execute(f"SetProperty({REBUILDING},reloaded,home)")
+            _wait_property(REBUILDING, "reloaded", 60)
+        finally:
+            progress.close()
+    finally:
+        window.clearProperty(REBUILDING)
+    dialog.notification(
+        heading, ADDON.getLocalizedString(32207 if reset else 32211), time=4000
     )

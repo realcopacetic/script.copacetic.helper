@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "TMDBのv3 APIキーまたはv4読み取りアクセストークンを入力"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "リセットと再構築"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "今すぐ再構築"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "アートワークの保存先"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "モジュールの読み込み時間を記録"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "前回のリセットを元に戻す"
 
 
 
@@ -355,8 +364,8 @@ msgstr "テレビ番組のクリエイター、予告編、不足しているス
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "使用中のスキンの実行時の状態とビルダーの出力をすべて消去し、デフォルトから再構築してスキンを再読み込みします。"
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "スキンで設定した内容（ホームのメニューと行、レイアウト、検索）をすべてデフォルトに戻し、スキンを再構築して再読み込みします。実行前に確認します。"
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "アーティストのページのコンテキストメニューにある
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "ヘルパーの一覧で読み込みに時間がかかる上位20個のモジュールを、所要時間とともにKodiのログに記録します。デバイスどうしの比較に使えます。"
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "前回の「リセットと再構築」より前の設定に戻し、スキンを再構築して再読み込みします。もう一度実行すると入れ替わります。"
 
 
 
@@ -807,6 +822,24 @@ msgstr "未視聴のものはありません"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "まだ曲を再生していません"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "このスキンで設定した内容をすべてデフォルトに戻しますか？ホームのメニュー、行、レイアウト、検索などの設定が失われます。ライブラリ、固定した項目、アカウントはそのまま残ります。次にリセットするまでは「前回のリセットを元に戻す」ですべて元に戻せます。"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "元に戻すリセットはありません"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Kodiのログに書き込みました"
 
 
 

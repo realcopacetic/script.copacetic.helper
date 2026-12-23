@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Zadejte klíč TMDB API v3 nebo přístupový token v4 pro čtení"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Obnovit a znovu sestavit"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Znovu sestavit nyní"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Ukládat díla do"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Protokolovat časy importu modulů"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Vrátit poslední obnovení"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Přidá tvůrce seriálů, upoutávky, chybějící děje a mota a dalš
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Vymaže provozní stav aktivního vzhledu a všechny jeho sestavené výstupy, poté je znovu sestaví z výchozích hodnot a vzhled znovu načte."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Vrátí vše, co jste si ve vzhledu nastavili (nabídku a řady úvodní obrazovky, rozložení, hledání), na výchozí hodnoty, poté vzhled znovu sestaví a načte. Nejprve se zeptá."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "„Uložit do Obrázků“ ukládá vedle obrázku, ze kterého jste ote
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Zapíše do protokolu Kodi dvacet modulů, které se při načítání seznamů doplňku Copacetic Helper importují nejdéle, i s časy, pro porovnání jednotlivých zařízení."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Vrátí nastavení, které jste měli před posledním „Obnovit a znovu sestavit“, poté vzhled znovu sestaví a načte. Dalším spuštěním je opět prohodíte."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Nic nezhlédnutého k přehrání"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Zatím žádné přehrané skladby"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Vrátit vše, co jste si v tomto vzhledu nastavili, na výchozí hodnoty? Přijdete o nabídku úvodní obrazovky, řady, rozložení, hledání a další volby. Knihovna, připnuté položky a účty zůstanou. „Vrátit poslední obnovení“ vše vrátí zpět, dokud neprovedete další obnovení."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Není co vrátit"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Zapsáno do protokolu Kodi"
 
 
 

@@ -179,7 +179,24 @@
 						<allowempty>true</allowempty>
 					</constraints>
 					<control type="button" format="action">
+						<!-- Once a toggle: Kodi would show its saved "false" beside the row. -->
+						<hidevalue>true</hidevalue>
+						<close>true</close>
 						<data>RunScript(script.copacetic.helper,action=rebuild,reset=true)</data>
+					</control>
+					<dependencies>
+						<dependency type="visible" setting="dev_mode">true</dependency>
+					</dependencies>
+				</setting>
+				<setting id="dev_undo_reset" type="string" label="32052" help="32152">
+					<level>1</level>
+					<default />
+					<constraints>
+						<allowempty>true</allowempty>
+					</constraints>
+					<control type="button" format="action">
+						<close>true</close>
+						<data>RunScript(script.copacetic.helper,action=rebuild,undo=true)</data>
 					</control>
 					<dependencies>
 						<dependency type="visible" setting="dev_mode">true</dependency>
@@ -192,6 +209,7 @@
 						<allowempty>true</allowempty>
 					</constraints>
 					<control type="button" format="action">
+						<close>true</close>
 						<data>RunScript(script.copacetic.helper,action=rebuild)</data>
 					</control>
 					<dependencies>

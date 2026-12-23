@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Skriv inn en TMDB v3 API-nøkkel eller et v4-lesetoken"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Tilbakestill og bygg på nytt"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Bygg på nytt nå"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Lagre kunstverk i"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Logg importtider for moduler"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Angre siste tilbakestilling"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Legger til serieskapere, trailere, manglende handling og slagord, og eks
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Sletter kjøretilstanden til den aktive drakten og alt som er bygd for den, bygger på nytt fra standardverdiene og laster inn drakten på nytt."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Setter alt du har satt opp i drakten (menyen og radene på Hjem, layout, søk) tilbake til standard, og bygger så drakten på nytt og laster den inn. Spør først."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "«Lagre i Bilder» lagrer ved siden av bildet kunstnersiden ble åpnet f
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Skriver til Kodi-loggen de tjue modulene som tar lengst tid å importere for listene i Copacetic Helper, med tidene, så du kan sammenligne enheter."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Henter tilbake oppsettet fra før siste «Tilbakestill og bygg på nytt», og bygger så drakten på nytt og laster den inn. Kjør den igjen for å bytte tilbake."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Ingenting usett å spille av"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Ingen låter er spilt ennå"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Vil du sette alt du har satt opp i denne drakten, tilbake til standard? Du mister menyen på Hjem, rader, layout, søk og andre valg. Biblioteket, festede elementer og kontoer beholdes. «Angre siste tilbakestilling» henter alt tilbake, helt til du tilbakestiller igjen."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Ingen tilbakestilling å angre"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Skrevet til Kodi-loggen"
 
 
 

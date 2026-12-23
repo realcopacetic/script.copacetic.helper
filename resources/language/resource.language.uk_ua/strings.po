@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Введіть ключ API v3 або токен доступу для читання v4 TMDB"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Скинути й зібрати наново"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Зібрати наново зараз"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Куди зберігати твори мистецтва"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Записувати час імпорту модулів"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Скасувати останнє скидання"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Додає авторів серіалів, трейлери, відсу
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Очищає стан поточної обкладинки та всі зібрані для неї файли, збирає їх наново зі стандартних значень і перезавантажує обкладинку."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Повертає все, що налаштовано в обкладинці (меню й ряди головного екрана, макети, пошук), до стандартних значень, потім збирає наново й перезавантажує обкладинку. Спершу запитує."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "«Зберегти до фото» зберігає твір поруч 
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Записує в журнал Kodi двадцять модулів, які списки Copacetic Helper імпортують найповільніше, з їхнім часом, щоб порівнювати пристрої між собою."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Повертає налаштування, які були до останнього «Скинути й зібрати наново», потім збирає наново й перезавантажує обкладинку. Запустіть ще раз, щоб поміняти назад."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Немає непереглянутого"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Ви ще не слухали пісень"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Повернути все, що налаштовано в цій обкладинці, до стандартних значень? Буде втрачено меню головного екрана, ряди, макети, пошук та інші налаштування. Медіатека, закріплені елементи й облікові записи збережуться. «Скасувати останнє скидання» поверне все назад, доки ви не виконаєте скидання ще раз."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Немає скидання для скасування"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Записано в журнал Kodi"
 
 
 
