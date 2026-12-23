@@ -45,12 +45,16 @@ class Lookup(unittest.TestCase):
         self.assertEqual(genre_bucket("No Wave"), "Rock")  # not wave's Electronic
         self.assertIsNone(genre_bucket("Doina"))  # in none, though oi is Punk
 
-    def test_a_subgenre_as_a_whole_tag_only(self):
+    def test_a_short_subgenre_as_a_whole_tag_only(self):
         self.assertEqual(genre_bucket("Oi"), "Punk")
         self.assertEqual(genre_bucket("Phonk / Gqom"), "Electronic")  # gqom's row first
         self.assertEqual(genre_bucket("Soul / Phonk"), "Soul")  # keywords first
         self.assertEqual(genre_bucket("Drift Phonk"), "Electronic")  # its own row
-        self.assertIsNone(genre_bucket("Brazilian Phonk Mix"))  # not a whole tag
+        self.assertIsNone(genre_bucket("Phonk Mix"))  # not a whole tag
+
+    def test_a_long_subgenre_anywhere(self):
+        self.assertEqual(genre_bucket("Deep Amapiano"), "Electronic")
+        self.assertIsNone(genre_bucket("American Gamelan"))  # not gamelan's Classical
 
     def test_common_tags_take_no_subgenres_bucket(self):
         # each holds a short subgenre name: oi, rage, plugg, mod, rave, isa, mass …
@@ -100,6 +104,7 @@ class Mapping(unittest.TestCase):
         self.assertEqual(
             meta["phonk"], {"genre_match": "tag", "genre_bucket": "HipHop"}
         )
+        self.assertEqual(meta["amapiano"]["genre_match"], "contains")
         self.assertLess(terms.index("dancehall"), terms.index("dance"))
 
     def test_the_skins_47_buckets(self):
