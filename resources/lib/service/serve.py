@@ -891,6 +891,8 @@ class Server:
             except Exception:
                 # The next pass starts free (_idle), so the next ring is served.
                 log.exception_once(f"{self.__class__.__name__} → pass", seen)
+        # A last pass may have cleared it after stop: the neighbours' thread ends too.
+        self.free.set()
 
     def _pass(self) -> None:
         """One pass of the worker: free it, wait for a ring and serve it."""
@@ -952,8 +954,10 @@ class Server:
         :param query: The artwork probe's text.
         :param fields: Its params.
         """
-        place = window_id, fields.get("target")
-        position = to_int(fields.get("focus_guard"), 0)
+        target = fields.get("target")
+        container = f"Container({target})" if target else "Container"
+        position = to_int(infolabel(f"{container}.CurrentItem"), 0)
+        place = window_id, target
         last, step = self.places.get(place, (0, 1))
         # Another jump, a wrap or a letter, says nothing of the way on.
         if (moved := position - last) and last:
@@ -970,11 +974,13 @@ class Server:
         waits on a probe. A serve, a move or a dialog ends it between images; what is
         made stays cached, and the rest goes on once the worker is free again.
         """
-        while self.noted.wait() and self.free.wait() and not self.stopped:
+        while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS
             from resources.lib.plugin.handlers import PluginHandlers
 
             self.noted.clear()
+            if self.stopped:
+                return
             request, window_id, query, offsets = ahead = self.next
             over = lambda: (
                 self.stopped

@@ -934,7 +934,7 @@ class Neighbours(unittest.TestCase):
     def made(
         self,
         near: dict[str, str],
-        cached: bool = True,
+        cached: tuple[str, ...] = ("p1.jpg", "f1.jpg", "l1.png"),
         over: tuple[bool, ...] = (),
         **params: str,
     ) -> list[tuple[dict, dict, str | None]]:
@@ -942,7 +942,7 @@ class Neighbours(unittest.TestCase):
         Prepare the item one on, and return each run's jobs, URLs and band label.
 
         :param near: The neighbour's labels, by field (Art(poster), Label, Year).
-        :param cached: Whether Kodi has a copy of every image.
+        :param cached: The images Kodi has a copy of.
         :param over: Whether the serve is over, at each ask; then not.
         :param params: Params over PARAMS.
         """
@@ -969,9 +969,10 @@ class Neighbours(unittest.TestCase):
         with (
             patch_areas(
                 infolabel=lambda label: labels.get(label, ""),
+                get_infolabels=label_reads(lambda label: labels.get(label, "")),
                 topmost_window_id=lambda: WINDOW,
             ),
-            mock.patch.object(cache, "kodi_cached_file", lambda url: cached),
+            mock.patch.object(cache, "kodi_cached_file", lambda url: url in cached),
             mock.patch.object(
                 editor, "ImageEditor", lambda: SimpleNamespace(image_processor=images)
             ),
@@ -1007,12 +1008,13 @@ class Neighbours(unittest.TestCase):
         self.assertNotIn("background", jobs)
         self.assertEqual(urls["icon"], "p1.jpg")
 
-    def test_web_art_kodi_lacks_is_left(self):
-        near = self.NEAR | {"Art(fanart)": "https://x/f1.jpg"}
-        ((jobs, *_),) = self.made(near, cached=False)
+    def test_art_kodi_lacks_is_left(self):
+        ((jobs, *_),) = self.made(self.NEAR, cached=("p1.jpg", "l1.png"))
         self.assertEqual(set(jobs), {"clearlogo", "icon"})
-        ((jobs, *_),) = self.made(near)
-        self.assertIn("background", jobs)
+
+    def test_a_year_on_one_side_only_leaves_the_band(self):
+        ((jobs, _, label),) = self.made(self.NEAR | {"Year": ""})
+        self.assertEqual((jobs["icon"], label), (["blur"], None))
 
     def test_a_move_during_the_reads_makes_nothing(self):
         self.assertEqual(self.made(self.NEAR, over=(True,)), [])
