@@ -823,6 +823,15 @@ def _wait_top_dialog(until: Callable[[int], bool]) -> bool:
     return False
 
 
+def _open_editors() -> list[str]:
+    """
+    Reads the open settings windows, in the service and in scripts alike.
+
+    :return: Their tokens, lowest first.
+    """
+    return infolabel("Window(home).Property(open_editors)").split()
+
+
 def close_editors() -> None:
     """
     Closes the settings windows a ring opened, as the service stops: Kodi waits five
@@ -877,12 +886,6 @@ def dynamic_settings_window(**kwargs: str) -> None:
     suffix = f"_{parent_filter}" if parent_filter else ""
     mapping_slot = f"current_mapping{suffix}"
 
-    previous_editor = infolabel("Window(home).Property(active_editor_name)")
-    previous_label = infolabel("Window(home).Property(editor_label)")
-    previous_mapping = infolabel(f"Window(home).Property({mapping_slot})")
-    if name == infolabel("Window(home).Property(closed_editor)"):
-        window_property("closed_editor")
-
     myWindow = DynamicEditor(f"{name}.xml", skin_path(SKINXML), "Default", "")
     myWindow.parent_filter = parent_filter
     myWindow.mapping = mapping
@@ -911,7 +914,15 @@ def dynamic_settings_window(**kwargs: str) -> None:
         myWindow.override = row["override"]
         added = row if is_new else None
     rebuilt = written = False
+    # Read just before they're written, as the editor under this one may be closing.
+    previous_editor = infolabel("Window(home).Property(active_editor_name)")
+    previous_label = infolabel("Window(home).Property(editor_label)")
+    previous_mapping = infolabel(f"Window(home).Property({mapping_slot})")
+    # The open editors, lowest first, by object: two can share a name.
+    token = str(id(myWindow))
+    below = _open_editors() if previous_editor else []
     try:
+        window_property("open_editors", value=" ".join([*below, token]))
         # Once the window exists, so a constructor that raises leaves them unset (the
         # host's onload gate, the service's reload wait).
         window_property("active_editor_name", value=name)
@@ -929,12 +940,11 @@ def dynamic_settings_window(**kwargs: str) -> None:
         # Its own id, not NO_DIALOG: a nested editor's parent stays the top dialog.
         aborted = _wait_top_dialog(lambda top: str(top) != myWindow._window_id)
 
-        # The service stopped and closed the editor under this one: now the outermost.
-        if previous_editor and previous_editor == infolabel(
-            "Window(home).Property(closed_editor)"
-        ):
-            window_property("closed_editor")
+        # The service stopped and closed those under this one: now the outermost.
+        if previous_editor and _open_editors()[:1] == [token]:
             previous_editor = previous_label = previous_mapping = ""
+            if aborted:
+                return
 
         # Leave the host before the rebuild's reload re-fires its onload.
         if not previous_editor and host:
@@ -963,10 +973,12 @@ def dynamic_settings_window(**kwargs: str) -> None:
                 written = _rebuild()
                 manager.clear_override_strings(myWindow._runtime_state_snapshot)
     finally:
-        # A script's editor open over this one still reads them, and ends them.
-        if infolabel("Window(home).Property(active_editor_name)") not in (name, ""):
-            window_property("closed_editor", value=name)
-        else:
+        # An editor still open over this one reads them, and ends them.
+        editors = _open_editors()
+        window_property(
+            "open_editors", value=" ".join(e for e in editors if e != token)
+        )
+        if editors[-1:] == [token]:
             # active_editor_name goes last, as it reopens the host's onload gate.
             window_property(mapping_slot, value=previous_mapping)
             window_property("editor_label", value=previous_label)
