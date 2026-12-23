@@ -81,6 +81,7 @@ one served.
 | `ListItem.Genre` | All genres, or one at random with `random_pick=true` or `genre`, cleaned for display (below). |
 | `ListItem.Property(genre_query)` | With `random_pick=true` or `genre`: the same pick, whole, as the library names it (`Action & Adventure`, `R&B`). Pass this, not `ListItem.Genre`, to [`genre_credits`](library.md). |
 | `ListItem.Studio` | The first studio, as the library names it (`Disney+`). Kodi sets have no studio: with `type=set` it is the first studio of the set's earliest movie, in a list and in the set's own info dialog alike. |
+| `ListItem.Property(set_count)` | With `type=set` and `id`: how many of the set's movies are in the library, whatever filter the list it was opened from has. Empty for other types. |
 | `ListItem.Property(set_first_year)`, `ListItem.Property(set_last_year)` | With `type=set` and `id`: the years of the set's earliest and latest movies (those with a year), for a year span; `set_last_year` is empty when both are the same year. Empty for other types. Reading `Container(id).ListItem(0)` and `ListItem(-1)` of a set's movies instead gives the years around the list's cursor, not the span. |
 | `ListItem.Writer` | The first writer. |
 | `ListItem.Plot`, `ListItem.PlotOutline`, `ListItem.TagLine` | As on the focused item. With TMDB, the TMDB plot and tagline are used only when the library has none; a season takes the TMDB season overview where it has one, as Kodi gives seasons their show's plot. |
