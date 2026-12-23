@@ -7,7 +7,8 @@ families, and a favourite's library item. Mixed into PluginHandlers.
 
 from __future__ import annotations
 
-from typing import Callable, NamedTuple
+import re
+from typing import Callable, Iterable, NamedTuple
 
 from resources.lib.library.json_map import JSON_PROPERTIES, json_to_canonical
 from resources.lib.library.library import DirectoryItem, enrich_with_tvshow
@@ -26,6 +27,7 @@ from resources.lib.shared.utilities import (
     plugin_path,
     to_int,
     topmost_window_id,
+    url_decode_path,
     window_property,
 )
 from resources.lib.plugin.areas.base import _info_open
@@ -108,6 +110,42 @@ class ArtworkIdentity(NamedTuple):
 
     def __str__(self) -> str:
         return f"{self.place()}/{self.dbid}/{self.visit}"
+
+
+# The art keys an item's own images are matched to, to read a neighbour's by the same.
+NEIGHBOUR_KEYS = (
+    "poster",
+    "fanart",
+    "clearlogo",
+    "landscape",
+    "thumb",
+    "tvshow.fanart",
+    "tvshow.poster",
+    "tvshow.clearlogo",
+    "season.poster",
+    "artist.fanart",
+    "albumartist.fanart",
+)
+
+
+def neighbour_label(label: str, own: Iterable[str], theirs: Iterable[str]) -> str:
+    """
+    A band label as the neighbour's would read: the item's values in it (its title, its
+    year) swapped for the neighbour's.
+
+    :param label: The item's band label.
+    :param own: The item's values, in order.
+    :param theirs: The neighbour's, in that order.
+    :return: The label; empty when other words are left, as they can't be swapped.
+    """
+    for slot, value in enumerate(own):
+        if value:
+            label = label.replace(value, f"{{{slot}}}", 1)
+    if any(c.isalnum() for c in re.sub(r"{\d}", "", label)):
+        return ""
+    for slot, value in enumerate(theirs):
+        label = label.replace(f"{{{slot}}}", value)
+    return label
 
 
 class ArtworkHandlers:
@@ -378,6 +416,65 @@ class ArtworkHandlers:
             window_property(self._scope_prop, snap.scope)
 
         return self._served_art(art, snap, extra, alive)
+
+    @log.duration
+    def _prepare_neighbours(self, offsets: Iterable[int]) -> None:
+        """
+        The images an artwork serve makes, made ahead for the items next to its own, so
+        each arrives as a cache hit; stops once superseded. Web art Kodi has no copy of,
+        and an item with no art under the same key, are left to the item's own serve.
+
+        :param offsets: The neighbours, as offsets from the focused item, in order.
+        """
+        from resources.lib.art.cache import WEB, kodi_cached_file
+        from resources.lib.art.editor import ImageEditor
+        from resources.lib.art.names import ART_TYPES
+        from resources.lib.art.opts import art_jobs
+
+        params, on_top = self._art_params({}, self.window_id)
+        urls = {
+            art: url_decode_path(url)
+            for art in ART_TYPES
+            if (url := params.get(f"{art}_url"))
+        }
+        if not (on_top and urls):
+            return
+        listitem = lambda offset: f"{self.target_container}.ListItem({offset})"
+        reads = {key: infolabel(f"{listitem(0)}.Art({key})") for key in NEIGHBOUR_KEYS}
+        keys = {
+            art: next(
+                (k for k, read in reads.items() if url_decode_path(read) == url), ""
+            )
+            for art, url in urls.items()
+        }
+        fields = ("Label", "Year")
+        own = [infolabel(f"{listitem(0)}.{field}") for field in fields]
+        for offset in offsets:
+            theirs = {
+                key: infolabel(f"{listitem(offset)}.Art({key})")
+                for key in {*keys.values()} - {""}
+            }
+            label = neighbour_label(
+                params.get("icon_darken_label", ""),
+                own,
+                [infolabel(f"{listitem(offset)}.{field}") for field in fields],
+            )
+            if self.superseded():
+                return
+            art_opts, jobs = art_jobs(
+                params
+                | {f"{art}_url": theirs.get(key, "") for art, key in keys.items()}
+                | {"icon_darken_label": label}
+            )
+            jobs = {
+                art: [p for p in run if label or art != "icon" or p != "darken"]
+                for art, run in jobs.items()
+                if not (url := url_decode_path(art_opts[art].url)).startswith(WEB)
+                or kodi_cached_file(url)
+            }
+            ImageEditor().image_processor(
+                jobs=jobs, art_opts=art_opts, alive=lambda: not self.superseded()
+            )
 
     def _clean_label(self) -> dict[str, str]:
         """

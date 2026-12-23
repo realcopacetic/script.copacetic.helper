@@ -70,6 +70,8 @@ and the service binds the items. What changes:
 - With `multiart` and `slides=<list>:<probe>`, the service turns the family on that
   list itself, each slide made from that probe's params
   ([multiart](../service/serve.md#the-services-own-news)): no `multiart_fadelabel`.
+- With `ahead=3`, the service then makes the same images for the items on either side,
+  so the next arrival finds them cached ([neighbours](../service/serve.md#the-services-own-news)).
 - TMDb's extras are fetched aside, and the list is served again when they land (below).
 
 ## The three images
@@ -233,6 +235,7 @@ show; with no rectangles that is the part of the image the frame shows.
 | `multiart_fadelabel` | control id | — | A FadeLabel to fill with the family, in display order. See [Multiart in a FadeLabel](#multiart-in-a-fadelabel). |
 | `slide_check` | `open` | — | In a `slides` probe's params: a slide binds once Python opens it (its header read, nothing processed) instead of once its `background` is made, so a skin that draws no blur behind its slides needn't ask `background_blur` for one. Without it, a slide binds only with a background. See [Multiart](../service/serve.md#the-services-own-news). |
 | `trailer_hold` | `true`, `false` | `false` | With `slides`: while the helper's own trailer request is on its way (`trailer_state` `pending`), no slide binds; once it plays, fails or is reaped, the next slide waits a full dwell, so the art never changes as an autoplay trailer opens. See [Multiart](../service/serve.md#the-services-own-news). |
+| `ahead` | `0`–`3` | `0` | Served lists only: how many neighbours' images to make once this row is bound: the next item the way focus came, the one after it, then the one behind. Each image is read by the art key the item's own came from. |
 
 ### Other
 

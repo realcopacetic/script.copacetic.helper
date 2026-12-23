@@ -165,6 +165,8 @@ def _server(*probes: str) -> serve.Server:
     server.owed, server.lines, server.infos = {}, {}, {}
     server.binds, server.quiet = 0, {}
     server.turn, server.handed, server.kept = None, Event(), {}
+    server.next, server.noted, server.free = None, Event(), Event()
+    server.places = {}
     server.calls = SimpleQueue()
     server.wire = None
     blank = Mock(**{"getArt.return_value": ""})  # no family
@@ -3399,6 +3401,101 @@ class RotateTest(unittest.TestCase):
         ):
             art.return_value = {"background": "b.png", "slide": "b.jpg"}
             self.assertIsNone(serve.Server._slide(TURN, "b.jpg"))
+
+
+class AheadTest(unittest.TestCase):
+    """An artwork row naming ahead has its neighbours' images made while all is quiet."""
+
+    QUERY = "info=artwork&target=54&ahead=3&focus_guard={}"
+
+    def setUp(self) -> None:
+        self.props = {"artwork_cursor_primary": CURSOR}
+        self.top = 10025
+        for name, new in (
+            ("getCurrentWindowId", lambda: 10025),
+            ("topmost_window_id", lambda: self.top),
+            ("home_property", lambda key: self.props.get(key, "")),
+        ):
+            p = patch.object(serve, name, new)
+            p.start()
+            self.addCleanup(p.stop)
+        self.server = _server()
+
+    def look(self, position: int) -> tuple[int, ...]:
+        """Note an arrival at a position; the offsets to make."""
+        query = self.QUERY.format(position)
+        fields = serve.parse_plugin_argv(["", "", query])
+        self.server._look_ahead(SETTLE, 10025, query, fields)
+        return self.server.next.offsets
+
+    def make(self, during: Callable[[], None] = lambda: None) -> list:
+        """Run the thread for one arrival; each call's offsets, and if it was cut."""
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        made = []
+
+        def prepare(handlers: PluginHandlers, offsets: tuple[int, ...]) -> None:
+            during()
+            made.append((offsets, handlers.superseded()))
+
+        def stop() -> bool:
+            self.server.stopped = not self.server.noted.is_set()
+            self.server.free.set()  # the serve that cut it is done
+            return True
+
+        self.server.noted.wait = stop
+        with patch.object(PluginHandlers, "_prepare_neighbours", prepare):
+            self.server._prepare()
+        return made
+
+    def test_the_way_focus_came_leads(self) -> None:
+        self.assertEqual(self.look(4), (1, 2, -1))  # an entry
+        self.assertEqual(self.look(3), (-1, -2, 1))
+        self.assertEqual(self.look(3), (-1, -2, 1))  # served again: the way is kept
+        self.assertEqual(self.look(10), (7, 1, -1))  # a grid's next row
+        self.assertEqual(self.look(40), (1, 2, -1))  # a letter jumped to
+
+    def test_a_bind_naming_ahead_is_noted(self) -> None:
+        for params, noted in ((self.QUERY.format(4), True), (PARAMS, False)):
+            server = _server(params)
+            server.request = request = SETTLE._replace(lists=ART)
+            with (
+                patch.object(serve, "infolabel", side_effect=_reads(server)),
+                patch.object(serve, "Window"),
+            ):
+                server._serve(request)
+            self.assertEqual(server.noted.is_set(), noted)
+
+    def test_neighbours_are_made_once(self) -> None:
+        self.look(4)
+        self.assertEqual(self.make(), [((1, 2, -1), False)])
+
+    def test_a_move_or_a_dialog_ends_it(self) -> None:
+        def move() -> None:
+            self.props["artwork_cursor_primary"] = "54/5/13/v2"
+
+        def dialog() -> None:
+            self.top = 12003
+
+        for during in (dialog, move):
+            self.look(4)
+            self.assertEqual(self.make(during), [((1, 2, -1), True)])
+            self.assertEqual(self.make(), [])
+            self.top = 10025
+
+    def test_a_serve_cuts_it_and_it_goes_on(self) -> None:
+        self.look(4)
+        cuts = iter((self.server.free.clear,))
+        made = self.make(lambda: next(cuts, bool)())
+        self.assertEqual(made, [((1, 2, -1), True), ((1, 2, -1), False)])
+
+    def test_an_error_ends_one_arrivals(self) -> None:
+        self.look(4)
+        with patch.object(serve.log, "exception") as logged:
+            self.make(Mock(side_effect=ValueError))
+        logged.assert_called_once()
+        self.look(5)
+        self.assertEqual(self.make(), [((1, 2, -1), False)])
 
 
 class MusicOsdTest(unittest.TestCase):
