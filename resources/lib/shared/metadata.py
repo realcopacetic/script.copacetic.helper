@@ -153,7 +153,7 @@ class DataHandler:
         label = self.infolabels["Label"]
         directors, genres = self.infolabels["Director"], self.infolabels["Genre"]
         pick_genre, pick_director = "genre" in random_pick, "director" in random_pick
-        properties = self._albumartist() | self._set_years() | {"dbid": self.dbid}
+        properties = self._albumartist() | self._set_span() | {"dbid": self.dbid}
         if genre_chips or genre_row:
             names = self._genres(genres)
             if genre_chips:
@@ -374,19 +374,20 @@ class DataHandler:
             return next(iter(movies[0]["studio"]), "") if movies else ""
         return split(self.infolabels["Studio"])
 
-    def _set_years(self) -> dict[str, str]:
+    def _set_span(self) -> dict[str, str]:
         """
-        A set's first and last film years, for its span; the last only when it
+        A set's number of films and their first and last years, the last only when it
         differs. Kodi's ListItem(-1) reads relative to the set rail's cursor.
 
-        :return: set_first_year and set_last_year, or {} for other types.
+        :return: set_count, set_first_year and set_last_year; {} for other types.
         """
-        if self.dbtype != "set" or not (
-            years := [m["year"] for m in self._set_movies if m["year"]]
-        ):
+        if self.dbtype != "set" or not self._set_movies:
             return {}
+        count = {"set_count": str(len(self._set_movies))}
+        if not (years := [m["year"] for m in self._set_movies if m["year"]]):
+            return count
         last = "" if years[-1] == years[0] else str(years[-1])
-        return {"set_first_year": str(years[0]), "set_last_year": last}
+        return count | {"set_first_year": str(years[0]), "set_last_year": last}
 
     @cached_property
     def _set_movies(self) -> list[dict[str, Any]]:

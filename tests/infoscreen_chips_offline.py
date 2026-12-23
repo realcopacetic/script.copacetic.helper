@@ -334,6 +334,21 @@ class DataHandlerChipsTest(unittest.TestCase):
         both = self.fetch("album", genres, genre_chips=22, genre_row=10)
         self.assertEqual((both["genre_first"], both["genre_4"]), ("Pop", "Electronic"))
 
+    def test_set_span(self):
+        # count, first year, last year; the count needs no years
+        for years, span in {
+            (1993, 2020): ("2", "1993", "2020"),
+            (1993, 1993): ("2", "1993", ""),
+            (0,): ("1", None, None),
+            (): (None, None, None),
+        }.items():
+            movies = [{"year": year, "studio": []} for year in years]
+            with mock.patch.object(metadata.DataHandler, "_set_movies", movies):
+                found = self.fetch("set")
+            keys = ("set_count", "set_first_year", "set_last_year")
+            self.assertEqual(tuple(found.get(key) for key in keys), span)
+        self.assertNotIn("set_count", self.fetch("movie"))
+
     def test_mood_chips(self):
         # an artist's moods as its genres' chips, +N on the last (N260)
         self.labels["ListItem.Property(artist_mood)"] = "Energetic / Gritty / Urgent"
