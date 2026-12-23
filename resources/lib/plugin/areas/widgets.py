@@ -17,6 +17,7 @@ from operator import itemgetter
 from typing import Any
 
 from xbmc import getLocalizedString
+from xbmcgui import ListItem
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
 from resources.lib.apis.cache import cache_only, cached
@@ -29,6 +30,7 @@ from resources.lib.library.library import (
     fetch_raw,
     random_rows,
     seeded_genres,
+    seeded_sort,
     title_filter,
     video_genre_sizes,
 )
@@ -474,6 +476,24 @@ class WidgetHandlers:
             properties=trim_properties(media_type, HEAVY_FIELDS),
         )
         return build_items(rows, media_type, tag_applier=apply_videoinfotag) or None
+
+    @log.duration
+    def shuffled(self) -> list[DirectoryItem] | None:
+        """
+        Any folder's items, as plain folders in one order per randomise= seed, for a
+        row of tabs. path= comes last: all after it is the folder's, options included.
+        """
+        path = self.query.partition("path=")[2]
+        if not path:
+            return
+        listed = json_call(
+            "Files.GetDirectory", params={"directory": path}, parent="shuffled"
+        )
+        files = listed.get("result", {}).get("files", [])
+        return [
+            (item["file"], ListItem(item["label"], offscreen=True), True)
+            for item in seeded_sort(files, self.randomise, key=itemgetter("file"))
+        ]
 
     @log.duration
     def speed_dial(self) -> list[DirectoryItem] | None:

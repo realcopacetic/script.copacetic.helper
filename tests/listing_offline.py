@@ -89,6 +89,7 @@ EXCLUDED = {
     "reposition",
     "search_songs",
     "seasons",
+    "shuffled",
     "similar_music",
     "soundtracks",
     "studio_credits",
