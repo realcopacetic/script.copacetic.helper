@@ -891,6 +891,8 @@ editable lists and hosting — is in
 | `controls_from` | mapping names, comma separated | none | Also load these mappings' controls. They edit the `mapping` above. |
 | `item` | a mapping item name | none | List only this mapping item's entries |
 | `parent` | an entry's `runtime_id` | none | Show only the children of this entry; new entries get it as their parent |
+| `pick_parent` | `true` | off | Ask first which entry of the mapping's `parent_mapping` to edit, in a list of their labels, then open as with that entry's `parent`. Back opens nothing. `1`, `yes` and `on` (any case) count as `true` too |
+| `heading` | text or `$LOCALIZE[id]` | none | The heading of `pick_parent`'s list |
 | `focus_item` | a mapping item name | first entry | Select the first entry of this mapping item when the window opens |
 | `override` | an infolabel's name, such as `Container.FolderPath`, or `all` | none | Edit settings kept for one place instead of the mapping's own rows. With an infolabel, the window lists only `item`'s row for what the infolabel reads now, adding it from `item`'s settings when there is none; if nothing is changed, it is removed again on close. Needs `item`; when the infolabel is empty nothing opens. `all` lists every such row, or says there are none. Reset (414) becomes Remove. See [One place's own settings](../builders/09-runtime-state.md#one-places-own-settings). |
 | `override_label` | an infolabel's name, such as `Container.FolderName` | `override`'s value | Names the place in the list: `Kids films • Movies` |
