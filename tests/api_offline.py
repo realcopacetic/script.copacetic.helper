@@ -3288,6 +3288,39 @@ class SeasonsTest(unittest.TestCase):
         self.assertIsNone(self.seasons(""))
 
 
+class ShuffledTest(unittest.TestCase):
+    path = "videodb://movies/genres/?xsp=%7B%22a%22%3A%22b%26c%22%7D&filter=%7B%7D"
+
+    def shuffled(self, seed, count=9):
+        self.asked = []
+
+        def rpc(request):
+            self.asked.append(json.loads(request)["params"]["directory"])
+            files = [{"file": f"g/{n}/", "label": str(n)} for n in range(count)]
+            return json.dumps({"result": {"files": files}})
+
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", rpc),
+            *area_patches("ListItem", lambda label, offscreen: label),
+        )
+        query = f"?info=shuffled&randomise={seed}&scanned=2&path={self.path}"
+        params = parse_plugin_argv(["", "", query])
+        items = handlers.PluginHandlers(params, query=query).shuffled()
+        self.assertTrue(all(folder for *_, folder in items))
+        return [file for file, *_ in items]
+
+    def test_one_order_a_seed_whole_path_asked_and_a_new_item_moves_none(self):
+        order = self.shuffled("23")
+        self.assertEqual(self.asked, [self.path])
+        self.assertEqual(order, self.shuffled("23"))
+        self.assertNotEqual(order, self.shuffled("24"))
+        self.assertEqual(order, [f for f in self.shuffled("23", 10) if f != "g/9/"])
+
+    def test_no_path(self):
+        self.assertIsNone(handlers.PluginHandlers({"info": "shuffled"}).shuffled())
+
+
 class FileLabelTest(unittest.TestCase):
     def test_name_as_caption(self):
         label = utilities.file_label

@@ -9,6 +9,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `in_progress` | Movies and episodes you have started but not finished. |
 | `next_up` | The next unwatched episode of each TV show you are watching. |
 | `seasons` | The seasons of the library TV show a listing shows, for season tabs over its episodes. |
+| `shuffled` | The items of any folder, in random order. |
 | `random_movies` | Movies in random order. |
 | `random_tvshows` | TV shows in random order. |
 | `random_albums` | Music library albums in random order. |
@@ -162,6 +163,23 @@ season, not back through each season opened before it.
 The path changes with the listing, so the list reloads each time a season opens and
 `current` moves to it. The call makes one `VideoLibrary.GetSeasons` request and is
 not guarded.
+
+## `shuffled`
+
+The items of any folder Kodi can list, in random order: genres, film sets or TV shows
+for a row of tabs, say. The order holds for as long as `randomise` stays the same, and an
+item added or removed moves no other.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `randomise` | any text | Copacetic's own seed, else a new order each time | The seed for the order. |
+| `path` | a folder's path, such as `videodb://movies/genres/` | required | The folder to list. Put it **last**: everything after `path=` belongs to it, its own options included. |
+
+Each item has only its label and path, and opens as a folder. For a new order each day:
+
+```xml
+<content>plugin://script.copacetic.helper/?info=shuffled&amp;randomise=$INFO[System.Date(dd)]&amp;path=videodb://movies/genres/</content>
+```
 
 ## `random_movies`
 
