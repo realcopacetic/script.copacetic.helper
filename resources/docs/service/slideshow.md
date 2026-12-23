@@ -32,6 +32,10 @@ All properties on this page are on the Home window (`10000`).
   backdrop is plain). Clear the property to let it run again. As under
   `visualisation`, a change of `slideshow_artwork_params` still republishes the
   current slide while it is held.
+- [`load_profile`](../script/actions.md#load_profile) clears every property below
+  before it switches profile, and no slide is published until the new profile's
+  service starts, so a slide of this profile never shows in the next one. If the
+  switch fails, the next slide follows at once.
 
 There is no setting to turn it off. If your skin doesn't show the properties, they
 have no visible effect.
