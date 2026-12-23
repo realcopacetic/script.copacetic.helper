@@ -454,6 +454,7 @@ until they are asked again.
 | `kind` | `gallery`, `similar`, `influenced` | Which rail |
 | `ask` | `true` (default), `false` | `false`: a served rail lists what is kept and asks nothing, of Wikidata or Commons. For a rail that can't be seen yet (below the fold): pass `false` until it can come into view, then `true`, which serves it again and asks. Each rail's query costs the query service's time limit, so an artist page asking only what can be seen leaves room for the next page |
 | `focused` | `true` (default), `false` | `false`: a served rail fetches the pictures of its first two screens (12) only. Pass `false` until the rail first takes focus, then `true`, which serves it again and fetches the rest: a rail nobody scrolls costs 12 pictures, not 30 |
+| `list` | a control id | The list in your skin that shows the rail (not the hidden one it is served into). While it has focus its pictures are fetched first, from its cursor outwards, so a fast scroll fills where it stops. Without it, in the rail's order |
 
 - `gallery`: the artist's works with a picture, its Known for works (as `art_artist`
   ranks them: notable or among its three most-sitelinked) first, then by Wikipedia
@@ -467,8 +468,8 @@ Up to 30 items, each labelled with its English name (a work with none is `Untitl
 as [Save to Pictures](../script/actions.md#art_save) names it; an artist always has
 one), `label2` a
 work's earliest inception year, its picture 960 pixels wide as `thumb` once
-[fetched](#pictures-from-commons) (until then none, so the slot shows your empty
-look), a path of the artist's own (`art_rail/<artist>/<item>`, so a list doesn't
+[fetched](#pictures-from-commons) (until then `DefaultPicture.png` for a work or
+`DefaultActor.png` for an artist, so the slot shows your fallback icon), a path of the artist's own (`art_rail/<artist>/<item>`, so a list doesn't
 follow its selected item into another artist's rail), and:
 
 | Property | Value |
@@ -499,7 +500,10 @@ never asks. A served call lists the pictures already in and asks the rest aside 
 its page is open, one at a time, a second apart, in the rail's order: a turn ends once
 six (a screenful) have landed, twelve once the rail has some, and the list is served
 again after each turn that landed any; with `focused=false`, past the first twelve none
-is asked. A plugin call lists those in and asks nothing.
+is asked. Rails wait on each other, the one asked first going first. With `list=`, the
+rail whose list has focus goes before the others and fetches the pictures nearest its
+cursor first; a turn then also ends as the cursor's picture lands, its neighbours' or
+its screen's. A plugin call lists those in and asks nothing.
 [`clear_cache`](../script/actions.md#clear_cache) deletes them all, and the
 service's daily tidy the old ones; either way a picture is fetched again the next
 time a page shows it.
