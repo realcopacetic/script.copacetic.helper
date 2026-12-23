@@ -2,7 +2,8 @@
 """
 Music genre buckets: a skin's genre icons and the daily mixes' cards. A genre's
 bucket is the first row with a term found in it (lower case): EXCEPTIONS, KEYWORDS;
-else a MusicBrainz genre no term finds, a whole tag, by its parent's (SUBGENRES).
+else a MusicBrainz genre no term finds, by its parent's (SUBGENRES): a name of
+WORD_LENGTH anywhere in it, a shorter one as a whole tag.
 """
 
 from functools import cache
@@ -27,11 +28,13 @@ EXCEPTIONS = (
         ),
     ),
     ("World", ("afroswing", "wassoulou")),
+    ("Pop", ("talempong goyang",)),
     (
         None,
         (
             "aktorska",
             "ambasse bey",
+            "american gamelan",
             "avtorskaya",
             "boduberu",
             "bosanska",
@@ -172,6 +175,9 @@ KEYWORDS = {
 
 # Kodi's default music itemseparator, joining ListItem.Genre.
 TAG_SEPARATOR = " / "
+# A subgenre this long is in no other word ("oi" is in "Choir"), so one test finds it
+# where a whole tag takes five, each slowing every window's load.
+WORD_LENGTH = 7
 # Kodi lower-cases ASCII alone (StringUtils::ToLower, ToLowerAscii)
 _LOWER = str.maketrans(ascii_uppercase, ascii_lowercase)
 
@@ -189,7 +195,7 @@ def rows() -> list[tuple[str | None, tuple[str, ...]]]:
 def genre_bucket(genre: str) -> str | None:
     """
     A genre's bucket, as the skin's icon rows pick it, for a tag or a whole
-    ListItem.Genre: the first row found in it, else the first SUBGENRES tag in it.
+    ListItem.Genre: the first row found in it, else the first SUBGENRES name in it.
 
     :param genre: Genre text ("Indie Rock / Alternative": Indie's row, the first).
     :return: Bucket name; None for none.
@@ -198,19 +204,30 @@ def genre_bucket(genre: str) -> str | None:
     if row := next(((b,) for b, terms in _ROWS if any(t in text for t in terms)), ()):
         return row[0]
     tags = {*text.split(TAG_SEPARATOR)}
-    return next((bucket for name, bucket in SUBGENRES.items() if name in tags), None)
+    return next(
+        (
+            bucket
+            for name, bucket in SUBGENRES.items()
+            if name in tags or (len(name) >= WORD_LENGTH and name in text)
+        ),
+        None,
+    )
 
 
 def genre_mapping() -> dict:
     """
     The builder's music_genres mapping: the rows' terms (genre_match contains), then
-    SUBGENRES (tag, a whole tag), each with its genre_bucket ("none": the fallback).
+    SUBGENRES (contains from WORD_LENGTH, else tag, a whole tag), each with its
+    genre_bucket ("none": the fallback).
 
     :return: Static mapping definition.
     """
     found = [(term, bucket or "none") for bucket, terms in _ROWS for term in terms]
     terms = {term: ("contains", bucket) for term, bucket in found}
-    terms |= {name: ("tag", bucket) for name, bucket in SUBGENRES.items()}
+    terms |= {
+        name: ("contains" if len(name) >= WORD_LENGTH else "tag", bucket)
+        for name, bucket in SUBGENRES.items()
+    }
     return {
         "mode": "static",
         "items": [*terms],
@@ -223,7 +240,7 @@ def genre_mapping() -> dict:
 
 
 # MusicBrainz genres no EXCEPTIONS or KEYWORDS term finds, by their "subgenre of"
-# genres' bucket (first in KEYWORDS order), matched as whole tags ("oi" not in "Choir").
+# genres' bucket (first in KEYWORDS order).
 # --- generated: tests/genre_snapshot.py ---
 # MusicBrainz, 2026-11-15
 SUBGENRES = {
@@ -775,7 +792,6 @@ SUBGENRES = {
     "sōkyoku": "Classical",
     "tajaraste": "Folk",
     "talempong": "Classical",
-    "talempong goyang": "Pop",
     "tallava": "Folk",
     "tamborzão": "Funk",
     "tammurriata": "Folk",
