@@ -500,7 +500,7 @@ never asks. A served call lists the pictures already in and asks the rest aside 
 its page is open, one at a time, a second apart, in the rail's order: a turn ends once
 six (a screenful) have landed, twelve once the rail has some, and the list is served
 again after each turn that landed any; with `focused=false`, past the first twelve none
-is asked. Rails wait on each other, the one asked first going first. With `list=`, the
+is asked. Rails wait on each other, the one asked first going first. With `list=`, on every rail, the
 rail whose list has focus goes before the others and fetches the pictures nearest its
 cursor first; a turn then also ends as the cursor's picture lands, its neighbours' or
 its screen's. A plugin call lists those in and asks nothing.
