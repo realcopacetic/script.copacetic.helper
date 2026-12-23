@@ -1203,6 +1203,8 @@ _UNSAFE = str.maketrans(
 )
 # A spaced dash in a saved artist name would end the name when parse reads it back.
 _SPACED_DASH = re.compile(r"\s+([-–—])(?:\s+|$)")
+# What parts an artist's initials, so J. M. W. Turner is JMW Turner.
+_INITIALS = re.compile(r"(?<=\b\w)[.\s]+(?=\w\b)")
 
 
 def safe(text: str) -> str:
@@ -1268,11 +1270,13 @@ def _named(name: str, artist: str) -> bool:
     """
     Whether a name (a folder's, or a file's artist) is an artist's: the whole name or
     as a save cuts it, its last words (Munch, Van Gogh; the Elder dropped), or its
-    words in another order.
+    words in another order; initials match with or without their points.
     """
-    mine, names = words(name), (words(artist), words(save_artist(artist)))
+    mine, *names = (
+        words(_INITIALS.sub("", text)) for text in (name, artist, save_artist(artist))
+    )
     # "Bruegel" is Pieter Bruegel the Elder's folder too.
-    names += tuple(n[:-1] for n in names if n[-1:] and n[-1] in _SUFFIXES)
+    names += [n[:-1] for n in names if n[-1:] and n[-1] in _SUFFIXES]
     return bool(mine) and any(
         theirs[-len(mine) :] == mine or sorted(theirs) == sorted(mine)
         for theirs in names
