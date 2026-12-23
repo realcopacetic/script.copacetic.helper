@@ -191,7 +191,8 @@ Each pass it:
 3. removes the episode [Play next](playnext.md) queued, if `playnext_enabled` was
    turned off during the episode;
 4. publishes the playing video's skip segment in play or next (see
-   [Skip segments](player.md#skip-segments)), and sets `player_game_blur` while the
+   [Skip segments](player.md#skip-segments)), adds the songs looked up for the
+   [endless queue](player.md#endless-queue), and sets `player_game_blur` while the
    game OSD is open (each poll until a blur is made; none while the skin sets
    `game_blur_off`) and clears it when the OSD closes
    (see [Games](games.md#when-the-game-osd-opens));
@@ -216,8 +217,8 @@ Each pass it:
    turned on, or clears them if it was turned off (see [Lyrics](player.md#lyrics)).
 
 When the screensaver starts, the loop pauses; when it stops, the loop resumes. While
-paused, only lyrics carry on, while a song plays (a dim screensaver leaves them in
-view). Otherwise, while paused or while the skin doesn't opt in, the service checks
+paused, only the endless queue and lyrics carry on, while a song plays (a dim
+screensaver leaves lyrics in view). Otherwise, while paused or while the skin doesn't opt in, the service checks
 again every 2 seconds.
 
 ### Outputs changed from outside

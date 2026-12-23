@@ -195,8 +195,8 @@ class Monitor(xbmc.Monitor):
     def _run(self) -> None:
         """
         Service loop, a raising pass logged: follow the skin's folder, and a new version
-        in it unless empty (Kodi unregisters a skin it is installing); while it opts in,
-        poll at most 1 s apart (lyrics only under the screensaver), else every 2 s.
+        unless empty (Kodi unregisters a skin it is installing); while it opts in, poll
+        at most 1 s apart (screensaver: endless queue and lyrics only), else every 2 s.
         """
         while not self.abortRequested():
             try:
@@ -215,6 +215,7 @@ class Monitor(xbmc.Monitor):
                 if self.player_monitor and not self.idle:
                     self.poller()
                 elif self.player_monitor and self.player_monitor.isPlayingAudio():
+                    self._guard(self.player_monitor.watch_queue)
                     # A dim screensaver leaves the visualisation's lyrics in view.
                     self.waitForAbort(self.player_monitor.watch_lyrics())
                 else:
@@ -845,9 +846,9 @@ class Monitor(xbmc.Monitor):
     def poller(self) -> None:
         """
         Polling loop: trailer session watchdog, seek offset expiry, Play next's
-        switch-off, skip segments, the game OSD's blur, slideshow (not while asleep or
-        the display is off), held speed dial refreshes, clashes on a feature or add-on
-        change, the other profiles' outputs, lyrics, a daily cache prune.
+        switch-off, skip segments, endless queue, the game OSD's blur, slideshow (not
+        while asleep or the display is off), held speed dial refreshes, clashes on a
+        feature or add-on change, other profiles' outputs, lyrics, a daily cache prune.
         """
         # Wall-clock, so it runs on through suspend.
         if (now := time.time()) >= self.prune_due:
@@ -865,6 +866,7 @@ class Monitor(xbmc.Monitor):
             self.player_monitor.expire_seek_offset,
             self.player_monitor.watch_playnext,
             self.player_monitor.watch_segments,
+            self.player_monitor.watch_queue,
             self.player_monitor.watch_game_osd,
         ):
             self._guard(step)
