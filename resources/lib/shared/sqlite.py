@@ -2,16 +2,19 @@
 
 """
 The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped
-text and API answers, a handler per table, one connection per thread.
+text and API answers, a handler per table, one connection per thread. A damaged file
+is deleted and made again.
 """
 
 import json
+import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Collection, Mapping
+from typing import Any, Collection, Iterator, Mapping
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import LOOKUPS, create_dir, log_json
@@ -55,6 +58,73 @@ TRUNCATE_DB_FIELDS = tuple(name for name, _ in TRUNCATE_DB_SCHEMA)
 _threads = threading.local()
 # (handler class, db path) pairs whose schema this process has checked.
 _schemas = set()
+# Held while a damaged file is replaced, and while a connection opens, so none opens
+# a file being replaced; the new file's handlers enter it again.
+_replacing = threading.RLock()
+
+
+def damaged(error: sqlite3.DatabaseError) -> bool:
+    """Whether an error says the file itself is bad, not locked or out of space."""
+    return "malformed" in str(error) or "not a database" in str(error)
+
+
+def _replace_damaged(path: str, inode: int) -> None:
+    """
+    Delete a damaged cache file and make every table again in a new one.
+
+    :param path: The database file, one of the helper's own.
+    :param inode: The damaged file's, as another thread may have replaced it already.
+    """
+    with _replacing:
+        vars(_threads)["conns"].pop(path, None)
+        try:
+            if os.stat(path).st_ino != inode:
+                return
+            os.unlink(path)
+        except OSError as e:
+            # On Windows, another thread may have it open.
+            log.error(f"sqlite → damaged {path} left as is: {e}")
+            return
+        for suffix in ("-wal", "-shm"):
+            with suppress(OSError):
+                os.unlink(f"{path}{suffix}")
+        log.warning(f"sqlite → {path} was damaged: deleted and made again")
+        _schemas.difference_update(key for key in list(_schemas) if key[1] == path)
+        for handler in SQLiteHandler.__subclasses__():
+            handler(path)
+
+
+class _Connection(sqlite3.Connection):
+    """A connection that replaces its file when a statement finds it damaged."""
+
+    path, inode, closed = "", 0, False
+
+    @contextmanager
+    def _guard(self) -> Iterator[None]:
+        """Replace the file if the block finds it damaged; that still raises."""
+        try:
+            yield
+        except sqlite3.DatabaseError as e:
+            if damaged(e):
+                # Windows deletes no open file.
+                self.closed = True
+                self.close()
+                _replace_damaged(self.path, self.inode)
+            raise
+
+    def execute(self, *args: Any) -> sqlite3.Cursor:
+        """The statement's cursor."""
+        with self._guard():
+            return super().execute(*args)
+
+    def rows(self, *args: Any) -> list[sqlite3.Row]:
+        """Every row of a query, read here as a later one can meet the damage."""
+        with self._guard():
+            return super().execute(*args).fetchall()
+
+    def __exit__(self, *error: Any) -> bool:
+        """End the transaction, unless a damaged file closed the connection."""
+        return False if self.closed else super().__exit__(*error)
 
 
 class SQLiteHandler:
@@ -75,7 +145,13 @@ class SQLiteHandler:
         # Once per process and table, as the service builds handlers on every serve.
         if (key := (type(self), self.db_path)) not in _schemas:
             create_dir(str(Path(self.db_path).parent))
-            self._initialize_database()
+            try:
+                self._initialize_database()
+            except sqlite3.DatabaseError as e:
+                if not damaged(e):
+                    raise
+                # In the file that has just replaced it.
+                self._initialize_database()
             _schemas.add(key)
 
     def _initialize_database(self) -> None:
@@ -93,9 +169,16 @@ class SQLiteHandler:
         """
         conns = vars(_threads).setdefault("conns", {})
         if (conn := conns.get(self.db_path)) is None:
-            conn = conns[self.db_path] = sqlite3.connect(self.db_path, timeout=5)
-            conn.execute("PRAGMA journal_mode=WAL;")
+            with _replacing:
+                conn = sqlite3.connect(self.db_path, timeout=5, factory=_Connection)
+                conn.path, conn.inode = self.db_path, os.stat(self.db_path).st_ino
+                conn.execute("PRAGMA journal_mode=WAL;")
+                # No flush per commit: a power cut can lose a cache's last rows, never
+                # corrupt a WAL file. Per connection, as SQLite doesn't keep it.
+                conn.execute("PRAGMA synchronous=NORMAL;")
             conn.row_factory = sqlite3.Row
+            # Kept only once it works.
+            conns[self.db_path] = conn
         return conn
 
     def _insert_or_replace(
@@ -146,10 +229,8 @@ class SQLiteHandler:
         :param params: SQL parameters for the WHERE clause.
         :return: Row dict if found, else None.
         """
-        row = self._conn.execute(
-            f"SELECT * FROM {self.TABLE_NAME} WHERE {where}", params
-        ).fetchone()
-        return dict(row) if row else None
+        rows = self._get_many(where, params)
+        return rows[0] if rows else None
 
     def _get_many(
         self,
@@ -163,9 +244,7 @@ class SQLiteHandler:
         :param params: SQL parameters for the WHERE clause.
         :return: List of row dicts (empty if no matches).
         """
-        rows = self._conn.execute(
-            f"SELECT * FROM {self.TABLE_NAME} WHERE {where}", params
-        )
+        rows = self._conn.rows(f"SELECT * FROM {self.TABLE_NAME} WHERE {where}", params)
         return [dict(row) for row in rows]
 
     def clear_all(self) -> None:

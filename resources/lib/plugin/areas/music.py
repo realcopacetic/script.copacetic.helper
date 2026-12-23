@@ -32,6 +32,7 @@ from resources.lib.library.music import (
     artist_identity,
     artist_places,
     deezer_match,
+    details_item,
     library_item,
     library_rows,
     play_place,
@@ -582,8 +583,10 @@ class MusicHandlers:
             return
         names = {item["title"], item["originaltitle"]}
         keys = set(map(screen_key, filter(None, names)))
+        # Only what the match reads: Kodi looks art up album by album.
         properties = [
-            *ALBUM_RANK_PROPERTIES,
+            "title",
+            "year",
             "originaldate",
             "musicbrainzalbumartistid",
             "musicbrainzreleasegroupid",
@@ -649,7 +652,10 @@ class MusicHandlers:
             )
         )
         set_plugincontent(content="albums")
-        return [library_item(album, "album") for album in albums] or None
+        items = [
+            details_item("album", album["albumid"], "soundtracks") for album in albums
+        ]
+        return [item for item in items if item] or None
 
     def _soundtrack_source(self, albumid: int) -> list[DirectoryItem] | None:
         """

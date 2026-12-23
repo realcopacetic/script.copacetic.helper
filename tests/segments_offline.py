@@ -3,7 +3,7 @@ Offline checks for skip segments (resources/lib/service/segments.py): chapter st
 from Player.Chapters, TheIntroDB's times snapped to chapter marks (another cut only
 on marks), the tick pattern, named chapters taking over on entry, and what is
 published as the playhead moves; whose ids TheIntroDB is asked by (a library item's,
-an add-on film's own). Infolabels are a dict; nothing reaches the network.
+an add-on film's own), on a thread whose answer lands on a later tick. Infolabels are a dict; nothing reaches the network.
 Run from the helper root: python tests/segments_offline.py
 """
 
@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from build_offline import HELPER, install_stubs
@@ -215,28 +216,65 @@ class Lookup(unittest.TestCase):
             patcher = patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.asked = []
+        self.asked, self.answering = [], Event()
 
     def ask(self, ids, duration_ms, season, episode):
         self.asked.append(ids)
-        return {}
+        self.answering.wait(5)
+        return {"intro": [[60000, 90000]]}
+
+    def lookup(self, *args, **kwargs):
+        """The video's segments, once their lookup's thread has ended."""
+        self.answering.set()
+        found = segments.lookup(lambda: False, *args, **kwargs)
+        if found.fetch:
+            found.fetch.join(5)
+        return found
 
     def test_an_add_on_film_is_asked_by_its_own_ids(self):
-        segments.lookup(LENGTH, "movie", 0, ids={"tmdb": "603"})
+        self.lookup(LENGTH, "movie", 0, ids={"tmdb": "603"})
         self.assertEqual(self.asked, [{"tmdb": "603"}])
 
     def test_a_library_film_by_the_library_s(self):
-        segments.lookup(LENGTH, "movie", 7, ids={"tmdb": "603"})
+        self.lookup(LENGTH, "movie", 7, ids={"tmdb": "603"})
         self.assertEqual(self.asked, [{"tmdb": "9"}])
 
     def test_a_library_film_with_no_id(self):
         with patch.object(segments, "library_details", lambda *a: {"movieid": 7}):
-            segments.lookup(LENGTH, "movie", 7)
+            self.lookup(LENGTH, "movie", 7)
         self.assertEqual(self.asked, [{}])
 
     def test_no_ids_asks_nothing(self):
-        segments.lookup(LENGTH, "movie", 0, ids={})
-        segments.lookup(LENGTH, "movie", 0)
+        self.lookup(LENGTH, "movie", 0, ids={})
+        self.lookup(LENGTH, "movie", 0)
+        self.assertEqual(self.asked, [])
+
+    def test_the_answer_lands_on_a_later_tick(self):
+        props = {}
+        with (
+            patch.object(segments, "infolabel", lambda key: ""),
+            patch.object(
+                segments,
+                "window_property",
+                lambda k, value="": props.update({k: value}),
+            ),
+        ):
+            args = LENGTH, "movie", 0, None, None, {"tmdb": "603"}
+            playing = segments.lookup(lambda: False, *args)
+            again = segments.lookup(lambda: False, *args)
+            playing.tick(1)  # TheIntroDB hasn't answered: nothing waits, nothing shows
+            self.assertEqual(props, {})
+            self.answering.set()
+            playing.fetch.join(5)
+            playing.tick(2)
+        self.assertEqual(props["player_skip_kind"], "intro")
+        self.assertIsNone(playing.fetch)
+        self.assertEqual(len(self.asked), 1)  # the same video again joins its lookup
+        self.assertIsNotNone(again.fetch)
+
+    def test_kodi_exiting_asks_nothing(self):
+        found = segments.lookup(lambda: True, LENGTH, "movie", 0, ids={"tmdb": "603"})
+        self.assertFalse(found.fetch.is_alive())
         self.assertEqual(self.asked, [])
 
 

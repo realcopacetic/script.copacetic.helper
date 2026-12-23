@@ -81,7 +81,7 @@ Include each one once from your skin. The addon also keeps three files per skin 
 
 | When | What runs |
 |---|---|
-| Kodi starts, or the user switches to your skin (production) | The settings file gains entries for any `dynamic` mapping it doesn't have yet. If that happened, or the resolver cache is missing or was built for another skin, another version of the skin or helper, or template files since changed (a file's size or time), or an output file isn't the one that build wrote (another Kodi profile wrote it: profiles share your skin's folder but keep their own settings file and cache), everything is rebuilt. Otherwise only output files that are missing are built. A file is written only when its content changed, and `ReloadSkin()` follows only if one was. |
+| Kodi starts, or the user switches to your skin (production) | The settings file gains entries for any `dynamic` mapping it doesn't have yet. If that happened, or the resolver cache is missing or was built for another skin, another version of the skin or helper, or template files since changed (a file's size or time), or the settings file changed since that build (Kodi was killed before a settings window's close could build), or an output file isn't the one that build wrote (another Kodi profile wrote it: profiles share your skin's folder but keep their own settings file and cache), everything is rebuilt. Otherwise only output files that are missing are built. A file is written only when its content changed, and `ReloadSkin()` follows only if one was. |
 | The skin is updated in place (same folder, new version) | The same check as at start-up. |
 | An output file is replaced or removed while your skin is active, for example by installing a zip of the same version | The same check as at start-up, a few seconds later, once the files stop changing. Files the last build wrote (as the resolver cache records them) are left alone; a missing file always runs the check. |
 | Kodi starts, the user switches to your skin, or it is updated in place (dev mode) | Everything is rebuilt, then `ReloadSkin()` |
@@ -91,7 +91,17 @@ Include each one once from your skin. The addon also keeps three files per skin 
 
 "Everything" means all three output files and the resolver cache. The start-up check runs each time your skin becomes active.
 
-A build of all three files reuses the last one's output for each group of templates (one file's templates for one mapping) whose inputs are unchanged: the group's own templates, its mapping and every mapping it looks up (`items_from`, `{@mapping:item.field}`) read the same, and for a `dynamic` mapping its entries read the same (stored values and config defaults alike). It must also be the same skin, and the helper's code unchanged. A new skin version, or a template file that was saved again with the same content, changes nothing by itself. So a skin update rebuilds only the groups it edited, closing a settings window rebuilds only the mappings it changed, and a file whose groups all come out as before isn't written out again. A group whose `filter` or rule asked Kodi (`xml()`, `focused()`) is built every time, and `action=rebuild` reuses nothing.
+A build of all three files reuses the last one's output for each group of templates (one file's templates for one mapping) whose inputs are unchanged: the group's own templates, its mapping and every mapping it looks up (`items_from`, `{@mapping:item.field}`) read the same, and for a `dynamic` mapping its entries read the same (stored values and config defaults alike). It must also be the same skin, and the content of the helper's build code (`resources/lib/builders/` and the shared modules it imports) unchanged. A new skin or helper version, or a template file that was saved again with the same content, changes nothing by itself. So a skin update rebuilds only the groups it edited, a helper update that leaves the build code alone rebuilds none, closing a settings window rebuilds only the mappings it changed, and a file whose groups all come out as before isn't written out again. A group whose `filter` or rule asked Kodi (`xml()`, `focused()`) is built every time, and `action=rebuild` reuses nothing.
+
+### Shipping the first build
+
+A new user, and every new Kodi profile, has no last build, and one the helper's older build code made can't be reused, so the next one makes every group. A skin can ship that build:
+
+1. From a checkout of the helper version your skin requires, run `python3 tests/build_offline.py <skin> <out> --pieces <file>` (the script isn't in the installed addon).
+2. Copy the three files in `<out>/16x9/` into your skin's `16x9/`, and `<file>` to `extras/factory/build_pieces.json`.
+3. Make them again for each release, just before zipping.
+
+A profile whose `build_pieces_<skin id>.json` is missing, or was made by other build code, then starts from yours, at the start-up check outside dev mode. The rules above still apply: a group whose templates, mappings or entries differ from your build's is built again, as is one that asked Kodi. A missing file, or one made by other build code or for another skin id, is ignored and everything is built.
 
 If a build fails, no `ReloadSkin()` follows and a notification appears. See [Troubleshooting](11-troubleshooting.md#a-notification-says-the-skin-build-failed).
 

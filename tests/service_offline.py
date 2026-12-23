@@ -13,9 +13,10 @@ script reload queues helper_reloading=reload just before its ReloadSkin; an
 editor that fails to open leaves no editor named; the service's reload waits while a
 settings editor's session runs, ten minutes at most, and raises the dots again, with
 a frame, before a covered reload unless an editor's rebuild holds them. Under the
-screensaver only lyrics follow, while audio plays; the loop ending, or raising (the
-raise kept), releases the active state once, Kodi's kill (SystemExit) never, and on
-Kodi's abort with no GUI calls, left for the next start to clear (M836); asleep or
+screensaver only lyrics follow, while audio plays; a pass of the loop that raises is
+logged once per traceback and the next one runs, an activation that raised tried again;
+the loop ending releases the active state once, with no GUI calls, left for the next
+start to clear (M836), Kodi's kill (SystemExit) never; asleep or
 with the display off (helper_asleep set either way), only the slideshow rests.
 played_version moves only for a counted play. Subtitles match the preferred languages as
 codes on Omega and Kodi 22, never prefer a commentary, and step through several
@@ -25,7 +26,8 @@ whole, and read empty leave trailer and item. A clashing add-on's feature turned
 off queues the clashes check. Clear add-on cache's word has the server serve its lists
 again and the slideshow move on at once; a start publishes the kept count of Clears
 (cache_version), unset at 0. A skin switch, update or reload drops the loaded fonts. A
-template edited without a version bump rebuilds on the next start, and outputs
+template edited without a version bump, or a choice saved but never built, rebuilds on
+the next start, and outputs
 replaced from outside (a same-version zip) are checked once settled. Run from the helper
 root: python tests/service_offline.py
 """
@@ -343,6 +345,14 @@ class BuildBoundary(unittest.TestCase):
             self.assertEqual(self.builds_on_start(), 1)
             self.assertEqual(output.read_bytes(), ours)
             self.assertEqual(self.builds_on_start(), 0)
+
+    def test_a_choice_saved_but_never_built_is_built_once(self):
+        self.current_cache()
+        RuntimeStateManager.from_templates().update_runtime_setting(
+            "test", 0, "size", "large"
+        )  # as an editor writes it, then Kodi is killed before its close builds
+        self.assertEqual(self.builds_on_start(), 1)
+        self.assertEqual(self.builds_on_start(), 0)
 
     def test_an_edited_template_is_rebuilt(self):
         self.current_cache()
@@ -1247,6 +1257,7 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
     def test_only_lyrics_follow_while_audio_plays(self):
         service = object.__new__(monitor.Monitor)
         service.idle, service.skin = True, ("skin", "1")
+        service.activating = False
         service.player_monitor = Mock(
             **{
                 "isPlayingAudio.side_effect": [True, False],
@@ -1269,29 +1280,120 @@ class LyricsUnderTheScreensaver(unittest.TestCase):
 
 
 class LoopRaises(unittest.TestCase):
-    def _raise(self, error: type[BaseException]) -> Mock:
-        """Run the loop with a poll that raises error; return its _deactivate."""
+    """One bad pass of the service's loop is logged once and the next one runs."""
+
+    def service(self, passes: int) -> monitor.Monitor:
+        """A service whose loop runs so many passes, its waits noted in self.waits."""
         service = object.__new__(monitor.Monitor)
         service.idle, service.skin = False, ("skin", "1")
-        service.player_monitor = Mock()
-        service.abortRequested = Mock(return_value=False)
-        service.poller = Mock(side_effect=error)
+        service.activating = service.reload_due = False
+        service.player_monitor, service.slideshow = Mock(), None
+        service.server, service.activate_due, service.failures = None, 0.0, set()
+        service.rows = None
+        service.abortRequested = Mock(side_effect=[False] * passes + [True] * 9)
         service._deactivate, service._watch_outputs = Mock(), Mock()
+        self.waits = []
+        service.waitForAbort = self.waits.append
+        return service
+
+    def run_loop(self, service: monitor.Monitor) -> None:
         with (
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda skin: "1"),
-            self.assertRaises(error),
+            patch.object(monitor, "skin_uses_builder", lambda: True),
         ):
             service._run()
-        return service._deactivate
 
-    def test_a_raise_releases_the_active_state_and_still_raises(self):
-        # helper_active goes, so the skin's Left falls back to the script.
-        self._raise(ValueError).assert_called_once()
+    def test_a_raising_pass_is_logged_once_and_the_next_pass_runs(self):
+        service = self.service(passes=4)
+        # A message new on each pass is the same error.
+        raises = [ValueError("a"), ValueError("b"), None, KeyError]
+        service.poller = Mock(side_effect=raises)
+        errors = COUNTS["ERROR"]
+        self.run_loop(service)
+        self.assertEqual(service.poller.call_count, 4)
+        self.assertEqual(COUNTS["ERROR"], errors + 2)  # one per error type and place
+        self.assertEqual(self.waits, [1, 1, 1])
+        service._deactivate.assert_called_once_with(gui=False)  # at the stop alone
+
+    def test_a_caller_logs_so_many_distinct_errors_at_most(self):
+        seen, errors = set(), COUNTS["ERROR"]
+        for n in range(monitor.log.ONCE_CAP + 5):
+            try:
+                raise type(f"Error{n}", (Exception,), {})
+            except Exception:
+                monitor.log.exception_once("pass", seen)
+        self.assertEqual(len(seen), monitor.log.ONCE_CAP)
+        self.assertEqual(COUNTS["ERROR"], errors + monitor.log.ONCE_CAP)
+
+    def test_watching_the_outputs_never_holds_up_the_poll(self):
+        service = self.service(passes=2)
+        service._watch_outputs.side_effect = OSError
+        service.poller = Mock()
+        self.run_loop(service)
+        self.assertEqual(service.poller.call_count, 2)
+
+    def test_an_activation_that_keeps_raising_backs_off(self):
+        # Each failed pass asks once more, before its GUI calls.
+        service = self.service(passes=12)
+        service.skin, service.player_monitor = (None, None), None
+        service._builder_elements = Mock()
+        clock = [100.0]
+        tries = []
+
+        def server() -> None:
+            tries.append(clock[0])
+            raise RuntimeError("can't start new thread")
+
+        service.waitForAbort = lambda secs: clock.__setitem__(0, clock[0] + 10)
+        with (
+            patch.object(monitor, "Server", side_effect=server),
+            patch.object(monitor.time, "monotonic", lambda: clock[0]),
+        ):
+            self.run_loop(service)
+        self.assertEqual(tries[:4], [100.0, 110.0, 140.0, 170.0])
+
+    def test_a_clashes_check_that_raises_still_activates(self):
+        service = self.service(passes=3)
+        service.skin, service.player_monitor = (None, None), None
+        service.poller, service._builder_elements = Mock(), Mock()
+        service._check_clashes = Mock(side_effect=OSError)
+        errors = COUNTS["ERROR"]
+        with patch.object(monitor, "Server", Mock()) as server:
+            self.run_loop(service)
+        server.assert_called_once()
+        self.assertEqual(service.poller.call_count, 3)
+        self.assertEqual(COUNTS["ERROR"], errors + 1)
 
     def test_kodis_kill_releases_nothing(self):
         # SystemExit can land after a restarted service set helper_active again.
-        self._raise(SystemExit).assert_not_called()
+        service = self.service(passes=1)
+        service.poller = Mock(side_effect=SystemExit)
+        with self.assertRaises(SystemExit):
+            self.run_loop(service)
+        service._deactivate.assert_not_called()
+
+    def test_an_activation_that_raises_is_tried_again_without_its_check(self):
+        # Three passes: the failed one asks once more, before its GUI calls.
+        service = self.service(passes=4)
+        service.skin, service.player_monitor = (None, None), None
+        service.poller = Mock()
+        service._builder_elements, service._check_clashes = Mock(), Mock()
+        servers = [Mock(), Mock()]
+        home = sys.modules["xbmcgui"].Window()
+        with (
+            patch.object(monitor, "Server", side_effect=servers),
+            patch.object(
+                monitor, "publish_profiles", side_effect=[ValueError("bad"), None]
+            ),
+        ):
+            self.run_loop(service)
+        service._builder_elements.assert_called_once_with(start=True)
+        servers[0].stop.assert_called_once()  # no second worker beside the retry's
+        self.assertIs(service.server, servers[1])
+        self.assertFalse(service.activating)
+        self.assertEqual(service.poller.call_count, 2)
+        self.assertEqual(home.getProperty(monitor.ACTIVE_PROPERTY), "true")
 
 
 class AbortMakesNoGuiCalls(unittest.TestCase):
@@ -1300,6 +1402,7 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
     def service(self) -> monitor.Monitor:
         service = object.__new__(monitor.Monitor)
         service.idle, service.skin = False, ("skin", "1")
+        service.activating, service.failures = False, set()
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.server = server = Mock()
         service.rows = Mock()
@@ -1329,13 +1432,13 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
         player_monitor = service.player_monitor
         service.abortRequested = Mock(side_effect=[False, True])
         service.poller = Mock(side_effect=ValueError)
+        service.waitForAbort = Mock()
         service._watch_outputs = Mock()
         with (
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda skin: "1"),
             patch.object(monitor, "window_property") as prop,
             patch.object(monitor, "clear_slides"),
-            self.assertRaises(ValueError),
         ):
             service._run()
         prop.assert_not_called()
@@ -1806,14 +1909,15 @@ class ClashesFollowTheFeatures(unittest.TestCase):
 class DailyPrune(unittest.TestCase):
     """
     The poll's daily prune: the API cache's expired rows, then Commons' pictures; a
-    locked API cache retries in an hour, pruning nothing meanwhile.
+    locked or damaged API cache retries in an hour, pruning nothing meanwhile. No step
+    of the poll that raises holds up the ones after it.
     """
 
     def setUp(self):
         self.service = object.__new__(monitor.Monitor)
         self.service.asleep = self.service.display_off = False
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
-        self.service.prune_due = 0.0
+        self.service.prune_due, self.service.failures = 0.0, set()
         self.service.others_stale = False
         self.service.others_build = None
         self.service.clash_features = monitor.clashes.features()
@@ -1843,12 +1947,28 @@ class DailyPrune(unittest.TestCase):
         )
         self.assertEqual(self.service.prune_due, 87400.0)
 
-    def test_a_locked_database_retries_in_an_hour(self):
-        self.parts.api.return_value.prune.side_effect = sqlite3.OperationalError
-        with patch.object(monitor.time, "time", return_value=1000.0):
-            self.service.poller()
-        self.parts.commons.prune.assert_not_called()
-        self.assertEqual(self.service.prune_due, 4600.0)
+    def test_a_locked_or_damaged_database_retries_in_an_hour(self):
+        for error in (sqlite3.OperationalError, sqlite3.DatabaseError):
+            with self.subTest(error):
+                self.service.prune_due = 0.0
+                self.parts.api.return_value.prune.side_effect = error
+                with patch.object(monitor.time, "time", return_value=1000.0):
+                    self.service.poller()
+                self.parts.commons.prune.assert_not_called()
+                self.assertEqual(self.service.prune_due, 4600.0)
+        self.assertEqual(self.service.player_monitor.watch_lyrics.call_count, 2)
+
+    def test_a_step_that_raises_holds_up_none_after_it(self):
+        player = self.service.player_monitor
+        player.watch_trailer_session.side_effect = ValueError
+        self.service.slideshow.tick.side_effect = OSError
+        errors = COUNTS["ERROR"]
+        self.service.poller()
+        self.service.poller()
+        self.assertEqual(player.watch_segments.call_count, 2)
+        self.assertEqual(monitor.release_refresh.call_count, 2)
+        self.assertEqual(player.watch_lyrics.call_count, 2)
+        self.assertEqual(COUNTS["ERROR"], errors + 2)  # once each
 
 
 class SlideshowRestsAsleep(unittest.TestCase):

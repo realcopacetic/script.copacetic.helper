@@ -114,6 +114,9 @@ With the helper's debug logging on, each plugin call logs its steps:
   a handler that asks several at once (speed dial) can show more than its own time.
 - **hand-back**: giving the items to Kodi.
 
+A handler that raises logs its traceback and hands back an empty list; Kodi's red
+error notice shows only with the helper's debug logging on.
+
 **Rows the service fills.** In a skin that has [opted in](../service/index.md#opting-in),
 the lists of library items (the credits, music and widget rails, `cast`, `seasons`,
 `lyrics` and the like) skip most of this: the call asks the running service, which has

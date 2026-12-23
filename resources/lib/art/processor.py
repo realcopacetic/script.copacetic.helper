@@ -130,9 +130,9 @@ class ImageProcessor:
         self, image: Image.Image, opts: ArtOpts, **_: Any
     ) -> dict[str, Any] | None:
         """
-        Resize (framed art at a small copy of its frame, scaled back after, so the blur
-        matches the art as drawn), flatten transparent art on the matte, apply Gaussian
-        blur; art smaller than the cover box blurs in proportion, as Kodi zooms it more.
+        Resize (framed art to a small copy of its frame, which Kodi stretches, so the
+        blur matches the art as drawn), flatten transparent art on the matte, apply
+        Gaussian blur; art smaller than the cover box blurs in proportion.
 
         :param image: Input PIL Image.
         :param opts: Parsed ArtOpts for this art_type.
@@ -148,12 +148,10 @@ class ImageProcessor:
                 dx = round(image.width * opts.edge_trim / 100)
                 dy = round(image.height * opts.edge_trim / 100)
                 image = image.crop((dx, dy, image.width - dx, image.height - dy))
-            frame = None
             if opts.darken and opts.darken.frame:
-                frame = tuple(map(int, opts.darken.frame.split(",")))
                 small = blur_size(opts.darken.frame, self.cfg.blur_target_size, radius)
                 image = ColorDarken.frame_image(image, *small)
-                sigma *= small[0] / frame[0]
+                sigma *= small[0] / int(opts.darken.frame.split(",")[0])
             else:
                 image = self._cover(image, self.cfg.blur_target_size)
                 width, height = self.cfg.blur_target_size
@@ -161,9 +159,6 @@ class ImageProcessor:
             blurred = self._flatten(image).filter(
                 ImageFilter.GaussianBlur(radius=sigma)
             )
-            # Back to the frame, as the band and its rects work in frame px.
-            if frame and blurred.size != frame:
-                blurred = blurred.resize(frame, Image.BILINEAR)
             # PNG: a JPEG's blocks show once Kodi stretches the small blur full screen.
             return {
                 "image": blurred,

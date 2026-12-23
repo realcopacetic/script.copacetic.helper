@@ -667,7 +667,8 @@ second copy in its texture cache; the image folders older versions kept in the
 helper's `addon_data` folder are deleted too. It also empties the saved answers from web services
 (TMDB, ListenBrainz, Deezer, TheIntroDB, LRCLIB, Wikidata) and the daily mix cards' kept mixes, so they are
 worked out again, and the saved text truncations,
-then compacts the database file. A notification shows how much space was saved.
+then compacts the database file (a damaged one is replaced by an empty one, as it is
+whenever the helper reads it). A notification shows how much space was saved.
 Images are made again the next time they are needed. The Wikimedia Commons pictures
 the helper fetched for artist pages (in that folder's `commons/`) are deleted too, with
 the pictures Commons refused lately: each is fetched again the next time a page
@@ -1023,10 +1024,9 @@ moved to another control meanwhile:
 ### Through the service
 
 A skin that opts in to the builder can ring the running service instead, with the
-same params joined by `&`. It skips the interpreter start, so focus moves within about
-a tenth of a second of the press (Kodi hands the service its notifications every
-100 ms at most). The service runs one ring at a time, so a repeated key's ring finds
-focus already moved and, with `from`, moves nothing.
+same params joined by `&`. It skips the interpreter start, so focus moves almost at
+once: the service hears a ring in about 20 ms. The service runs one ring at a time, so a
+repeated key's ring finds focus already moved and, with `from`, moves nothing.
 
 The service takes these actions as rings: `chapter_focus`, `container_reset`, `focus`,
 `lyrics_seek`, `player_stream_refresh`, `playlist_goto`, `rate_song`,
@@ -2282,8 +2282,8 @@ another category of the same window, or a button outside any window. The entry i
 first one of `item`. If the mapping mirrors the field to a skin setting
 ([`skin_mirrors`](../builders/02-mappings.md#skin_mirrors--let-skin-xml-read-a-runtime-value)), the mirror is written with it,
 and the action waits (up to a second) until Kodi has done that, so a row's `label2`
-that reads the skin setting redraws with the new value. Nothing is rebuilt: use it
-for fields only skin settings read, or let a settings window's close rebuild.
+that reads the skin setting redraws with the new value. Nothing is rebuilt until the
+next start, or a settings window's close: use it for fields only skin settings read.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|

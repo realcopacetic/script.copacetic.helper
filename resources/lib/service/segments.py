@@ -6,9 +6,12 @@ TheIntroDB and the file's chapters, published as the playhead moves.
 Used by service/player.py.
 """
 
+from collections.abc import Callable
 from math import ceil
 
 from resources.lib.apis import theintrodb
+from resources.lib.apis.cache import while_live
+from resources.lib.service.lyrics import Fetch, _fetches
 from resources.lib.shared.utilities import (
     condition,
     infolabel,
@@ -65,7 +68,29 @@ def chapter_starts(duration: float) -> list[float]:
     return [0.0] * (count - len(marks)) + marks
 
 
+def _ask(
+    ids: tuple[tuple[str, str], ...],
+    duration_ms: int,
+    season: int | None,
+    episode: int | None,
+    aborted: Callable[[], bool],
+) -> dict:
+    """
+    TheIntroDB's answer, on a Fetch's thread.
+
+    :param ids: The film's or show's (type, uniqueid) pairs.
+    :param duration_ms: The file's length.
+    :param season: An episode's season number.
+    :param episode: An episode's number.
+    :param aborted: abortRequested of a Monitor made on the service thread.
+    :return: theintrodb.segments' payload.
+    """
+    with while_live(lambda: not aborted()):
+        return theintrodb.segments(dict(ids), duration_ms, season, episode)
+
+
 def lookup(
+    aborted: Callable[[], bool],
     total: float,
     media: str,
     dbid: int,
@@ -75,8 +100,10 @@ def lookup(
 ) -> "Segments | None":
     """
     A new video's segments, with the skin's skip setting on: TheIntroDB's answer for
-    a library film or episode, or an add-on's film by its ids, while it is on.
+    a library film or episode, or an add-on's film by its ids, while it is on, asked on
+    a thread for the poller to publish.
 
+    :param aborted: abortRequested of a Monitor made on the service thread.
     :param total: The file's length in seconds.
     :param media: movie, or tvshow for an episode.
     :param dbid: Library id of the film or the episode's show; 0 for any other video.
@@ -87,13 +114,14 @@ def lookup(
     """
     if not condition(ENABLED):
         return None
-    found = {}
+    fetch = None
     if (dbid or ids) and theintrodb.enabled():
         if dbid:
             ids = library_details(media, dbid, ["uniqueid"], "skip_segments")
             ids = ids.get("uniqueid", {})
-        found = theintrodb.segments(ids, round(total * 1000), season, episode)
-    return Segments(found, total, TAIL if media == "movie" else 0.0)
+        asked = tuple(ids.items()), round(total * 1000), season, episode
+        fetch = _fetches.get(asked) or Fetch(asked, _ask, aborted)
+    return Segments({}, total, TAIL if media == "movie" else 0.0, fetch)
 
 
 class Segments:
@@ -102,15 +130,23 @@ class Segments:
     chapters as the playhead enters them. Publishes the one in play or next.
     """
 
-    def __init__(self, found: dict, duration: float, tail: float = 0.0) -> None:
+    def __init__(
+        self,
+        found: dict,
+        duration: float,
+        tail: float = 0.0,
+        fetch: Fetch | None = None,
+    ) -> None:
         """
         Hold TheIntroDB's answer until the first tick, when the chapters are in.
 
         :param found: theintrodb.segments' payload.
         :param duration: The file's length in seconds.
         :param tail: The fraction longer a film's file may be and stay the same cut.
+        :param fetch: The lookup that brings found, taken at the first tick after it.
         """
         self.found, self.duration, self.tail = found, duration, tail
+        self.fetch = fetch
         self.starts = []
         self.spans = []
         # Where credits run to the end; Play next opens there.
@@ -127,6 +163,10 @@ class Segments:
 
         :param now: The playhead in seconds.
         """
+        if self.fetch:
+            if self.fetch.is_alive():
+                return
+            self.found, self.fetch = self.fetch.found or {}, None
         # A second in, Kodi has the chapters by now.
         if self.found is not None:
             self.starts = chapter_starts(self.duration)

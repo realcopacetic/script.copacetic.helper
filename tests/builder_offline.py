@@ -12,7 +12,10 @@ mapping's rows are unchanged, writing what a cold build writes; a group whose fi
 asked Kodi is built every time; after a build another one's writes overtook, the
 resolver cache reads stale and the next build writes its outputs again. A group
 reaching a dynamic mapping's row (``{@rows:a.size}``) is rebuilt when that row changes;
-a field no template names (a setting only the skin reads) rebuilds nothing.
+a field no template names (a setting only the skin reads) rebuilds nothing. The
+code stamp that lets a build reuse them covers every module it imports, by content.
+A profile with no last build, or one other code made, starts from the one the skin
+ships, if this code made it.
 An unknown token stops the build, naming the template; ``{name?}`` empties instead.
 A value holding braces (a plugin path with JSON) builds as written, through filters.
 A row whose item a skin update removed is skipped, and the rows after it close up;
@@ -21,7 +24,9 @@ an added custom row stays.
 Run from the helper root: python tests/builder_offline.py
 """
 
+import ast
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -31,7 +36,7 @@ from unittest.mock import patch
 from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
-install_stubs(HELPER, STAGE, STAGE, verbose=False)
+install_stubs(HELPER, STAGE, STAGE / "addon_data", verbose=False)
 (STAGE / "addon.xml").write_text('<addon id="skin.test" />')
 sys.path.insert(0, str(HELPER))
 
@@ -39,6 +44,8 @@ from resources.lib.builders import build_elements, runtime  # noqa: E402
 from resources.lib.builders.build_elements import (  # noqa: E402
     BuildElements,
     BuildStopped,
+    adopt_factory_pieces,
+    code_stamp,
     output_digests,
 )
 from resources.lib.builders.logic import RuleEngine  # noqa: E402
@@ -51,6 +58,8 @@ from resources.lib.builders.modules import (  # noqa: E402
 from resources.lib.builders.substitution import TokenError  # noqa: E402
 from resources.lib.builders.templates import cache_is_current  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
+    ADDONDATA,
+    FACTORY_PIECES,
     build_pieces_path,
     resolver_cache_path,
     runtime_state_path,
@@ -675,6 +684,72 @@ class Pieces(unittest.TestCase):
         self.assertEqual(cache["stamp"], own.stamp)
         self.assertEqual(cache["outputs"], output_digests())
 
+    def adopt(
+        self, factory: str, own: str | None = None
+    ) -> tuple[BuildElements, dict[str, bytes]]:
+        """
+        A new profile's first build, its add-on data folder not made yet, in a skin
+        shipping ``factory`` as its pieces; or, with ``own``, one that has that last build.
+        """
+        path = STAGE / FACTORY_PIECES
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(factory)
+        self.addCleanup(path.unlink, missing_ok=True)
+        shutil.rmtree(ADDONDATA)
+        if own is not None:
+            Path(ADDONDATA).mkdir()
+            Path(build_pieces_path()).write_text(own)
+        adopt_factory_pieces()
+        return self.build()
+
+    def test_a_new_profile_starts_from_the_skins_factory_build(self):
+        # As the release step builds it: a fresh state, no last build.
+        _, outputs = self.adopt("")
+        factory = Path(build_pieces_path()).read_text()
+        kodi, reach = "variables/colours/colours/2", "expressions/colours/colours/1"
+        build, adopted = self.adopt(factory)
+        self.assertEqual(build.fresh, {kodi})  # an xml() filter: always asked here
+        self.assertEqual(adopted, outputs)
+        with patch.object(build_elements, "code_stamp", lambda: "another helper"):
+            build, _ = self.adopt(factory)
+        self.assertEqual(len(build.fresh), 4)
+        build, adopted = self.adopt(factory[: len(factory) // 2])  # cut short
+        self.assertEqual(len(build.fresh), 4)
+        self.assertEqual(adopted, outputs)
+        # A template edited, then gone, since the factory build.
+        path = STAGE / "extras/templates/expressions/expressions_colours.json"
+        content = path.read_text()
+        self.addCleanup(path.write_text, content)
+        path.write_text(content.replace("reach_", "far_"))
+        build, adopted = self.adopt(factory)
+        self.assertEqual(build.fresh, {kodi, reach})
+        path.unlink()
+        for name, output in outputs.items():
+            (STAGE / "16x9" / name).write_bytes(output)
+        _, adopted = self.adopt(factory)
+        self.assertNotIn(b"reach_", adopted["script-copacetic-helper_expressions.xml"])
+
+    def test_a_profiles_own_last_build_is_kept_while_this_code_made_it(self):
+        _, outputs = self.adopt("")
+        factory = Path(build_pieces_path()).read_text()
+        key = json.dumps(build_elements.pieces_key())
+        stale = factory.replace(key, '"skin.test/older"')
+        kodi, label = "variables/colours/colours/2", "variables/colours/colours/1"
+        # Its own lacks a group, so a build shows which one it started from.
+        less = json.loads(factory)
+        del less["pieces"][label]
+        for case, own, shipped, fresh in (
+            ("its own is kept", json.dumps(less), factory, {kodi, label}),
+            ("a stale one is replaced", stale, factory, {kodi}),
+            ("by nothing", stale, "", None),
+            ("not by another stale one", stale, stale, None),
+            ("a wrong shape is dropped", f'{{"key": {key}, "pieces": []}}', "", None),
+        ):
+            with self.subTest(case):
+                build, adopted = self.adopt(shipped, own)
+                self.assertEqual(build.fresh, fresh or {*build.pieces})
+                self.assertEqual(adopted, outputs)
+
     def test_an_overtaken_build_leaves_its_outputs_to_the_next(self):
         self.build()
         state = Path(runtime_state_path())
@@ -704,6 +779,53 @@ class Pieces(unittest.TestCase):
         state.write_text(small)
         _, outputs = self.build()
         self.assertIn(b">small<", outputs["script-copacetic-helper_expressions.xml"])
+
+
+class CodeStamp(unittest.TestCase):
+    """The stamp covers the code a build runs, by content, and nothing else."""
+
+    LIB = HELPER / "resources" / "lib"
+
+    def test_the_list_holds_every_module_a_build_imports(self):
+        listed = {p for name in build_elements.BUILD_CODE for p in self.LIB.glob(name)}
+        for path in listed:
+            for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+                if isinstance(node, ast.ImportFrom):
+                    module = node.module or ""
+                    # A module itself, or what one holds.
+                    names = [f"{module}.{alias.name}" for alias in node.names]
+                    if not (HELPER / module.replace(".", "/")).is_dir():
+                        names = [module]
+                elif isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                else:
+                    continue
+                needed = {
+                    HELPER / f"{name.replace('.', '/')}.py"
+                    for name in names
+                    if name.startswith("resources.")
+                }
+                self.assertLessEqual(needed, listed, f"imported by {path.name}")
+
+    def test_only_an_edit_to_the_build_code_changes_it(self):
+        before = code_stamp()
+        lib = Path(tempfile.mkdtemp()) / "lib"
+        shutil.copytree(self.LIB, lib)
+        module = str(lib / "builders" / "build_elements.py")
+        with patch.object(build_elements, "__file__", module):
+            # Another folder, and below the same text with a new time.
+            self.assertEqual(code_stamp(), before)
+            for name, same in (
+                ("apis/deezer.py", True),
+                ("builders/logic.py", False),
+                ("shared/genres.py", False),
+            ):
+                path = lib / name
+                text = path.read_text("utf-8")
+                path.write_text(f"{text}\n# edited\n", "utf-8")
+                self.assertEqual(code_stamp() == before, same, name)
+                path.write_text(text, "utf-8")
+                self.assertEqual(code_stamp(), before, name)
 
 
 if __name__ == "__main__":

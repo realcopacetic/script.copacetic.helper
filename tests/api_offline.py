@@ -76,6 +76,7 @@ from resources.lib.apis.tmdb.fields import filter_tmdb_images_by_size  # noqa: E
 from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches, label_reads, patch_areas  # noqa: E402
+from resources.lib.library.json_map import JSON_PROPERTIES  # noqa: E402
 from resources.lib.library.music import (  # noqa: E402
     ALBUM_RANK_PROPERTIES,
     PLACES,
@@ -3084,7 +3085,10 @@ class NextUpTest(unittest.TestCase):
         {"tvshowid": 2, "title": "Bluey"},
         {"tvshowid": 3, "title": "Taskmaster"},
     ]
-    episodes = [{"tvshowid": 3, "title": "TM 1x01"}, {"tvshowid": 2, "title": "B 1x01"}]
+    episodes = [
+        {"episodeid": show, "tvshowid": show, "season": 1, "episode": 1, "title": title}
+        for show, title in ((3, "TM 1x01"), (2, "B 1x01"))
+    ]
 
     def setUp(self):
         self.calls = []
@@ -3120,7 +3124,7 @@ class NextUpTest(unittest.TestCase):
         self.handler.limit = 1
         self.shows = self.shows[1:]
         self.assertEqual(self.handler.next_up(), ["B 1x01"])
-        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(len(self.calls), 3)
 
     def test_specials_only_show_pages_on(self):
         # the most recent show has only specials left; limit 2 still gives two
@@ -3143,7 +3147,92 @@ class NextUpTest(unittest.TestCase):
     def test_no_limit_is_one_round(self):
         self.handler.limit = None
         self.assertEqual(self.handler.next_up(), ["B 1x01", "TM 1x01"])
-        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(len(self.calls), 3)
+
+
+class NextUpPicks(unittest.TestCase):
+    """next_up over a small library whose rows and rules answer as Kodi's do."""
+
+    @staticmethod
+    def episode(id: int, show: tuple, season: int, number: int, plays: int = 0) -> dict:
+        row = dict.fromkeys(JSON_PROPERTIES["episode"], f"value of {id}")
+        return row | {
+            "episodeid": id,
+            "label": f"{season}x{number:02}. Episode {id}",
+            "tvshowid": show[0],
+            "showtitle": show[1],
+            "season": season,
+            "episode": number,
+            "playcount": plays,
+        }
+
+    def test_the_picks_carry_every_field_and_few_rows_are_read_whole(self):
+        office, remake = (1, "The Office"), (2, "The Office")
+        bluey, done = (3, "Bluey"), (4, "Specials Left")
+        library = [
+            self.episode(10, office, 2, 2),
+            self.episode(11, office, 2, 1),  # lowest by season, then number
+            self.episode(12, office, 1, 9, plays=1),
+            self.episode(13, office, 0, 1),
+            self.episode(20, remake, 2, 1),  # same title and number as office's
+            self.episode(30, bluey, 1, 2),  # two files of one episode: the first
+            self.episode(31, bluey, 1, 2),
+            self.episode(40, done, 0, 5),
+            self.episode(50, (5, "Not In Progress"), 1, 1),
+            *(self.episode(100 + n, bluey, 3, n) for n in range(1, 50)),
+        ]
+        shows = [
+            {"tvshowid": id, "title": title, "studio": [f"S{id}"], "mpaa": f"M{id}"}
+            | {"art": {"poster": f"p{id}"}}
+            for id, title in (bluey, done, remake, office)
+        ]
+        reads, built = [], []
+
+        def holds(rule: dict, row: dict) -> bool:
+            for key, test in (("and", all), ("or", any)):
+                if key in rule:
+                    return test(holds(inner, row) for inner in rule[key])
+            value = row[{"tvshow": "showtitle"}.get(rule["field"], rule["field"])]
+            wanted = rule["value"]
+            if rule["operator"] == "is":
+                wanted = wanted if isinstance(wanted, list) else [wanted]
+                return str(value) in wanted
+            less = rule["operator"] == "lessthan"
+            return value < int(wanted) if less else value > int(wanted)
+
+        def rpc(request: str) -> str:
+            request = json.loads(request)
+            params = request["params"]
+            if request["method"] == "VideoLibrary.GetTVShows":
+                return json.dumps({"result": {"tvshows": shows}})
+            rows = [row for row in library if holds(params["filter"], row)]
+            if params.get("sort"):
+                rows.sort(key=lambda row: (row["season"], row["episode"]))
+            reads.append((len(rows), len(params["properties"])))
+            keys = ("episodeid", "label", *params["properties"])
+            rows = [{key: row[key] for key in keys} for row in rows]
+            return json.dumps({"result": {"episodes": rows}})
+
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", rpc),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches("build_items", lambda rows, *a, **k: built.extend(rows)),
+            (utilities.ADDON, "getLocalizedString", str),
+        )
+        handlers.PluginHandlers({"info": "next_up"}).next_up()
+
+        by_id = {row["episodeid"]: row for row in library}
+        left_out = {"streamdetails", "director", "writer", "art"}
+        expected = [
+            {k: v for k, v in by_id[id].items() if k not in left_out}
+            | {"studio": [f"S{show}"], "mpaa": f"M{show}"}
+            | {"art": {"tvshow.poster": f"p{show}"}}
+            for id, show in ((30, 3), (20, 2), (11, 1))
+        ]
+        self.assertEqual(built, expected)
+        self.assertEqual(reads[0][1], 3)  # every unwatched one, three fields
+        self.assertEqual(reads[1:], [(4, 22)])  # the picks, and 30's second file
 
 
 SHOW_ALL = "System.GetBool(videolibrary.showallitems)"
@@ -4372,16 +4461,22 @@ class RandomGenreArtists(unittest.TestCase):
             {"artistid": 2, "songgenres": [{"genreid": 0, "title": ""}]},
         ]
         genres = {"result": {"genres": [{"genreid": 3, "label": "Rock"}]}}
-        picked = []
+        picked, read = [], mock.Mock(return_value=rows)
         patch(
             self,
-            *area_patches("library_rows", lambda *a: rows),
+            *area_patches("library_rows", read),
             *area_patches("json_call", lambda *a, **k: genres),
             (handlers.PluginHandlers, "_random_music", lambda s, *a: picked.append(a)),
         )
+        ApiCacheHandler().clear("library:genres:%")
         params = {"info": "random_genre", "type": "artist", "min_items": "1"}
+        for _ in range(2):  # the second rail counts nothing again
+            handlers.PluginHandlers(params).random_genre()
+        self.assertEqual([pick[2] for pick in picked], ["Rock", "Rock"])
+        read.assert_called_once()
+        ApiCacheHandler().clear("library:genres:%")  # a scan's end (monitor.py)
         handlers.PluginHandlers(params).random_genre()
-        self.assertEqual(picked[0][2], "Rock")
+        self.assertEqual(read.call_count, 2)
 
 
 class FolderFilter(unittest.TestCase):
@@ -4413,6 +4508,7 @@ class FolderFilter(unittest.TestCase):
             sent.append((method, request["params"].get("filter")))
             kind = method.removeprefix("VideoLibrary.Get").lower()
             row = {f"{kind[:-1]}id": 1, "label": "A", "title": "A", "genre": ["Kids"]}
+            row |= {"tvshowid": 1, "showtitle": "A", "season": 1, "episode": 1}
             return json.dumps({"result": {kind: [row]}})
 
         patch(
@@ -4439,7 +4535,9 @@ class FolderFilter(unittest.TestCase):
                 query
                 for _, query in sent
                 if query
-                and any(r["field"] in ("title", "tvshow") for r in query["and"])
+                and any(
+                    "or" in r or r["field"] in ("title", "tvshow") for r in query["and"]
+                )
             ]
             if info != "in_progress":
                 self.assertTrue(titled, info)

@@ -5,6 +5,7 @@ Runtime state for the dynamic editor: RuntimeStateManager reads, seeds and write
 the skin's runtime state file and holds the configs and controls resolvers.
 """
 
+import json
 import uuid
 from collections import Counter, defaultdict
 from itertools import count
@@ -17,6 +18,7 @@ from resources.lib.builders.resolver import ConfigsResolver, ControlsResolver
 from resources.lib.builders.substitution import Registry, TokenError, render
 from resources.lib.builders.templates import load_template_data
 from resources.lib.shared import logger as log
+from resources.lib.shared.hash import short_hash
 from resources.lib.shared.json import read_json, write_json
 from resources.lib.shared.utilities import (
     TEMPLATES,
@@ -142,6 +144,13 @@ class RuntimeStateManager:
                 else {}
             )
         return self._runtime_state_cache
+
+    @property
+    def state_digest(self) -> str:
+        """
+        Digest of the runtime state as read, so a start finds one saved but not built.
+        """
+        return short_hash(json.dumps(self.runtime_state, sort_keys=True), 16)
 
     @property
     def exists(self) -> bool:

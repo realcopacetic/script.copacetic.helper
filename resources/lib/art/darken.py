@@ -217,7 +217,7 @@ class ColorDarken:
         the band palette: the blur from the rects' top down.
 
         :param raw: Art flattened on the matte, cover-scaled to the blur's width.
-        :param blur: The blur as drawn, or None when the art isn't blurred.
+        :param blur: The blur, RGB, or None when the art isn't blurred.
         :param opts: Darken options carrying rects, frame and label.
         :return: {"zones": [{"art": [lo, hi], "blur": [lo, hi]}], "band"}.
         """
@@ -228,6 +228,7 @@ class ColorDarken:
         ]
         measure = {"zones": zones}
         if blur:
+            blur = self._at_frame(blur, opts.frame)
             boxes = self.boxes(blur.size, rects, opts.frame)
             for zone, box in zip(zones, boxes):
                 zone["blur"] = self._extremes(blur, box)
@@ -241,7 +242,7 @@ class ColorDarken:
         self, blur: Image.Image, opts: ArtOpts, tints: dict[str, str]
     ) -> tuple[str | None, Image.Image]:
         """
-        The band behind the element, the blur's size: the blur (step 2) or its
+        The band behind the element, at the frame's size: the blur (step 2) or its
         changed copy (step 3, with tints) over the label-clamped rects, its alpha
         falling to 0 over the feather; clear elsewhere.
 
@@ -251,6 +252,7 @@ class ColorDarken:
         :return: (chosen element colour, None without tints; the RGBA band).
         """
         frame = opts.darken.frame
+        blur = self._at_frame(blur, frame)
         k, _, _ = self._cover(blur.size, frame)
         # At least 1, as ramp divides by it.
         m = max(1, round(opts.band_feather / k))
@@ -348,6 +350,17 @@ class ColorDarken:
         :return: (w, h) in frame px.
         """
         return tuple(map(int, frame.split(","))) if frame else self.color.cfg.bg_frame
+
+    def _at_frame(self, blur: Image.Image, frame: str | None) -> Image.Image:
+        """
+        A framed blur, made small, at its frame's size, as the band and its rects work
+        in frame px; a blur with no frame stays as it is.
+
+        :param blur: The blur, RGB.
+        :param frame: Frame size "w,h", or None.
+        :return: The blur the band and the measurement read.
+        """
+        return blur.resize(self._frame(frame), Image.BILINEAR) if frame else blur
 
     def _cover(
         self, size: tuple[int, int], frame: str | None

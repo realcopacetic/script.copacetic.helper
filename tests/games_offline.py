@@ -288,7 +288,8 @@ class VideoStart(Kodi):
         self.home = sys.modules["xbmcgui"].Window(10000)
         self.monitor = monitor = object.__new__(player.PlayerMonitor)
         monitor._landed, monitor._dropped_flight = None, False
-        monitor._published, monitor._starts = set(), 0
+        monitor._published = set()
+        monitor._monitor = SimpleNamespace(abortRequested=lambda: False)
         monitor.isPlayingGame = lambda: False
         monitor.isPlayingVideo = lambda: True
         monitor.getTotalTime = lambda: 0

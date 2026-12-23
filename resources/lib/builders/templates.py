@@ -57,19 +57,26 @@ def cache_stamp() -> str:
     )
 
 
-def cache_is_current(stamp: str, outputs: dict[str, str]) -> bool:
+def cache_is_current(
+    stamp: str, outputs: dict[str, str], state: str | None = None
+) -> bool:
     """
     True when the resolver cache exists, matches ``stamp``, and its build wrote every
     output now on disk: Kodi profiles share the skin's outputs but not the cache.
 
     :param stamp: The check's cache_stamp(), read once so compare and write agree.
     :param outputs: output_digests() of the outputs on disk; missing ones are absent.
-    :return: True when the stamp matches and no output changed since the build.
+    :param state: The runtime state's digest now, to compare with the build's too.
+    :return: True when the stamp matches and nothing compared changed since the build.
     """
     cache = read_json(resolver_cache_path(), {})
     # Empty before outputs were recorded.
     built = cache.get("outputs", {})
-    return cache.get("stamp") == stamp and outputs.items() <= built.items()
+    return (
+        cache.get("stamp") == stamp
+        and outputs.items() <= built.items()
+        and state in (None, cache.get("state"))
+    )
 
 
 def load_template_data(base_folder: str) -> tuple[dict, dict, dict]:
@@ -149,6 +156,7 @@ def write_template_cache(
     controls_data: dict,
     stamp: str,
     outputs: dict[str, str],
+    state: str,
     path: str,
 ) -> None:
     """
@@ -159,6 +167,7 @@ def write_template_cache(
     :param controls_data: {mapping_name: {tpl_name: tpl_data}}.
     :param stamp: The build's cache_stamp().
     :param outputs: {builder: digest} of each output as this build left it.
+    :param state: Digest of the runtime state the build read.
     :param path: The built profile's resolver_cache_path().
     """
     write_json(
@@ -166,6 +175,7 @@ def write_template_cache(
         {
             "stamp": stamp,
             "outputs": outputs,
+            "state": state,
             "mappings": mappings,
             "configs": configs_data,
             "controls": controls_data,

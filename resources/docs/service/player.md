@@ -73,7 +73,7 @@ order:
    asked: their ids are often the episode's own, not the show's. Nor is a trailer
    started with Kodi's *Play trailer*, which carries its film's ids and path: a
    file that is the item's own trailer is left out. The service asks once
-   at AV start by the film's (or the episode's show's) TMDB id, then TVDB, then IMDb (a TMDB lookup
+   at AV start, in the background (segments show once it answers), by the film's (or the episode's show's) TMDB id, then TVDB, then IMDb (a TMDB lookup
    reads TMDB's episode numbering, as a TMDB-scraped library has), moving on only while
    a TMDB or IMDb id or its numbering is unknown there. A "no submissions" answer ends
    it: TheIntroDB keys its records by TVDB id and answers so for any TVDB id or episode

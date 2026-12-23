@@ -186,7 +186,12 @@ def install_stubs(
 
 
 def build(
-    skin: Path, out: Path, state: Path | None, helper: Path, verbose: bool
+    skin: Path,
+    out: Path,
+    state: Path | None,
+    helper: Path,
+    verbose: bool,
+    pieces: Path | None = None,
 ) -> dict[str, int]:
     """
     Build every output for ``skin`` into ``out``: ``16x9/*.xml`` plus
@@ -197,6 +202,7 @@ def build(
     :param state: Runtime state to start from; None seeds defaults.
     :param helper: Helper add-on root to import the builders from.
     :param verbose: Print DEBUG log lines.
+    :param pieces: File to save the build's template groups to, for a release zip.
     :return: Counter dict of log lines per level name.
     """
     skin, out = skin.resolve(), out.resolve()
@@ -233,6 +239,8 @@ def build(
         shutil.copytree(stage / "16x9", out / "16x9")
         for path, name in zip(files, names):
             shutil.copyfile(path, out / name)
+        if pieces:
+            shutil.copyfile(u.build_pieces_path(), pieces)
     return counts
 
 
@@ -262,10 +270,13 @@ def main() -> None:
     parser.add_argument("skin", type=Path, help="skin root directory")
     parser.add_argument("out", type=Path, help="output directory")
     parser.add_argument("--state", type=Path, help="runtime_state.json to start from")
+    parser.add_argument("--pieces", type=Path, help="save the build's template groups")
     parser.add_argument("--helper", type=Path, default=HELPER, help="helper root")
     parser.add_argument("-v", "--verbose", action="store_true", help="show DEBUG")
     args = parser.parse_args()
-    counts = build(args.skin, args.out, args.state, args.helper, args.verbose)
+    counts = build(
+        args.skin, args.out, args.state, args.helper, args.verbose, args.pieces
+    )
     print(", ".join(f"{n} {level.lower()}" for level, n in counts.items()))
     sys.exit(bool(counts["ERROR"]))
 

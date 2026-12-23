@@ -4,7 +4,7 @@ Dev-only (excluded from `git archive` via `.gitattributes`). Python 3.11.4+, std
 
 ```sh
 # Build outside Kodi: 16x9/*.xml, runtime_state.json, resolver_cache.json → OUT (never into the skin)
-python tests/build_offline.py ../skin.copacetic2 /tmp/c2-build [--state runtime_state.json] [-v]
+python tests/build_offline.py ../skin.copacetic2 /tmp/c2-build [--state runtime_state.json] [--pieces FILE] [-v]
 
 # Before a patch: skin HEAD vs working tree (exit 1 = outputs differ, 2 = harness/build failed)
 python tests/snapshot_diff.py ../skin.copacetic2 [--base REF] [--head REF] [--helper-base REF] [--state FILE]
@@ -101,13 +101,14 @@ python tests/genre_snapshot.py [--cache /tmp/mb-genres]
 python tests/multiart_offline.py
 
 # Service build boundary (service/monitor.py): a build that raises is logged, the
-# player monitor, slideshow and helper_active still start, helper_speed_dial follows
+# player monitor, slideshow and helper_active still start, a pass of the loop that
+# raises is logged once and the next runs, helper_speed_dial follows
 # the skin naming info=speed_dial, a failure after a seed (builders/runtime.py)
 # is retried next start, each skin keeps its own runtime state (a dev reset clears
 # one skin), an
 # output another profile wrote is rebuilt, as is a template edited without a version
-# bump, and a deleted output is built alone; a start shows a slide before its build,
-# unless asleep, and a slide that raises is logged and the start goes on; a start
+# bump, or once a choice saved but never built, and a deleted output is built alone; a
+# start shows a slide before its build, unless asleep, and a slide that raises is logged and the start goes on; a start
 # whose check builds (dev mode too) raises helper_reloading=rebuild before that slide,
 # moves it on to reload with the ReloadSkin (no frame wait) and clears it if no reload
 # follows, and leaves it alone with nothing to build, on a skin update, over a film or
@@ -139,7 +140,7 @@ python tests/ensure_addon_offline.py
 
 # The background slideshow's rests (art/slideshow.py): a due slide waits under each
 # full-screen window and the skin's hold; new darken params redarken the shown slide
-# under the visualisation only
+# under the visualisation only; a new source with nothing in it clears the slide
 python tests/slideshow_offline.py
 
 # The other profiles (shared/profiles.py) with Kodi stubbed: published in Kodi's order
@@ -236,7 +237,8 @@ python tests/settle_offline.py
 
 # Skip segments (service/segments.py): chapter starts from Player.Chapters, TheIntroDB's
 # times snapped to chapter marks (another cut only on marks), the tick pattern, named
-# chapters taking over on entry, and what is published as the playhead moves
+# chapters taking over on entry, and what is published as the playhead moves;
+# TheIntroDB asked on a thread, its answer landing on a later tick
 python tests/segments_offline.py
 
 # The live channel list's guide (library/pvr.py, info=broadcasts) with JSON-RPC
@@ -267,7 +269,8 @@ python tests/lyrics_offline.py
 # The add-on's own directory (plugin/listing.py): the root's Videos and Music folders
 # (one group when opened in Videos or Music),
 # each group's plain folders on the Home rails' paths (live params read only when a
-# group lists, none at the root), and every handler offered or excluded on purpose
+# group lists, none at the root), and every handler offered or excluded on purpose; a
+# handler that raises (plugin/main.py) is logged and closes an empty, uncached list
 python tests/listing_offline.py
 
 # Clean names (shared/utilities.py clean_name) against a port of Kodi's CleanString:
@@ -389,6 +392,7 @@ python tests/text_offline.py [../skin.copacetic2]
 # Kodi's folder rules (exists and rmdir see a folder only with a trailing separator):
 # the image, Commons and temp folders emptied and kept, with the Commons refusals, the
 # old addon_data image folders deleted, the service told to serve its lists again; a
+# damaged lookup database (shared/sqlite.py) deleted and made again, by a Clear too; a
 # file that goes or can't go meanwhile skipped and the rest still deleted; each Clear
 # raises the kept count of Clears (cache_version) once the images are gone, before the
 # rows go, and publishes it; a blur, crop or text mask made after one gets a new path

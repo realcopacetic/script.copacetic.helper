@@ -30,8 +30,10 @@ from resources.lib.shared.json import JSONMerger, read_json, write_json
 from resources.lib.shared.profiles import copies_folder, save_outputs
 from resources.lib.shared.utilities import (
     ADDONDATA,
+    FACTORY_PIECES,
     TEMPLATES,
     build_pieces_path,
+    replace_file,
     resolver_cache_path,
     runtime_state_path,
     skin_id,
@@ -45,6 +47,20 @@ GIL_SHARE_SECS = 0.05
 # Seconds a build for a profile that isn't loaded sleeps instead, so it takes half a
 # core at most while Kodi is in use.
 QUIET_SECS = 0.05
+# The builders and every shared module they import, directly or through another
+# (tests/builder_offline.py checks the list), in resources/lib.
+BUILD_CODE = (
+    "builders/*.py",
+    "shared/genres.py",
+    "shared/hash.py",
+    "shared/json.py",
+    "shared/logger.py",
+    "shared/notices.py",
+    "shared/profiles.py",
+    "shared/sqlite.py",
+    "shared/utilities.py",
+    "shared/xml.py",
+)
 
 
 class BuildStopped(Exception):
@@ -53,17 +69,44 @@ class BuildStopped(Exception):
 
 def code_stamp() -> str:
     """
-    Digest of the helper's Python files (paths, sizes, times), so a build reuses no
-    piece an edited builder made, though its version is unchanged.
+    Digest of the Python code a build runs (BUILD_CODE), by content: an edited builder
+    reuses no piece it made before, while an update that leaves it alone reuses them all.
 
     :return: Short hex digest.
     """
-    files = sorted(
-        (str(path), stat.st_size, stat.st_mtime_ns)
-        for path in Path(__file__).parents[2].rglob("*.py")
-        if (stat := path.stat())
-    )
-    return short_hash(repr(files), 12)
+    lib = Path(__file__).parents[1]
+    files = sorted(path for pattern in BUILD_CODE for path in lib.glob(pattern))
+    digests = [(path.relative_to(lib).as_posix(), file_hash(path)) for path in files]
+    return short_hash(repr(digests), 12)
+
+
+def pieces_key() -> str:
+    """
+    What a kept build must share with this one: the skin and the build code. Not
+    cache_stamp, which every update changes (versions, template times).
+    """
+    return f"{skin_id(skin_path())}/{code_stamp()}"
+
+
+def adopt_factory_pieces() -> None:
+    """
+    Give a profile the build the skin ships, if this build code made it and not the
+    profile's last one (a new profile, a helper update), so only the groups that differ
+    are made. A build checks each by content; one that asked Kodi is never reused.
+    """
+    own = Path(build_pieces_path())
+    # The key comes first in the file, so another build's isn't parsed.
+    key = json.dumps({"key": pieces_key()})[:-1].encode()
+    try:
+        if own.exists():
+            with open(own, "rb") as file:
+                if file.read(len(key)) == key:
+                    return
+        content = Path(skin_path(FACTORY_PIECES)).read_bytes()
+        if content.startswith(key):
+            replace_file(own, content)
+    except OSError as e:
+        log.debug(f"adopt_factory_pieces → none adopted: {e}")
 
 
 def output_path(config: dict, copies: Path | None = None) -> str:
@@ -290,7 +333,9 @@ class BuildElements:
         self.spent[builder] += monotonic() - started
         if self.copies and instance.rules.asked_kodi:
             raise BuildStopped(f"{builder}/{mapping} asks Kodi")
-        reads = {name: self._read_digest(name, fields) for name in registry.read}
+        reads = {
+            name: self._read_digest(name, fields) for name in sorted(registry.read)
+        }
         return [None if instance.rules.asked_kodi else state, processed, reads]
 
     def _pause(self) -> None:
@@ -417,15 +462,19 @@ class BuildElements:
         """
         xbmcvfs.delete(resolver_cache_path(self.folder))
         self.runtime_manager.initialize_runtime_state()
-        # Not the stamp, which every update changes (skin version, template times).
-        key = f"{skin_id(skin_path())}/{code_stamp()}"
+        key = pieces_key()
         whole = len(self.selected) == len(BUILDER_CONFIG)
         last = read_json(build_pieces_path(self.folder), {}) if whole else {}
         if borrowed := bool(self.copies) and last.get("key") != key:
             last = read_json(build_pieces_path(), {})
-        if last.get("key") != key:
+        if last.get("key") != key or not isinstance(last.get("pieces"), dict):
             last = {}
-        values_to_write = self._process_builders(last.get("pieces", {}))
+        pieces = last.get("pieces", {})
+        values_to_write = self._process_builders(pieces)
+        # A group whose templates are gone leaves its builder's output too.
+        self.changed |= {
+            group.partition("/")[0] for group in pieces.keys() - self.pieces.keys()
+        }
         log.info(
             f"{self.__class__.__name__} → built {len(self.fresh)} of "
             f"{len(self.pieces)} template groups"
@@ -457,6 +506,7 @@ class BuildElements:
             self.controls_data,
             self.stamp,
             {**on_disk, **made},
+            self.runtime_manager.state_digest,
             resolver_cache_path(self.folder),
         )
         if not self.copies:

@@ -19,7 +19,7 @@ from typing import Any
 from xbmc import getLocalizedString
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
-from resources.lib.apis.cache import cache_only
+from resources.lib.apis.cache import cache_only, cached
 from resources.lib.library.json_map import HEAVY_FIELDS, trim_properties
 from resources.lib.library.library import (
     DirectoryItem,
@@ -165,7 +165,8 @@ class WidgetHandlers:
 
     def _next_up_cards(self, shows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """
-        Lowest unwatched non-special episode per show, in the shows' order.
+        Lowest unwatched non-special episode per show, in the shows' order: a light
+        read of every unwatched one to pick from, then the picks' details.
 
         :param shows: In-progress shows from VideoLibrary.GetTVShows.
         :return: Episode dicts carrying show-level studio, mpaa and art.
@@ -182,7 +183,7 @@ class WidgetHandlers:
             ],
             sort={"order": "ascending", "method": "episode"},
             parent="next_up",
-            properties=trim_properties("episode", HEAVY_FIELDS | {"art"}),
+            properties=["tvshowid", "season", "episode"],
         )
 
         # The bulk result is sorted by episode, so the first hit per show wins.
@@ -191,11 +192,36 @@ class WidgetHandlers:
             sid = ep.get("tvshowid")
             if sid in pending_ids and sid not in first_per_show:
                 first_per_show[sid] = ep
+        if not first_per_show:
+            return []
+
+        # JSON-RPC can't filter by id: these narrow it (numbers first, as they're
+        # quicker to test), the id then decides.
+        picks = [
+            {
+                "and": [
+                    {"field": "season", "operator": "is", "value": str(ep["season"])},
+                    {"field": "episode", "operator": "is", "value": str(ep["episode"])},
+                    title_filter([s["title"]], field="tvshow"),
+                ]
+            }
+            for s in shows
+            if (ep := first_per_show.get(s["tvshowid"]))
+        ]
+        details = fetch_raw(
+            "VideoLibrary.GetEpisodes",
+            "episode",
+            [{"or": picks}],
+            sort=None,
+            parent="next_up",
+            properties=trim_properties("episode", HEAVY_FIELDS | {"art"}),
+        )
+        by_id = {ep["episodeid"]: ep for ep in details}
 
         cards = []
         for s in shows:
-            ep = first_per_show.get(s["tvshowid"])
-            if ep is None:
+            pick = first_per_show.get(s["tvshowid"])
+            if pick is None or (ep := by_id.get(pick["episodeid"])) is None:
                 # Only unwatched specials remain, which the bulk query leaves out.
                 continue
             ep["studio"] = s.get("studio", [])
@@ -349,22 +375,7 @@ class WidgetHandlers:
                 method, self.dbtype, "random_genre", self.filter_folders
             )
         else:
-            rows = library_rows(
-                self.dbtype, None, None, None, "random_genre", ["songgenres"]
-            )
-            listed = json_call("AudioLibrary.GetGenres", parent="random_genre")
-            # The songgenres titles swap commas for hyphens; the rule needs the label.
-            labels = {
-                row["genreid"]: row["label"]
-                for row in listed.get("result", {}).get("genres", [])
-            }
-            # Kodi left-joins genres: an artist's song with no genre comes back as id 0.
-            sizes = Counter(
-                labels[genre["genreid"]]
-                for row in rows
-                for genre in row["songgenres"]
-                if genre["genreid"] in labels
-            )
+            sizes = self._music_genre_sizes()
         genres = seeded_genres(sizes, least, self.randomise, self.dbtype)
         if not genres:
             return
@@ -385,6 +396,37 @@ class WidgetHandlers:
         for _, li, _ in items or ():
             li.setProperties({"genre_pick": genre, "genre_seed": self.randomise})
         return items
+
+    def _music_genre_sizes(self) -> Counter:
+        """
+        Library albums or artists (type=) per genre, kept with the genre ids for
+        later loads: an hour, or until a library scan or clean ends.
+
+        :return: Item count per genre name.
+        """
+        from resources.lib.shared.chips import GENRE_IDS, GENRE_IDS_TTL
+
+        def count() -> Counter:
+            rows = library_rows(
+                self.dbtype, None, None, None, "random_genre", ["songgenres"]
+            )
+            listed = json_call("AudioLibrary.GetGenres", parent="random_genre")
+            # The songgenres titles swap commas for hyphens; the rule needs the label.
+            labels = {
+                row["genreid"]: row["label"]
+                for row in listed.get("result", {}).get("genres", [])
+            }
+            # Kodi left-joins genres: an artist's song with no genre comes back as id 0.
+            return Counter(
+                labels[genre["genreid"]]
+                for row in rows
+                for genre in row["songgenres"]
+                if genre["genreid"] in labels
+            )
+
+        # An empty count is asked again, as the library may only have been busy.
+        ttl = (GENRE_IDS_TTL, 0)
+        return Counter(cached(f"{GENRE_IDS}:sizes:{self.dbtype}", count, ttl))
 
     def _random_music(
         self, media_type: str, filters: list[dict[str, Any]], category: str, parent: str

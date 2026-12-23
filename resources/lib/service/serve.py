@@ -67,6 +67,9 @@ WAIT_MAX = 5
 # A slide shows for the dwell it replaces (4.8 s pause, 0.2 s fade), made LEAD s early.
 DWELL = 5.0
 LEAD = 1.5
+# The listener's wait in seconds: Kodi delivers rings only between waits, its own up to
+# 100 ms long. Shorter hears a ring sooner, but every wait costs CPU.
+LISTEN_POLL = 0.02
 # How often a held turn asks whether its trailer request is still on its way.
 HOLD_POLL = 0.25
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
@@ -385,7 +388,7 @@ class Server:
         Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
-        """Release the threads: the listener within a second, the others at once."""
+        """Release the threads: the listener within LISTEN_POLL, the others at once."""
         self.stopped = True
         self.rung.set()
         self.handed.set()
@@ -629,7 +632,7 @@ class Server:
         listener = _Listener(self._ring, self.calls.put)
         # Once it hears, so a load after this rings it.
         self._load()
-        while not self.stopped and not listener.waitForAbort(1):
+        while not self.stopped and not listener.waitForAbort(LISTEN_POLL):
             pass
 
     def _call(self) -> None:
@@ -698,52 +701,64 @@ class Server:
             self._ring(request._replace(value=_token(request.mark)))
 
     def _work(self) -> None:
-        """Serve each newest request; a ring during a serve or a move's wait wins."""
+        """
+        Serve each newest request; a ring during a serve or a move's wait wins. A pass
+        that raises is logged, once per traceback, and the next one runs.
+        """
         import resources.lib.plugin.handlers  # noqa: F401 warm before the first ring
 
-        while True:
-            self._idle()
-            self.rung.wait()
-            # Before the clear, so a net ring in between is let be.
-            self.busy = True
-            # Clear and take in one hold, so a ring between finds rung set.
-            with self.lock:
-                self.rung.clear()
-                if self.stopped:
-                    return
-                request, net, self.net = self.request, self.net, False
-                if net:
-                    window_id = topmost_window_id()
-                    requests = [arrival for _, arrival in self._arrivals(window_id)]
-                else:
-                    requests = [request]
-            if not requests:
-                continue
-            # Before the serve: what it answers.
-            texts = net and self._texts(requests)
-            if net and self.quiet.get(window_id) == texts:
-                continue
-            moving = not (net or request.again) and request.wait
-            if moving and self.rung.wait(request.wait):
-                continue
-            binds = self.binds
-            for request in requests:
-                if net:
-                    with self.lock:
-                        if self.rung.is_set():
-                            break
-                        self.request = request
-                try:
-                    # One bad item costs one serve.
-                    self._serve(request, net)
-                except Exception:
-                    log.exception(f"{self.__class__.__name__} → serve {request}")
-                self.ahead = None
-            if net and self.binds == binds and self._texts(requests) == texts:
+        seen = set()
+        while not self.stopped:
+            try:
+                self._pass()
+            except Exception:
+                # The next pass starts free (_idle), so the next ring is served.
+                log.exception_once(f"{self.__class__.__name__} → pass", seen)
+
+    def _pass(self) -> None:
+        """One pass of the worker: free it, wait for a ring and serve it."""
+        self._idle()
+        self.rung.wait()
+        # Before the clear, so a net ring in between is let be.
+        self.busy = True
+        # Clear and take in one hold, so a ring between finds rung set.
+        with self.lock:
+            self.rung.clear()
+            if self.stopped:
+                return
+            request, net, self.net = self.request, self.net, False
+            if net:
+                window_id = topmost_window_id()
+                requests = [arrival for _, arrival in self._arrivals(window_id)]
+            else:
+                requests = [request]
+        if not requests:
+            return
+        # Before the serve: what it answers.
+        texts = net and self._texts(requests)
+        if net and self.quiet.get(window_id) == texts:
+            return
+        moving = not (net or request.again) and request.wait
+        if moving and self.rung.wait(request.wait):
+            return
+        binds = self.binds
+        for request in requests:
+            if net:
                 with self.lock:
-                    if not self.rung.is_set():
-                        log.debug(f"{self.__class__.__name__} → net let be: {texts}")
-                        self.quiet[window_id] = texts
+                    if self.rung.is_set():
+                        break
+                    self.request = request
+            try:
+                # One bad item costs one serve.
+                self._serve(request, net)
+            except Exception:
+                log.exception(f"{self.__class__.__name__} → serve {request}")
+            self.ahead = None
+        if net and self.binds == binds and self._texts(requests) == texts:
+            with self.lock:
+                if not self.rung.is_set():
+                    log.debug(f"{self.__class__.__name__} → net let be: {texts}")
+                    self.quiet[window_id] = texts
 
     def _serve(self, arrival: Request, net: bool = False) -> None:
         """
