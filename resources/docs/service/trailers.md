@@ -118,6 +118,7 @@ full action reference.
 | `viewport` | `WxH` in skin coordinates, e.g. `1088x612` | empty | Size of the video window the trailer plays in. Turns on zoom. |
 | `window` | Any name, e.g. `home` | empty | The window or page the trailer plays in, so your skin can show it only there. |
 | `fullscreen` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`): the trailer goes full screen as soon as it starts. |
+| `measure` | `true`, `false` | `false` | `true` (or `1`, `yes`, `on`): measure a YouTube trailer's black bars from its still frames, for the zoom. See [Zoom](#zoom). |
 | `zoom` | `ladder`, or empty | empty | `ladder`: the skin zooms the inset video itself, from two steps the helper publishes. See [Zoom ladder](#zoom-ladder). |
 
 Quote any `key=value` token whose value can contain a comma, such as titles and paths,
@@ -143,7 +144,7 @@ The action sets these properties, which the service reads:
 | `trailer_window` | The `window` param |
 | `trailer_fullscreen` | The `fullscreen` param |
 | `trailer_zoom` | The `zoom` param |
-| `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared |
+| `trailer_source_ar`, `trailer_matte_ar`, `trailer_content_ar`, `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared |
 
 ## Full screen
 
