@@ -1290,8 +1290,8 @@ helper does nothing, so that press isn't overridden.
 | `dbid` | database id | required | The title's `ListItem.DBID` |
 | `focus` | control id | none | A control to focus once the listing has loaded |
 | `onfound` | builtins, separated by `\|` | none | Run once the title is found, before the dialogs close |
-| `onmissing` | builtins, separated by `\|` | none | Run when the library no longer has the title (not when the open is cancelled) |
-| `replace` | `true` | off | With the window already showing, the listing replaces its history (`Container.Update(…,replace)`), so Back leaves the window rather than returning to the old listing |
+| `onmissing` | builtins, separated by `\|` | none | Run when the lookup finds nothing (the title left the library, or the lookup failed); not when the open is cancelled |
+| `replace` | `true` | off | With the window already showing, the listing replaces its history (`Container.Update(…,replace)`), dropping the old listings: Back climbs the library tree from the new listing |
 
 The action runs after the rest of the click, so leave `Dialog.Close` out of the
 click: closing the dialog there leaves the window behind it taking keys during the

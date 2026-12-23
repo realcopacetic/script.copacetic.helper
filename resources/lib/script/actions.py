@@ -1604,7 +1604,7 @@ def library_open(dbtype: str, dbid: str, **kwargs: str) -> None:
     :param dbid: Library id.
     :param focus: Control to focus once the listing has loaded.
     :param onfound: Builtins, separated by |, run once the title is found.
-    :param onmissing: Builtins, separated by |, run when the library lacks the title.
+    :param onmissing: Builtins, separated by |, run when the lookup finds nothing.
     :param replace: true to replace the open window's history with the listing.
     """
     home_window = home()
