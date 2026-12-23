@@ -64,6 +64,8 @@ class Slideshow:
     DEFAULT_INTERVAL = 5
     # These paths, or an .xsp, have art per item.
     LIBRARY_PATHS = ("videodb://", "musicdb://", "library://")
+    # Seconds a slide stays once a window opens on it or a full-screen window closes.
+    REST = 5
     # Seconds: a slower failed slide (a dead share) waits the full interval.
     RETRY_WITHIN = 1
 
@@ -98,6 +100,8 @@ class Slideshow:
         self.seen = set()
         self.profile = None
         self.next_slide_at = 0.0
+        # A slide came due under a full-screen window or the skin's hold.
+        self.held = False
         self.slot = infolabel("Window(home).Property(slideshow_slot)") or "b"
         self.shown = None
         # The params its darken was measured by.
@@ -107,17 +111,30 @@ class Slideshow:
 
     def tick(self) -> None:
         """
-        Publish the next slide on interval lapse or profile change; when only the
+        Publish the next slide on interval lapse or profile change, but let the shown
+        one rest first as a window opens on it or full screen closes; when only the
         skin's params change, republish its darken, also under a paused visualisation.
         """
-        due = time.monotonic() >= self.next_slide_at or self._config() != self.profile
+        now = time.monotonic()
+        # 0.0 is the service asking for a slide at once.
+        forced = not self.next_slide_at or self._config() != self.profile
+        due = forced or now >= self.next_slide_at
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
+        moved = bool(self.shown) and query != self.query
+        paused = due and self._paused()
+        self.held |= paused
+        rest = self.shown and not forced and (moved or self.held)
+        if due and not paused and not rest:
+            self.held = False
+            self._advance(query)
+            return
         # Home's exit params land under a paused visualisation too, as its floor
         # shows; nothing shows under the other full-screen windows, so that waits.
-        if due and not self._paused():
-            self._advance(query)
-        elif self.shown and query != self.query and not condition(UNSEEN):
+        if moved and not condition(UNSEEN):
             self._redarken(query)
+        if rest and not paused:
+            self.held = False
+            self.next_slide_at = max(self.next_slide_at, now + self.REST)
 
     def _paused(self) -> bool:
         """

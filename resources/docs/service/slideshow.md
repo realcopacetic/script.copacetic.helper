@@ -23,6 +23,9 @@ All properties on this page are on the Home window (`10000`).
   source, unless the slideshow is paused or held; then it waits until it resumes.
 - When `slideshow_artwork_params` changes, the current slide's darken is published
   again at once (see [Processing options](#processing-options)).
+- The current slide stays for at least 5 seconds after `slideshow_artwork_params`
+  changes, or after a pause or hold that a slide came due in, so a window never opens on
+  a slide that changes at once.
 - The slideshow pauses while a full-screen window is active: `fullscreenvideo`,
   `fullscreengame`, `visualisation` or `slideshow` (Kodi's picture slideshow). Under
   `visualisation` a change of `slideshow_artwork_params` still republishes the

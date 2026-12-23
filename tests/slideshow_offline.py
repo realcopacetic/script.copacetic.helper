@@ -3,10 +3,11 @@ Offline checks for the background slideshow's rests (resources/lib/art/slideshow
 Kodi's conditions read from the active windows: a due slide waits under each of Kodi's
 full-screen windows (video, game, visualisation, picture slideshow) and the skin's
 hold; new darken params redarken the shown slide under a visualisation, whose blur
-shows, but wait under the other full-screen windows, which show no slide; the splash
-saves the slide's own blur only when the skin's params ask and the slide was blurred;
-a slide that comes ready during a profile switch isn't shown; a new source with
-nothing in it clears the slide.
+shows, but wait under the other full-screen windows, which show no slide; the shown
+slide rests as a window opens on it or full screen closes, unless one is asked for at
+once; the splash saves the slide's own blur only when the skin's params ask and the
+slide was blurred; a slide that comes ready during a profile switch isn't shown; a new
+source with nothing in it clears the slide.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -79,6 +80,52 @@ class Rests(unittest.TestCase):
                     self.show._redarken.assert_called_once_with("darken=1")
                 else:
                     self.show._redarken.assert_not_called()
+
+    def _shown(self, query: str, due: float) -> None:
+        """Have a slide on show, by ``query``, its next at ``due``."""
+        self.show.shown, self.show.query = "fanart.jpg", query
+        self.show.next_slide_at = due
+
+    def test_a_window_opening_on_a_due_slide_lets_the_shown_one_rest(self):
+        self._shown("darken=0", 100.0)
+        with patch.object(slideshow.time, "monotonic", side_effect=[100.0, 104.9, 105]):
+            self.show.tick()
+            self.show._redarken.assert_called_once_with("darken=1")
+            self.show.query = "darken=1"
+            self.show.tick()
+            self.show._advance.assert_not_called()
+            self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+
+    def test_a_slide_overdue_under_full_screen_rests_once_it_closes(self):
+        self._shown("darken=1", 100.0)
+        self.active = {"visualisation"}
+        with patch.object(
+            slideshow.time, "monotonic", side_effect=[100, 200, 204, 205]
+        ):
+            self.show.tick()
+            self.active = set()
+            self.show.tick()
+            self.show.tick()
+            self.show._advance.assert_not_called()
+            self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+
+    def test_a_long_interval_is_not_cut_short_by_a_rest(self):
+        self._shown("darken=0", 160.0)
+        with patch.object(slideshow.time, "monotonic", return_value=100.0):
+            self.show.tick()
+        self.assertEqual(self.show.next_slide_at, 160.0)
+
+    def test_a_slide_asked_for_at_once_does_not_wait(self):
+        self._shown("darken=0", 0.0)
+        self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+        self._shown("darken=0", 100.0)
+        self.show._config.return_value = "movies"
+        with patch.object(slideshow.time, "monotonic", return_value=50.0):
+            self.show.tick()
+        self.assertEqual(self.show._advance.call_count, 2)
 
 
 class Switching(unittest.TestCase):
