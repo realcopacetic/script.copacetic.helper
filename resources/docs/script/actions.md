@@ -1025,8 +1025,9 @@ moved to another control meanwhile:
 
 A skin that opts in to the builder can ring the running service instead, with the
 same params joined by `&`. It skips the interpreter start, so focus moves almost at
-once: the service hears a ring in about 20 ms. The service runs one ring at a time, so a
-repeated key's ring finds focus already moved and, with `from`, moves nothing.
+once: the service hears a ring within a millisecond
+([how](../service/serve.md#how-a-ring-is-heard)). The service runs one ring at a time,
+so a repeated key's ring finds focus already moved and, with `from`, moves nothing.
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
