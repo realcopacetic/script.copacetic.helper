@@ -7,13 +7,17 @@ Also runs the skin's action rings, turns slide families and typed lines. The rin
 resources/docs/service/serve.md.
 """
 
+import codecs
+import json
 import math
 import secrets
+import socket
 import time
+from contextlib import suppress
 from itertools import chain, count, cycle, islice, takewhile
 from queue import SimpleQueue
 from threading import Event, Lock, RLock, Thread
-from typing import Callable, NamedTuple
+from typing import Callable, Iterator, NamedTuple
 
 import xbmc
 from xbmcgui import ListItem, Window, getCurrentWindowDialogId, getCurrentWindowId
@@ -28,6 +32,7 @@ from resources.lib.shared.utilities import (
     condition,
     home,
     infolabel,
+    json_call,
     parse_bool,
     plugin_path,
     to_float,
@@ -75,6 +80,31 @@ LOAD = "serve_load"
 LOAD_DIALOG = "serve_load_dialog"
 PLUGIN = "plugin://script.copacetic.helper/?"
 WAIT, NONE = "wait", "none"
+# Kodi's JSON-RPC socket (services.esenabled, its default port): a ring arrives there
+# at once, where a Monitor's waits up to 100 ms for its thread's next look.
+WIRE = ("127.0.0.1", 9090)
+# Seconds a new socket has to prove it is this Kodi's, and between tries of one.
+WIRE_WAIT, WIRE_RETRY = 3, 60
+# Asks the socket for rings only (Other), so playback and scans send it nothing.
+WIRE_RINGS = {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "JSONRPC.SetConfiguration",
+    "params": {
+        "notifications": {
+            "Application": False,
+            "AudioLibrary": False,
+            "GUI": False,
+            "Input": False,
+            "Other": True,
+            "PVR": False,
+            "Player": False,
+            "Playlist": False,
+            "System": False,
+            "VideoLibrary": False,
+        }
+    },
+}
 POLL = 0.1
 # Seconds a probe may say wait before it counts
 # as none, so a lost rail isn't watched forever.
@@ -82,9 +112,6 @@ WAIT_MAX = 5
 # A slide shows for the dwell it replaces (4.8 s pause, 0.2 s fade), made LEAD s early.
 DWELL = 5.0
 LEAD = 1.5
-# The listener's wait in seconds: Kodi delivers rings only between waits, its own up to
-# 100 ms long. Shorter hears a ring sooner, but every wait costs CPU.
-LISTEN_POLL = 0.02
 # How often a held turn asks whether its trailer request is still on its way.
 HOLD_POLL = 0.25
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
@@ -343,6 +370,87 @@ def _refit(window_id: int, list_id: int) -> None:
         Thread(target=_fit, args=(fit, (list_id, land)), daemon=True).start()
 
 
+def _hear(
+    ring: Callable[[Request], None],
+    call: Callable[[tuple[str, dict[str, str]]], None],
+    sender: str,
+    method: str,
+) -> None:
+    """
+    Record a ring from the skin, however it was heard.
+
+    :param ring: Takes a serve ring's request.
+    :param call: Takes an action ring's verb and params.
+    :param sender: Announcement sender.
+    :param method: Other.serve?<fields>, Other.serve bare, or Other.<call>?<params>.
+    """
+    verb, _, query = method.removeprefix("Other.").partition("?")
+    if sender != log.ADDON_ID:
+        return
+    if verb == VERB:
+        ring(Request.parse(query))
+    elif verb in CALLS | LONG_CALLS:
+        call((verb, parse_plugin_argv(["", "", query])))
+
+
+class _Stranger(OSError):
+    """The socket is not this Kodi's: it never rang the word, or isn't a Kodi's."""
+
+
+def _wired(wire: socket.socket) -> Iterator[tuple[str, str]]:
+    """
+    A socket's announcements once it is this Kodi's (two on a machine share the port):
+    after its first answer a word is rung, and all heard since follows the word.
+
+    :param wire: The connected socket.
+    :return: Each announcement's sender and method, until the socket closes.
+    """
+    word = f"wire{secrets.token_hex(4)}"
+    wire.sendall(json.dumps(WIRE_RINGS).encode())
+    until, proven, held, text = 0.0, False, [], ""
+    parse = json.JSONDecoder().raw_decode
+    decode = codecs.getincrementaldecoder("utf-8")("replace").decode
+    while True:
+        try:
+            chunk = wire.recv(4096)
+        except socket.timeout:
+            # Silent since the word: another Kodi's. Before any answer: a slow one's.
+            if until:
+                raise _Stranger from None
+            raise
+        if not chunk:
+            return
+        text += decode(chunk)
+        while text:
+            try:
+                message, end = parse(text)
+            except ValueError:
+                break
+            text = text[end:].lstrip()
+            if not isinstance(message, dict):
+                raise _Stranger
+            if not until:
+                # Kodi has answered, so it has the socket and the word will reach it.
+                until = time.monotonic() + WIRE_WAIT
+                json_call(
+                    "JSONRPC.NotifyAll",
+                    params={"sender": log.ADDON_ID, "message": word},
+                    parent="wire",
+                )
+            heard = message.get("params", {}).get("sender"), message.get("method", "")
+            if proven:
+                yield heard
+            elif heard == (log.ADDON_ID, f"Other.{word}"):
+                proven = True
+                wire.settimeout(None)
+                yield from (heard, *held)
+            elif time.monotonic() > until:
+                # Another Kodi's rings can keep a read from ever timing out.
+                raise _Stranger
+            else:
+                held.append(heard)
+
+
 class _Listener(xbmc.Monitor):
     """Hears the skin's rings; only records them (it can run inside a serve's wait)."""
 
@@ -362,13 +470,7 @@ class _Listener(xbmc.Monitor):
         :param method: Other.serve?<fields>, Other.serve bare, or Other.<call>?<params>.
         :param data: Unused.
         """
-        verb, _, query = method.removeprefix("Other.").partition("?")
-        if sender != log.ADDON_ID:
-            return
-        if verb == VERB:
-            self.ring(Request.parse(query))
-        elif verb in CALLS | LONG_CALLS:
-            self.call((verb, parse_plugin_argv(["", "", query])))
+        _hear(self.ring, self.call, sender, method)
 
 
 class Server:
@@ -397,14 +499,18 @@ class Server:
         self.turn, self.handed = None, Event()
         self.kept = {}
         self.calls = SimpleQueue()
+        self.wire = None
         Thread(target=self._listen, daemon=True).start()
         Thread(target=self._work, daemon=True).start()
         Thread(target=self._rotate, daemon=True).start()
         Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
-        """Release the threads: the listener within LISTEN_POLL, the others at once."""
+        """Release the threads: a Monitor's listener within a second, the rest at once."""
         self.stopped = True
+        if wire := self.wire:
+            with suppress(OSError):
+                wire.shutdown(socket.SHUT_RDWR)
         self.rung.set()
         self.handed.set()
         self.calls.put(None)
@@ -643,12 +749,49 @@ class Server:
             self.rung.set()
 
     def _listen(self) -> None:
-        """Made here: Kodi calls a Monitor back on the thread that created it."""
+        """
+        Hears rings on Kodi's socket while it answers, else through a Monitor (made
+        here: Kodi calls one back on the thread that created it).
+        """
         listener = _Listener(self._ring, self.calls.put)
         # Once it hears, so a load after this rings it.
         self._load()
-        while not self.stopped and not listener.waitForAbort(LISTEN_POLL):
-            pass
+        # What it has heard so far, before a socket takes over from it.
+        listener.waitForAbort(0.001)
+        tries = True
+        while not self.stopped:
+            try:
+                with socket.create_connection(WIRE, WIRE_WAIT) as self.wire:
+                    # After the wire is kept, so a stop either side of here ends it.
+                    for heard in () if self.stopped else _wired(self.wire):
+                        # Proven: the socket hears alone, and a dropped Monitor's
+                        # queued calls no longer run, so no ring is heard twice.
+                        if listener:
+                            log.debug(
+                                f"{self.__class__.__name__} → hears on the socket"
+                            )
+                        listener = None
+                        try:
+                            _hear(self._ring, self.calls.put, *heard)
+                        except Exception:
+                            log.exception(f"{self.__class__.__name__} → ring {heard}")
+            except _Stranger:
+                # Each try would cost the Monitor WIRE_WAIT of hearing nothing.
+                tries = False
+                log.debug(f"{self.__class__.__name__} → socket {WIRE} is another's")
+            except OSError:
+                pass
+            except Exception:
+                tries = False
+                log.exception(f"{self.__class__.__name__} → socket {WIRE}")
+            if self.stopped:
+                return
+            if not listener:
+                log.debug(f"{self.__class__.__name__} → socket closed, a Monitor hears")
+                listener = _Listener(self._ring, self.calls.put)
+            for _ in range(WIRE_RETRY) if tries else count():
+                if self.stopped or listener.waitForAbort(1):
+                    return
 
     def _call(self) -> None:
         """

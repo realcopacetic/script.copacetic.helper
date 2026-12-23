@@ -126,6 +126,24 @@ With no `lists`, the ring serves the window's last request again under its own m
 info dialog closing back to its window). With no `mark` (bare `serve`), the ring is
 [the net](#the-net), whatever else it carries.
 
+### How a ring is heard
+
+The service listens on Kodi's local JSON-RPC socket (127.0.0.1:9090), where Kodi writes
+each notification as it happens, so a ring is heard in under a millisecond and the
+listener uses no CPU while nothing rings. On connecting it asks for `Other`
+notifications only (rings). Once Kodi answers, it rings a one-off word and waits up to
+3 s to hear it back: two Kodis on one machine share the port, and a socket that answers
+but never rings the word is another program's, left alone for the session.
+
+Without the socket the service hears through an `xbmc.Monitor`, whose callbacks Kodi
+runs only every 100 ms: a ring then waits 50 ms on average. That happens when *Settings
+> Services > Control > Allow remote control from applications on this system*
+(`services.esenabled`, on by default) is off, when `advancedsettings.xml` moves the port
+(`jsonrpc/tcpport`), and after Kodi closes the socket. The service tries the socket
+again every 60 s. Only one of the two listens at a time, so no ring is heard twice;
+what the Monitor heard before a connection is served first, and what the socket heard
+before the word is served after it.
+
 ### Two rings in one dialog
 
 A window's own rings (no `window=`) keep one arrival per window: its newest ring,

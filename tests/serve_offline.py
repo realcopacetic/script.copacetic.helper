@@ -72,7 +72,9 @@ answer bound into the window measures it again.
 Run from the helper root: python tests/serve_offline.py
 """
 
+import json
 import os
+import socket
 import sys
 import tempfile
 import time
@@ -163,6 +165,7 @@ def _server(*probes: str) -> serve.Server:
     server.binds, server.quiet = 0, {}
     server.turn, server.handed, server.kept = None, Event(), {}
     server.calls = SimpleQueue()
+    server.wire = None
     blank = Mock(**{"getArt.return_value": ""})  # no family
     server._handle = Mock(return_value=[("plugin://x/1", blank, False)])
     server._bind = Mock()
@@ -215,6 +218,8 @@ class ServeTest(unittest.TestCase):
             patch.object(serve, "Window", return_value=home),
             patch.object(serve, "home_property", lambda k: self.props.get(k, "")),
             patch.object(serve, "POLL", 0),
+            # No socket: the Monitor hears (WireTest has the socket's own).
+            patch.object(serve.socket, "create_connection", side_effect=OSError),
         ]
         for p in self.patches:
             p.start()
@@ -1898,6 +1903,135 @@ class ServeTest(unittest.TestCase):
         bound = window.return_value.getControl.return_value.addItems.call_args_list
         self.assertEqual(bound[0].args[0], [items[0][1], items[1][1]])
         self.assertEqual(len(bound[1].args[0]), 1)  # the blank item
+
+
+class WireTest(unittest.TestCase):
+    """The listener on a socket that stands in for Kodi's JSON-RPC one."""
+
+    RING = "serve?lists=9010:6910&mark=moved_primary&is=m1&wait=225"
+
+    def setUp(self) -> None:
+        self.kodi = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(self.kodi.close)
+        self.server = _server()
+        self.server._ring, self.server._load = Mock(), Mock()
+        # Each Monitor made hears nothing and reports Kodi's abort, ending the listener.
+        self.monitors = Mock(side_effect=lambda *_: Mock(waitForAbort=lambda s: True))
+        for p in (
+            patch.object(serve, "WIRE", self.kodi.getsockname()),
+            patch.object(serve, "WIRE_WAIT", 0.2),
+            patch.object(serve, "_Listener", self.monitors),
+        ):
+            p.start()
+            self.addCleanup(p.stop)
+
+    @staticmethod
+    def _announce(message: str, sender: str = "script.copacetic.helper") -> bytes:
+        """An announcement as Kodi writes it."""
+        params = {"data": None, "sender": sender}
+        note = {"jsonrpc": "2.0", "method": f"Other.{message}", "params": params}
+        return json.dumps(note, ensure_ascii=False).encode()
+
+    def _listen(self, *sent: Callable[[socket.socket, str], None]) -> None:
+        """Run the listener against a Kodi that answers, then does each step at the word."""
+        rung = SimpleQueue()
+
+        def kodi() -> None:
+            client, _ = self.kodi.accept()
+            self.addCleanup(client.close)
+            client.recv(4096)  # its SetConfiguration
+            client.sendall(b'{"id":1,"jsonrpc":"2.0","result":{}}')
+            word = rung.get()
+            for step in sent:
+                step(client, word)
+
+        Thread(target=kodi, daemon=True).start()
+        notify = lambda method, params, parent: rung.put(params["message"])
+        with patch.object(serve, "json_call", side_effect=notify):
+            self.server._listen()
+
+    def test_the_socket_hears_once_proven_and_the_monitor_goes(self) -> None:
+        def kodi(client: socket.socket, word: str) -> None:
+            early, ring = self._announce(self.RING + "&echo=1"), self._announce(
+                self.RING
+            )
+            other = self._announce(self.RING, sender="another.addon")
+            late = self._announce("serve?mark=é&is=m2")
+            cut = late.index("é".encode()) + 1
+            # A ring heard before the word follows it; then objects back to back,
+            # one split across reads and one split inside a two-byte letter.
+            client.sendall(early + self._announce(word) + other + ring[:20])
+            time.sleep(0.05)
+            client.sendall(ring[20:] + late[:cut])
+            time.sleep(0.05)
+            client.sendall(late[cut:])
+            client.close()
+
+        self._listen(kodi)
+        self.assertEqual(
+            self.server._ring.call_args_list,
+            [
+                call(MOVE._replace(echo="1")),
+                call(MOVE),
+                call(serve.Request(mark="é", value="m2")),
+            ],
+        )
+        # One Monitor until the word, one more once Kodi closed the socket.
+        self.assertEqual(self.monitors.call_count, 2)
+
+    def test_a_socket_that_never_rings_the_word_is_left_for_good(self) -> None:
+        for sent in (self._announce(self.RING), b"220 ready\r\n"):
+            with self.subTest(sent=sent):
+                waits = iter([False] * 200 + [True])
+                self.monitors.reset_mock()
+                self.monitors.side_effect = lambda *_: Mock(
+                    waitForAbort=lambda s: next(waits)
+                )
+                self._listen(lambda client, word: client.sendall(sent))
+                self.server._ring.assert_not_called()
+                self.assertEqual(self.monitors.call_count, 1)  # it hears throughout
+                self.assertIsNone(next(waits, None))  # past 60 waits with no new try
+
+    def test_no_socket_or_no_answer_keeps_the_monitor_and_tries_again(self) -> None:
+        refused = Mock(side_effect=ConnectionRefusedError)
+        silent = Mock(side_effect=socket.create_connection)  # never accepted
+        for tries in (refused, silent):
+            with self.subTest(tries=tries):
+                waits = iter([False] * 131 + [True])
+                self.monitors.reset_mock()
+                self.monitors.side_effect = lambda *_: Mock(
+                    waitForAbort=lambda s: next(waits)
+                )
+                with patch.object(serve.socket, "create_connection", tries):
+                    self.server._listen()
+                self.assertEqual(tries.call_count, 3)  # at the start, then each 60 s
+                self.assertEqual(self.monitors.call_count, 1)
+
+    def test_a_bad_ring_costs_itself_not_the_listener(self) -> None:
+        def kodi(client: socket.socket, word: str) -> None:
+            bad = self._announce("serve?lists=x:y&mark=moved_primary&is=m0")
+            client.sendall(self._announce(word) + bad + self._announce(self.RING))
+            client.close()
+
+        with patch.object(serve.log, "exception") as failed:
+            self._listen(kodi)
+        failed.assert_called_once()
+        self.server._ring.assert_called_once_with(MOVE)
+
+    def test_stop_ends_a_listener_waiting_on_the_socket(self) -> None:
+        proven = Event()
+
+        def kodi(client: socket.socket, word: str) -> None:
+            client.sendall(self._announce(word) + self._announce(self.RING))
+
+        self.server._ring.side_effect = lambda _: proven.set()
+        listener = Thread(target=self._listen, args=(kodi,), daemon=True)
+        listener.start()
+        self.assertTrue(proven.wait(2))
+        self.server.stop()
+        listener.join(2)
+        self.assertFalse(listener.is_alive())
+        self.assertEqual(self.monitors.call_count, 1)  # none made after the stop
 
 
 class FitTest(unittest.TestCase):
