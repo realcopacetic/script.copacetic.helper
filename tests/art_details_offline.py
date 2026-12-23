@@ -1928,6 +1928,10 @@ class ArtDetailsTest(unittest.TestCase):
         for row in (first, second):
             art.TILES.ask(row, mock.Mock(current=lambda: True), 0)
         self.assertEqual((first.outranked(), second.outranked()), (True, False))
+        portrait = art.Row((self.IMAGES[0],))  # no list: before both
+        art.TILES.ask(portrait, mock.Mock(current=lambda: True), 0)
+        self.assertEqual((second.outranked(), portrait.outranked()), (True, False))
+        art.TILES.asked.pop(portrait)
         focused.clear()
         self.assertEqual((first.outranked(), second.outranked()), (False, True))
         focused.add("51")

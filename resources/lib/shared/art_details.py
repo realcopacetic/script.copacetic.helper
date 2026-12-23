@@ -9,6 +9,7 @@ Called by plugin/areas/metadata.py, script/actions.py and service/monitor.py.
 """
 
 import json
+import math
 import posixpath
 import re
 import unicodedata
@@ -961,11 +962,13 @@ class Row(NamedTuple):
 
     def outranked(self) -> bool:
         """
-        Whether another row asked goes first: a focused list's (its whole row before its
-        first screens), else the one asked longest ago.
+        Whether another row asked goes first: one with no list (a portrait), then a
+        focused list's (its whole row before its first screens), then the oldest asked.
         """
 
-        def rank(row: Row) -> int:
+        def rank(row: Row) -> float:
+            if not row.list_id:
+                return math.inf
             return len(row.images) if row.focused() else 0
 
         return max([*TILES.asked], key=rank, default=self) != self
