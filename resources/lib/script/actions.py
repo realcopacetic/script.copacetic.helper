@@ -420,14 +420,18 @@ def load_profile(name: str, held: str = "", **kwargs: str) -> None:
 def _await_load() -> None:
     """
     Wait until a LoadProfile just sent has loaded or been given up: two builtins in a
-    row land with no dialog up. Kodi runs builtins under its code prompt too, and queues
-    the load as the prompt closes; wait=True would hold the GIL.
+    row land, and a frame ends, with no dialog up. Kodi runs builtins under its code
+    prompt and while the load stops services; wait=True would hold the GIL.
     """
     monitor, quiet = xbmc.Monitor(), 0
     while quiet < 2:
         token = str(time.monotonic_ns())
+        landed = f"String.IsEqual(Window(home).Property(helper_load_token),{token})"
+        # Kodi keeps a condition's answer until the frame ends, so asked before the
+        # token is sent, it can't turn true inside the load, which draws none.
+        condition(landed)
         xbmc.executebuiltin(f"SetProperty(helper_load_token,{token},home)")
-        while home().getProperty("helper_load_token") != token:
+        while not condition(landed):
             if monitor.waitForAbort(0.1):
                 return
         quiet = 0 if condition("System.HasVisibleModalDialog") else quiet + 1
