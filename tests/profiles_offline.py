@@ -202,24 +202,50 @@ class Outputs(unittest.TestCase):
 
 
 class LoadProfile(unittest.TestCase):
-    """Kodi's side: each poll is a frame; the prompt stays up for some of them."""
+    """
+    Kodi's side: each poll is a frame; the prompt stays up for some of them. A load
+    then stops services for some more, running builtins but drawing no frame, and a
+    condition keeps its answer, one per window, until a frame ends.
+    """
 
-    def switch(self, loads: bool, restored: bool = True) -> tuple[dict, Mock]:
-        """Switch from Ash to Kids behind a two-frame prompt; the properties left."""
+    def switch(
+        self, loads: bool, restored: bool = True, stopping: int = 5
+    ) -> tuple[dict, Mock]:
+        """
+        Switch from Ash to Kids behind a two-frame prompt; the properties left.
+
+        :param stopping: Polls the load takes to stop the services.
+        """
         window = Window()
         window.props["splash_held"] = "Kids"
         prompt = iter([True, True])
+        window_open = {"id": "prompt"}
         profile = {"name": "Ash"}
+        polls = iter(range(stopping if loads else 0))
+        answers = {}
 
         def builtin(command):
             if command.startswith("SetProperty(helper_load_token,"):
                 window.props["helper_load_token"] = command.split(",")[1]
 
-        def visible(_):
-            up = next(prompt, False)
-            if not up and loads:
-                profile["name"] = "Kids"
-            return up
+        def ask(text):
+            if text == "System.HasVisibleModalDialog":
+                return window_open["id"] == "prompt"
+            token = window.props.get("helper_load_token")
+            key = window_open["id"], text
+            return answers.setdefault(key, bool(token) and f",{token})" in text)
+
+        def poll(_):
+            if next(prompt, False):
+                answers.clear()
+            elif window_open["id"] == "prompt":
+                # The load, if any, starts as the prompt closes, with no frame between.
+                window_open["id"] = "home"
+            elif next(polls, None) is None:
+                answers.clear()
+                if loads:
+                    profile["name"] = "Kids"
+            return False
 
         def prop(key, value=False):
             if value:
@@ -227,12 +253,12 @@ class LoadProfile(unittest.TestCase):
             else:
                 window.props.pop(key, None)
 
-        monitor = Mock(**{"waitForAbort.return_value": False})
+        monitor = Mock(**{"waitForAbort.side_effect": poll})
         monitor.abortRequested.return_value = False
         with (
             patch.object(actions, "home", return_value=window),
             patch.object(actions, "window_property", side_effect=prop),
-            patch.object(actions, "condition", side_effect=visible),
+            patch.object(actions, "condition", side_effect=ask),
             patch.object(actions, "infolabel", side_effect=lambda _: profile["name"]),
             patch.object(actions, "skin_uses_builder", return_value=True),
             patch.object(actions.xbmc, "executebuiltin", side_effect=builtin),
