@@ -12,6 +12,7 @@ import sys
 import time
 from threading import Thread, Timer
 from typing import Any, Callable
+from xml.etree.ElementTree import ParseError
 
 import xbmc
 
@@ -28,7 +29,7 @@ from resources.lib.builders.build_elements import (
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
 from resources.lib.plugin.ask import ROWS_PROPERTY
-from resources.lib.service import clashes
+from resources.lib.service import clashes, gui_scale
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
 from resources.lib.service.rows import RowServer
 from resources.lib.service.serve import Server
@@ -75,6 +76,8 @@ from resources.lib.shared.utilities import (
 ACTIVE_PROPERTY = "helper_active"
 # Set with it while the skin names speed dial; addon.xml's Pin/Unpin test it instead.
 SPEED_DIAL_PROPERTY = "helper_speed_dial"
+# Set with it while the GUI fills the screen exactly (service/gui_scale.py).
+UNSCALED_PROPERTY = "helper_gui_unscaled"
 # A token _settle posts through Kodi's builtin queue to see when the queue has run.
 SETTLE_PROPERTY = "helper_settle"
 # Seconds _settle waits at most for Kodi's queue to run with no yes/no dialog seen.
@@ -167,6 +170,8 @@ class Monitor(xbmc.Monitor):
         self.closed = {}
         self.clash_features = ()
         self.clash_due = 0.0
+        # What UNSCALED_PROPERTY was last worked out from; None for not yet.
+        self.gui_state = None
         # A profile load restarts services and reloads
         # the skin: a number left set fetches twice.
         for name in SCAN_VERSIONS.values():
@@ -174,6 +179,7 @@ class Monitor(xbmc.Monitor):
         # Left by a service stopped on Kodi's abort, which makes no GUI calls.
         window_property(ACTIVE_PROPERTY)
         window_property(SPEED_DIAL_PROPERTY)
+        window_property(UNSCALED_PROPERTY)
         window_property(BUILDING)
         window_property(ROWS_PROPERTY)
         # Left by a switch that loaded this profile, or one that never did.
@@ -322,6 +328,20 @@ class Monitor(xbmc.Monitor):
             # Not worth the activation; the poller checks again.
             log.exception(f"{self.__class__.__name__} → Clashes check failed")
 
+    def _watch_gui_scale(self) -> None:
+        """
+        Publish whether the GUI fills the screen exactly, each time Kodi saves its
+        settings or changes mode. A file caught half written is read again next pass.
+        """
+        if (state := gui_scale.state()) == self.gui_state:
+            return
+        try:
+            unscaled = gui_scale.unscaled(state[0])
+        except ParseError:
+            return
+        self.gui_state = state
+        window_property(UNSCALED_PROPERTY, value=unscaled and "true")
+
     def _check_clashes(self, answers: dict | None = None) -> None:
         """
         Apply the answers about add-ons that clash, here alone so no two writes
@@ -347,12 +367,14 @@ class Monitor(xbmc.Monitor):
         if gui:
             window_property(ACTIVE_PROPERTY)
             window_property(SPEED_DIAL_PROPERTY)
+            window_property(UNSCALED_PROPERTY)
             window_property(ROWS_PROPERTY)
             self.player_monitor.release()
             clear_slides()
         self.server.stop()
         self.rows.stop()
         self.player_monitor = self.slideshow = self.server = self.rows = None
+        self.gui_state = None
         log.info(f"{self.__class__.__name__} → Inactive, skin left")
 
     def _builder_elements(self, start: bool = False) -> None:
@@ -847,8 +869,9 @@ class Monitor(xbmc.Monitor):
         """
         Polling loop: trailer session watchdog, seek offset expiry, Play next's
         switch-off, skip segments, endless queue, the game OSD's blur, slideshow (not
-        while asleep or the display is off), held speed dial refreshes, clashes on a
-        feature or add-on change, other profiles' outputs, lyrics, a daily cache prune.
+        while asleep or the display is off), the GUI's scale, held speed dial refreshes,
+        clashes on a feature or add-on change, other profiles' outputs, lyrics, a daily
+        cache prune.
         """
         # Wall-clock, so it runs on through suspend.
         if (now := time.time()) >= self.prune_due:
@@ -875,6 +898,7 @@ class Monitor(xbmc.Monitor):
             self.slideshow.next_slide_at = 0.0
         elif not (self.asleep or self.display_off):
             self._guard(self.slideshow.tick)
+        self._guard(self._watch_gui_scale)
         self._guard(release_refresh)
         self._guard(self._build_others, now)
         # A minute apart: its conditions each pause Kodi's frame.

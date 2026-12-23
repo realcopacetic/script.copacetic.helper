@@ -1463,6 +1463,7 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
             [
                 (monitor.ACTIVE_PROPERTY,),
                 (monitor.SPEED_DIAL_PROPERTY,),
+                (monitor.UNSCALED_PROPERTY,),
                 (monitor.ROWS_PROPERTY,),
             ],
         )
@@ -1863,7 +1864,7 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.service.others_stale = False
         self.service.others_build = None
         self.service.asleep = self.service.display_off = False
-        self.service.waitForAbort = Mock()
+        self.service.waitForAbort, self.service.gui_state = Mock(), None
         for target, name, value in (
             (monitor.clashes, "condition", lambda text: text in self.on),
             (monitor.clashes, "apply", Mock(return_value=["script.cu.lrclyrics"])),
@@ -1912,6 +1913,26 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         slideshow.tick.assert_called_once()
 
 
+class GuiScaleFollows(unittest.TestCase):
+    """helper_gui_unscaled is worked out once per save or mode, again if half written."""
+
+    def test_once_per_change(self):
+        service = object.__new__(monitor.Monitor)
+        service.gui_state = None
+        home = sys.modules["xbmcgui"].Window()
+        seen = []
+        scale = Mock()
+        scale.state.side_effect = [("a", 0, 0)] * 2 + [("a", 1, 9)] * 3 + [("b", 1, 9)]
+        scale.unscaled.side_effect = [True, monitor.ParseError, False, True]
+        with patch.object(monitor, "gui_scale", scale):
+            for _ in range(6):
+                service._watch_gui_scale()
+                seen.append(home.getProperty(monitor.UNSCALED_PROPERTY))
+        self.assertEqual(seen, ["true", "true", "true", "", "", "true"])
+        self.assertEqual(scale.unscaled.call_count, 4)
+        self.assertEqual(scale.unscaled.call_args, call("b"))
+
+
 class DailyPrune(unittest.TestCase):
     """
     The poll's daily prune: the API cache's expired rows, then Commons' pictures; a
@@ -1928,6 +1949,7 @@ class DailyPrune(unittest.TestCase):
         self.service.others_build = None
         self.service.clash_features = monitor.clashes.features()
         self.service.clash_due = float("inf")
+        self.service.gui_state = None
         self.service.waitForAbort = Mock()
         self.parts = Mock()
         for target, name, value in (
@@ -2005,6 +2027,7 @@ class SlideshowRestsAsleep(unittest.TestCase):
         service.others_build = None
         service.clash_features = monitor.clashes.features()
         service.clash_due = float("inf")
+        service.gui_state = None
         service.waitForAbort = Mock()
 
     def ticks(self) -> int:

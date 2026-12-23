@@ -257,6 +257,15 @@ service that starts takes the sleep from that flag and the display from
 `System.DPMSActive`: asleep, it rests until `System.OnWake`, whenever the display
 comes on; with only the display off, until the display comes on.
 
+### The GUI's scale
+
+Kodi gives skins no condition for its skin zoom or screen calibration. A skin whose
+drawing depends on neither being used can test
+`!String.IsEmpty(Window(home).Property(helper_gui_unscaled))`. The service looks again
+within about a second of Kodi saving its settings or changing the screen's mode, so the
+property follows with no restart. Kodi never saves the calibration of a window, so that
+goes unseen.
+
 ### On music queue edits
 
 While a skin that opts in is active, each addition, removal, clear or shuffle of the
@@ -422,6 +431,7 @@ back with the next play, speed dial change or slide.
 |---|---|---|---|---|
 | `helper_active` | A skin that opts in becomes active | `true` | The active skin changes, or the service stops | [Opting in](#opting-in) |
 | `helper_speed_dial` | As `helper_active`, when the skin's templates or `16x9/` XML name `info=speed_dial`; checked again on a skin update | `true` | As `helper_active`; a skin update that drops `info=speed_dial` | [Context menu items](../script/actions.md#items-the-helper-adds-to-the-context-menu) |
+| `helper_gui_unscaled` | A skin that opts in becomes active, and each time Kodi saves its settings (on leaving a settings page or Screen calibration) or changes the screen's mode, if the GUI fills the screen exactly: no skin zoom, and no calibration of the screen's mode. Never on a Mac, iPhone or iPad, where Kodi keeps the GUI clear of a notch and no add-on can tell | `true` | A later look finds the GUI zoomed or calibrated; as `helper_active` | [The GUI's scale](#the-guis-scale) |
 | `helper_reloading` | Just before the service reloads the skin after an in-place update; on a start, a switch into the skin or a helper restart, as soon as the check knows it will build (before the first slide), if it's empty. Never while `fullscreenvideo`, `fullscreengame`, `visualisation` or `slideshow` is active | `reload` after an update; `rebuild` through a start's build, then `reload` just before its reload | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed, or a start's build fails or writes nothing | [Script actions](../script/actions.md#dynamic_settings_window) |
 | `helper_building` | Each time the service checks its outputs: on a start, a switch into the skin, a helper restart, a skin update or outputs replaced from outside, from the start of the check (while it plans the build) until the reload after a build has been sent (or no build or reload follows), in any window | `true` | When the check, its build and its reload are done, or any of them fails; so every check clears one left set | [`when_settled`](../script/actions.md#when_settled) |
 | `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
