@@ -62,7 +62,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`art_details_folder`](#art_details_folder) | Marks a folder for art details look-ups on Wikidata, or unmarks it |
 | [`art_details_refresh`](#art_details_refresh) | Looks one picture up on Wikidata again |
 | [`art_save`](#art_save) | Saves a work on an artist page's gallery rail to Pictures, from Wikimedia Commons |
-| [`bake_profiles`](#bake_profiles) | Blurs each profile's picture again for a login screen and the splash after it |
+| [`bake_profiles`](#bake_profiles) | Sets the other profiles' window properties, and blurs each profile's picture again for a login screen and the splash after it |
 | [`chapter_focus`](#chapter_focus) | Sets `player_chapter_focus` to one chapter's tick, for a `ranges` control |
 | [`check_clashes`](#check_clashes) | Switches off the add-ons the user chose to for clashing with the skin's features, and asks about new ones |
 | [`clash_answer`](#clash_answer) | Answers an add-on's clash question ahead of it, as its buttons do |
@@ -85,6 +85,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`input_setting`](#input_setting) | Opens Kodi's keyboard on an add-on's text setting and saves what is entered |
 | [`library_open`](#library_open) | Opens a library window on one movie, TV show, music video or album, by its id |
 | [`listenbrainz_test`](#listenbrainz_test) | Checks the ListenBrainz token |
+| [`load_profile`](#load_profile) | Switches to another profile, with its own builder output put back first |
 | [`lyrics_seek`](#lyrics_seek) | Seeks the playing song to a lyric line |
 | [`mark_album`](#mark_album) | Marks every song on an album played or unplayed |
 | [`move_pin`](#move_pin) | Moves a pinned speed dial entry up or down |
@@ -105,6 +106,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`pvr_smart_select`](#pvr_smart_select) | Kodi's guide "Smart select" for a later programme: record or switch |
 | [`rails_reset`](#rails_reset) | Puts an info dialog's rails back at their first item, or one rail on a named item, as their items land |
 | [`rate_song`](#rate_song) | Sets a song's user rating |
+| [`ready_profile`](#ready_profile) | On the login screen, puts the focused profile's builder output in place ahead of a pick |
 | [`rebuild`](#rebuild) | Rebuilds the builder output and reloads the skin |
 | [`refresh_cached`](#refresh_cached) | Makes one library item's web answers and cached images come again |
 | [`remove_broken_art`](#remove_broken_art) | Removes artwork links that are gone (web images and files) from the library |
@@ -488,14 +490,24 @@ folder, marked or not.
 
 ## bake_profiles
 
-Blurs each profile's picture (radius 50, through the helper's art cache) into
+Sets the other profiles' window properties for a skin's profile switcher, then blurs
+each profile's picture for the login screen.
+
+The window properties are `Window(home).Property(other_profile.N.label)` (the
+profile's name) and `Window(home).Property(other_profile.N.thumb)` (its picture), N
+from 1, in Kodi's profile order, with the loaded profile left out. Properties past the
+last profile are cleared. Pass a label to [`load_profile`](#load_profile) to switch to
+that profile.
+
+It blurs each profile's picture (radius 50, through the helper's art cache) into
 `special://masterprofile/addon_data/script.copacetic.helper/login/<profile name>.jpg`, the
 master profile's add-on data because a login screen runs as the master profile. A
 profile gone, renamed or without a picture loses its file, and a profile whose name
-holds `\ / : * ? " < > |` gets none. The service does it each time a skin that
+holds `\ / : * ? " < > |` gets none. The service does both each time a skin that
 [opts in](../service/index.md#opting-in) becomes active (Kodi's start, each login, a
-switch into the skin); call it as Kodi's Profiles window closes, so a picture changed
-there shows at the next logout. Files are rewritten only when they change, and this profile's cached copy
+switch into the skin); call it as Kodi's Profiles window closes, so a profile added,
+renamed or given a new picture there shows in the switcher at once and on the login
+screen at the next logout. Files are rewritten only when they change, and this profile's cached copy
 of a changed file is dropped (Kodi rechecks a cached file at most once a day). No
 parameters.
 
@@ -778,8 +790,8 @@ does.
 Removes entries from a builder mapping whose parent entry no longer exists (see
 [Runtime State → Parent links](../builders/09-runtime-state.md#parent-links)). If
 anything was removed, it rebuilds the builder output, and reloads the skin if that
-changed an output file. While a settings window is open, the rebuild waits until the
-window closes. The rebuild sets [`helper_reloading`](#dynamic_settings_window), so the
+changed an output file. While a settings window or a [wizard](#wizard) is open, the
+rebuild waits until it ends. The rebuild sets [`helper_reloading`](#dynamic_settings_window), so the
 skin can cover it.
 
 Mappings without a `parent_mapping` are left alone. The removed entries' own children
@@ -1307,6 +1319,55 @@ No parameters.
 
 ---
 
+## load_profile
+
+Switches to another Kodi profile, for a skin's own profile switcher. Kodi asks for the
+profile's lock code first if it has one. Use it in place of Kodi's `LoadProfile`
+builtin: in a skin that [opts in](../service/index.md#opting-in), the new profile then
+starts without rebuilding the builder output.
+
+Each time the builder output is built, the helper keeps a copy of the files in the
+profile's own add-on data. Before the switch, `load_profile` puts the other profile's
+copy into the skin, so Kodi loads that profile's files at once. It does so only when
+the copy is complete and was built by this skin, helper version and templates;
+otherwise the new profile builds its own at start-up, as usual.
+
+In order, it:
+
+1. sets `Window(home).Property(helper_profile_switching)` to `true` and clears the
+   [slideshow](../service/slideshow.md) properties, so no slide of this profile shows
+   in the next one;
+2. in a skin that opts in, puts the other profile's copy of the output files in place;
+3. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
+   given up (the code was cancelled or wrong).
+
+The new profile's service clears `helper_profile_switching` when it starts. If the
+profile didn't change, the helper puts this profile's own output files back, clears
+the `held` property (if passed) and clears `helper_profile_switching`. While
+`helper_profile_switching` is set the service shows no new slide and doesn't check
+the output files; a cancelled switch gets a new slide at once.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `name` | profile name, as Kodi shows it | required | The profile to load |
+| `held` | window property name | none | A Home window property your skin sets before the call, for example to cover the screen during the switch. The helper clears it if the switch fails. On a successful switch it is left to your skin. |
+
+The other profiles' names and pictures are in `other_profile.N.label` and
+`other_profile.N.thumb` (see [`bake_profiles`](#bake_profiles)). Example, the first
+item of a profile switcher:
+
+```xml
+<item>
+  <label>$INFO[Window(home).Property(other_profile.1.label)]</label>
+  <icon>$INFO[Window(home).Property(other_profile.1.thumb)]</icon>
+  <onclick>SetProperty(profile_switch,true,home)</onclick>
+  <onclick>RunScript(script.copacetic.helper,action=load_profile,"name=$INFO[Window(home).Property(other_profile.1.label)]",held=profile_switch)</onclick>
+  <visible>!String.IsEmpty(Window(home).Property(other_profile.1.label))</visible>
+</item>
+```
+
+---
+
 ## lyrics_seek
 
 Seeks the playing song to a lyric line: OK on a line of the
@@ -1508,7 +1569,8 @@ Clears the playlists, queues every item in a container and starts playing. In pa
 mode it turns party mode off first, as it would otherwise refill the queue.
 
 - With `type=music`, every item is queued by its path (`ListItem.FileNameAndPath`) in
-  the music playlist. Items with no path are left out. A library song
+  the music playlist, with its `ListItem.Title` as its label. Items with no path are
+  left out. A library song
   (`ListItem.DBType` `song`) also carries its `ListItem.DBID`, so a
   [`rate_song`](#rate_song) on it while it plays shows straight away.
 - Otherwise the items go in the video playlist. Library movies, episodes and music
@@ -1572,9 +1634,10 @@ watches it:
   and hidden instead of stopped.
 - A trailer that reaches its last 2 seconds is paused and hidden too, so it never
   ends on its own.
-- A paused, hidden trailer is rewound to the start, then stopped after a second
-  without input. So Kodi never marks a trailer as watched.
-- A request that never starts is dropped after 5 seconds.
+- A paused, hidden trailer is rewound to the start, then stopped once it has been
+  hidden for 7 seconds with no input for 7 seconds, and no new request waiting. So
+  Kodi never marks a trailer as watched.
+- A request that never starts is dropped after 10 seconds.
 - A request for the trailer already playing for the same `item` and `window` does
   nothing, so it plays on instead of restarting.
 - A request made while a modal dialog is up (busy spinners aside) does nothing, so a
@@ -1620,8 +1683,8 @@ watches it:
 | `trailer_item` | What `item_info` read when `trailer_info` read a value, else the `item` param |
 | `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen`, `trailer_zoom` | The values passed (`trailer_zoom` from `zoom`) |
 | `trailer_request` | What `trailer_info` read, else the `trailer` param |
-| `trailer_matte_ar`, `trailer_content_ar`, `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared; see [Zoom](../service/trailers.md#zoom) |
-| `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 5 seconds count from the new request |
+| `trailer_source_ar`, `trailer_matte_ar`, `trailer_content_ar`, `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared; see [Zoom](../service/trailers.md#zoom) |
+| `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 10 seconds count from the new request |
 
 For example, show your `videowindow` only while
 `String.IsEqual(Window(home).Property(trailer_state),playing)`.
@@ -1939,6 +2002,34 @@ Example: like and unlike the playing song from a button in the music OSD:
 ```xml
 <onclick>NotifyAll(script.copacetic.helper,rate_song?id=$INFO[MusicPlayer.DBID])</onclick>
 <altclick>NotifyAll(script.copacetic.helper,rate_song?id=$INFO[MusicPlayer.DBID]&amp;rating=0)</altclick>
+```
+
+---
+
+## ready_profile
+
+For Kodi's login screen (`LoginScreen.xml`) in a skin that
+[opts in](../service/index.md#opting-in). Puts the focused profile's copy of the
+builder output files into the skin (see [`load_profile`](#load_profile)), so picking
+that profile needs no rebuild. Run it each time focus moves to another profile.
+
+Your skin first writes the focused profile's name to a Home window property and passes
+that property's name. Copying the files takes a moment, so before they go in the
+helper checks that the login screen is still open and the property still holds
+`name`. If focus has moved on, or the screen has closed, nothing changes, and the
+profile builds its own files at start-up if it needs to. A profile with no complete
+copy from this skin, helper version and templates is also left to build its own.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `name` | profile name, as Kodi shows it | required | The focused profile |
+| `property` | window property name | required | The Home window property your skin keeps the focused profile's name in |
+
+Example, with the login screen's profile list (52):
+
+```xml
+<onfocus>SetProperty(login_profile,$INFO[Container(52).ListItem.Label],home)</onfocus>
+<onfocus>RunScript(script.copacetic.helper,action=ready_profile,"name=$INFO[Container(52).ListItem.Label]",property=login_profile)</onfocus>
 ```
 
 ---
@@ -2410,8 +2501,9 @@ through the rest from a random start, so the same artist rarely plays twice in a
 days (from the start of the day three days back, as Kodi counts it) come in only when
 the others run short, so a mix doesn't replay yesterday's; a song you skipped or never
 reached isn't counted as heard. A seed with no genre takes the
-genres of its artists' albums. The first mix for an artist can take a few seconds
-while Deezer and ListenBrainz answer; later ones read the saved answers.
+genres of its artists' albums. A mix starts playing from the similar artists the
+helper has saved; Deezer and ListenBrainz are asked once it plays, for the next mix.
+So the first mix for an artist has no similar artists' songs.
 
 - **Song, album or artist:** the seed is one song, played first. For a song, that is
   the song itself. For an album, or the artist's own albums (any song they're
@@ -2447,8 +2539,7 @@ while Deezer and ListenBrainz answer; later ones read the saved answers.
   doesn't add to the speed dial. With no song played, nothing plays and a toast
   says **No songs played yet**.
 
-A genre or daily mix starts playing from the saved similar artists alone; Deezer and
-ListenBrainz are asked once it plays, for the next mix. A genre gone from the library
+A genre gone from the library
 since its item or card loaded plays nothing.
 
 If the album or artist has no songs (or the artist is no longer in the library), or the
