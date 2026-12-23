@@ -940,9 +940,15 @@ class ReloadGate(unittest.TestCase):
 
     def close(self, written, changed=True, **kwargs):
         Editor.changed = changed
-        return self.outcome(
-            actions.dynamic_settings_window, written, mapping="test", **kwargs
-        )
+        home = sys.modules["xbmcgui"].Window()
+
+        def read(label):
+            return home.getProperty(label.partition("Property(")[2][:-1])
+
+        with patch.object(actions, "infolabel", read):
+            return self.outcome(
+                actions.dynamic_settings_window, written, mapping="test", **kwargs
+            )
 
     def orphans(self, written, removed=1):
         manager = Mock(**{"delete_orphans.return_value": removed})
