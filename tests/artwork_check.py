@@ -136,7 +136,9 @@ def install(tmp: Path, skin: Path) -> None:
     special = vfs.translatePath
     xbmc.getCacheThumbName = lambda url: f"{zlib.crc32(url.encode()):08x}.tbn"
     vfs.translatePath = lambda p: special(p) if p.startswith("special://") else p
-    vfs.exists = os.path.exists
+    vfs.exists = lambda p: os.path.exists(vfs.translatePath(p))
+    # No font add-on: the skin's fonts/ and Kodi's media/Fonts are the places to look.
+    xbmc.executeJSONRPC = lambda _: '{"result": {"addons": []}}'
     vfs.mkdirs = lambda p: os.makedirs(p, exist_ok=True) or True
     vfs.copy = lambda src, dst: bool(shutil.copy(src, dst))
     vfs.delete = lambda p: os.path.exists(p) and not os.remove(p)
