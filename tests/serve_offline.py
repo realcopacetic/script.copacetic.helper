@@ -3406,7 +3406,7 @@ class RotateTest(unittest.TestCase):
 class AheadTest(unittest.TestCase):
     """An artwork row naming ahead has its neighbours' images made while all is quiet."""
 
-    QUERY = "info=artwork&target=54&ahead=3&focus_guard={}"
+    QUERY = "info=artwork&target=3200&ahead=3"
 
     def setUp(self) -> None:
         self.props = {"artwork_cursor_primary": CURSOR}
@@ -3415,17 +3415,21 @@ class AheadTest(unittest.TestCase):
             ("getCurrentWindowId", lambda: 10025),
             ("topmost_window_id", lambda: self.top),
             ("home_property", lambda key: self.props.get(key, "")),
+            (
+                "infolabel",
+                lambda label: {"Container(3200).CurrentItem": self.at}[label],
+            ),
         ):
             p = patch.object(serve, name, new)
             p.start()
             self.addCleanup(p.stop)
-        self.server = _server()
+        self.server, self.at = _server(), ""
 
     def look(self, position: int) -> tuple[int, ...]:
         """Note an arrival at a position; the offsets to make."""
-        query = self.QUERY.format(position)
-        fields = serve.parse_plugin_argv(["", "", query])
-        self.server._look_ahead(SETTLE, 10025, query, fields)
+        self.at = str(position)
+        fields = serve.parse_plugin_argv(["", "", self.QUERY])
+        self.server._look_ahead(SETTLE, 10025, self.QUERY, fields)
         return self.server.next.offsets
 
     def make(self, during: Callable[[], None] = lambda: None) -> list:
@@ -3456,7 +3460,7 @@ class AheadTest(unittest.TestCase):
         self.assertEqual(self.look(40), (1, 2, -1))  # a letter jumped to
 
     def test_a_bind_naming_ahead_is_noted(self) -> None:
-        for params, noted in ((self.QUERY.format(4), True), (PARAMS, False)):
+        for params, noted in ((self.QUERY, True), (PARAMS, False)):
             server = _server(params)
             server.request = request = SETTLE._replace(lists=ART)
             with (
@@ -3488,6 +3492,16 @@ class AheadTest(unittest.TestCase):
         cuts = iter((self.server.free.clear,))
         made = self.make(lambda: next(cuts, bool)())
         self.assertEqual(made, [((1, 2, -1), True), ((1, 2, -1), False)])
+
+    def test_a_stop_ends_both_threads(self) -> None:
+        # The worker's last pass clears free after the stop has set it.
+        self.server.stop()
+        self.server._pass()
+        self.server._work()
+        prepare = Thread(target=self.server._prepare, daemon=True)
+        prepare.start()
+        prepare.join(2)
+        self.assertFalse(prepare.is_alive())
 
     def test_an_error_ends_one_arrivals(self) -> None:
         self.look(4)

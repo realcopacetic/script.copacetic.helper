@@ -21,6 +21,7 @@ from resources.lib.shared.text import markdown_label
 from resources.lib.shared.utilities import (
     clear_label,
     focused_control_id,
+    get_infolabels,
     infolabel,
     library_details,
     parse_bool,
@@ -136,8 +137,11 @@ def neighbour_label(label: str, own: Iterable[str], theirs: Iterable[str]) -> st
     :param label: The item's band label.
     :param own: The item's values, in order.
     :param theirs: The neighbour's, in that order.
-    :return: The label; empty when other words are left, as they can't be swapped.
+    :return: The label; empty when other words are left or only one has a value, as
+        the skin words that one its own way.
     """
+    if [*map(bool, own)] != [*map(bool, theirs)]:
+        return ""
     for slot, value in enumerate(own):
         if value:
             label = label.replace(value, f"{{{slot}}}", 1)
@@ -421,12 +425,12 @@ class ArtworkHandlers:
     def _prepare_neighbours(self, offsets: Iterable[int]) -> None:
         """
         The images an artwork serve makes, made ahead for the items next to its own, so
-        each arrives as a cache hit; stops once superseded. Web art Kodi has no copy of,
-        and an item with no art under the same key, are left to the item's own serve.
+        each arrives as a cache hit; stops once superseded. Art Kodi has no copy of yet, or
+        an item has not under the same key, is left to the item's own serve.
 
         :param offsets: The neighbours, as offsets from the focused item, in order.
         """
-        from resources.lib.art.cache import WEB, kodi_cached_file
+        from resources.lib.art.cache import kodi_cached_file
         from resources.lib.art.editor import ImageEditor
         from resources.lib.art.names import ART_TYPES
         from resources.lib.art.opts import art_jobs
@@ -448,7 +452,7 @@ class ArtworkHandlers:
             for art, url in urls.items()
         }
         fields = ("Label", "Year")
-        own = [infolabel(f"{listitem(0)}.{field}") for field in fields]
+        own = [*get_infolabels(listitem(0), fields).values()]
         for offset in offsets:
             theirs = {
                 key: infolabel(f"{listitem(offset)}.Art({key})")
@@ -457,7 +461,7 @@ class ArtworkHandlers:
             label = neighbour_label(
                 params.get("icon_darken_label", ""),
                 own,
-                [infolabel(f"{listitem(offset)}.{field}") for field in fields],
+                [*get_infolabels(listitem(offset), fields).values()],
             )
             if self.superseded():
                 return
@@ -469,8 +473,7 @@ class ArtworkHandlers:
             jobs = {
                 art: [p for p in run if label or art != "icon" or p != "darken"]
                 for art, run in jobs.items()
-                if not (url := url_decode_path(art_opts[art].url)).startswith(WEB)
-                or kodi_cached_file(url)
+                if kodi_cached_file(url_decode_path(art_opts[art].url))
             }
             ImageEditor().image_processor(
                 jobs=jobs, art_opts=art_opts, alive=lambda: not self.superseded()
