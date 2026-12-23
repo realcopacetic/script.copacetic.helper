@@ -60,6 +60,10 @@ _FONT_FILES = {}
 # Rendered pixels Kodi's last-glyph ink extent can add past its advance.
 _INK_OVERHANG = 2
 
+# Room for Kodi's HarfBuzz shaping, unseen by basic layout: Onest's "t" widens before
+# some letters. A pinned line even 1 px too wide is wrapped again by Kodi.
+_SHAPING_ROOM = 0.99
+
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
 _CLAMP_VERSION = "6"
 
@@ -589,6 +593,7 @@ def clamp_text(
     from resources.lib.shared.hash import short_hash
     from resources.lib.shared.sqlite import TruncateCacheHandler
 
+    max_width *= _SHAPING_ROOM
     # Keyed by the font's file and size, so a skin's new font for the name re-clamps
     if (spec := _font_entry(font)) is None:
         return text
