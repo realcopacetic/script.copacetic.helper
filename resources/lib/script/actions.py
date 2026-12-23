@@ -888,8 +888,6 @@ def dynamic_settings_window(**kwargs: str) -> None:
                 f"dynamic_settings_window: {override} is '{place}', item '{item}'"
             )
             return
-    suffix = f"_{parent_filter}" if parent_filter else ""
-    mapping_slot = f"current_mapping{suffix}"
 
     myWindow = DynamicEditor(f"{name}.xml", skin_path(SKINXML), "Default", "")
     myWindow.parent_filter = parent_filter
@@ -904,6 +902,14 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.optional_buttons = optional_buttons
     myWindow.ring = ring
     manager = myWindow.runtime_manager
+    if parse_bool(kwargs.get("pick_parent")):
+        parent_filter = myWindow.pick_parent(kwargs.get("heading", ""))
+        if not parent_filter:
+            myWindow.release()
+            del myWindow
+            return
+    suffix = f"_{parent_filter}" if parent_filter else ""
+    mapping_slot = f"current_mapping{suffix}"
     added = None
     if override == "all":
         if not manager.override_rows(mapping):
