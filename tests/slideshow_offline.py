@@ -25,6 +25,7 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.art import slideshow  # noqa: E402
+from resources.lib.service import kept  # noqa: E402
 
 WINDOWS = ("fullscreenvideo", "fullscreengame", "visualisation", "slideshow")
 PARAMS = "Window(home).Property(slideshow_artwork_params)"
@@ -208,6 +209,56 @@ class Splash(unittest.TestCase):
             self.assertTrue(splash.save_splash(Mock(), "fanart.jpg", "slide.png"))
         place.assert_called_once_with("slide.png", splash.SPLASH_BLUR)
         refresh.assert_called_once_with([splash.SPLASH_BLUR])
+
+
+class Kept(unittest.TestCase):
+    """A slide kept at the end of one session shows at the start of the next."""
+
+    def setUp(self):
+        with patch.object(slideshow, "ImageEditor"):
+            self.show = slideshow.Slideshow()
+        self.show.profile = ("global", "")
+        self.home = Mock()
+        self.blur = STAGE / "blur.jpg"
+        self.blur.touch()
+        installs = tuple(str(STAGE / name) for name in ("skin.xml", "helper.xml"))
+        for path in installs:
+            Path(path).touch()
+        for target, name, value in (
+            (kept, "INSTALLS", installs),
+            (kept, "KEPT", str(STAGE / "slide.json")),
+            (slideshow, "KEPT", str(STAGE / "slide.json")),
+            (slideshow, "BUILDER_CONFIG", {}),
+            (kept, "Window", lambda window_id: self.home),
+            (kept.xbmcvfs, "translatePath", str),
+            (kept.xbmc, "getSkinDir", lambda: "skin"),
+        ):
+            patcher = patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        (STAGE / "slide.json").unlink(missing_ok=True)
+        slide = {"fanart": "f", "blur": str(self.blur), "title": "Film"}
+        self.show._keep({"fanart": "f"}, "f", "darken=1", slide)
+
+    def test_it_shows_with_its_blur_and_title(self):
+        self.assertEqual(kept.show_kept()["query"], "darken=1")
+        self.home.setProperty.assert_any_call("slideshow_blur", str(self.blur))
+        self.home.setProperty.assert_any_call("slideshow_title_a", "Film")
+
+    def test_an_install_a_lost_blur_or_a_damaged_file_shows_nothing(self):
+        file = STAGE / "slide.json"
+        text = file.read_text()
+        for name, spoil in (
+            ("damaged", lambda: file.write_text("[5]")),
+            ("install", lambda: (STAGE / "skin.xml").write_text("new")),
+            ("blur", lambda: self.blur.unlink()),
+        ):
+            with self.subTest(name):
+                file.write_text(text)
+                spoil()
+                self.assertIsNone(kept.show_kept())
+                shown = [c.args[0] for c in self.home.setProperty.call_args_list]
+                self.assertEqual(set(shown), {"helper_starting"})
 
 
 if __name__ == "__main__":

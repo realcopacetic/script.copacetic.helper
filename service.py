@@ -7,20 +7,22 @@ service/monitor.py.
 
 from resources.lib.service.kept import show_kept
 
-KEPT = show_kept()
-
 if __name__ == "__main__":
     try:
+        kept = show_kept()
+
         from resources.lib.shared import guimeter
 
         guimeter.install()
 
         from resources.lib.service.monitor import Monitor
 
-        Monitor(KEPT)
+        Monitor(kept)
     except Exception:
         # Or every row would wait for a service that isn't coming.
+        import xbmc
         from xbmcgui import Window
 
-        Window(10000).clearProperty("helper_starting")
+        if not xbmc.Monitor().abortRequested():
+            Window(10000).clearProperty("helper_starting")
         raise

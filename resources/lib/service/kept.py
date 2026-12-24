@@ -13,6 +13,19 @@ import xbmcvfs
 from xbmcgui import Window
 
 KEPT = "special://profile/addon_data/script.copacetic.helper/slide.json"
+PROPS = (
+    "slideshow_fanart",
+    "slideshow_blur",
+    "slideshow_clearlogo",
+    "slideshow_title",
+    "slideshow_darken",
+    "slideshow_slot",
+    "slideshow_clearlogo_a",
+    "slideshow_title_a",
+    "slideshow_clearlogo_b",
+    "slideshow_title_b",
+    "slideshow_empty",
+)
 # Kodi writes both anew with every install.
 INSTALLS = (
     "special://skin/addon.xml",
@@ -42,10 +55,12 @@ def show_kept() -> dict | None:
     :return: The kept record, None when nothing was shown.
     """
     home = Window(10000)
-    # A stopped service leaves its address behind.
-    home.clearProperty("helper_rows")
     # Rows wait for the service from here (plugin/ask.py).
     home.setProperty("helper_starting", "true")
+    # A stopped service leaves its address behind, and maybe another profile's slide.
+    home.clearProperty("helper_rows")
+    for key in PROPS:
+        home.clearProperty(key)
     try:
         with open(xbmcvfs.translatePath(KEPT), encoding="utf-8") as file:
             kept = json.load(file)
@@ -55,13 +70,17 @@ def show_kept() -> dict | None:
             xbmcvfs.translatePath(slide["blur"])
         ):
             return None
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        for key in ("fanart", "blur", "darken", "clearlogo", "title"):
+            home.setProperty(f"slideshow_{key}", slide.get(key) or "")
+        for key in ("clearlogo", "title"):
+            home.setProperty(f"slideshow_{key}_a", slide.get(key) or "")
+        home.setProperty("slideshow_slot", "a")
+    except FileNotFoundError:
         return None
-    for key in ("fanart", "blur", "darken", "clearlogo", "title"):
-        home.setProperty(f"slideshow_{key}", slide.get(key) or "")
-    for key in ("clearlogo", "title"):
-        home.clearProperty(f"slideshow_{key}_b")
-        home.setProperty(f"slideshow_{key}_a", slide.get(key) or "")
-    home.clearProperty("slideshow_empty")
-    home.setProperty("slideshow_slot", "a")
+    except Exception:
+        # A damaged file must not cost the session its service.
+        import traceback
+
+        xbmc.log(f"{__name__} → {traceback.format_exc()}", xbmc.LOGERROR)
+        return None
     return kept
