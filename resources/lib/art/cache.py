@@ -208,8 +208,8 @@ class ArtworkCacheManager:
         url = ctx.decoded_url
         if kept := _KEPT.pop(url, None):
             return kept
-        # A web source from a stalled server is already being fetched aside.
-        if _dead(url) or (aside and url.startswith(WEB) and stalled(url)):
+        # A web source from a stalled server is already being fetched.
+        if _dead(url) or (url.startswith(WEB) and stalled(url)):
             return None
         temp_path = str(Path(self.temp_folder) / f"{uuid4().hex}_{ctx.cached_thumb}")
         copied = in_time(
@@ -395,7 +395,8 @@ def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
 
 
 # Servers that sent a picture; the ones that kept a call waiting since, each with the
-# served calls to tell once it answers; and the stalled ones being tried again now.
+# served calls to tell once it answers, newest last (the last told is the one owed);
+# and the stalled ones being tried again now.
 _ANSWERED, _STALLED, _TRYING = set(), {}, set()
 _LOCK = Lock()
 # Source URL to its copy that landed after the wait, for the next call to take.
@@ -451,7 +452,7 @@ def in_time(
     """
     if not (server := _server(url)):
         return fetch()
-    asides = {aside} if aside else set()
+    asides = {aside: None} if aside else {}
     with _LOCK:
         if not (waits := server not in _STALLED):
             _STALLED[server] |= asides
@@ -485,7 +486,7 @@ def in_time(
         if answers:
             return answers[0]
         waits = False
-        _STALLED.setdefault(server, set()).update(asides)
+        _STALLED.setdefault(server, {}).update(asides)
     log.debug(f"artwork cache → {server} keeps a picture waiting")
     return None
 
@@ -494,7 +495,7 @@ def _overdue(url: str, aside: Asker) -> None:
     """A web source still on its way: its server is stalled, so serve without it."""
     if url in FETCHES.asked and FETCHES.waits(aside):
         with _LOCK:
-            _STALLED.setdefault(_server(url), set())
+            _STALLED.setdefault(_server(url), {})
         aside()
 
 
