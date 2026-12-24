@@ -2,8 +2,8 @@
 
 """
 A YouTube trailer's painted-in bars, measured from YouTube's three still frames and
-kept per video, so the trailer zoom fills its berth. Called by script/actions.py
-(play_trailer); service/trailer.py reads the trailer_matte_ar it sets.
+kept per video, so the trailer zoom fills the space the skin gives it. Called by
+script/actions.py (play_trailer); service/trailer.py reads the trailer_matte_ar it sets.
 """
 
 import io
