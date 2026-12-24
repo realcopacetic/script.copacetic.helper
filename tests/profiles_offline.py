@@ -139,7 +139,11 @@ class Outputs(unittest.TestCase):
             profiles.save_outputs()
         for output in self.outputs:
             output.write_text("master")
-        self.assertTrue(profiles.restore_outputs("Kids"))
+        with patch.object(profiles, "window_property") as prop:
+            self.assertTrue(profiles.restore_outputs("Kids"))
+        # Cleared first, then named only once every file is in.
+        marks = [call(profiles.RESTORED), call(profiles.RESTORED, "Kids")]
+        self.assertEqual(prop.mock_calls, marks)
         self.assertEqual(
             [o.read_text() for o in self.outputs], ["kids 0", "kids 1", "kids 2"]
         )
@@ -219,14 +223,20 @@ class LoadProfile(unittest.TestCase):
         window = Window()
         window.props["splash_held"] = "Kids"
         prompt = iter([True, True])
-        window_open = {"id": "prompt"}
+        window_open = {"id": "home"}
         profile = {"name": "Ash"}
+        frames, self.drawn, self.nudged = {"ended": 0}, None, None
         polls = iter(range(stopping if loads else 0))
         answers = {}
 
         def builtin(command):
             if command.startswith("SetProperty(helper_load_token,"):
                 window.props["helper_load_token"] = command.split(",")[1]
+            elif command.startswith("LoadProfile("):
+                window_open["id"] = "prompt"
+                self.drawn = frames["ended"]
+            elif command.startswith("RunScript("):
+                self.nudged = command
 
         def ask(text):
             if text == "System.HasVisibleModalDialog":
@@ -236,7 +246,10 @@ class LoadProfile(unittest.TestCase):
             return answers.setdefault(key, bool(token) and f",{token})" in text)
 
         def poll(_):
-            if next(prompt, False):
+            if self.drawn is None:
+                frames["ended"] += 1
+                answers.clear()
+            elif next(prompt, False):
                 answers.clear()
             elif window_open["id"] == "prompt":
                 # The load, if any, starts as the prompt closes, with no frame between.
@@ -261,18 +274,26 @@ class LoadProfile(unittest.TestCase):
             patch.object(actions, "condition", side_effect=ask),
             patch.object(actions, "infolabel", side_effect=lambda _: profile["name"]),
             patch.object(actions, "skin_uses_builder", return_value=True),
+            patch.object(
+                actions, "json_call", return_value={"result": {"value": 9778}}
+            ),
             patch.object(actions.xbmc, "executebuiltin", side_effect=builtin),
             patch.object(actions.xbmc, "Monitor", return_value=monitor, create=True),
             patch("resources.lib.art.slideshow.clear_slides"),
             patch.object(profiles, "restore_outputs", return_value=restored) as restore,
         ):
-            actions.load_profile("Kids", held="splash_held")
+            actions.load_profile(held="splash_held")
         return window.props, restore
 
     def test_a_load_keeps_the_holds_for_the_new_profile(self):
         props, restore = self.switch(loads=True)
         self.assertEqual(props, {"splash_held": "Kids", profiles.SWITCHING: "true"})
         restore.assert_called_once_with("Kids")
+
+    def test_the_cover_is_drawn_and_the_event_server_nudged_before_the_load(self):
+        self.switch(loads=True)
+        self.assertGreaterEqual(self.drawn, 2)
+        self.assertEqual(self.nudged, f"RunScript({actions.NUDGE},9778)")
 
     def test_a_cancelled_code_puts_everything_back(self):
         props, restore = self.switch(loads=False)
