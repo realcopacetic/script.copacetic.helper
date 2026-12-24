@@ -889,6 +889,7 @@ class Monitor(xbmc.Monitor):
             self.player_monitor.expire_seek_offset,
             self.player_monitor.watch_playnext,
             self.player_monitor.watch_segments,
+            self.player_monitor.watch_seek_pictures,
             self.player_monitor.watch_queue,
             self.player_monitor.watch_game_osd,
         ):

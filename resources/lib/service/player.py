@@ -21,7 +21,7 @@ from resources.lib.art.opts import ArtOpts
 from resources.lib.shared.placement import size_identity
 from resources.lib.apis import theintrodb
 from resources.lib.apis.cache import while_live
-from resources.lib.service import games, lyrics, playnext, segments
+from resources.lib.service import games, lyrics, playnext, seek_pictures, segments
 from resources.lib.service.trailer import (
     TRAILER_PENDING,
     TrailerZoomController,
@@ -240,6 +240,8 @@ class PlayerMonitor(Player):
         self._successor = ""
         self._game_osd = False
         self._segments = None
+        # The playing video's pictures for skipping, until published.
+        self._seek_pictures = None
         # The playing song's lyrics: None if not looked up, False until its AV start.
         self._lyrics = None
         # A Monitor hears Kodi's abort only if it
@@ -356,7 +358,7 @@ class PlayerMonitor(Player):
         _publish_seek()
         self._close_song()
         self._end_listen()
-        self._segments = self._growth = None
+        self._segments = self._growth = self._seek_pictures = None
         segments.clear()
         self._lyrics = False
         if (source := take_source()) is not False:
@@ -439,6 +441,12 @@ class PlayerMonitor(Player):
             except RuntimeError:
                 return
             self._segments.tick(now)
+
+    def watch_seek_pictures(self) -> None:
+        """Poller hook: publish the playing video's pictures once unpacked."""
+        if (fetch := self._seek_pictures) and not fetch.is_alive():
+            self._seek_pictures = None
+            window_property("player_seek_pictures", value=fetch.found)
 
     def watch_lyrics(self) -> float:
         """
@@ -574,6 +582,8 @@ class PlayerMonitor(Player):
             "player_subtitle_kind": subtitle_status(*player_streams("subtitle")[:2]),
             "player_video_count": str(len(self.getAvailableVideoStreams())),
             "player_start": path,
+            # Empty until watch_seek_pictures, so a stop clears what it writes.
+            "player_seek_pictures": "",
         }
         props |= self._picks(tag) | self._identity(tag, path)
         self._successor = ""
@@ -612,6 +622,9 @@ class PlayerMonitor(Player):
                     type="movies",
                 )
         self._publish(props)
+        self._seek_pictures = lyrics._fetches.get((path,)) or lyrics.Fetch(
+            (path,), seek_pictures.unpack, self._monitor.abortRequested
+        )
         lyrics.clear()
         size_identity("seekbar")
         for window in ("videoosd", "fullscreeninfo"):
@@ -1136,7 +1149,7 @@ class PlayerMonitor(Player):
             self._publish({})
             self._dropped_flight = False
             self._successor = ""
-            self._segments = self._growth = None
+            self._segments = self._growth = self._seek_pictures = None
             self._lyrics = None
             segments.clear()
             lyrics.clear()
