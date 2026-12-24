@@ -9,11 +9,18 @@ from resources.lib.service.kept import show_kept
 
 KEPT = show_kept()
 
-from resources.lib.shared import guimeter
-
-guimeter.install()
-
-from resources.lib.service.monitor import Monitor
-
 if __name__ == "__main__":
-    Monitor(KEPT)
+    try:
+        from resources.lib.shared import guimeter
+
+        guimeter.install()
+
+        from resources.lib.service.monitor import Monitor
+
+        Monitor(KEPT)
+    except Exception:
+        # Or every row would wait for a service that isn't coming.
+        from xbmcgui import Window
+
+        Window(10000).clearProperty("helper_starting")
+        raise

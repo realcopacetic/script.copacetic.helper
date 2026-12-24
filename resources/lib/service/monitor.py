@@ -28,7 +28,7 @@ from resources.lib.builders.build_elements import (
 )
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
-from resources.lib.plugin.ask import ROWS_PROPERTY
+from resources.lib.plugin.ask import ROWS_PROPERTY, STARTING_PROPERTY
 from resources.lib.service import clashes, gui_scale
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
 from resources.lib.service.rows import RowServer
@@ -206,6 +206,7 @@ class Monitor(xbmc.Monitor):
         unless empty (Kodi unregisters a skin it is installing); while it opts in, poll
         at most 1 s apart (screensaver: endless queue and lyrics only), else every 2 s.
         """
+        starting = True
         while not self.abortRequested():
             try:
                 skin = skin_path()
@@ -220,6 +221,9 @@ class Monitor(xbmc.Monitor):
                     self._follow(skin, version)
                 elif self.player_monitor and version:
                     self._guard(self._watch_outputs)
+                if starting:
+                    # No service for this skin, so its rows needn't wait.
+                    starting = window_property(STARTING_PROPERTY)
                 if self.player_monitor and not self.idle:
                     self.poller()
                 elif self.player_monitor and self.player_monitor.isPlayingAudio():
@@ -230,6 +234,7 @@ class Monitor(xbmc.Monitor):
                     self.waitForAbort(2)
             except Exception:
                 # Kodi never restarts a service that ends, so one bad pass isn't fatal.
+                window_property(STARTING_PROPERTY)
                 log.exception_once(
                     f"{self.__class__.__name__} → Pass failed", self.failures
                 )
@@ -313,10 +318,13 @@ class Monitor(xbmc.Monitor):
         if not (retry and self.slideshow):
             path, version = self.skin
             log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
-            self.slideshow = Slideshow(self.kept)
-            self.kept = None
-            if not self.rows:
-                self.rows = RowServer()
+            kept, self.kept = self.kept, None
+            self.slideshow = Slideshow(kept)
+            try:
+                self.rows = self.rows or RowServer()
+            except OSError:
+                # Tried again after the check.
+                log.exception(f"{self.__class__.__name__} → Rows not open yet")
             self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()

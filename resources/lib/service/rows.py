@@ -12,7 +12,14 @@ from contextlib import suppress
 from threading import Thread
 
 from resources.lib.art.names import ART_URLS
-from resources.lib.plugin.ask import FILLED, READY, REFUSED, ROWS_PROPERTY, STARTING_PROPERTY
+from resources.lib.plugin.ask import (
+    FILLED,
+    READY,
+    REFUSED,
+    ROWS_PROPERTY,
+    SCRIPT,
+    STARTING_PROPERTY,
+)
 from resources.lib.plugin.main import hand_back
 from resources.lib.plugin.registry import AREAS, LOG_TAG, info_handler
 from resources.lib.shared import guimeter
@@ -103,8 +110,8 @@ class RowServer:
         :param query: Its query, as Kodi passed it.
         :return: False for an info not in ROWS, or a handler that failed.
         """
-        if handle < 0:
-            return RowServer._seed(query)
+        if query.startswith(SCRIPT):
+            return RowServer._seed(query.removeprefix(SCRIPT))
         params = parse_plugin_argv(["", "", query], raw=ART_URLS)
         info = (params.get("info") or "").strip().lower()
         if info not in ROWS:
