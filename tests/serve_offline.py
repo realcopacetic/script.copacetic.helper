@@ -167,7 +167,7 @@ def _server(*probes: str) -> serve.Server:
     server.turn, server.handed, server.kept = None, Event(), {}
     server.next, server.noted, server.free = None, Event(), Event()
     server.places = {}
-    server.recipes, server.rested = None, {}
+    server.recipes, server.rested, server.unkept = None, {}, False
     server.calls = SimpleQueue()
     server.wire = None
     blank = Mock(**{"getArt.return_value": ""})  # no family
@@ -3471,6 +3471,7 @@ class RestTest(unittest.TestCase):
         from resources.lib.plugin.handlers import PluginHandlers
 
         self.server, self.made, self.playing, self.size = _server(), [], False, 0
+        self.failing = None
         self.labels = {
             "Container(3200).NumItems": "9",
             "Container(3200).CurrentItem": "4",
@@ -3488,7 +3489,7 @@ class RestTest(unittest.TestCase):
 
         def prepare(handler: PluginHandlers, recipe, offsets, fetch) -> bool:
             self.made.append((handler.target, *offsets))
-            return fetch and not handler.superseded()
+            return None if handler.superseded() else offsets != self.failing
 
         for target, name, new in (
             (serve, "infolabel", lambda label: self.labels.get(label, "")),
@@ -3519,6 +3520,15 @@ class RestTest(unittest.TestCase):
         self.assertEqual(self.rest(), [(3200, 2)])
         self.labels["Container(3201).ListItemAbsolute(0).Label"] = "New"
         self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
+        self.labels["Container(3201).FolderPath"] = "videodb://tvshows/titles/2/"
+        self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
+        self.server.refill()  # Clear add-on cache deleted the images
+        self.assertEqual(len(self.rest()), 6)
+
+    def test_an_item_whose_fetch_failed_is_tried_at_the_next_rest(self) -> None:
+        self.failing = (2,)
+        self.assertEqual(len(self.rest()), 6)
+        self.assertEqual(self.rest(), [(3200, 2)])
 
     def test_nothing_is_made_while_playing_or_over_its_room(self) -> None:
         self.playing = True
@@ -3532,20 +3542,27 @@ class RestTest(unittest.TestCase):
         self.assertEqual(self.rest(), [(3201, 0), (3200, 1)])
         self.assertEqual(self.rest()[0], (3200, -1))
 
-    def test_a_recipe_is_kept_when_it_makes_other_images(self) -> None:
+    def test_a_recipe_is_kept_at_a_rest_when_it_makes_other_images(self) -> None:
         from resources.lib.plugin.areas import artwork
 
-        recipe = artwork.Recipe(
-            {"background_blur": "true"}, {"background": "fanart"}, []
-        )
-        with (
-            patch.object(artwork, "write_recipes") as write,
-            patch.object(artwork, "read_recipes", return_value={}),
-        ):
-            self.server.recipes = None
-            for made in (recipe, recipe, recipe._replace(params={})):
-                self.server._keep_recipe((10025, "3200"), ("q", made, 0))
-        self.assertEqual(write.call_count, 2)
+        params = {"background_blur": "true", "clearlogo_crop": "true"}
+        bare = artwork.Recipe(params, {"background": "fanart", "clearlogo": ""}, [])
+        logo = bare._replace(keys={"background": "fanart", "clearlogo": "clearlogo"})
+        place = 10025, "3200"
+        other = bare._replace(params={})
+        # New, the same again, a logo found, an item with none, another view.
+        steps = (bare, True), (bare, False), (logo, True), (bare, False), (other, True)
+        with patch.object(artwork, "write_recipes") as write:
+            for made, changed in steps:
+                self.server.unkept = False
+                self.server._note_recipe(place, ("q", made, 0))
+                self.assertEqual(self.server.unkept, changed)
+                if made is bare and not changed:
+                    kept = self.server.recipes[place][1].keys
+            self.rest()
+            self.rest()
+        self.assertEqual(kept, logo.keys)
+        write.assert_called_once_with(self.server.recipes)
 
 
 class AheadTest(unittest.TestCase):
@@ -3639,15 +3656,34 @@ class AheadTest(unittest.TestCase):
         self.assertEqual(made, [((1, 2, -1), True), ((1, 2, -1), False)])
 
     def test_a_stop_of_playback_starts_a_rest_over(self) -> None:
-        self.server.rest()
-        self.assertFalse(self.server.noted.is_set())  # no list yet
-        for query, noted in ((self.QUERY, False), (self.QUERY + "&rest=4", True)):
-            self.at = "4"
-            fields = serve.parse_plugin_argv(["", "", query])
-            self.server._look_ahead(SETTLE, 10025, query, fields)
-            self.server.noted.clear()
-            self.server.rest()
-            self.assertEqual(self.server.noted.is_set(), noted)
+        with patch.object(serve, "Timer") as timer:
+            self.server.rest()  # no list yet
+            for query, timed in ((self.QUERY, 0), (self.QUERY + "&rest=4", 1)):
+                self.at = "4"
+                fields = serve.parse_plugin_argv(["", "", query])
+                self.server._look_ahead(SETTLE, 10025, query, fields)
+                self.server.rest()
+                self.assertEqual(timer.call_count, timed)
+        timer.assert_called_with(serve.REST, self.server.noted.set)
+
+    def test_made_neighbours_are_followed_by_the_rest(self) -> None:
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        self.at = "4"
+        query = self.QUERY + "&rest=4"
+        fields = serve.parse_plugin_argv(["", "", query])
+        self.server._look_ahead(SETTLE, 10025, query, fields)
+        self.server.free.set()
+        waits = iter((True,))
+        self.server.noted.wait = lambda: next(waits, False)
+        with (
+            patch.object(PluginHandlers, "_prepare_neighbours", return_value="recipe"),
+            patch.object(self.server, "_rest") as rest,
+            patch.object(self.server, "_note_recipe") as note,
+        ):
+            self.server._prepare()
+        self.assertEqual(rest.call_args.args[:2], (10025, 4))
+        self.assertEqual(note.call_args.args[0], (10025, "3200"))
 
     def test_a_stop_ends_both_threads(self) -> None:
         # The worker's last pass clears free after the stop has set it.

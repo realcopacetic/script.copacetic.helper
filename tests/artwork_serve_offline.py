@@ -1031,11 +1031,13 @@ class Neighbours(unittest.TestCase):
         fetched = {"f1.jpg": True, "l1.png": False}
         ((jobs, *_),) = self.made(self.NEAR, cached=("p1.jpg",), fetched=fetched)
         self.assertEqual(set(jobs), {"background", "icon"})
-        self.assertTrue(self.went_on)
+        self.assertIs(self.went_on, False)  # the logo is tried at the next rest
+        self.made(self.NEAR, cached=("p1.jpg", "l1.png"), fetched={"f1.jpg": True})
+        self.assertIs(self.went_on, True)
 
     def test_a_server_that_keeps_a_fetch_waiting_ends_the_rest(self):
         runs = self.made(self.NEAR, cached=("p1.jpg",), fetched={"f1.jpg": None})
-        self.assertEqual((runs, self.went_on), ([], False))
+        self.assertEqual((runs, self.went_on), ([], None))
 
     def test_a_recipe_makes_the_same_of_any_item(self):
         recipe = areas_artwork.Recipe(

@@ -149,9 +149,10 @@ class Recipe(NamedTuple):
 
     def shape(self) -> int:
         """A hash of what it makes of any item: its options less the item's own."""
+        from resources.lib.art.names import ART_TYPES
         from resources.lib.art.opts import art_jobs
 
-        blank = {f"{art}_url": "-" for art in self.keys} | {"icon_darken_label": ""}
+        blank = {f"{art}_url": "-" for art in ART_TYPES} | {"icon_darken_label": ""}
         return hash(repr(art_jobs(self.params | blank)))
 
 
@@ -515,7 +516,7 @@ class ArtworkHandlers:
 
     def _prepare_items(
         self, recipe: Recipe, offsets: Iterable[int], fetch: bool = False
-    ) -> bool:
+    ) -> bool | None:
         """
         The images an artwork serve makes, made ahead for other items of its list, so
         each arrives as a cache hit; stops once superseded. Art an item has not under
@@ -524,13 +525,14 @@ class ArtworkHandlers:
         :param recipe: How the list's served item was made (_recipe).
         :param offsets: The items, as offsets from the list's own, in order.
         :param fetch: Have Kodi cache the art it has no copy of first.
-        :return: False once superseded, or when a server kept a fetch waiting.
+        :return: Whether no fetch failed; None once superseded or kept waiting.
         """
         from resources.lib.art.cache import fetch_ahead, kodi_cached_file
         from resources.lib.art.editor import ImageEditor
         from resources.lib.art.opts import art_jobs
 
         params, keys, own = recipe
+        whole = True
         listitem = lambda offset: f"{self.target_container}.ListItem({offset})"
         for offset in offsets:
             theirs = {
@@ -543,7 +545,7 @@ class ArtworkHandlers:
                 [*get_infolabels(listitem(offset), LABEL_FIELDS).values()],
             )
             if self.superseded():
-                return False
+                return None
             art_opts, jobs = art_jobs(
                 params
                 | {f"{art}_url": theirs.get(key, "") for art, key in keys.items()}
@@ -554,11 +556,12 @@ class ArtworkHandlers:
                 copies[url] = kodi_cached_file(url)
                 if fetch and not copies[url]:
                     if self.superseded():
-                        return False
+                        return None
                     # A server asleep or gone ends the run.
                     copies[url] = fetch_ahead(url)
                     if copies[url] is None:
-                        return False
+                        return None
+                    whole = whole and copies[url]
             jobs = {
                 art: [p for p in run if label or art != "icon" or p != "darken"]
                 for art, run in jobs.items()
@@ -567,7 +570,7 @@ class ArtworkHandlers:
             ImageEditor().image_processor(
                 jobs=jobs, art_opts=art_opts, alive=lambda: not self.superseded()
             )
-        return not self.superseded()
+        return None if self.superseded() else whole
 
     def _clean_label(self) -> dict[str, str]:
         """
