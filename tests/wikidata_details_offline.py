@@ -2296,13 +2296,16 @@ class HeadingTest(unittest.TestCase):
         owners = {1: [7], 2: [7, 9], 3: [9]}
         rows = [{"albumid": n, "artistid": ids} for n, ids in owners.items()]
         served = lambda dbtype="artist": self.served(dbtype, album_count="true")
-        with patch_areas(library_rows=lambda *args: rows, condition=lambda test: False):
+        library = lambda rows, features: mock.patch.multiple(
+            music, library_rows=lambda *args: rows, condition=lambda test: features
+        )
+        with library(rows, False):
             self.assertEqual(served()["album_count"], "2")
             self.assertNotIn("album_count", self.served("artist"))  # not asked
             self.assertNotIn("album_count", served("album"))
-        with patch_areas(library_rows=lambda *args: rows, condition=lambda test: True):
+        with library(rows, True):
             self.assertEqual(served()["album_count"], "3")
-        with patch_areas(library_rows=lambda *args: [], condition=lambda test: True):
+        with library([], True):
             self.assertNotIn("album_count", served())  # no "0"
 
     def test_another_skins_call(self):

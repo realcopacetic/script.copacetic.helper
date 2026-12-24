@@ -18,6 +18,7 @@ from xbmc import ENGLISH_NAME, convertLanguage
 from resources.lib.library.library import DirectoryItem
 from resources.lib.library.music import (
     PEOPLE,
+    artist_albums,
     artist_identity,
     artist_years,
     library_artist_ids,
@@ -372,7 +373,7 @@ class MetadataHandlers:
             data["properties"]["artist_years"] = artist_years(artist, present)
         if self.dbtype == "artist" and parse_bool(self.params.get("album_count")):
             artistid = to_int(self.dbid)
-            if albums := self._artist_albums(artistid, "metadata", ["artistid"]):
+            if albums := artist_albums(artistid, "metadata", ["artistid"]):
                 data["properties"]["album_count"] = str(len(albums))
 
     def _wikidata(
