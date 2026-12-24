@@ -13,7 +13,8 @@ from urllib.parse import parse_qsl, quote
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
-from resources.lib.art.splash import save_splash
+from resources.lib.art.ratings import Ratings
+from resources.lib.art.splash import drop_splash, save_splash
 from resources.lib.shared import logger as log
 from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.utilities import (
@@ -70,6 +71,10 @@ class Slideshow:
     RETRY_WITHIN = 1
 
     LIBRARY_MAP = {"movies": "movies", "tvshows": "tvshows", "music": "artists"}
+    # What has a certificate, and its details call.
+    RATED = {"movies": "Movie", "tvshows": "TVShow"}
+    # Seconds before the library's certificates are read again.
+    RATED_FOR = 600
     TYPE_MAP = {
         "global": ("movies", "tvshows", "music"),
         "videos": ("movies", "tvshows"),
@@ -99,6 +104,10 @@ class Slideshow:
         self.art = []
         self.seen = set()
         self.profile = None
+        # The age tier's Ratings, or None while everything may show.
+        self.ratings = None
+        # What it lets through: {art_type: (when read, ids)}.
+        self.rated = {}
         self.next_slide_at = 0.0
         # A slide came due under a full-screen window or the skin's hold.
         self.held = False
@@ -147,16 +156,36 @@ class Slideshow:
 
     def _advance(self, query: str) -> None:
         """
-        Refill on exhaustion or profile change (a new profile with nothing clears the
-        props), publish one random slide, schedule the next from after the fetch. A
-        slide failing within RETRY_WITHIN tries another next tick; a slower one waits.
+        Turn the slide. A new age tier drops the saved splash, and the shown slide too
+        unless one within the tier takes its place.
 
         :param query: The skin's slideshow_artwork_params.
         """
         profile = self._config()
+        retiered = self.profile and profile[2:] != self.profile[2:]
+        if retiered:
+            self.shown, self.splash_due = None, True
+            drop_splash()
+        try:
+            self._turn(profile, query)
+        finally:
+            if retiered and not self.shown:
+                clear_slides()
+
+    def _turn(self, profile: tuple[str, str, str, bool], query: str) -> None:
+        """
+        Refill on exhaustion or profile change (a new profile with nothing clears the
+        props), publish one random slide, schedule the next from after the fetch. A
+        slide failing within RETRY_WITHIN tries another next tick; a slower one waits.
+
+        :param profile: What _config reads now.
+        :param query: The skin's slideshow_artwork_params.
+        """
         changed = profile != self.profile
         if changed or not self.art:
             self.profile = profile
+            if changed:
+                self.ratings, self.rated = self._ratings(), {}
             self._fetch_batch()
         interval = self._interval()
         # Taken after the fetch, so a slow source eats no interval.
@@ -188,16 +217,29 @@ class Slideshow:
             elif self.art:
                 self.next_slide_at = start
 
-    def _config(self) -> tuple[str, str]:
+    def _config(self) -> tuple[str, str, str, bool]:
         """
-        Resolve the active profile (source type, custom path).
+        Resolve the active profile (source type, custom path) and the age tier.
 
-        :return: Tuple of (type, path) for the current time of day.
+        :return: Tuple of (type, path) for the current time of day, then the tier and
+            whether art with no certificate shows in it.
         """
         sfx = self._active_suffix()
         stype = infolabel(f"Skin.String(slideshow{sfx}_source)").lower() or "global"
         path = infolabel(f"Skin.String(slideshow{sfx}_path)")
-        return stype, path
+        tier = infolabel("Skin.String(slideshow_tier)").lower()
+        unrated = bool(tier) and condition("Skin.HasSetting(slideshow_unrated)")
+        return stype, path, tier, unrated
+
+    def _ratings(self) -> Ratings | None:
+        """
+        The age tier's certificates.
+
+        :return: None when the skin has set no tier, or the one that shows everything.
+        """
+        tier, unrated = self.profile[2:]
+        ratings = Ratings(tier, unrated) if tier else None
+        return ratings if ratings and not ratings.everything else None
 
     def _active_suffix(self) -> str:
         """
@@ -244,7 +286,7 @@ class Slideshow:
         Refill self.art from the active profile's source, preferring items
         not yet shown this cycle. Seen resets when a cycle completes.
         """
-        stype, path = self.profile
+        stype, path = self.profile[:2]
         self.art = []
         if stype == "custom":
             if path:
@@ -281,6 +323,11 @@ class Slideshow:
         :param art_types: Library targets from _art_types().
         """
         for art_type in art_types:
+            if self.ratings and art_type in self.RATED:
+                self._fetch_rated(art_type)
+                continue
+            if self.ratings and not self.ratings.unrated:
+                continue
             dbtype = "Audio" if art_type == "artists" else "Video"
             query = json_call(
                 f"{dbtype}Library.Get{art_type}",
@@ -295,11 +342,55 @@ class Slideshow:
                 if result.get("art", {}).get("fanart")
             )
 
+    def _fetch_rated(self, art_type: str) -> None:
+        """
+        Fetch a random art batch from the titles within the age tier, each one's
+        certificate checked again as its art is read.
+
+        :param art_type: A library target in RATED.
+        """
+        kind = self.RATED[art_type]
+        allowed = self._allowed(art_type)
+        for dbid in random.sample(allowed, min(len(allowed), self.BATCH_SIZE)):
+            query = json_call(
+                f"VideoLibrary.Get{kind}Details",
+                params={f"{kind.lower()}id": dbid, "properties": ["art", "mpaa"]},
+                parent="slideshow_fetch",
+            )
+            result = query.get("result", {}).get(f"{kind.lower()}details", {})
+            fanart = result.get("art", {}).get("fanart")
+            if fanart and self.ratings.allow(result["mpaa"]):
+                self.art.append({"title": result["label"], **result["art"]})
+
+    def _allowed(self, art_type: str) -> list[int]:
+        """
+        Ids of the titles within the age tier. Every certificate is read, as a random
+        few might hold none, then kept for RATED_FOR.
+
+        :param art_type: A library target in RATED.
+        :return: The ids.
+        """
+        read, ids = self.rated.get(art_type, (0.0, []))
+        now = time.monotonic()
+        if read and now - read < self.RATED_FOR:
+            return ids
+        kind = self.RATED[art_type]
+        query = json_call(
+            f"VideoLibrary.Get{kind}s", properties=["mpaa"], parent="slideshow_fetch"
+        )
+        ids = [
+            result[f"{kind.lower()}id"]
+            for result in query.get("result", {}).get(art_type, [])
+            if self.ratings.allow(result["mpaa"])
+        ]
+        self.rated[art_type] = now, ids
+        return ids
+
     def _fetch_custom(self, path: str) -> None:
         """
         Fetch art from a user path (library node, xsp, plugin, folder) in a
         single directory listing. A picture file with no art is its own fanart.
-        Outside the library, more entries are listed than a batch needs.
+        Outside the library, or with an age tier, more are listed than a batch needs.
 
         :param path: Custom source path from skin settings.
         """
@@ -308,12 +399,19 @@ class Slideshow:
         library = lowered.startswith(self.LIBRARY_PATHS) or lowered.endswith(".xsp")
         query = json_call(
             "Files.GetDirectory",
-            params={"directory": path, "properties": ["art"]},
+            params={
+                "directory": path,
+                "properties": ["art", "mpaa"] if self.ratings else ["art"],
+            },
             sort={"method": "random"},
-            limit=self.BATCH_SIZE if library else self.CUSTOM_WINDOW,
+            limit=(
+                self.BATCH_SIZE if library and not self.ratings else self.CUSTOM_WINDOW
+            ),
             parent="slideshow_fetch",
         )
         for result in query.get("result", {}).get("files", []):
+            if self.ratings and not self.ratings.allow(result.get("mpaa", "")):
+                continue
             art, file = result.get("art", {}), result["file"]
             picture = file.lower().endswith(self.PICTURE_EXTENSIONS) and (
                 # Wrapped like Kodi's own art.

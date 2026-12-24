@@ -127,9 +127,27 @@ def save_splash(processor: Callable, fanart: str, blurred: str | None = None) ->
     """
     if not (blurred := blurred or blur(processor, fanart)):
         return False
-    dests = [SPLASH_BLUR]
-    if (name := xbmc.getInfoLabel("System.ProfileName")) and not UNSAFE.search(name):
-        dests.append(f"{PROFILE_SPLASHES}{name}.jpg")
+    dests = _splashes()
     written = [place(blurred, dest) for dest in dests]
     refresh([dest for dest, done in zip(dests, written) if done])
     return written[0] is not False
+
+
+def drop_splash() -> None:
+    """Remove save_splash's files, as their picture may be one a new age tier hides."""
+    dests = _splashes()
+    for dest in dests:
+        Path(xbmcvfs.translatePath(dest)).unlink(missing_ok=True)
+    refresh(dests)
+
+
+def _splashes() -> list[str]:
+    """
+    The files a slide is saved to.
+
+    :return: SPLASH_BLUR, then this profile's, unless a file system refuses its name.
+    """
+    name = xbmc.getInfoLabel("System.ProfileName")
+    if name and not UNSAFE.search(name):
+        return [SPLASH_BLUR, f"{PROFILE_SPLASHES}{name}.jpg"]
+    return [SPLASH_BLUR]
