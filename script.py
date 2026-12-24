@@ -7,12 +7,12 @@ from script/actions.py.
 
 import sys
 
-from resources.lib.plugin.ask import filled
+from resources.lib.plugin.ask import SCRIPT, filled
 
 SEED = "action=roll_seed"
 
 if __name__ == "__main__" and not (
-    SEED in sys.argv and filled("-1", "\x1f".join(sys.argv))
+    SEED in sys.argv and filled("-1", SCRIPT + "\x1f".join(sys.argv))
 ):
     from resources.lib.shared import guimeter
 

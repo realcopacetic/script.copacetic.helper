@@ -6,19 +6,19 @@ publishes one set of window properties per slide on an interval. Run by
 service/monitor.py.
 """
 
-import json
 import random
 import time
 from urllib.parse import parse_qsl, quote
 
-import xbmc
 import xbmcvfs
 
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
-from resources.lib.service.kept import KEPT
+from resources.lib.service.kept import KEPT, build_marks
+from resources.lib.builders.builder_config import BUILDER_CONFIG
+from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
 from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.utilities import (
@@ -28,6 +28,7 @@ from resources.lib.shared.utilities import (
     infolabel,
     json_call,
     parse_bool,
+    skin_path,
     to_int,
     url_decode_path,
     window_property,
@@ -189,7 +190,10 @@ class Slideshow:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
                 if self.splash_due:
-                    self._keep(item, fanart, query, slide)
+                    try:
+                        self._keep(item, fanart, query, slide)
+                    except OSError:
+                        log.exception(f"{self.__class__.__name__} → Slide not kept")
                     self.splash_due = not save_splash(
                         self.image_processor, fanart, self._splash_blur(slide, query)
                     )
@@ -200,16 +204,19 @@ class Slideshow:
 
     def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
         """Keep a slide for the next start to show before anything is imported."""
+        outputs = [
+            skin_path(config["write_path"]) for config in BUILDER_CONFIG.values()
+        ]
         record = {
-            "skin": xbmc.getSkinDir(),
+            "outputs": outputs,
+            "build": build_marks(outputs),
             "profile": self.profile,
             "item": item,
             "fanart": fanart,
             "query": query,
             "slide": slide,
         }
-        with open(xbmcvfs.translatePath(KEPT), "w", encoding="utf-8") as file:
-            json.dump(record, file)
+        write_json(xbmcvfs.translatePath(KEPT), record)
 
     def _config(self) -> tuple[str, str]:
         """

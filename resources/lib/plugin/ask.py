@@ -23,6 +23,8 @@ READY_SECS = 1
 TURN_SECS = 0.2
 GONE_SECS = 1
 START_SECS = 10
+# Starts a script call's arguments, which a plugin query never does.
+SCRIPT = "script\x1f"
 
 
 def filled(*ask: str) -> bool:
@@ -32,7 +34,10 @@ def filled(*ask: str) -> bool:
 
     :return: False when the call must run its handler itself.
     """
-    port, _, key = _address()
+    address = _address()
+    if address is None:
+        return True
+    port, _, key = address.partition(":")
     if not port:
         return False
     door = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
@@ -51,20 +56,24 @@ def filled(*ask: str) -> bool:
         door.close()
 
 
-def _address() -> tuple[str, str, str]:
+def _address() -> str | None:
     """
     Where the service takes asks. While a start's splash is up it is on its way, and a
     Python of its own would only hold it up, so wait for it.
+
+    :return: "port:key", empty when there is no service to wait for; None once Kodi
+        wants the call to end.
     """
     home, monitor = Window(10000), Monitor()
     end = time.monotonic() + START_SECS
     while not (address := home.getProperty(ROWS_PROPERTY)):
         starting = home.getProperty("splash") or home.getProperty(STARTING_PROPERTY)
         if not starting or time.monotonic() > end:
-            break
+            # Read again: the service sets it before it says it has started.
+            return home.getProperty(ROWS_PROPERTY)
         if monitor.waitForAbort(0.05):
-            break
-    return address.partition(":")
+            return None
+    return address
 
 
 def _answer(door: _socket.socket) -> bool:

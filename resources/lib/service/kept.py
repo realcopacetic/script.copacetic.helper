@@ -9,10 +9,27 @@ import json
 import os
 
 import xbmc
+import xbmcaddon
 import xbmcvfs
 from xbmcgui import Window
 
 KEPT = "special://profile/addon_data/script.copacetic.helper/slide.json"
+
+
+def build_marks(outputs: list[str]) -> list:
+    """
+    What a build depends on, cheaply: the skin, both versions and the built files.
+
+    :param outputs: The built files' paths.
+    :return: A list JSON gives back unchanged.
+    """
+    skin = xbmc.getSkinDir()
+    marks = [skin, xbmcaddon.Addon(skin).getAddonInfo("version")]
+    marks.append(xbmcaddon.Addon().getAddonInfo("version"))
+    for path in outputs:
+        stat = os.stat(path)
+        marks.append([stat.st_size, stat.st_mtime_ns])
+    return marks
 
 
 def show_kept() -> dict | None:
@@ -22,17 +39,20 @@ def show_kept() -> dict | None:
     :return: The kept record, None when nothing was shown.
     """
     home = Window(10000)
+    # A stopped service leaves its address behind.
+    home.clearProperty("helper_rows")
     # Rows wait for the service from here (plugin/ask.py).
     home.setProperty("helper_starting", "true")
     try:
         with open(xbmcvfs.translatePath(KEPT), encoding="utf-8") as file:
             kept = json.load(file)
         slide = kept["slide"]
-        if kept["skin"] != xbmc.getSkinDir() or not os.path.isfile(
+        # After an update a build may be due, and its dots go up before any slide.
+        if kept["build"] != build_marks(kept["outputs"]) or not os.path.isfile(
             xbmcvfs.translatePath(slide["blur"])
         ):
             return None
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
         return None
     for key in ("fanart", "blur", "darken", "clearlogo", "title"):
         home.setProperty(f"slideshow_{key}", slide.get(key) or "")
