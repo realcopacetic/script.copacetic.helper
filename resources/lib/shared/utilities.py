@@ -19,6 +19,7 @@ from contextlib import suppress
 from contextvars import ContextVar
 from functools import cache
 from pathlib import Path
+from threading import Lock
 from typing import Any, Iterable
 
 import xbmc
@@ -357,14 +358,20 @@ def topmost_window_id() -> int:
     return dialog_id if dialog_id != NO_DIALOG else getCurrentWindowId()
 
 
+# Kodi 22 and older reorder a condition's terms as they test them, with no lock: two
+# threads reading labels built on the same $VAR at once crash it (xbmc #31258).
+_reading = Lock()
+
+
 def infolabel(infolabel: str) -> str:
     """
-    Retrieves the value of a Kodi InfoLabel expression.
+    Retrieves the value of a Kodi InfoLabel expression, one thread at a time.
 
     :param infolabel: The InfoLabel string.
     :return: Evaluated string value.
     """
-    return xbmc.getInfoLabel(infolabel)
+    with _reading:
+        return xbmc.getInfoLabel(infolabel)
 
 
 def get_infolabels(target: str, keys: Iterable[str]) -> dict[str, str]:
