@@ -27,6 +27,7 @@ from resources.lib.builders.build_elements import (
     output_stats,
 )
 from resources.lib.builders.builder_config import BUILDER_CONFIG
+from resources.lib.builders.runtime import RuntimeStateManager
 from resources.lib.builders.templates import cache_is_current, cache_stamp
 from resources.lib.plugin.ask import ROWS_PROPERTY
 from resources.lib.service import clashes, gui_scale
@@ -507,7 +508,10 @@ class Monitor(xbmc.Monitor):
             return BuildElements(), True
 
         build = BuildElements()
+        fresh = not build.runtime_manager.exists
         seeded = build.runtime_manager.initialize_runtime_state()
+        if fresh:
+            self._tailor(build.runtime_manager)
         builders = [
             builder
             for builder, config in BUILDER_CONFIG.items()
@@ -524,6 +528,20 @@ class Monitor(xbmc.Monitor):
             build.selected = builders
             return build, False
         return None, False
+
+    def _tailor(self, manager: RuntimeStateManager) -> None:
+        """
+        A profile's first state: lay Home out from the library, if the skin ships a
+        recipe; one that raises is logged and the defaults stay.
+
+        :param manager: The build's runtime state, just seeded.
+        """
+        from resources.lib.script import tailor
+
+        try:
+            tailor.lay_out(skin_path(tailor.RECIPE), manager)
+        except Exception:
+            log.exception(f"{self.__class__.__name__} → Laying Home out failed")
 
     def _first_slide(self) -> None:
         """

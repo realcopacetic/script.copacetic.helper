@@ -117,6 +117,34 @@ class WidgetHandlers:
         return [item for _, item in pairs] or None
 
     @log.duration
+    def latest(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the newest unwatched movies (type=movie) or TV shows
+        (type=tvshow), cut to limit; tidy=true puts those with a poster and a
+        background first, read from twice the limit.
+        """
+        media_type = self.dbtype or "movie"
+        tidy = parse_bool(self.params.get("tidy"))
+        set_plugincontent(content=f"{media_type}s", category=getLocalizedString(20386))
+        rows = fetch_raw(
+            f"VideoLibrary.Get{_VIDEO_METHODS[media_type]}s",
+            media_type,
+            [self.filter_unwatched, *self.filter_folders],
+            sort={"method": "dateadded", "order": "descending"},
+            parent="latest",
+            limit=self.limit * 2 if tidy and self.limit else self.limit,
+            properties=trim_properties(media_type, HEAVY_FIELDS),
+        )
+        if tidy:
+            rows.sort(
+                key=lambda r: not (r["art"].get("poster") and r["art"].get("fanart"))
+            )
+        return (
+            build_items(rows[: self.limit], media_type, tag_applier=apply_videoinfotag)
+            or None
+        )
+
+    @log.duration
     def next_up(self) -> list[DirectoryItem] | None:
         """
         Build a container of "next up" TV episodes — the lowest unwatched

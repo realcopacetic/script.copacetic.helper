@@ -80,6 +80,7 @@ AREAS = {
             "broadcasts",
             "daily_mixes",
             "in_progress",
+            "latest",
             "next_up",
             "random_albums",
             "random_genre",

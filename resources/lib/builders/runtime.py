@@ -329,6 +329,30 @@ class RuntimeStateManager:
             repeats[item] += 1
         return entries
 
+    def seeded_entries(self, mapping_key: str, rows: list[dict]) -> list[dict]:
+        """
+        Entries for rows of ``{"mapping_item": …, **fields}`` with the stable ids a
+        reset gives, so a layout written twice keeps its ids.
+
+        :param mapping_key: Mapping group key.
+        :param rows: One dict per row, its fields over the identity.
+        :return: One entry per row, in order.
+        """
+        entries = self._default_entries(mapping_key, [r["mapping_item"] for r in rows])
+        return [{**entry, **row} for entry, row in zip(entries, rows)]
+
+    def replace_entries(self, lists: dict[str, list[dict]]) -> None:
+        """
+        Replace whole mappings' entries in one write, e.g. a menu and its rows laid
+        out together; a ``parent`` given as an item's name becomes its entry's id.
+
+        :param lists: mapping_key → the mapping's new entries.
+        """
+        state = self.runtime_state
+        state.update(lists)
+        self._resolve_parent_refs(state)
+        self._write_and_invalidate(state)
+
     def default_children(self, child_mapping: str, parent_item: str) -> list[str]:
         """
         A parent item's default children: the child mapping's items whose metadata

@@ -3069,6 +3069,38 @@ def wizard(file: str, when: str = "", **kwargs: str) -> None:
 
 
 @action
+def tailor(file: str, then: str = "", when: str = "", **kwargs: str) -> None:
+    """
+    Show the card of a Home laid out from the library (script/tailor.py) over the
+    skin's cover; its No, or a Home that was left alone, runs the skin's wizard.
+
+    :param file: The recipe's JSON file, relative to the skin's folder.
+    :param then: The wizard's JSON file, relative to the skin's folder.
+    :param when: A condition read first; false does nothing.
+    """
+    from resources.lib.script import tailor as tailoring
+    from resources.lib.script.wizard import PROGRESS, STEP, STEPS, run
+    from resources.lib.shared.settle import WIZARD
+
+    window = home()
+    if window.getProperty(WIZARD) or (when and not condition(when)):
+        return
+    tailoring.cover(True)
+    try:
+        if tailoring.ask(skin_path(file)) not in (None, "no") or not then:
+            return
+        # Inside, so the cover stays up until the wizard's rebuild takes over.
+        if run(skin_path(then)) and _rebuild():
+            _reload_skin()
+        else:
+            window_property("helper_reloading")
+    finally:
+        tailoring.cover(False)
+        for name in (PROGRESS, STEP, STEPS):
+            window.clearProperty(name)
+
+
+@action
 def when_settled(then: str, when: str = "", quiet: str = "", **kwargs: str) -> None:
     """
     Run builtins once Home has been on top for 2 s with nothing over it, the helper
