@@ -442,6 +442,22 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(server._bind.call_args.args[2], [])
         self.assertEqual(serve.WAIT_MAX, 5)  # the net serves a rail that lands later
 
+    def test_a_wait_is_looked_at_quickly_then_slowly(self) -> None:
+        server = _server(*[serve.WAIT] * 3, PARAMS)
+        server.free.clear()
+        waits = []
+        server.rung = Mock(
+            wait=lambda s: waits.append((s, server.free.is_set())) or False
+        )
+        times = iter([10, 10.05, 10.2])
+        with (
+            patch.object(serve, "POLL", 0.1),
+            patch.object(serve.time, "monotonic", lambda: next(times)),
+            patch.object(serve, "infolabel", side_effect=_reads(server)),
+        ):
+            self.assertEqual(server._turn(6900, 10025, lambda: False), PARAMS)
+        self.assertEqual(waits, [(0.02, False), (0.02, False), (0.1, True)])
+
     def test_dialog_waits_and_a_new_ring_drops(self) -> None:
         server = _server()
         server.rung.set()  # a newer ring while the dialog is up

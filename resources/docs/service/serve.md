@@ -60,7 +60,7 @@ of four things:
 | empty | skips the list (not mounted here) |
 | `info=<handler>&…` | runs that handler with those params, as a plugin path would (a `plugin://script.copacetic.helper/?` prefix is dropped). An unknown handler, or one that raises an error (logged), binds the blank item, as `none` does |
 | `none` | binds one blank item: nothing for this item, but the list answered |
-| `wait` | looks again every 100 ms while the ring is the newest, and holds the lists after it; after 5 s it counts as `none` (the net serves it once the probe says more, see [the net](#the-net)) |
+| `wait` | looks again every 20 ms for the first 100 ms, then every 100 ms, while the ring is the newest, and holds the lists after it; after 5 s it counts as `none` (the net serves it once the probe says more, see [the net](#the-net)) |
 
 Use `wait` for a state that has no event of its own: art Kodi hasn't filled in yet
 (`ListItem.Property(libraryartfilled)`), a rail still loading, a dwell your layout

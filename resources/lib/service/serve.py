@@ -128,7 +128,8 @@ ROW_MAX = 12
 REST = 3
 # Bytes the helper's images may fill before a rest makes no more.
 REST_ROOM = 256 << 20
-# A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
+# A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame. A probe's
+# first looks are as quick.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
 
@@ -1457,6 +1458,7 @@ class Server:
         # From the first wait read; time under a dialog doesn't count.
         until = None
         while not (self.stopped or stale()):
+            pause = POLL
             if topmost_window_id() == window_id:
                 params = infolabel(f"Control.GetLabel({probe})")
                 if topmost_window_id() != window_id:
@@ -1464,16 +1466,22 @@ class Server:
                     continue
                 if params != WAIT:
                     return params
+                now = time.monotonic()
                 if until is None:
                     log.debug(f"{self.__class__.__name__} → {probe} says wait")
+                    until = now + WAIT_MAX
+                # The list before may have just answered it, which Kodi's next frame
+                # shows: the first looks are quick, and the worker free after them.
+                if until - now > WAIT_MAX - POLL:
+                    pause = FIT_POLL
+                else:
                     self.free.set()
-                    until = time.monotonic() + WAIT_MAX
-                if time.monotonic() > until:
+                if now > until:
                     log.debug(f"{self.__class__.__name__} → {probe} waited out: none")
                     return NONE
             elif not self._open(window_id):
                 return None
-            if self.rung.wait(POLL):
+            if self.rung.wait(pause):
                 return None
         return None
 
