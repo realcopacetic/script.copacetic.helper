@@ -172,7 +172,7 @@ item added or removed moves no other.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `randomise` | any text | Copacetic's own seed, else a new order each time | The seed for the order. |
+| `randomise` | any text | — | A seed. The same seed gives the same order. Without it, as in [`random_movies`](#random_movies); an empty seed changes the order on every call. |
 | `path` | a folder's path, such as `videodb://movies/genres/` | required | The folder to list. Put it **last**: everything after `path=` belongs to it, its own options included. |
 
 Each item has only its label and path, a TV show its `ListItem.Genre` too, and opens as a
