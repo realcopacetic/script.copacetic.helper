@@ -167,6 +167,7 @@ def _server(*probes: str) -> serve.Server:
     server.turn, server.handed, server.kept = None, Event(), {}
     server.next, server.noted, server.free = None, Event(), Event()
     server.places = {}
+    server.recipes, server.rested = None, {}
     server.calls = SimpleQueue()
     server.wire = None
     blank = Mock(**{"getArt.return_value": ""})  # no family
@@ -3460,6 +3461,93 @@ class RotateTest(unittest.TestCase):
             self.assertIsNone(serve.Server._slide(TURN, "b.jpg"))
 
 
+class RestTest(unittest.TestCase):
+    """A rested artwork list has the rest of it made, then the window's other lists."""
+
+    QUERY = "info=artwork&target={}&ahead=3&rest=2"
+
+    def setUp(self) -> None:
+        from resources.lib.plugin.areas.artwork import Recipe
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        self.server, self.made, self.playing, self.size = _server(), [], False, 0
+        self.labels = {
+            "Container(3200).NumItems": "9",
+            "Container(3200).CurrentItem": "4",
+            "Container(3201).NumItems": "3",
+            "Container(3201).CurrentItem": "1",
+            "Container(3300).NumItems": "5",
+        }
+        self.server.recipes = {
+            (10025, "3201"): (self.QUERY.format(3201), Recipe({}, {}, []), 0),
+            (10000, "3300"): (self.QUERY.format(3300), Recipe({}, {}, []), 0),
+            (10025, "3200"): (self.QUERY.format(3200), Recipe({}, {}, []), 0),
+        }
+        self.server.free.set()
+        self.server.noted.wait = lambda timeout=None: False
+
+        def prepare(handler: PluginHandlers, recipe, offsets, fetch) -> bool:
+            self.made.append((handler.target, *offsets))
+            return fetch and not handler.superseded()
+
+        for target, name, new in (
+            (serve, "infolabel", lambda label: self.labels.get(label, "")),
+            (serve, "condition", lambda text: self.playing),
+            (serve, "get_total_size", lambda path: self.size),
+            (PluginHandlers, "_prepare_items", prepare),
+        ):
+            p = patch.object(target, name, new)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def rest(self) -> list:
+        """One rest in window 10025; the items made, as (list, offset)."""
+        self.made.clear()
+        self.server._rest(10025, 2, lambda: False)
+        return self.made
+
+    def test_other_lists_landings_then_near_to_far(self) -> None:
+        self.assertEqual(
+            self.rest(),
+            [(3201, 0), (3200, 1), (3200, -1), (3200, 2), (3200, -2), (3201, 1)],
+        )
+
+    def test_what_is_made_is_not_made_again(self) -> None:
+        self.rest()
+        self.assertEqual(self.rest(), [])
+        self.labels["Container(3200).CurrentItem"] = "5"
+        self.assertEqual(self.rest(), [(3200, 2)])
+        self.labels["Container(3201).ListItemAbsolute(0).Label"] = "New"
+        self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
+
+    def test_nothing_is_made_while_playing_or_over_its_room(self) -> None:
+        self.playing = True
+        self.assertEqual(self.rest(), [])
+        self.playing, self.size = False, serve.REST_ROOM
+        self.assertEqual(self.rest(), [])
+
+    def test_a_ring_ends_it_and_the_rest_is_made_next_time(self) -> None:
+        rings = iter((False, False, True))
+        self.server.noted.wait = lambda timeout=None: next(rings, False)
+        self.assertEqual(self.rest(), [(3201, 0), (3200, 1)])
+        self.assertEqual(self.rest()[0], (3200, -1))
+
+    def test_a_recipe_is_kept_when_it_makes_other_images(self) -> None:
+        from resources.lib.plugin.areas import artwork
+
+        recipe = artwork.Recipe(
+            {"background_blur": "true"}, {"background": "fanart"}, []
+        )
+        with (
+            patch.object(artwork, "write_recipes") as write,
+            patch.object(artwork, "read_recipes", return_value={}),
+        ):
+            self.server.recipes = None
+            for made in (recipe, recipe, recipe._replace(params={})):
+                self.server._keep_recipe((10025, "3200"), ("q", made, 0))
+        self.assertEqual(write.call_count, 2)
+
+
 class AheadTest(unittest.TestCase):
     """An artwork row naming ahead has its neighbours' images made while all is quiet."""
 
@@ -3549,6 +3637,17 @@ class AheadTest(unittest.TestCase):
         cuts = iter((self.server.free.clear,))
         made = self.make(lambda: next(cuts, bool)())
         self.assertEqual(made, [((1, 2, -1), True), ((1, 2, -1), False)])
+
+    def test_a_stop_of_playback_starts_a_rest_over(self) -> None:
+        self.server.rest()
+        self.assertFalse(self.server.noted.is_set())  # no list yet
+        for query, noted in ((self.QUERY, False), (self.QUERY + "&rest=4", True)):
+            self.at = "4"
+            fields = serve.parse_plugin_argv(["", "", query])
+            self.server._look_ahead(SETTLE, 10025, query, fields)
+            self.server.noted.clear()
+            self.server.rest()
+            self.assertEqual(self.server.noted.is_set(), noted)
 
     def test_a_stop_ends_both_threads(self) -> None:
         # The worker's last pass clears free after the stop has set it.
