@@ -345,7 +345,9 @@ that stops mid-wait writes nothing: the row waits for the next bind. Plugin path
 A list is served only while its window is on top: Python reads the topmost modal
 dialog's controls. While a menu, the busy spinner or another dialog covers it, the
 serve waits (a look every 100 ms) and runs once the window is back on top; a ring
-under the dialog is owed the same way. A dialog that opens during a probe's read, or
+under the dialog is owed the same way. A window's ring that comes under a dialog the
+service serves (a move's, late, as info opened) steps aside instead: the net serves
+the dialog, and the window once it closes. A dialog that opens during a probe's read, or
 during an artwork call's art reads, is waited out and the list read again.
 
 ## The service's own news

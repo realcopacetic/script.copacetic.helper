@@ -1049,6 +1049,8 @@ class Server:
                 self.window = window_id
             elif not request.again:
                 self._keep(place, request)
+        if not (net or arrival.windows or request.again) and self._aside(window_id):
+            return
         # Stopped first: on Kodi's abort, live's GUI call would wait out its stop.
         stale = lambda: (
             self.stopped or self.request is not arrival or not request.live()
@@ -1244,6 +1246,25 @@ class Server:
             and infolabel(f"{bound}(current)") == request.value
             and (net or not infolabel(f"{bound}(unsized)"))
         )
+
+    def _aside(self, window_id: int) -> bool:
+        """
+        Whether a window's ring came under a dialog the service serves (a move's, late,
+        as info opened): waiting here would shut out the dialog's late answers and the
+        net, so the net is rung for the dialog and serves the window once it closes.
+
+        :param window_id: The window rung for.
+        :return: True if its serve steps aside.
+        """
+        with self.lock:
+            served = {window for window, _ in self.last} - {window_id}
+        if not served or topmost_window_id() not in served:
+            return False
+        with self.lock:
+            if not self.rung.is_set():
+                self.heard, self.net = time.perf_counter(), True
+                self.rung.set()
+        return True
 
     def _window(self, arrival: Request) -> int:
         """
