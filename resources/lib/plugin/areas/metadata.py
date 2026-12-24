@@ -194,7 +194,8 @@ class MetadataHandlers:
         counts = parse_bool(self.params.get("name_counts"), True)
         data = self._library_data(target, counts)
         # The caption probe holds the item's own plot: the line is cut in its place.
-        if previously := self._previously(target):
+        previously, gone = self._previously(target)
+        if previously:
             data["Plot"], caption = previously, ""
 
         if not guard.alive():
@@ -207,7 +208,7 @@ class MetadataHandlers:
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
             data["properties"]["tagline"] = data["TagLine"]
         self._story_props(data, target, counts, language)
-        data["properties"] |= self._recap()
+        data["properties"] |= self._recap() or {"recap_ago": gone}
 
         if not guard.alive():
             return
@@ -729,10 +730,10 @@ class MetadataHandlers:
 
         return recap.properties(found, self.params)
 
-    def _previously(self, target: str) -> str:
+    def _previously(self, target: str) -> tuple[str, str]:
         """
         recap_previously: for an unwatched episode its left show goes on with, the last
-        watched episode's plot in a line, to show in place of its own; else "".
+        watched episode's plot in a line, to show in place of its own, and how long ago.
         """
         if (
             "recap_previously" not in self.params
@@ -740,14 +741,14 @@ class MetadataHandlers:
             or to_int(infolabel(f"{target}.PlayCount"))
             or not (found := self._left)
         ):
-            return ""
+            return "", ""
         from resources.lib.shared import recap
 
         season, number = (
             to_int(infolabel(f"{target}.{label}")) for label in ("Season", "Episode")
         )
         if not recap.follows(found, to_int(self.dbid), season, number):
-            return ""
+            return "", ""
         return recap.previously(found, self.params)
 
     @cached_property

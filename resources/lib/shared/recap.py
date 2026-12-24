@@ -102,20 +102,21 @@ def _wording(found: Recap, params: dict[str, str]) -> tuple[str, Callable]:
     return ago(found.days, templates), name
 
 
-def previously(found: Recap, params: dict[str, str]) -> str:
+def previously(found: Recap, params: dict[str, str]) -> tuple[str, str]:
     """
     The last watched episode in a line, to stand in for an unwatched one's plot.
 
     :param found: The show's recap, with an episode to tell.
     :param params: recap_previously, with {ago}, {episode} and {plot}, and the
         wording properties takes.
-    :return: The line.
+    :return: The line, and how long ago in the skin's words.
     """
     gone, name = _wording(found, params)
     last = found.told[0]
-    return params["recap_previously"].format(
+    line = params["recap_previously"].format(
         ago=gone, episode=name(last), plot=last["plot"]
     )
+    return line, gone
 
 
 def properties(found: Recap, params: dict[str, str]) -> dict[str, str]:

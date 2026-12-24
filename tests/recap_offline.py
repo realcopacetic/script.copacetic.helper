@@ -91,10 +91,10 @@ class RecapTest(unittest.TestCase):
 
     def test_previously(self) -> None:
         found = recap.recap([episode(3, "2026-11-05 21:00:00")], TODAY)
-        words = WORDS | {"recap_previously": "{ago}. Previously, in {episode}: {plot}"}
+        words = WORDS | {"recap_previously": "Previously, in {episode}: {plot}"}
         self.assertEqual(
             recap.previously(found, words),
-            "7 weeks ago. Previously, in 2x03 Title 3: Plot 3.",
+            ("Previously, in 2x03 Title 3: Plot 3.", "7 weeks ago"),
         )
 
     def test_count(self) -> None:
