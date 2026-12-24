@@ -11,6 +11,7 @@ import random
 import time
 from urllib.parse import parse_qsl, quote
 
+import xbmc
 import xbmcvfs
 
 from resources.lib.art import policy
@@ -200,6 +201,7 @@ class Slideshow:
     def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
         """Keep a slide for the next start to show before anything is imported."""
         record = {
+            "skin": xbmc.getSkinDir(),
             "profile": self.profile,
             "item": item,
             "fanart": fanart,
