@@ -1062,12 +1062,12 @@ so a repeated key's ring finds focus already moved and, with `from`, moves nothi
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `close_editors`, `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
-`rate_song`, `search_backspace`, `search_next`, `set_search_query`, `size_identity` and
-`skip_segment`;
+`rate_song`, `search_backspace`, `search_next`, `set_edit`, `set_search_query`,
+`size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
-`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `play_album_resume`,
-`play_item`, `play_items`, `play_trailer`, `player_stream`, `rails_reset`, `shuffle`,
-`start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
+`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `load_profile`,
+`play_album_resume`, `play_item`, `play_items`, `play_trailer`, `player_stream`,
+`rails_reset`, `shuffle`, `start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
 `RunScript`. A settings window opened this way closes if the service stops.
 
 ```
@@ -1361,8 +1361,12 @@ In order, it:
    [slideshow](../service/slideshow.md) properties, so no slide of this profile shows
    in the next one;
 2. in a skin that opts in, puts the other profile's copy of the output files in place;
-3. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
-   given up (the code was cancelled or wrong).
+3. if `held` is passed, waits two frames, so a cover the skin shows while that property
+   is set is on screen before the load freezes the picture;
+4. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
+   given up (the code was cancelled or wrong). For the first 3 seconds it also sends
+   empty packets to Kodi's own event server (its port on this device), which saves up to
+   a second as Kodi stops it.
 
 The new profile's service clears `helper_profile_switching` when it starts. If the
 profile didn't change, the helper puts this profile's own output files back, clears
@@ -1372,7 +1376,7 @@ the output files; a cancelled switch gets a new slide at once.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `name` | profile name, as Kodi shows it | required | The profile to load |
+| `name` | profile name, as Kodi shows it | the value of `held` | The profile to load |
 | `held` | window property name | none | A Home window property your skin sets before the call, for example to cover the screen during the switch. The helper clears it if the switch fails. On a successful switch it is left to your skin. |
 
 The other profiles' names and pictures are in `other_profile.N.label` and
@@ -1383,11 +1387,15 @@ item of a profile switcher:
 <item>
   <label>$INFO[Window(home).Property(other_profile.1.label)]</label>
   <icon>$INFO[Window(home).Property(other_profile.1.thumb)]</icon>
-  <onclick>SetProperty(profile_switch,true,home)</onclick>
-  <onclick>RunScript(script.copacetic.helper,action=load_profile,"name=$INFO[Window(home).Property(other_profile.1.label)]",held=profile_switch)</onclick>
+  <onclick>SetProperty(profile_switch,$ESCINFO[Window(home).Property(other_profile.1.label)],home)</onclick>
+  <onclick>NotifyAll(script.copacetic.helper,load_profile?held=profile_switch)</onclick>
   <visible>!String.IsEmpty(Window(home).Property(other_profile.1.label))</visible>
 </item>
 ```
+
+The ring (`NotifyAll`) runs it in the service, which is about a second sooner on an
+Android TV box than `RunScript`. While `helper_active` is empty, use
+`RunScript(script.copacetic.helper,action=load_profile,held=profile_switch)`.
 
 ---
 

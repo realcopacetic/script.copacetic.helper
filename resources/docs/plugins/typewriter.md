@@ -45,6 +45,7 @@ plugin run's. A repeat ring leaves a line that still stands.
 | `max_lines` | whole number | `3` | Most lines the textbox may grow to. |
 | `start_delay` | seconds (decimal) | `0` | Wait before typing starts. Focus is checked again after the wait. |
 | `whole` | `true`, `false` | `false` | Show the label in one step instead of a character at a time. The box still grows as step 6 describes. |
+| `max_time` | seconds (decimal) | `0` | Longest the typing may take: a longer line gets more characters a step. `0` types one a step. |
 | `fit_font` | a Font.xml font name | — | The font the textbox draws in. The label is cut to `max_lines` at the box's width with an ellipsis, and the box narrows to its widest line, so `halign` places the text itself. A label with Kodi tags, or no words, is left whole in the whole box. |
 | `visit` | any text | — | If passed, even empty, the run only goes ahead when it equals `Window(home).Property(artwork_visit)`. |
 | `target` | container id, or `item` | — | Container the label belongs to. Used by the focus guard and the window properties below. `item` means the window's own item (an info dialog's); `typewriter_container` is then empty. |
@@ -84,7 +85,7 @@ The textbox width is the rectangle's width, or with `fit_font` the label's wides
    made visible anyway, as an older run's last text can land after the clear. Under a
    modal dialog the read is empty at once (Kodi reads the topmost modal first), so
    there the old line can still show for a frame.
-6. One character is added every 25 ms (with `whole=true`, the whole label at once). The rest of the word being typed is sent with
+6. One character is added every 25 ms (with `max_time`, as many as the line needs to finish in time; with `whole=true`, the whole label at once). The rest of the word being typed is sent with
    it in a clear colour (`[COLOR 00ffffff]`), so Kodi wraps a word that won't fit
    before its first letter shows, not part-way through. After each character, once the
    textbox shows the new text, the helper reads `Container(<target_id>).NumPages`. When
