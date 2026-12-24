@@ -86,7 +86,11 @@ class TextRenderer:
                     return path, -(-im.height // scale)
 
             s = max(scale, supersample)
-            font = ImageFont.truetype(xbmcvfs.translatePath(font_path), font_size * s)
+            # 0 is basic layout, as load_font: a Pillow with its own HarfBuzz clashes with
+            # Kodi's on Linux and measures every glyph as millions of pixels wide
+            font = ImageFont.truetype(
+                xbmcvfs.translatePath(font_path), font_size * s, layout_engine=0
+            )
             ascent, descent = font.getmetrics()
             natural = ascent + descent
             advance = round(font_size * line_height * s)
