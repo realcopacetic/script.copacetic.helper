@@ -41,6 +41,8 @@ FILMS = [
     ("Spider-Man", 600),
     ("Toy Story", 850),
     ("Toy Story 3", 500),
+    ("Zoolander", 450),
+    ("Zombieland", 900),
     ("Брат 2", 200),
     ("기생충", 250),
 ]
@@ -96,6 +98,8 @@ class FindTest(unittest.TestCase):
         self.assertEqual(find.next_keys("toy ", 5), ["s"])
         self.assertEqual(find.next_keys("off", 5), ["i"])
         self.assertEqual(find.next_keys("zz", 5), [])
+        # a second press of the same key comes first
+        self.assertEqual(find.next_keys("zo", 5), ["o", "m"])
         self.assertEqual(find.next_keys("", 5), [])
 
     def test_kept(self):
