@@ -12,7 +12,7 @@ from contextlib import suppress
 from threading import Thread
 
 from resources.lib.art.names import ART_URLS
-from resources.lib.plugin.ask import FILLED, READY, REFUSED, ROWS_PROPERTY
+from resources.lib.plugin.ask import FILLED, READY, REFUSED, ROWS_PROPERTY, STARTING_PROPERTY
 from resources.lib.plugin.main import hand_back
 from resources.lib.plugin.registry import AREAS, LOG_TAG, info_handler
 from resources.lib.shared import guimeter
@@ -38,6 +38,7 @@ class RowServer:
         self.port = self.door.getsockname()[1]
         Thread(target=self._listen, daemon=True).start()
         window_property(ROWS_PROPERTY, value=f"{self.port}:{self.key}")
+        window_property(STARTING_PROPERTY)
 
     def stop(self) -> None:
         """

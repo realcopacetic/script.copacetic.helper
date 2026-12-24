@@ -22,6 +22,8 @@ def show_kept() -> dict | None:
     :return: The kept record, None when nothing was shown.
     """
     home = Window(10000)
+    # Rows wait for the service from here (plugin/ask.py).
+    home.setProperty("helper_starting", "true")
     try:
         with open(xbmcvfs.translatePath(KEPT), encoding="utf-8") as file:
             kept = json.load(file)
