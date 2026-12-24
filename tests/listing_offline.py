@@ -87,6 +87,7 @@ EXCLUDED = {
     "popularity_label",
     "progressbar",
     "reposition",
+    "search_best",
     "search_songs",
     "seasons",
     "shuffled",
