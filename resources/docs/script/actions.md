@@ -390,7 +390,8 @@ all is asked of Wikidata.
   but over picture info or a slideshow saves beside the last picture shown. When that
   picture's folder is named for its own artist (by the file's name or its match: the
   whole name, its last words such as `Munch`, `Van Gogh` or `Bruegel` for Pieter
-  Bruegel the Elder, or its words in another order such as `Munch, Edvard`), the
+  Bruegel the Elder, or its words in another order such as `Munch, Edvard`; initials
+  written as one word count as spaced ones, so `JMW Turner` is `J. M. W. Turner`), the
   library keeps a folder per artist, so the work goes into its artist's folder beside
   it: the first one named for that artist the same way (two painters sharing a
   surname share its folder), else a new one under the artist's name. The path has no
@@ -2063,7 +2064,9 @@ kept unless you ask for a reset. A notification confirms it, or says the build f
 with no reload; the next start tries again. It runs one at a time, under a progress
 bar, and a call while one runs does nothing. As Kodi puts a skin reload off until every
 dialog has closed, it first closes them all, settings windows included. The rebuild sets
-[`helper_reloading`](#dynamic_settings_window), so the skin can cover it. See [Runtime State →
+[`helper_reloading`](#dynamic_settings_window), so the skin can cover it.
+`Window(home).Property(helper_rebuilding)` is set from the start of the call, the reset
+question included, until the skin has reloaded. See [Runtime State →
 Reset vs rebuild](../builders/09-runtime-state.md#reset-vs-rebuild).
 
 | Param | Accepted values | Default | What it does |
