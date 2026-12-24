@@ -23,6 +23,7 @@ from resources.lib.shared.mix import credits
 from resources.lib.shared.utilities import (
     ADDON,
     VERSION,
+    condition,
     fold,
     json_call,
     library_details,
@@ -492,6 +493,27 @@ def library_rows(
         parent=parent,
     )
     return rows.get("result", {}).get(f"{type}s", [])
+
+
+def artist_albums(
+    artistid: int, parent: str, properties: list[str] = ALBUM_RANK_PROPERTIES
+) -> list[dict]:
+    """
+    A library artist's albums as its folder shows them: albums it only features on
+    need Kodi's "Show song and album artists" (the artistid filter takes song
+    artists too).
+
+    :param artistid: Library artist id.
+    :param parent: Caller name for logging.
+    :param properties: Properties to fetch, artistid among them.
+    :return: Album rows, possibly empty.
+    """
+    albums = library_rows(
+        "album", {"artistid": artistid}, None, None, parent, properties
+    )
+    if condition("System.GetBool(musiclibrary.showcompilationartists)"):
+        return albums
+    return [album for album in albums if artistid in album["artistid"]]
 
 
 def artist_names(parent: str, album_artists: bool = False) -> dict[str, str]:

@@ -93,6 +93,7 @@ from resources.lib.library.music import (  # noqa: E402
 )
 from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
 from resources.lib.library import library as video_library  # noqa: E402
+from resources.lib.library import music as library_music  # noqa: E402
 from resources.lib.shared import metadata, progress, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
@@ -2552,7 +2553,8 @@ class QotsaRailsTest(Base):
         self.settings["listenbrainz_token"] = ""
         self.handler.limit = None
         featured = album(9, "Cracker Island", 2023, artistid=(7,))  # a guest spot
-        patch(self, *area_patches("library_rows", lambda *a: [*QOTSA_ALBUMS, featured]))
+        rows = [*QOTSA_ALBUMS, featured]
+        patch(self, (library_music, "library_rows", lambda *a: rows))
         self.assertNotIn(9, self.handler.discography())  # setting off: hidden
         self.settings["deezer"] = True  # a hidden album's credit takes no place
         self.net.answers = [DEEZER_SEARCH, DEEZER_TOP]
@@ -2561,7 +2563,7 @@ class QotsaRailsTest(Base):
         patch(self, (handlers.PluginHandlers, "_artist_songs", lambda *a: songs))
         ranked = self.handler.discography()
         self.assertEqual(sorted(ranked), [1, 2, 3, 4, 5, 6, 7, 8])
-        patch(self, *area_patches("condition", lambda condition: True))
+        patch(self, (library_music, "condition", lambda condition: True))
         self.assertIn(9, self.handler.discography())
 
     def test_discography_off_is_date_order(self):
@@ -2752,7 +2754,7 @@ class PopularityLabelTest(Base):
         patch(
             self,
             *area_patches("album_credit", lambda *a: Counter({2: 0.5})),
-            (handlers.PluginHandlers, "_artist_albums", lambda *a: one),
+            *area_patches("artist_albums", lambda *a: one),
         )
         self.assertIsNone(self.label("album", 2))
 
