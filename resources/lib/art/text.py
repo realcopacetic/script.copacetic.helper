@@ -49,6 +49,7 @@ class TextRenderer:
         letter_spacing: float = 0.0,
         scale: int = 1,
         supersample: int = 2,
+        headings: bool = False,
     ) -> tuple[str, int] | None:
         """
         Rasterise text and return a cached PNG path (cache-first, content-keyed),
@@ -63,6 +64,7 @@ class TextRenderer:
         :param letter_spacing: Tracking as a percentage of font size.
         :param scale: Image pixels per skin pixel (gui_scale).
         :param supersample: Least draw scale over the box (2 = 2x, then down to scale).
+        :param headings: A line after a blank one is a heading (fit_paragraphs).
         :return: (PNG path, height in skin pixels) tuple, or None if nothing rendered.
         """
         if not (text := plain_text(text)):
@@ -78,6 +80,7 @@ class TextRenderer:
             letter_spacing,
             scale,
             supersample,
+            *(("headings",) if headings else ()),
         )
 
         try:
@@ -93,7 +96,9 @@ class TextRenderer:
             tracking = font_size * s * (letter_spacing / 100.0)
             max_lines = max(1, (max_height * s - natural) // advance + 1)
 
-            lines = fit_paragraphs(font, text, box_width * s, max_lines, tracking)
+            lines = fit_paragraphs(
+                font, text, box_width * s, max_lines, tracking, headings
+            )
             if not lines:
                 return None
 

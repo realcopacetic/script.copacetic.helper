@@ -200,6 +200,7 @@ class LabelHandlers:
             line_height=to_float(self.params.get("text_line_height"), 1.3),
             letter_spacing=to_float(self.params.get("text_letter_spacing"), 0.0),
             scale=gui_scale(),
+            headings=parse_bool(self.params.get("text_headings")),
         )
         if not guard.alive():
             return
