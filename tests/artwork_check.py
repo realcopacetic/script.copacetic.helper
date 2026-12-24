@@ -12,8 +12,8 @@ JPEG decodes scaled down for a blur but whole for its size, that a blur is made 
 darken frame and edge trim, that a
 local source opens in place where a share's is copied, that the copy Kodi's
 texture database names is measured over the newer one, and that a web source is
-fetched through Kodi's texture cache (aside for a served call); prints each serve's
-time.
+fetched through Kodi's texture cache (aside for a served call) and that a server that
+doesn't answer holds a serve once, briefly; prints each serve's time.
 Needs Pillow and the skin (its Font.xml and fonts measure the label); no network.
 
     python tests/artwork_check.py ../skin.copacetic2
@@ -311,6 +311,7 @@ def main() -> None:
     failures += check_in_place(tmp, ImageEditor())
     failures += check_drawn(tmp, serve, ImageEditor())
     failures += check_web(tmp, ImageEditor())
+    failures += check_stalled(tmp, ImageEditor())
     shutil.rmtree(tmp)
     sys.exit(bool(failures))
 
@@ -415,6 +416,56 @@ def check_web(tmp: Path, editor: Any) -> bool:
         # A failed fetch is news too, so the serve goes on without the picture.
         ok &= told.wait(2) and len(opened) == 3
     print(f"{'ok  ' if ok else 'FAIL'} web: fetched by Kodi, aside when served")
+    return not ok
+
+
+def check_stalled(tmp: Path, editor: Any) -> bool:
+    """
+    A share that doesn't answer holds the first serve for PATIENCE and the next not at
+    all; its copy landing late asks for the serve again, and the share is waited for
+    once more. A web one's overdue fetch asks for a serve that goes on without it.
+
+    :param tmp: Scratch root, holding the posters.
+    :param editor: ImageEditor, for its cache manager.
+    :return: True when a check failed.
+    """
+    from threading import Event
+    from unittest import mock
+
+    from resources.lib.art import cache
+
+    manager, copied = editor.cache_manager, []
+    wakes, told, overdue = Event(), Event(), Event()
+    share, web = "nfs://asleep/films/%d-logo.png", "https://hung/logo.png"
+
+    def copy(src: str, dst: str) -> bool:
+        """xbmcvfs.copy off a share asleep until wakes is set."""
+        copied.append(src)
+        wakes.wait(5)
+        return bool(shutil.copy(tmp / "white.jpg", dst))
+
+    def timed(number: int) -> tuple[str | None, float]:
+        """The path a served call gets for a logo, and the seconds it took."""
+        ctx, start = manager.prepare(share % number), time.perf_counter()
+        return manager.source_path(ctx, told.set), time.perf_counter() - start
+
+    with (
+        mock.patch.object(cache.xbmcvfs, "copy", copy),
+        mock.patch.object(cache, "PATIENCE", 0.2),
+        mock.patch.object(cache, "WEB_PATIENCE", 0.2),
+        mock.patch.object(cache.FETCHES, "ask"),
+        mock.patch.object(cache.FETCHES, "waits", lambda asker: True),
+    ):
+        (first, held), *later = timed(1), timed(2), timed(3)
+        ok = first is None and 0.2 <= held < 1 and not told.is_set()
+        ok &= all(path is None and took < 0.1 for path, took in later)
+        wakes.set()
+        ok &= told.wait(2) and not cache.stalled(share % 1)
+        ok &= copied == [share % 1, share % 2]  # tried again by one at a time
+        ok &= bool(path := timed(2)[0]) and Path(path).exists()
+        ok &= manager.prepare(web, overdue.set) is None and overdue.wait(2)
+        ok &= manager.prepare(web, overdue.set) is not None and cache.stalled(web)
+    print(f"{'ok  ' if ok else 'FAIL'} stalled: a server asleep holds one serve")
     return not ok
 
 
