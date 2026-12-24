@@ -759,6 +759,10 @@ class Monitor(xbmc.Monitor):
             if self.player_monitor and end == "OnScanFinished":
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
             patterns = [f"{GENRE_IDS}:%"]
+            if library == "VideoLibrary":
+                from resources.lib.shared.find import forget
+
+                forget()
             if library == "AudioLibrary":
                 from resources.lib.library.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES

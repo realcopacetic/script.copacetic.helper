@@ -86,6 +86,7 @@ AREAS = {
             "random_movies",
             "random_tvshows",
             "rediscover",
+            "search_best",
             "seasons",
             "shuffled",
             "speed_dial",

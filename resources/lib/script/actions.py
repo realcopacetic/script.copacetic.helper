@@ -2254,6 +2254,31 @@ def search_backspace(**kwargs: str) -> None:
     _ring_search(kwargs.get("ring"))
 
 
+@action
+def search_next(**kwargs: str) -> None:
+    """
+    Write what is likeliest to follow search_query into Home properties <prefix>.1 to
+    <prefix>.<slots> (<prefix>.N.label its letter: after a whole word the value starts
+    with a space), then move the focus onto them if the skin asks.
+
+    :param prefix: Property name stem.
+    :param slots: How many properties to write.
+    :param focus: Optional control to focus at its first item, when any is written.
+    :param fallback: Optional control to focus instead when none is.
+    :param if: A Kodi condition either focus move needs, such as the cursor's place.
+    """
+    from resources.lib.shared.find import next_keys
+
+    prefix, slots = kwargs["prefix"], to_int(kwargs["slots"])
+    keys = next_keys(home().getProperty("search_query"), slots)
+    for slot, key in enumerate(keys + [""] * (slots - len(keys)), 1):
+        window_property(f"{prefix}.{slot}", value=key)
+        window_property(f"{prefix}.{slot}.label", value=key.strip())
+    target = kwargs.get("focus" if keys else "fallback")
+    if target and (not (test := kwargs.get("if")) or condition(test)):
+        xbmc.executebuiltin(f"SetFocus({target}{',0,absolute' if keys else ''})")
+
+
 def _key(text: str, key: str) -> str:
     """
     Apply one search_log entry: ← deletes the last character, anything else appends.
