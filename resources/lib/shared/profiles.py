@@ -36,6 +36,8 @@ PROFILES = "special://masterprofile/profiles.xml"
 # Set by load_profile until the profile loads or the switch fails: the service leaves
 # the outputs alone and shows no slide.
 SWITCHING = "helper_profile_switching"
+# The profile whose outputs were last put back: it starts with no rebuild.
+RESTORED = "helper_profile_restored"
 
 
 def publish_profiles() -> None:
@@ -167,6 +169,7 @@ def restore_outputs(name: str, wanted: Callable[[], bool] | None = None) -> bool
     """
     from resources.lib.builders.templates import cache_stamp
 
+    window_property(RESTORED)
     staged = []
     try:
         folder = profile_folder(name)
@@ -185,6 +188,7 @@ def restore_outputs(name: str, wanted: Callable[[], bool] | None = None) -> bool
             return False
         for temp, output in staged:
             os.replace(temp, output)
+        window_property(RESTORED, name)
         return True
     except Exception:
         log.exception(f"profiles → Unable to put back {name}'s outputs")

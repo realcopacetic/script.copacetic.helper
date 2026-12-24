@@ -116,6 +116,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property, and random genre picks |
 | [`save_mix`](#save_mix) | Saves a daily mix's songs as a music playlist |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
+| [`search_next`](#search_next) | Writes the letters likeliest to follow `search_query` into Home properties, for an on-screen keyboard to offer |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
 | [`set_kodi_setting`](#set_kodi_setting) | Writes one of Kodi's own settings |
@@ -1061,11 +1062,12 @@ so a repeated key's ring finds focus already moved and, with `from`, moves nothi
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `close_editors`, `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
-`rate_song`, `search_backspace`, `set_search_query`, `size_identity` and `skip_segment`;
+`rate_song`, `search_backspace`, `search_next`, `set_edit`, `set_search_query`,
+`size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
-`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `play_album_resume`,
-`play_item`, `play_items`, `play_trailer`, `player_stream`, `rails_reset`, `shuffle`,
-`start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
+`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `load_profile`,
+`play_album_resume`, `play_item`, `play_items`, `play_trailer`, `player_stream`,
+`rails_reset`, `shuffle`, `start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
 `RunScript`. A settings window opened this way closes if the service stops.
 
 ```
@@ -1359,8 +1361,12 @@ In order, it:
    [slideshow](../service/slideshow.md) properties, so no slide of this profile shows
    in the next one;
 2. in a skin that opts in, puts the other profile's copy of the output files in place;
-3. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
-   given up (the code was cancelled or wrong).
+3. if `held` is passed, waits two frames, so a cover the skin shows while that property
+   is set is on screen before the load freezes the picture;
+4. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
+   given up (the code was cancelled or wrong). For the first 3 seconds it also sends
+   empty packets to Kodi's own event server (its port on this device), which saves up to
+   a second as Kodi stops it.
 
 The new profile's service clears `helper_profile_switching` when it starts. If the
 profile didn't change, the helper puts this profile's own output files back, clears
@@ -1370,7 +1376,7 @@ the output files; a cancelled switch gets a new slide at once.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `name` | profile name, as Kodi shows it | required | The profile to load |
+| `name` | profile name, as Kodi shows it | the value of `held` | The profile to load |
 | `held` | window property name | none | A Home window property your skin sets before the call, for example to cover the screen during the switch. The helper clears it if the switch fails. On a successful switch it is left to your skin. |
 
 The other profiles' names and pictures are in `other_profile.N.label` and
@@ -1381,11 +1387,15 @@ item of a profile switcher:
 <item>
   <label>$INFO[Window(home).Property(other_profile.1.label)]</label>
   <icon>$INFO[Window(home).Property(other_profile.1.thumb)]</icon>
-  <onclick>SetProperty(profile_switch,true,home)</onclick>
-  <onclick>RunScript(script.copacetic.helper,action=load_profile,"name=$INFO[Window(home).Property(other_profile.1.label)]",held=profile_switch)</onclick>
+  <onclick>SetProperty(profile_switch,$ESCINFO[Window(home).Property(other_profile.1.label)],home)</onclick>
+  <onclick>NotifyAll(script.copacetic.helper,load_profile?held=profile_switch)</onclick>
   <visible>!String.IsEmpty(Window(home).Property(other_profile.1.label))</visible>
 </item>
 ```
+
+The ring (`NotifyAll`) runs it in the service, which is about a second sooner on an
+Android TV box than `RunScript`. While `helper_active` is empty, use
+`RunScript(script.copacetic.helper,action=load_profile,held=profile_switch)`.
 
 ---
 
@@ -2339,6 +2349,37 @@ Examples from Copacetic:
 <!-- delete key -->
 <onclick>SetProperty(search_log,"$INFO[Window(home).Property(search_log)]←",home)</onclick>
 <onclick>NotifyAll(script.copacetic.helper,search_backspace)</onclick>
+```
+
+---
+
+## search_next
+
+For an on-screen keyboard that offers the letters likeliest to come next. It reads
+`Window(home).Property(search_query)` and looks at every library film and show with a
+word that starts as the query ends (accents, punctuation and a leading *The*, *A* or
+*An* don't count), weighing each by its votes. The titles are read once and kept in
+the service for ten minutes, or until a library scan or clean, so send it as a ring
+after every key.
+
+Once a whole word is typed, the next key is a space with the letter after it (`toy`
+gives ` s` for *Toy Story*): append the property's value to the query as it is, and
+show `.label`.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `prefix` | a Home property name stem | required | Properties `<prefix>.1` up are written |
+| `slots` | a number | required | How many are written; those past the last key are cleared |
+| `focus` | a control id | none | Focused at its first item when at least one key is written |
+| `fallback` | a control id | none | Focused instead when none is (a list with no items can't keep the focus) |
+| `if` | a Kodi condition, `+` as `%2B`, `,` as `%2C` | none | Either focus move happens only while it holds, so a cursor moved since the click stays put |
+
+**Sets:** `Window(home).Property(<prefix>.N)` (what to append) and
+`Window(home).Property(<prefix>.N.label)` (what to show), likeliest first.
+
+```xml
+<!-- after a letter key's own SetProperty lines -->
+<onclick>NotifyAll(script.copacetic.helper,search_next?prefix=search_next&amp;slots=5&amp;focus=216&amp;if=Control.HasFocus(215))</onclick>
 ```
 
 ---

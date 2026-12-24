@@ -268,6 +268,7 @@ class LabelHandlers:
             start_delay=to_float(self.params.get("start_delay"), 0),
             alive=guard.alive,
             whole=parse_bool(self.params.get("whole")),
+            max_time=to_float(self.params.get("max_time"), 0),
             fit_font=self.params.get("fit_font"),
         )
         if self.superseded:

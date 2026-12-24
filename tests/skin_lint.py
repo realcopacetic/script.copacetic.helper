@@ -131,6 +131,7 @@ PROPERTIES = {  # names written or read where the lint cannot see: where
     "plugin.video.youtube-busy": "YouTube's own; trailer.py clears one it stranded",
     "pvrosd_guide_timers": "pvr_smart_select writes the stamp= name pvrosd.xml gives",
     "random_seed": "roll_seed writes the prop= name loads.xml gives",
+    "search_next.*": "search_next writes the prefix= name keyboard.xml gives",
 }
 MEDIA_MESSAGE = (
     "{info} reads only the active media window: empty on Home and search, and in"
