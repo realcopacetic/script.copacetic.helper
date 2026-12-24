@@ -421,9 +421,9 @@ def check_web(tmp: Path, editor: Any) -> bool:
 
 def check_stalled(tmp: Path, editor: Any) -> bool:
     """
-    A share that doesn't answer holds the first serve for PATIENCE and the next not at
-    all; its copy landing late asks for the serve again, and the share is waited for
-    once more. A web one's overdue fetch asks for a serve that goes on without it.
+    A share asleep holds the first served call for PATIENCE and the next not at all; a
+    late copy is kept, and every call that went without is told. A web fetch overdue
+    asks for a serve without it. A call nothing re-serves waits out a slow share.
 
     :param tmp: Scratch root, holding the posters.
     :param editor: ImageEditor, for its cache manager.
@@ -434,37 +434,51 @@ def check_stalled(tmp: Path, editor: Any) -> bool:
 
     from resources.lib.art import cache
 
-    manager, copied = editor.cache_manager, []
-    wakes, told, overdue = Event(), Event(), Event()
+    manager, copied, wakes = editor.cache_manager, [], Event()
+    told, overdue = [Event() for _ in range(3)], Event()
     share, web = "nfs://asleep/films/%d-logo.png", "https://hung/logo.png"
 
     def copy(src: str, dst: str) -> bool:
         """xbmcvfs.copy off a share asleep until wakes is set."""
         copied.append(src)
-        wakes.wait(5)
+        wakes.wait(0.4 if "slow" in src else 5)
         return bool(shutil.copy(tmp / "white.jpg", dst))
 
-    def timed(number: int) -> tuple[str | None, float]:
-        """The path a served call gets for a logo, and the seconds it took."""
-        ctx, start = manager.prepare(share % number), time.perf_counter()
-        return manager.source_path(ctx, told.set), time.perf_counter() - start
+    def timed(url: str, aside: Callable | None = None) -> tuple[str | None, float]:
+        """The path a call gets for a logo, and the seconds it took."""
+        ctx, start = manager.prepare(url), time.perf_counter()
+        return manager.source_path(ctx, aside), time.perf_counter() - start
 
     with (
         mock.patch.object(cache.xbmcvfs, "copy", copy),
         mock.patch.object(cache, "PATIENCE", 0.2),
         mock.patch.object(cache, "WEB_PATIENCE", 0.2),
         mock.patch.object(cache.FETCHES, "ask"),
+        mock.patch.object(cache.FETCHES, "asked", {web}),
         mock.patch.object(cache.FETCHES, "waits", lambda asker: True),
     ):
-        (first, held), *later = timed(1), timed(2), timed(3)
-        ok = first is None and 0.2 <= held < 1 and not told.is_set()
-        ok &= all(path is None and took < 0.1 for path, took in later)
+        path, held = timed("smb://slow/photo.jpg")
+        ok = bool(path) and held >= 0.4
+        (first, held), *later = (timed(share % n, told[n].set) for n in range(3))
+        ok &= first is None and 0.2 <= held < 1
+        ok &= all(path is None and took < 0.15 for path, took in later)
+        ok &= not any(event.is_set() for event in told)
+        start = time.perf_counter()
         wakes.set()
-        ok &= told.wait(2) and not cache.stalled(share % 1)
-        ok &= copied == [share % 1, share % 2]  # tried again by one at a time
-        ok &= bool(path := timed(2)[0]) and Path(path).exists()
+        ok &= all(event.wait(2) for event in told) and not cache.stalled(share)
+        while share % 0 not in cache._KEPT and time.perf_counter() < start + 5:
+            time.sleep(0.01)  # the other's landing may have told it first
+        ok &= bool(path := timed(share % 0, told[0].set)[0]) and Path(path).exists()
+        ok &= copied[1:] == [share % 0, share % 1]  # one retry at a time, late one kept
         ok &= manager.prepare(web, overdue.set) is None and overdue.wait(2)
         ok &= manager.prepare(web, overdue.set) is not None and cache.stalled(web)
+    hosts = {
+        "smb://me:pass@nas/films/a.jpg": "nas",
+        "image://video@smb%3a%2f%2fnas%2fa.mkv/": "nas",
+        "image://video@%2fstorage%2fa.mkv/": "",
+        "/storage/a.jpg": "",
+    }
+    ok &= all(cache._server(url) == host for url, host in hosts.items())
     print(f"{'ok  ' if ok else 'FAIL'} stalled: a server asleep holds one serve")
     return not ok
 
