@@ -85,7 +85,7 @@ from pathlib import Path
 from queue import SimpleQueue
 from threading import Event, RLock, Thread
 from typing import Callable
-from unittest.mock import MagicMock, Mock, call, patch
+from unittest.mock import ANY, MagicMock, Mock, call, patch
 
 from build_offline import HELPER, install_stubs
 
@@ -965,6 +965,47 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(
             server._ring.call_args_list, [call(SETTLE._replace(again=True))] * 2
         )
+
+    def test_a_list_the_ring_says_reads_it_follows_an_again(self) -> None:
+        server = _server()
+        server._ring = Mock()
+        parsed = serve.Request.parse(
+            "lists=9000:6900.9302:6929&follow=9000:9302.9000:9"
+        )
+        self.assertEqual(parsed.follow, ((9000, 9302), (9000, 9)))
+        arrival = SETTLE._replace(
+            lists=_lists(9000, 9010, 9300), follow=((9000, 9300), (9000, 9))
+        )
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = server.request = arrival
+        server.again(9000)
+        server.again(9010)  # read by none
+        self.assertEqual(
+            [asked.args[0].ids for asked in server._ring.call_args_list],
+            [(9000, 9300), (9010,)],
+        )
+
+    def test_a_reader_waits_for_the_bind_it_reads(self) -> None:
+        server = _server()
+        arrival = SETTLE._replace(
+            lists=_lists(9000, 9300), follow=((9000, 9300),), again=True
+        )
+        server._land = Mock()
+        self._run(server, arrival)
+        server._land.assert_called_once_with(10025, 9000, ANY)
+        server._land.reset_mock()
+        self._run(server, arrival._replace(again=False))
+        server._land.assert_not_called()
+
+    def test_a_bind_lands_once_its_list_names_it(self) -> None:
+        reads = ["1", "1", "2", "2"]
+        with (
+            patch.dict(serve._BINDS, {(10025, 9000): "2"}),
+            patch.object(serve, "infolabel", side_effect=lambda _: reads.pop(0)),
+            patch.object(serve.time, "sleep"),
+        ):
+            serve.Server._land(10025, 9000, lambda: False)
+        self.assertEqual(reads, ["2"])
 
     def test_a_cleared_cache_serves_every_list_again(self) -> None:
         self.props["moved_item"] = "m1"

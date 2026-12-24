@@ -149,26 +149,36 @@ class Request(NamedTuple):
     item: str = ""
     echo: str = ""
     again: bool = False
+    # A list and one that reads it, served again after it.
+    follow: tuple[tuple[int, int], ...] = ()
 
     @classmethod
     def parse(cls, query: str) -> "Request":
         """
-        A ring's fields: lists as <list>:<probe> pairs, ids dot-separated; no mark is
-        the net's ring.
+        A ring's fields: lists as <list>:<probe> pairs, follow as <list>:<list>, ids
+        dot-separated; no mark is the net's ring.
 
         :param query: The ring's query, past serve?.
         :return: The request.
         """
         params = parse_plugin_argv(["", "", query])
-        pairs = filter(None, params.get("lists", "").split("."))
+        lists, follow = (
+            tuple(
+                tuple(map(int, pair.split(":")))
+                for pair in params.get(field, "").split(".")
+                if pair
+            )
+            for field in ("lists", "follow")
+        )
         return cls(
-            tuple(tuple(map(int, pair.split(":"))) for pair in pairs),
+            lists,
             params.get("mark", ""),
             params.get("is", ""),
             int(params.get("wait") or 0) / 1000,
             _ids(params.get("window", "")),
             params.get("item", ""),
             params.get("echo", ""),
+            follow=follow,
         )
 
     @property
@@ -560,8 +570,11 @@ class Server:
                     self.owed[(window_id, list_id)] = value
                 return
             place, arrival = owner
-            # The line follows, as a late answer can change its label (a tagline).
-            asked = {list_id, *({self.lines.get(window_id)} & {*arrival.ids})}
+            # The line follows, as a late answer can change its label (a tagline), as do
+            # the lists the ring says read this one.
+            follow = {reader for read, reader in arrival.follow if read == list_id}
+            follow.add(self.lines.get(window_id))
+            asked = {list_id, *(follow & {*arrival.ids})}
             if (ahead := self.ahead) and ahead[0] == place:
                 reached = asked & {*ahead[1]}
                 asked -= reached
@@ -1041,8 +1054,12 @@ class Server:
             self.stopped or self.request is not arrival or not request.live()
         )
         held, fetching, skipped = [], False, False
+        reads = {reader: read for read, reader in request.follow}
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
+            # A first serve's probe says wait meanwhile, by the arrival; an again's can't.
+            if request.again and reads.get(list_id) in request.ids[:i]:
+                self._land(window_id, reads[list_id], stale)
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
                 self.free.clear()
@@ -1283,6 +1300,22 @@ class Server:
         query = params.removeprefix(PLUGIN)
         target_id = parse_plugin_argv(["", "", query]).get("target_id")
         return bool(target_id) and line_retired(target_id)
+
+    @staticmethod
+    def _land(window_id: int, list_id: int, stale: Callable[[], bool]) -> None:
+        """
+        Wait for a list's bind to land, on Kodi's next frame, so a probe that reads the
+        list reads its new items; under a dialog, or if none lands, FIT_WAIT at most.
+
+        :param window_id: Window holding the list.
+        :param list_id: The list bound.
+        :param stale: Whether the request is over.
+        """
+        bind = _BINDS.get((window_id, list_id))
+        read = f"Container({list_id}).ListItemAbsolute(0).Property(bind)"
+        until = time.monotonic() + FIT_WAIT
+        while infolabel(read) != bind and time.monotonic() < until and not stale():
+            time.sleep(FIT_POLL)
 
     def _turn(
         self, probe: int, window_id: int, stale: Callable[[], bool]
