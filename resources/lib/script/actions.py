@@ -102,6 +102,8 @@ WAVEFORM = "visualization.waveform"
 WHEN_SETTLED = "helper_when_settled"
 # Set while the rebuild action runs; "reloaded" once Kodi is past its skin reload.
 REBUILDING = "helper_rebuilding"
+# Ends Kodi's 1 s wait for its event server on a profile switch.
+NUDGE = "special://home/addons/script.copacetic.helper/resources/nudge.py"
 # 250 points a line is calmest unresampled; Waveform can't blend: lines ghost, no fill.
 WAVEFORM_LOOK = {
     "points-per-line": 250,
@@ -395,27 +397,40 @@ def bake_profiles(**kwargs: str) -> None:
 
 
 @action
-def load_profile(name: str, held: str = "", **kwargs: str) -> None:
+def load_profile(name: str = "", held: str = "", **kwargs: str) -> None:
     """
     Load profile name, asking for a locked one's code, with this profile's slides
     cleared so none shows in it. A builder skin gets its outputs back first, so it
     starts without a rebuild; ours return if the code is cancelled or wrong.
 
-    :param name: Profile name.
+    :param name: Profile name, by default the value of held.
     :param held: Home property the skin holds through the switch, cleared if it fails.
     """
     from resources.lib.art.slideshow import clear_slides
     from resources.lib.shared.profiles import SWITCHING, restore_outputs
 
+    name = name or home().getProperty(held)
     current = infolabel("System.ProfileName")
     # Set first, so a slide on its way isn't published after the clear.
     window_property(SWITCHING, value="true")
     clear_slides()
     restored = skin_uses_builder() and restore_outputs(name)
+    monitor = xbmc.Monitor()
+    # The load freezes the picture, so the skin's cover is drawn first.
+    if held and not (_await_frame(monitor) and _await_frame(monitor)):
+        return
+    port = json_call(
+        "Settings.GetSettingValue",
+        params={"setting": "services.esport"},
+        parent="load_profile",
+    )
+    # Its own script, as Kodi stops this service before its event server.
+    if "result" in port:
+        xbmc.executebuiltin(f"RunScript({NUDGE},{port['result']['value']})")
     xbmc.executebuiltin(f"LoadProfile({paramify(name)},prompt)")
-    _await_load()
+    _await_load(monitor)
     # The new profile's service clears SWITCHING.
-    if infolabel("System.ProfileName") != current or xbmc.Monitor().abortRequested():
+    if infolabel("System.ProfileName") != current or monitor.abortRequested():
         return
     if restored:
         restore_outputs(current)
@@ -424,23 +439,38 @@ def load_profile(name: str, held: str = "", **kwargs: str) -> None:
     window_property(SWITCHING)
 
 
-def _await_load() -> None:
+def _await_frame(monitor: xbmc.Monitor) -> bool:
+    """
+    Wait until a builtin sent now has run and a frame has ended. wait=True would hold
+    the GIL.
+
+    :param monitor: Kodi's monitor.
+    :return: False if Kodi is stopping us.
+    """
+    token = str(time.monotonic_ns())
+    landed = f"String.IsEqual(Window(home).Property(helper_load_token),{token})"
+    # Kodi keeps a condition's answer until the frame ends, so asked before the
+    # token is sent, it can't turn true inside a profile load, which draws none.
+    condition(landed)
+    xbmc.executebuiltin(f"SetProperty(helper_load_token,{token},home)")
+    while not condition(landed):
+        if monitor.waitForAbort(0.05):
+            return False
+    return True
+
+
+def _await_load(monitor: xbmc.Monitor) -> None:
     """
     Wait until a LoadProfile just sent has loaded or been given up: two builtins in a
     row land, and a frame ends, with no dialog up. Kodi runs builtins under its code
-    prompt and while the load stops services; wait=True would hold the GIL.
+    prompt and while the load stops services.
+
+    :param monitor: Kodi's monitor.
     """
-    monitor, quiet = xbmc.Monitor(), 0
+    quiet = 0
     while quiet < 2:
-        token = str(time.monotonic_ns())
-        landed = f"String.IsEqual(Window(home).Property(helper_load_token),{token})"
-        # Kodi keeps a condition's answer until the frame ends, so asked before the
-        # token is sent, it can't turn true inside the load, which draws none.
-        condition(landed)
-        xbmc.executebuiltin(f"SetProperty(helper_load_token,{token},home)")
-        while not condition(landed):
-            if monitor.waitForAbort(0.1):
-                return
+        if not _await_frame(monitor):
+            return
         quiet = 0 if condition("System.HasVisibleModalDialog") else quiet + 1
         if monitor.waitForAbort(0.1):
             return
@@ -2252,6 +2282,31 @@ def search_backspace(**kwargs: str) -> None:
         keys = logged
         _write_query(reduce(_key, keys, ""), hold, hold_while)
     _ring_search(kwargs.get("ring"))
+
+
+@action
+def search_next(**kwargs: str) -> None:
+    """
+    Write what is likeliest to follow search_query into Home properties <prefix>.1 to
+    <prefix>.<slots> (<prefix>.N.label its letter: after a whole word the value starts
+    with a space), then move the focus onto them if the skin asks.
+
+    :param prefix: Property name stem.
+    :param slots: How many properties to write.
+    :param focus: Optional control to focus at its first item, when any is written.
+    :param fallback: Optional control to focus instead when none is.
+    :param if: A Kodi condition either focus move needs, such as the cursor's place.
+    """
+    from resources.lib.shared.find import next_keys
+
+    prefix, slots = kwargs["prefix"], to_int(kwargs["slots"])
+    keys = next_keys(home().getProperty("search_query"), slots)
+    for slot, key in enumerate(keys + [""] * (slots - len(keys)), 1):
+        window_property(f"{prefix}.{slot}", value=key)
+        window_property(f"{prefix}.{slot}.label", value=key.strip())
+    target = kwargs.get("focus" if keys else "fallback")
+    if target and (not (test := kwargs.get("if")) or condition(test)):
+        xbmc.executebuiltin(f"SetFocus({target}{',0,absolute' if keys else ''})")
 
 
 def _key(text: str, key: str) -> str:

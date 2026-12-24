@@ -345,7 +345,9 @@ that stops mid-wait writes nothing: the row waits for the next bind. Plugin path
 A list is served only while its window is on top: Python reads the topmost modal
 dialog's controls. While a menu, the busy spinner or another dialog covers it, the
 serve waits (a look every 100 ms) and runs once the window is back on top; a ring
-under the dialog is owed the same way. A dialog that opens during a probe's read, or
+under the dialog is owed the same way. A window's ring that comes under a dialog the
+service serves (a move's, late, as info opened) steps aside instead: the net serves
+the dialog, and the window once it closes. A dialog that opens during a probe's read, or
 during an artwork call's art reads, is waited out and the list read again.
 
 ## The service's own news
@@ -396,6 +398,18 @@ during an artwork call's art reads, is waited out and the list read again.
   while no list is being served. The first is the way focus came, so a steady scroll
   finds each item cached. A serve, a move or a dialog stops it before the next image.
   Art Kodi hasn't cached yet is left to the item's own serve.
+- **Rest.** When that row also names `rest=<n>` and nothing has rung or played for 3 s,
+  the service goes on, one item at a time with as long a pause after each: first the
+  item each of the window's other artwork lists stands on (lists it served in this
+  session or an earlier one, kept in `addon_data/art_recipes.json`), then `n` items
+  each way along the rested list, nearest first, then `n` items of each other list.
+  Here art Kodi hasn't cached is fetched first, through Kodi's own texture cache; a
+  server that doesn't answer in 5 s ends the run, and an item whose fetch failed is
+  tried again at the next rest. A ring, playback or a dialog ends it before the next
+  image, and 3 s after a playback's stop it starts over. Each list's made items are
+  remembered until the list reads differently (its folder, its count, its first item,
+  or the images asked for) or the cache is cleared, so a later rest costs four reads a
+  list. Nothing is made once the helper's images fill 256 MB.
 - **Multiart.** When an artwork row that names `slides=<list>:<probe>` binds a family
   (`multiart`, `multiart1` …, two images or more), the service turns it on that list:
   every 5 s it makes the next slide with the params in that probe and binds one item

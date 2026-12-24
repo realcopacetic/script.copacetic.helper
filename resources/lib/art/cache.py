@@ -389,9 +389,19 @@ def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
     log.debug(f"artwork cache → Kodi fetched {url}: {fetched}")
     if fetched:
         _landed(url)
-    else:
+    elif url.startswith(WEB):
         _mark_dead(url)
     return fetched
+
+
+def fetch_ahead(url: str) -> bool | None:
+    """
+    Have Kodi cache a picture it has no copy of, for an item not on show yet.
+
+    :param url: Decoded artwork URL, as Kodi keys it.
+    :return: Whether Kodi has its copy now; None when its server kept it waiting.
+    """
+    return False if _dead(url) else in_time(url, lambda: kodi_copy(url))
 
 
 # Servers that sent a picture; the ones that kept a call waiting since, each with the
