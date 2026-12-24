@@ -150,7 +150,7 @@ the action named. In any other skin they are hidden.
 
 | Item | Shows on | Runs |
 |---|---|---|
-| Shuffle | Library artists, albums and genres; years in the music library; music playlists (`.xsp`, `.m3u`) | [`shuffle`](#shuffle) |
+| Shuffle | Library artists, albums and genres; years in the music library; music playlists (`.xsp`, `.m3u`, `.m3u8`) | [`shuffle`](#shuffle) |
 | Start mix | Library songs, artists, albums and genres; years in the music library | [`start_mix`](#start_mix) |
 | Like | Library songs rated below `Skin.String(like_threshold)` | [`rate_song`](#rate_song), at the threshold |
 | Unlike | Library songs rated at or above `Skin.String(like_threshold)` | [`rate_song`](#rate_song) with `rating=0` |

@@ -29,7 +29,7 @@ in your skin (see
 
 ## What is in the list
 
-An entry is an album, an artist, a song or a music playlist (`.xsp` or `.m3u`).
+An entry is an album, an artist, a song or a music playlist (`.xsp`, `.m3u` or `.m3u8`).
 
 1. **Pinned entries**, in the order they were pinned or moved. A new pin goes to the
    front.
@@ -81,7 +81,7 @@ shared by every skin.
 | Album | Album title | `musicdb://albums/<id>/` (a folder) | `album` |
 | Artist | Artist name | `musicdb://artists/<id>/` (a folder) | `artist` |
 | Song | Song title | The song file (plays it) | `song` |
-| Playlist | The file name, without `.xsp` or `.m3u` | The playlist (a folder) | — |
+| Playlist | The file name, without its extension | The playlist (a folder) | — |
 
 - Albums, artists and songs carry their library artwork, `DBID`, `Artist` and
   `Genre`. Albums and songs also carry `Title`, `Year` and `UserRating`. Songs also

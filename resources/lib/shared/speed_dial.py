@@ -34,7 +34,7 @@ VERSION_PROPERTY = "speed_dial_version"
 # A version waiting for focus to leave speed dial.
 HELD_PROPERTY = "speed_dial_held"
 MUSIC_TYPES = ("album", "artist", "song")
-PLAYLIST_SUFFIXES = (".xsp", ".m3u")
+PLAYLIST_SUFFIXES = (".xsp", ".m3u", ".m3u8")
 PLAYLISTS = "special://profile/playlists/music/"
 # The same folder, as library nodes name it.
 PLAYLISTS_ALIAS = "special://musicplaylists/"
