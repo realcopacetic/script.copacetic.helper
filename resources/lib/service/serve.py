@@ -1060,7 +1060,7 @@ class Server:
         reads = {reader: read for read, reader in request.follow}
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
-            # A first serve's probe says wait meanwhile by the arrival; an again's can't.
+            # A first serve's probe says wait meanwhile, by the arrival; an again can't.
             if request.again and reads.get(list_id) in request.ids[:i]:
                 self._land(window_id, reads[list_id], stale)
             retried = False
