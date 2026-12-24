@@ -15,13 +15,14 @@ from typing import Any, Callable
 
 from xbmc import ENGLISH_NAME, convertLanguage
 
-from resources.lib.library.library import DirectoryItem
+from resources.lib.library.library import DirectoryItem, screen_rows
 from resources.lib.library.music import (
     PEOPLE,
     artist_albums,
     artist_identity,
     artist_years,
     library_artist_ids,
+    tagged_artists,
 )
 from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared.chips import chip_shifts, fit_chips, genre_paths
@@ -359,6 +360,8 @@ class MetadataHandlers:
             data["properties"] |= self._bio(self.dbtype, self._about())
         if parse_bool(self.params.get("story_info")):
             data["properties"] |= self._band_info(data["properties"])
+        if parse_bool(self.params.get("screen_links")):
+            data["properties"] |= self._screen_links()
         heading = data["TagLine"] or data["Title"] or data["label"]
         data["properties"] |= self._heading_lines(heading)
         if (suffix := self.params.get("set_suffix")) and (
@@ -566,6 +569,35 @@ class MetadataHandlers:
             f"{key}_{field}": str(value)
             for key, item in found.items()
             for field, value in zip(("dbtype", "dbid"), item)
+        }
+
+    def _screen_links(self) -> dict[str, str]:
+        """
+        screen_links: what Wikidata ties the item to in the library, by id alone: a
+        film's or show's composers (its kept details') as composer_dbid ("12,15") and
+        composer_name; an artist's films and shows counted in screen_credits, asked aside.
+
+        :return: The properties; none for a tie the library doesn't hold.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        if self.dbtype == "artist":
+            if not (wd.wanted() and (key := self._wikidata_key)):
+                return {}
+            found, fresh = wd.kept(key := ("screen", *key[1:]))
+            if not fresh and self.again:
+                wd.ASIDES.ask(key, self.again, found)
+            works = (found or {}).get("works")
+            count = works and len(screen_rows(works, "metadata"))
+            return {"screen_credits": str(count)} if count else {}
+        composers = self._kept_details.get("composers")
+        artists = tagged_artists("metadata") if composers else {}
+        held = [artists[mbid] for mbid in composers or () if mbid in artists]
+        if not held:
+            return {}
+        return {
+            "composer_dbid": ",".join(str(artistid) for artistid, _ in held),
+            "composer_name": " / ".join(name for _, name in held),
         }
 
     def _band(

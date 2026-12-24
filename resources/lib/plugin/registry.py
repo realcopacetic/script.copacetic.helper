@@ -61,11 +61,13 @@ AREAS = {
         "MusicHandlers",
         ("widgets",),
         (
+            "composer_albums",
             "discography",
             "genre_music",
             "lyrics",
             "lyrics_plain",
             "popularity_label",
+            "screen_credits",
             "search_songs",
             "similar_music",
             "soundtracks",

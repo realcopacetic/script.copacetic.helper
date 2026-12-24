@@ -528,11 +528,22 @@ def _album(ask: Callable, group: str) -> dict[str, Any]:
     }
 
 
+def _screen(ask: Callable, mbid: str) -> dict[str, Any]:
+    """
+    The films and shows an artist scored, is the subject of or appears in, as works
+    (wikidata.screen): kept apart from its details, as this one is a query.
+    """
+    found = _item(ask, "P434", mbid)
+    works = found and ask(wikidata.screen, found[0])
+    return {"works": works} if works else {}
+
+
 LOOK_UPS = {
     "movie": partial(_video, "movie"),
     "tvshow": partial(_video, "tvshow"),
     "artist": _artist,
     "album": _album,
+    "screen": _screen,
 }
 
 
@@ -546,7 +557,8 @@ def kept(key: tuple[str, ...]) -> tuple[dict[str, Any] | None, bool]:
     An item's details as kept, whatever their age, and whether they're fresh: an
     older helper's (OLDER) are stale, shown until the look-up keeps new ones.
 
-    :param key: (movie or tvshow, TMDb id, IMDb id), (artist, MBID) or (album, MBID).
+    :param key: (movie or tvshow, TMDb id, IMDb id), (artist or screen, MBID) or
+        (album, MBID).
     :return: (details, fresh); (None, False) for none kept.
     """
     cache = ApiCacheHandler()

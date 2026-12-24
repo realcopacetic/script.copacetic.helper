@@ -887,7 +887,7 @@ def page(kind: str, qid: str) -> tuple[Any, bool]:
     Part of an artist's page as kept, whatever its age: its fields, the biography
     in them, or a rail; and whether all of it is fresh.
 
-    :param kind: painter, or a rail's kind.
+    :param kind: painter, screen (its films and shows), or a rail's kind.
     :param qid: The artist's Q-id.
     :return: (answer, fresh), as wikidata.kept gives them.
     """
@@ -919,7 +919,9 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
         return None
     ask = partial(answer, wanted)
     with suppress(Unanswered), while_live(wanted):
-        if kind != "painter":
+        if kind == "screen":
+            ask(wikidata.screen, qid)
+        elif kind != "painter":
             ask(wikidata.rail, kind, qid)
         elif found := ask(wikidata.artist, qid):
             # Fetched before the page lands, so its backdrop shows with it; during a

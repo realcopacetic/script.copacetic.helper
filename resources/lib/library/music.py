@@ -84,6 +84,8 @@ SINGLE = 4
 PLACES = 10
 # artist_places' cache key, kept until a music scan ends.
 ARTIST_PLACES = "library:artist-places"
+# tagged_artists' cache key, kept until a music scan ends.
+ARTIST_MBIDS = "library:artist-mbids"
 # Deezer fans an artist needs to read "Popular".
 POPULAR = 1_000_000
 # Kodi's Move up and Move down strings.
@@ -567,6 +569,33 @@ def library_artist_ids(
         if len(match := tagged or named) == 1:
             found[name] = match[0]["artistid"]
     return found
+
+
+def tagged_artists(parent: str) -> dict[str, list]:
+    """
+    Library artists of any role by their MusicBrainz id, read once a day, or afresh
+    after a music scan or clean: JSON-RPC has no filter by that id.
+
+    :param parent: Caller name for logging.
+    :return: {MBID: [artistid, name]}; an untagged artist is left out.
+    """
+    from resources.lib.apis.cache import DAY, cached
+
+    def read() -> dict[str, list]:
+        rows = json_call(
+            "AudioLibrary.GetArtists",
+            properties=["musicbrainzartistid"],
+            params={"albumartistsonly": False, "allroles": True},
+            parent=parent,
+        )["result"].get("artists", [])
+        return {
+            mbid: [row["artistid"], row["label"]]
+            for row in rows
+            for mbid in row["musicbrainzartistid"]
+            if mbid
+        }
+
+    return cached(ARTIST_MBIDS, read, (DAY, DAY))
 
 
 def artist_places(parent: str) -> list[int]:

@@ -1267,12 +1267,15 @@ class PlayedVersion(unittest.TestCase):
                 service.onNotification("xbmc", f"AudioLibrary.{end}", "null")
             self.assertEqual(service._video_update.call_count, 2)
         # each end, inactive too, drops the genre ids genre_paths caches; music's, the
-        # artists' places too, and its clean's the kept mixes
-        genres, places = "library:genres:%", "library:artist-places"
+        # artists' places and ids too, and its clean's the kept mixes
+        genres, artists = "library:genres:%", (
+            "library:artist-places",
+            "library:artist-mbids",
+        )
         self.assertEqual(
             cache.return_value.clear.call_args_list,
             [call(genres)] * 3
-            + [call(genres, places), call(genres, places, "library:mix:%")],
+            + [call(genres, *artists), call(genres, *artists, "library:mix:%")],
         )
         with patch.object(monitor, "ApiCacheHandler") as cache:
             cache.return_value.clear.side_effect = sqlite3.OperationalError("locked")

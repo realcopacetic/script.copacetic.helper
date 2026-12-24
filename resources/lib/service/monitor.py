@@ -760,12 +760,12 @@ class Monitor(xbmc.Monitor):
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
             patterns = [f"{GENRE_IDS}:%"]
             if library == "AudioLibrary":
-                from resources.lib.library.music import ARTIST_PLACES
+                from resources.lib.library.music import ARTIST_MBIDS, ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES
 
                 # A clean deletes artists (ids reused) and
                 # songs kept mixes queue: mixes go only then.
-                patterns.append(ARTIST_PLACES)
+                patterns += [ARTIST_PLACES, ARTIST_MBIDS]
                 if end == "OnCleanFinished":
                     patterns.append(KEPT_MIXES)
             ApiCacheHandler().clear(*patterns)

@@ -187,6 +187,17 @@ ORDER BY DESC(?links) LIMIT 30""",
   ?item rdfs:label ?name FILTER(LANG(?name) = "en")
 } GROUP BY ?item ?links ORDER BY DESC(?links) LIMIT 30""",
 }
+# Films and shows an item made the music for, is the subject of or appears in, with
+# the ids a library row holds; a book or article about it has none, so it is left out.
+SCREEN_ROLES = {"P86": "music", "P921": "about", "P161": "cast"}
+_SCREEN = """SELECT ?item ?role ?movie ?tvshow ?imdb WHERE {
+  VALUES (?claim ?role) { %(roles)s }
+  ?item ?claim wd:%(qid)s .
+  OPTIONAL { ?item wdt:P4947 ?movie }
+  OPTIONAL { ?item wdt:P4983 ?tvshow }
+  OPTIONAL { ?item wdt:P345 ?imdb }
+  FILTER(BOUND(?movie) || BOUND(?tvshow) || BOUND(?imdb))
+} LIMIT 2000"""
 HITS = 10
 # The most ids wbgetentities answers in one request.
 BATCH = 50
@@ -464,12 +475,39 @@ def rail(kind: str, qid: str) -> list[list] | None:
     return cached(key, fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
 
 
+def screen(qid: str) -> list[list] | None:
+    """
+    The films and shows an item made the music for, is the subject of or appears in
+    (SCREEN_ROLES), each as [role, type, id kind, id] per id it has; cached and queued.
+
+    :param qid: The item's Q-id: a composer, a band, a painter.
+    :return: Its screen works' ids, possibly none; None if not asked.
+    """
+
+    def fetch() -> list[list]:
+        roles = " ".join(f'(wdt:{p} "{role}")' for p, role in SCREEN_ROLES.items())
+        ids = (
+            ("movie", "movie", "tmdb"),
+            ("tvshow", "tvshow", "tmdb"),
+            ("imdb", "", "imdb"),
+        )
+        found = {
+            (row["role"]["value"], type, kind, row[column]["value"])
+            for row in sparql(_SCREEN % {"roles": roles, "qid": qid})
+            for column, type, kind in ids
+            if column in row
+        }
+        return sorted(map(list, found))
+
+    return cached(f"wikidata:screen:{qid}", fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
+
+
 def kept(kind: str, key: str) -> tuple[Any, bool]:
     """
     An answer as kept, whatever its age, and whether it is fresh: for a served call,
     which never waits on a request.
 
-    :param kind: painter (as PAGE), painting (as WORK), summary, a rail's (RAIL_KINDS).
+    :param kind: painter (as PAGE), painting (as WORK), summary, screen, a rail's.
     :param key: The Q-id, or a summary's article title.
     :return: (answer, fresh); (None, False) for none; a failed request's is fresh.
     """
@@ -666,6 +704,8 @@ def keys(call: Callable, *args: Any) -> list[str]:
     """
     if call is having:
         return [f"wikidata:having:{args[0]}={args[1]}"]
+    if call is screen:
+        return [f"wikidata:screen:{args[0]}"]
     kind = ITEMS if call is items else "labels"
     return [f"wikidata:{kind}:{qid}" for qid in args[0]]
 

@@ -95,6 +95,45 @@ def fetch_raw(
     return q.get("result", {}).get(f"{media_type}s", []) or []
 
 
+def screen_rows(works: list[list], parent: str) -> list[tuple[str, str, int, int]]:
+    """
+    The library films and shows among an item's Wikidata screen works, by their TMDb
+    and IMDb ids alone: each once, under its first role of music, about, cast.
+
+    :param works: wikidata.screen's rows: [role, type ("" for either), id kind, id].
+    :param parent: Caller name for logging.
+    :return: (role, movie or tvshow, library id, year), a role's newest first.
+    """
+    order, found = ("music", "about", "cast"), []
+    for type, method in (("movie", "Movies"), ("tvshow", "TVShows")):
+        wanted = {}
+        for role, of, kind, value in works:
+            if of in (type, ""):
+                first = wanted.get((kind, value), role)
+                wanted[kind, value] = min(first, role, key=order.index)
+        if not wanted:
+            continue
+        # JSON-RPC has no uniqueid filter: read every id.
+        rows = fetch_raw(
+            f"VideoLibrary.Get{method}",
+            type,
+            [],
+            None,
+            parent,
+            properties=["uniqueid", "year"],
+        )
+        for row in rows:
+            roles = [
+                wanted[pair]
+                for pair in row.get("uniqueid", {}).items()
+                if pair in wanted
+            ]
+            if roles:
+                role = min(roles, key=order.index)
+                found.append((role, type, row[f"{type}id"], row["year"]))
+    return sorted(found, key=lambda row: (order.index(row[0]), -row[3]))
+
+
 def seeded_sort(
     items: Iterable[Any], seed: str, *pool: Any, key: Callable[[Any], Any] = str
 ) -> list[Any]:

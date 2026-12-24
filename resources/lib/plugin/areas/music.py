@@ -20,9 +20,11 @@ from resources.lib.library.library import (
     DirectoryItem,
     build_items,
     fetch_raw,
+    screen_rows,
     title_filter,
 )
 from resources.lib.library.music import (
+    ALBUM_RANK_PROPERTIES,
     ALBUM_SONG_PROPERTIES,
     POPULAR,
     SONG_RANK_PROPERTIES,
@@ -660,6 +662,84 @@ class MusicHandlers:
             details_item("album", album["albumid"], "soundtracks") for album in albums
         ]
         return [item for item in items if item] or None
+
+    @log.duration
+    def composer_albums(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of library artists artist= ("12,15", a film's composers)'
+        albums, newest first, less the soundtracks of film or show type= id= itself
+        (Wikidata's links and its title): those have their own rail.
+
+        :return: List of directory items for Kodi, or None if none are left.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        if not (self._require("artist", "type", "id") and (dbid := to_int(self.dbid))):
+            return
+        fields = ["title", "originaltitle", "uniqueid"]
+        if not (item := library_details(self.dbtype, dbid, fields, "composer_albums")):
+            return
+        keys = set(
+            map(screen_key, filter(None, (item["title"], item["originaltitle"])))
+        )
+        found = wd.linked(wd.video_key(self.dbtype, item.get("uniqueid", {})))
+        own = set(found.get("soundtracks", []))
+        properties = [
+            *ALBUM_RANK_PROPERTIES,
+            "originaldate",
+            "musicbrainzreleasegroupid",
+        ]
+        albums = {
+            album["albumid"]: album
+            for artistid in map(to_int, self.params["artist"].split(","))
+            for album in artist_albums(artistid, "composer_albums", properties)
+            if album["musicbrainzreleasegroupid"] not in own
+            and not claim(album["title"]).fits(keys, None)
+        }
+        rows = sorted(albums.values(), key=release_year, reverse=True)
+        set_plugincontent(content="albums")
+        return [library_item(row, "album") for row in rows[: self.limit]] or None
+
+    @log.duration
+    def screen_credits(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the library films and shows Wikidata ties to library
+        artist id= (by its MusicBrainz id) or to item qid=: it made their music, is their
+        subject or appears in them (screen_role). Kept answers; a served qid= asks aside.
+
+        :return: List of directory items for Kodi, or None if the library holds none.
+        """
+        from resources.lib.shared import wikidata_details as wd
+
+        if not wd.wanted():
+            return
+        extras = {}
+        if qid := self.params.get("qid"):
+            from resources.lib.shared import art_details as art
+
+            works, fresh = art.page("screen", qid)
+            if not fresh and self.again:
+                art.PAGES.ask(("screen", qid), self.again, works)
+            # As art_rail's items: a rail lists this answer again by its path.
+            extras = {"rail": f"info=screen_credits&qid={qid}"}
+        elif identity := artist_identity(to_int(self.dbid), "screen_credits"):
+            works = wd.linked(("screen", identity[1]) if identity[1] else None).get(
+                "works"
+            )
+        else:
+            return
+        items = []
+        for role, type, dbid, _ in screen_rows(works or [], "screen_credits"):
+            row = library_details(type, dbid, JSON_PROPERTIES[type], "screen_credits")
+            for item in build_items([row], type, apply_videoinfotag) if row else ():
+                item[1].setProperties(
+                    extras | {"screen_role": role, "qid": f"{type}{dbid}"}
+                )
+                items.append(item)
+        if not items:
+            return
+        set_plugincontent(content="movies")
+        return items[: self.limit]
 
     def _soundtrack_source(self, albumid: int) -> list[DirectoryItem] | None:
         """
