@@ -126,6 +126,7 @@ def type_line(
     alive: Callable[[], bool],
     token: str = "",
     whole: bool = False,
+    max_time: float = 0,
     fit_font: str | None = None,
 ) -> None:
     """
@@ -142,6 +143,8 @@ def type_line(
     :param alive: The guard: False aborts the run.
     :param token: The lease claim_line already took; empty claims it here.
     :param whole: Show the label in one step instead of typing it.
+    :param max_time: Seconds the typing may take; a longer line takes more characters
+        a step. 0 for one character a step.
     :param fit_font: Font.xml font the label is drawn in: see _fit.
     """
     monitor = Monitor()
@@ -271,7 +274,11 @@ def type_line(
     if _superseded():
         return _abort("superseded")
 
-    for i in (len(label),) if whole else range(1, len(label) + 1):
+    size = len(label)
+    stride = (whole and size) or 1
+    if max_time > 0:
+        stride = max(stride, math.ceil(size * _TYPE_STEP / max_time))
+    for i in (*range(stride, size, stride), size):
         sub = _typed(label, i)
         control.setText(sub)
 
