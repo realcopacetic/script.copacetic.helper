@@ -41,6 +41,8 @@ FILMS = [
     ("Spider-Man", 600),
     ("Toy Story", 850),
     ("Toy Story 3", 500),
+    ("Брат 2", 200),
+    ("기생충", 250),
 ]
 SHOWS = [("The Office", 0), ("Upstairs Downstairs", 50)]
 
@@ -84,6 +86,8 @@ class FindTest(unittest.TestCase):
         self.assertEqual(self.best("wall e"), ["WALL·E"])
         self.assertEqual(self.best("spiderman"), ["Spider-Man"])
         self.assertEqual(self.best("office"), ["The Office"])
+        self.assertEqual(self.best("брат"), ["Брат 2"])
+        self.assertEqual(find.next_keys("기", 5), ["생"])
 
     def test_next_keys(self):
         """Likeliest first; after a whole word, a space with the next letter."""

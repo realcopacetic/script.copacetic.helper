@@ -27,6 +27,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
 | `similar_music` | Library artists, albums or songs by an artist's similar artists (Deezer, ListenBrainz), then in its genres. |
 | `top_songs` | A library artist's most popular songs (ListenBrainz all-time, Deezer now, blended), then its most played. |
+| `search_best` | Library films and shows that answer a search best, the title itself first. |
 | `search_songs` | Library songs matching a search, or the songs added last. |
 | `discography` | A library artist's albums, most popular (ListenBrainz and Deezer, blended) first. |
 | `soundtracks` | A movie's, TV show's or season's soundtrack albums, or the movie or TV show an album is from. |
@@ -624,6 +625,23 @@ add-on setting **Include json call/response logs** on, the payload follows it.
 
 ```xml
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=top_songs&amp;id=$INFO[ListItem.DBID]&amp;limit=10</content>
+```
+
+## `search_best`
+
+The library films and shows that answer the search text best, in one list: the title
+itself first, then titles starting with the text, then those with a later word starting
+with it, then any holding it; most voted first within each, then newest. Accents,
+punctuation and a leading *The*, *A* or *An* needn't be typed (`amelie` finds *Amélie*,
+`spiderman` *Spider-Man*). It matches titles only; with no text the list is empty.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `limit` | a number | `30` | The most titles listed |
+| `query` | search text, last | none | The text to find, as [`set_search_query`](../script/actions.md#set_search_query) writes it, or plain |
+
+```xml
+<content sortby="userpreference">plugin://script.copacetic.helper/?info=search_best&amp;limit=12&amp;query=$INFO[Window(home).Property(search_query)]</content>
 ```
 
 ## `search_songs`

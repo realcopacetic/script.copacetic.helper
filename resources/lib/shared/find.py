@@ -18,7 +18,7 @@ KEPT_SECS = 600
 # A title's weight is its votes, then its year: one vote outweighs any year.
 VOTE = 10000
 _ARTICLE = re.compile(r"^(?:the|a|an) ")
-_SPLIT = re.compile(r"[^a-z0-9]+")
+_SPLIT = re.compile(r"[\W_]+")
 _kept: tuple[float, list] = (0.0, [])
 
 
@@ -48,7 +48,7 @@ def _plain(text: str) -> str:
     """Fold text, keeping a space at either end (a query's trailing space counts)."""
     plain = unicodedata.normalize("NFKD", text.lower())
     plain = "".join(c for c in plain if not unicodedata.combining(c))
-    return _SPLIT.sub(" ", plain)
+    return _SPLIT.sub(" ", unicodedata.normalize("NFC", plain))
 
 
 def titles() -> list[Title]:
