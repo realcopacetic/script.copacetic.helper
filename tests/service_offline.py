@@ -1918,6 +1918,12 @@ class TrailerFromAnInfoLabel(unittest.TestCase):
         # the parsed item lost a \ and a ": compared, the exact stamp was kept
         self.assertEqual(self.unread(True, **self.BOTH, **self.PARSED), ("", None, []))
 
+    def test_unread_with_no_trailer_passed_unstamps(self):
+        # the skins pass none: focus had moved on, or a dialog opened, before the read
+        self.assertEqual(self.unread(**self.BOTH), ("", None, []))
+        # an empty trailer from a skin that reads its own isn't a missed read
+        self.assertEqual(self.unread(trailer=""), (self.LABEL, None, []))
+
     def test_unread_with_no_item_drops_the_request(self):
         # a lone " in the label swallowed item= into trailer=: no item to find stale
         trailer = self.PARSED["trailer"]
