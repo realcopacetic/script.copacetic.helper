@@ -55,7 +55,8 @@ They're different operations and the difference matters:
 | | Keeps user choices? | Regenerates output XML? |
 |---|---|---|
 | **Rebuild** (`action=rebuild`, editor close, dev-mode start) | Yes | Yes |
-| **Reset** (`reset=true`, dev-mode "Reset and rebuild") | No — the active skin's whole file goes back to defaults | Yes |
+| **Reset** (`reset=true`, dev-mode "Reset and rebuild") | No — the active skin's whole file goes back to defaults, after a yes/no dialog | Yes |
+| **Undo last reset** (`undo=true`) | Brings back the file the last reset set aside | Yes |
 | The editor's **Reset** button | No — for that mapping only (or one parent's entries; under `controls` or `item`, only the fields its controls edit in the rows it lists) | Yes, when the window closes |
 
 Removed or reordered `items`, changed `default_order` or an item's `parent`, and want the *list itself* regenerated? That's a reset for an editable list. A fixed list follows `items` on its own: new rows, order, saved values following a field to its new item, and dropping removed items' rows that hold no saved choices. Other metadata and `config_fields` changes are read live, so a rebuild is enough.
@@ -73,6 +74,8 @@ RunScript(script.copacetic.helper,action=dynamic_settings_window,name=widgetsett
 | `mapping` | A dynamic mapping name | — (required) | Which mapping this window edits. Without it nothing opens and an error is logged. |
 | `name` | Window XML file name, without `.xml` | `dynamic_window` | Which window file to open |
 | `parent` | An entry's `runtime_id` | — | Show only that parent's entries — see below |
+| `pick_parent` | `true` | off | Ask which parent first — see below |
+| `heading` | Text or `$LOCALIZE[id]` | — | The heading of `pick_parent`'s list |
 | `controls` | Comma-separated mapping names | `mapping` | Load these mappings' controls in place of `mapping`'s own — see below |
 | `controls_from` | Comma-separated mapping names | — | Also load these mappings' controls — see below |
 | `item` | A mapping item name | — | List only that item's entries — see below |
@@ -84,6 +87,12 @@ RunScript(script.copacetic.helper,action=dynamic_settings_window,name=widgetsett
 | `ring` | A [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | — | Sent when the window opens and at each row change, or a change to the selected row, in the editor's own window, so its served lists follow the row (for example `serve?lists=9370:6937&mark=moved_preview&wait=225`) |
 
 **`parent=<runtime_id>`** — limit the session to one parent: only that parent's entries appear, adds arrive with `parent` already set and slot in next to their siblings, and moves, deletes, and Reset stay inside that parent. The full walkthrough — why, the template handshake, and the resolved output — is in [Includes → Parent and child lists](07-includes.md#parent-and-child-lists).
+
+**`pick_parent=true` + `heading=<text>`** — for a button that belongs to no parent: lists the entries of the mapping's `parent_mapping` by their `label`, then opens the session on the one picked, as `parent` does. A control's action can fill it from a field, so one button serves both set-ups. Copacetic's Widgets button asks for the menu item only when each has its own widgets:
+
+```
+RunScript(script.copacetic.helper,action=dynamic_settings_window,name=widgetsettings,mapping=widgets,pick_parent={widgets_per_menu},heading=$LOCALIZE[31349])
+```
 
 **`controls_from=<mapping>`** — also load another mapping's controls into this window. For when two mappings share a shape and one window serves both — the shutdown menu borrows the main menu's controls:
 

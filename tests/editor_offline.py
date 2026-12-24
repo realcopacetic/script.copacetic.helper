@@ -905,6 +905,59 @@ class OptionalButtons(unittest.TestCase):
                 self.assertEqual(window.return_value.optional_buttons, expected)
 
 
+class PickParent(unittest.TestCase):
+    """pick_parent asks for a parent entry, then lists that one's children."""
+
+    def pick(self, choice):
+        """The editor after its list's row ``choice``, -1 for Back, and the list."""
+        ed = DynamicEditor.__new__(DynamicEditor)
+        ed.mapping, ed.parent_filter = "widgets", None
+        ed.runtime_manager = Mock(
+            **{
+                "mappings": {"widgets": {"parent_mapping": "menu"}},
+                # Row 1 is an orphan, which live_rows leaves out.
+                "live_rows.return_value": [
+                    (0, {"runtime_id": "a"}),
+                    (2, {"runtime_id": "c"}),
+                ],
+            }
+        )
+        ed.runtime_manager.format_metadata.side_effect = (
+            lambda _, i, *a, **k: f"row {i}"
+        )
+        with patch.object(dynamiceditor.xbmcgui, "Dialog", create=True) as dialog:
+            dialog.return_value.select.return_value = choice
+            picked = ed.pick_parent("Which?")
+        dialog.return_value.select.assert_called_once_with("Which?", ["row 0", "row 2"])
+        return picked, ed.parent_filter
+
+    def test_the_picked_row_becomes_the_parent(self):
+        self.assertEqual(self.pick(1), ("c", "c"))
+
+    def test_back_picks_none(self):
+        self.assertEqual(self.pick(-1), (None, None))
+
+    def test_the_action_asks_only_when_told_and_opens_nothing_on_back(self):
+        for value, asked in (("true", True), ("false", False)):
+            with patch.object(dynamiceditor, "DynamicEditor") as window:
+                editor = window.return_value
+                editor.pick_parent.return_value = None
+                editor.doModal.side_effect = RuntimeError("opened")
+                kwargs = {
+                    "mapping": "widgets",
+                    "pick_parent": value,
+                    "heading": "Which?",
+                }
+                if asked:
+                    actions.dynamic_settings_window(**kwargs)
+                    editor.pick_parent.assert_called_once_with("Which?")
+                    editor.release.assert_called_once()
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "opened"):
+                        actions.dynamic_settings_window(**kwargs)
+                    editor.pick_parent.assert_not_called()
+
+
 class CloseWait(unittest.TestCase):
     """The restores wait for the editor's own dialog to leave the top."""
 

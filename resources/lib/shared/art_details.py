@@ -9,10 +9,10 @@ Called by plugin/areas/metadata.py, script/actions.py and service/monitor.py.
 """
 
 import json
+import math
 import posixpath
 import re
 import unicodedata
-from collections import deque
 from contextlib import suppress
 from difflib import SequenceMatcher
 from functools import cache, partial
@@ -34,10 +34,13 @@ from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import (
     ADDON,
     ADDONDATA,
+    condition,
     file_label,
     fold,
     home,
+    infolabel,
     replace_file,
+    to_int,
     window_property,
 )
 from resources.lib.shared.wikidata_details import BIOS, Unanswered, answer
@@ -934,11 +937,49 @@ def _ask(key: tuple[str, str], live: Callable[[], bool]) -> Any:
 PAGES = Asides(_ask, open_only=True)
 
 
+class Row(NamedTuple):
+    """A served call's pictures to fetch, in screen order, and the list showing them."""
+
+    images: tuple[str, ...]
+    # The skin's list, whose focus and cursor choose what comes first; "" for none.
+    list_id: str = ""
+
+    def focused(self) -> bool:
+        """Whether its list has focus now."""
+        return bool(self.list_id) and condition(f"Control.HasFocus({self.list_id})")
+
+    def nearest(self) -> list[str]:
+        """
+        Its pictures, the ones about its list's cursor first while that has focus: a
+        step on before a step back.
+        """
+        if not self.focused():
+            return [*self.images]
+        at = to_int(infolabel(f"Container({self.list_id}).CurrentItem"), 1) - 1
+        steps = (n - at for n in range(len(self.images)))
+        ranks = (step if step >= 0 else step * -1.5 for step in steps)
+        return [image for _, image in sorted(zip(ranks, self.images))]
+
+    def outranked(self) -> bool:
+        """
+        Whether another row asked goes first: one with no list (a portrait), then a
+        focused list's (its whole row before its first screens), then the oldest asked.
+        """
+
+        def rank(row: Row) -> float:
+            if not row.list_id:
+                return math.inf
+            return len(row.images) if row.focused() else 0
+
+        return max([*TILES.asked], key=rank, default=self) != self
+
+
 def tiles(
     images: list[str],
     asker: Asker | None,
     masked: bool = False,
     first: int | None = None,
+    list_id: str = "",
 ) -> list[str]:
     """
     Pictures' local files, TILE wide, "" for one not fetched yet; a served call's
@@ -948,21 +989,24 @@ def tiles(
     :param asker: A served call's re-serve; None for a plugin call, which asks nothing.
     :param masked: It masked its wait: told when the turn ends, landed or not (settle).
     :param first: Fetch only so many from the start; None for all.
+    :param list_id: The skin's list showing them, for Row; "" for none.
     :return: Each one's file, in order.
     """
     files = [commons.kept(image, TILE) for image in images]
     if asker and not all(files[:first]):
-        TILES.ask(tuple(images[:first]), asker, sum(map(bool, files[:first])), masked)
+        row = Row(tuple(images[:first]), list_id)
+        TILES.ask(row, asker, sum(map(bool, files[:first])), masked)
     return files
 
 
-def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | None:
+def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
     """
-    Fetch pictures not in and not refused lately, in turn, until a turn's worth land
-    (SCREEN until the first screen is done, then two screens) or none is left; one a
-    429 refused is asked again once its hold is waited out. Each while the page is open.
+    Fetch a row's pictures not in and not refused lately, nearest first, each while the
+    page is open; one a 429 refused is asked again once its hold is waited out. A turn
+    ends as a focused list's cursor, neighbours or screen fill, at a turn's worth
+    (SCREEN until the first screen is done, then two), or as another row goes first.
 
-    :param images: Their Commons URLs, in screen order.
+    :param row: The pictures and their list.
     :param live: Whether an asker's page is still open.
     :return: How many of them are in after; None on Kodi's exit.
     """
@@ -970,42 +1014,56 @@ def _fetch_tiles(images: tuple[str, ...], live: Callable[[], bool]) -> int | Non
     def wanted() -> bool:
         return live() and ADDON.getSettingBool("wikidata")
 
-    landed = sum(bool(commons.kept(image, TILE)) for image in images)
-    shown = all(
-        commons.kept(image, TILE) or commons.refused(image, TILE)
-        for image in images[:SCREEN]
-    )
-    turn, new, retried = 2 * SCREEN if shown else SCREEN, 0, set()
-    due = deque(
+    def filled(order: list[str]) -> int:
+        return sum(due.isdisjoint(order[:size]) for size in (1, 3, SCREEN))
+
+    landed = sum(bool(commons.kept(image, TILE)) for image in row.images)
+    due = {
         image
-        for image in images
+        for image in row.images
         if not commons.kept(image, TILE) and not commons.refused(image, TILE)
-    )
+    }
+    shown = due.isdisjoint(row.images[:SCREEN])
+    turn, new, retried = 2 * SCREEN if shown else SCREEN, 0, set()
     with while_live(wanted):
         while due and new < turn:
             while wanted() and busy(commons.NEXT_CALL):
                 if Monitor().waitForAbort(1):
                     return None
+            clear = 0 if row.outranked() else 2
+            if new and not clear:
+                break
+            # Two looks in a row, as a row served again is asked anew a moment later.
+            while wanted() and clear < 2:
+                if Monitor().waitForAbort(1):
+                    return None
+                clear = 0 if row.outranked() else clear + 1
             if not wanted():
                 break
-            image, last = due.popleft(), hold(commons.NEXT_CALL)
+            before = filled(order := row.nearest())
+            image = next(image for image in order if image in due)
+            last = hold(commons.NEXT_CALL)
             commons.fetch(image, TILE)
             if commons.kept(image, TILE):
+                due.discard(image)
                 new += 1
+                if row.focused() and filled(row.nearest()) > before:
+                    break
             elif hold(commons.NEXT_CALL) == last:
-                continue
+                due.discard(image)
             elif image in retried:
                 # Refused for the rest of the hold, so no serve asks it into one.
                 commons.refuse(image, TILE)
+                due.discard(image)
             else:
-                # A hold began (its 429, or another thread's): first in line after it.
+                # A hold began (its 429, or another thread's): asked again after it.
                 retried.add(image)
-                due.appendleft(image)
     return landed + new
 
 
-# Commons fetches for served calls, one at a time, a screen or two a turn.
-TILES = Asides(_fetch_tiles, open_only=True)
+# Commons fetches for served calls, a turn each. One row fetches at a time and the rest
+# wait on their threads (Row.outranked), so there is one for every row a page can ask.
+TILES = Asides(_fetch_tiles, workers=8, open_only=True)
 
 
 def _julian(year: int, month: int, day: int) -> tuple[int, int, int]:
@@ -1145,6 +1203,8 @@ _UNSAFE = str.maketrans(
 )
 # A spaced dash in a saved artist name would end the name when parse reads it back.
 _SPACED_DASH = re.compile(r"\s+([-–—])(?:\s+|$)")
+# An artist's initials written as one word (JMW Turner).
+_INITIALS = re.compile(r"\b[A-Z]{2,3}\b")
 
 
 def safe(text: str) -> str:
@@ -1210,8 +1270,12 @@ def _named(name: str, artist: str) -> bool:
     """
     Whether a name (a folder's, or a file's artist) is an artist's: the whole name or
     as a save cuts it, its last words (Munch, Van Gogh; the Elder dropped), or its
-    words in another order.
+    words in another order; JMW is J. M. W. too.
     """
+    if _INITIALS.search(name + " " + artist):
+        spaced = [_INITIALS.sub(lambda m: " ".join(m[0]), n) for n in (name, artist)]
+        if _named(*spaced):
+            return True
     mine, names = words(name), (words(artist), words(save_artist(artist)))
     # "Bruegel" is Pieter Bruegel the Elder's folder too.
     names += tuple(n[:-1] for n in names if n[-1:] and n[-1] in _SUFFIXES)

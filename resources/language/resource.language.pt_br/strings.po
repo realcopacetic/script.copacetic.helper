@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Insira uma chave de API v3 ou um token de leitura v4 do TMDB"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Redefinir e recompilar"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Recompilar agora"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Salvar obras em"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Registrar tempos de importação de módulos"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Desfazer última redefinição"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Acrescenta criadores de seriados, trailers, enredos e subtítulos que fa
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Limpa o estado de execução da skin ativa e tudo o que o compilador gerou, depois recompila a partir dos padrões e recarrega a skin."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Volta tudo o que você configurou na skin (menu e fileiras da Home, layouts, busca) para os padrões, depois recompila e recarrega a skin. Pergunta antes."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "“Salvar em Imagens” salva ao lado da imagem de onde a página do art
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Grava no log do Kodi os vinte módulos mais lentos de importar nas listas do Copacetic Helper, com os tempos, para comparar um aparelho com outro."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Traz de volta a configuração de antes do último “Redefinir e recompilar”, depois recompila e recarrega a skin. Execute de novo para trocar de volta."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Nada novo para assistir"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Nenhuma música tocada ainda"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Voltar tudo o que você configurou nesta skin para os padrões? Você perderá o menu da Home, as fileiras, os layouts, a busca e outras escolhas. Sua biblioteca, os itens fixados e as contas são mantidos. “Desfazer última redefinição” traz tudo de volta, até você redefinir novamente."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Nenhuma redefinição para desfazer"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Gravado no log do Kodi"
 
 
 
@@ -1344,6 +1377,30 @@ msgstr "Remover todos"
 msgctxt "#32864"
 msgid "No playlist, folder or show has its own settings yet."
 msgstr "Nenhuma lista de reprodução, pasta ou seriado tem ajustes próprios ainda."
+
+#. A context menu item on a daily mix card: keep it short. Saves the mix's songs as a music playlist.
+#: /resources/lib/library/music.py
+msgctxt "#32865"
+msgid "Save as playlist"
+msgstr "Salvar como lista"
+
+#. A toast's heading (one line, cut if long): keep it short. Playlists is the place in Kodi's music menu. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32866"
+msgid "Saved to Playlists"
+msgstr "Salvo em Listas"
+
+#. A toast's heading (one line, cut if long): keep it short. The same songs are already saved; its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32867"
+msgid "Already in your playlists"
+msgstr "Já está nas suas listas"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32868"
+msgid "Couldn't save the playlist"
+msgstr "Não foi possível salvar a lista"
 
 
 

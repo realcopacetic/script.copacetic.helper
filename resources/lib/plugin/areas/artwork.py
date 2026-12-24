@@ -7,7 +7,9 @@ families, and a favourite's library item. Mixed into PluginHandlers.
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from typing import Callable, Iterable, NamedTuple
 
 from resources.lib.library.json_map import JSON_PROPERTIES, json_to_canonical
@@ -19,6 +21,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import markdown_label
 from resources.lib.shared.utilities import (
+    ADDONDATA,
     clear_label,
     focused_control_id,
     get_infolabels,
@@ -26,6 +29,7 @@ from resources.lib.shared.utilities import (
     library_details,
     parse_bool,
     plugin_path,
+    replace_file,
     to_int,
     topmost_window_id,
     url_decode_path,
@@ -127,6 +131,56 @@ NEIGHBOUR_KEYS = (
     "artist.fanart",
     "albumartist.fanart",
 )
+
+
+# The lists' recipes kept between sessions, and how many.
+RECIPES = Path(ADDONDATA, "art_recipes.json")
+RECIPES_KEPT = 64
+# The labels a band label is reworded by for another item (neighbour_label).
+LABEL_FIELDS = ("Label", "Year")
+
+
+class Recipe(NamedTuple):
+    """How an artwork list's served item was made: its params, art keys and labels."""
+
+    params: dict[str, str]
+    keys: dict[str, str]
+    own: list[str]
+
+    def shape(self) -> int:
+        """A hash of what it makes of any item: its options less the item's own."""
+        from resources.lib.art.names import ART_TYPES
+        from resources.lib.art.opts import art_jobs
+
+        blank = {f"{art}_url": "-" for art in ART_TYPES} | {"icon_darken_label": ""}
+        return hash(repr(art_jobs(self.params | blank)))
+
+
+def read_recipes() -> dict[tuple[int, str | None], tuple[str, Recipe, int]]:
+    """
+    The recipes kept from earlier sessions (write_recipes), so a list not yet visited
+    in this one is made as it was last.
+
+    :return: By window and target: the list's query, recipe and named window.
+    """
+    try:
+        kept = json.loads(RECIPES.read_text(encoding="utf-8"))
+        return {
+            (window_id, target): (query, Recipe(*recipe), window)
+            for window_id, target, query, recipe, window in kept
+        }
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def write_recipes(recipes: dict[tuple[int, str | None], tuple]) -> None:
+    """
+    Keep the newest recipes for the next session.
+
+    :param recipes: The recipes as read_recipes returns them, the newest last.
+    """
+    kept = [[*place, *value] for place, value in [*recipes.items()][-RECIPES_KEPT:]]
+    replace_file(RECIPES, json.dumps(kept).encode())
 
 
 def neighbour_label(label: str, own: Iterable[str], theirs: Iterable[str]) -> str:
@@ -421,19 +475,14 @@ class ArtworkHandlers:
 
         return self._served_art(art, snap, extra, alive)
 
-    @log.duration
-    def _prepare_neighbours(self, offsets: Iterable[int]) -> None:
+    def _recipe(self) -> Recipe | None:
         """
-        The images an artwork serve makes, made ahead for the items next to its own, so
-        each arrives as a cache hit; stops once superseded. Art Kodi has no copy of yet, or
-        an item has not under the same key, is left to the item's own serve.
+        How this serve's item is made, to make its list's other items the same way:
+        the params with its art read whole, and the art key each was read under.
 
-        :param offsets: The neighbours, as offsets from the focused item, in order.
+        :return: The recipe; None under a dialog or with no art.
         """
-        from resources.lib.art.cache import kodi_cached_file
-        from resources.lib.art.editor import ImageEditor
         from resources.lib.art.names import ART_TYPES
-        from resources.lib.art.opts import art_jobs
 
         params, on_top = self._art_params({}, self.window_id)
         urls = {
@@ -442,17 +491,49 @@ class ArtworkHandlers:
             if (url := params.get(f"{art}_url"))
         }
         if not (on_top and urls):
-            return
-        listitem = lambda offset: f"{self.target_container}.ListItem({offset})"
-        reads = {key: infolabel(f"{listitem(0)}.Art({key})") for key in NEIGHBOUR_KEYS}
+            return None
+        item = f"{self.target_container}.ListItem(0)"
+        reads = {key: infolabel(f"{item}.Art({key})") for key in NEIGHBOUR_KEYS}
         keys = {
             art: next(
                 (k for k, read in reads.items() if url_decode_path(read) == url), ""
             )
             for art, url in urls.items()
         }
-        fields = ("Label", "Year")
-        own = [*get_infolabels(listitem(0), fields).values()]
+        return Recipe(params, keys, [*get_infolabels(item, LABEL_FIELDS).values()])
+
+    @log.duration
+    def _prepare_neighbours(self, offsets: Iterable[int]) -> Recipe | None:
+        """
+        The served item's neighbours' images, made ahead (_prepare_items).
+
+        :param offsets: The neighbours, as offsets from the focused item, in order.
+        :return: The recipe they were made by, for the list's other items.
+        """
+        if recipe := self._recipe():
+            self._prepare_items(recipe, offsets)
+        return recipe
+
+    def _prepare_items(
+        self, recipe: Recipe, offsets: Iterable[int], fetch: bool = False
+    ) -> bool | None:
+        """
+        The images an artwork serve makes, made ahead for other items of its list, so
+        each arrives as a cache hit; stops once superseded. Art an item has not under
+        the recipe's key, or Kodi has no copy of yet, is left to the item's own serve.
+
+        :param recipe: How the list's served item was made (_recipe).
+        :param offsets: The items, as offsets from the list's own, in order.
+        :param fetch: Have Kodi cache the art it has no copy of first.
+        :return: Whether no fetch failed; None once superseded or kept waiting.
+        """
+        from resources.lib.art.cache import fetch_ahead, kodi_cached_file
+        from resources.lib.art.editor import ImageEditor
+        from resources.lib.art.opts import art_jobs
+
+        params, keys, own = recipe
+        whole = True
+        listitem = lambda offset: f"{self.target_container}.ListItem({offset})"
         for offset in offsets:
             theirs = {
                 key: infolabel(f"{listitem(offset)}.Art({key})")
@@ -461,23 +542,35 @@ class ArtworkHandlers:
             label = neighbour_label(
                 params.get("icon_darken_label", ""),
                 own,
-                [*get_infolabels(listitem(offset), fields).values()],
+                [*get_infolabels(listitem(offset), LABEL_FIELDS).values()],
             )
             if self.superseded():
-                return
+                return None
             art_opts, jobs = art_jobs(
                 params
                 | {f"{art}_url": theirs.get(key, "") for art, key in keys.items()}
                 | {"icon_darken_label": label}
             )
+            copies = {}
+            for url in {url_decode_path(art_opts[art].url) for art in jobs}:
+                copies[url] = kodi_cached_file(url)
+                if fetch and not copies[url]:
+                    if self.superseded():
+                        return None
+                    # A server asleep or gone ends the run.
+                    copies[url] = fetch_ahead(url)
+                    if copies[url] is None:
+                        return None
+                    whole = whole and copies[url]
             jobs = {
                 art: [p for p in run if label or art != "icon" or p != "darken"]
                 for art, run in jobs.items()
-                if kodi_cached_file(url_decode_path(art_opts[art].url))
+                if copies[url_decode_path(art_opts[art].url)]
             }
             ImageEditor().image_processor(
                 jobs=jobs, art_opts=art_opts, alive=lambda: not self.superseded()
             )
+        return None if self.superseded() else whole
 
     def _clean_label(self) -> dict[str, str]:
         """

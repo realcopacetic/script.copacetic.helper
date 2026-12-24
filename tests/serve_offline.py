@@ -6,7 +6,8 @@ ring runs the focus action, one at a time (a second Left's from moves nothing), 
 that raises is logged and the next runs, as does a worker's pass; a probe's
 params are handled (a plugin prefix dropped) and bound with the ring's is, the item
 before its visit and the probe text, none binds one blank item, an empty probe nothing,
-wait is read again (5 s at most); under a dialog the request waits (a probe, line or
+wait is read again (5 s at most); under a dialog the request waits, or steps aside for
+the net under one the service serves (a probe, line or
 slide read a new dialog answered too; a handler that stopped is read again once), and a
 newer ring, a window change or a moved mark drops it unbound; a list a dialog covered
 mid-run is owed again; a list bound for the arrival from the same probe text
@@ -85,7 +86,7 @@ from pathlib import Path
 from queue import SimpleQueue
 from threading import Event, RLock, Thread
 from typing import Callable
-from unittest.mock import MagicMock, Mock, call, patch
+from unittest.mock import ANY, MagicMock, Mock, call, patch
 
 from build_offline import HELPER, install_stubs
 
@@ -167,6 +168,7 @@ def _server(*probes: str) -> serve.Server:
     server.turn, server.handed, server.kept = None, Event(), {}
     server.next, server.noted, server.free = None, Event(), Event()
     server.places = {}
+    server.recipes, server.rested, server.unkept = None, {}, False
     server.calls = SimpleQueue()
     server.wire = None
     blank = Mock(**{"getArt.return_value": ""})  # no family
@@ -458,6 +460,15 @@ class ServeTest(unittest.TestCase):
         ):
             self._run(server, SETTLE)
         server._bind.assert_not_called()
+
+    def test_a_window_ring_under_a_served_dialog_steps_aside(self) -> None:
+        server = _server()
+        _kept(server, 12003, ITEM)  # info, opened as the move's late ring came
+        with patch.object(serve, "topmost_window_id", return_value=12003):
+            self._run(server, SETTLE)
+        server._handle.assert_not_called()
+        self.assertIs(server.last[WINDOW], SETTLE)  # the net's once info closes
+        self.assertTrue(server.net and server.rung.is_set())  # the net's, for info
 
     def test_a_moved_cursor_drops(self) -> None:
         server = _server()
@@ -965,6 +976,47 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(
             server._ring.call_args_list, [call(SETTLE._replace(again=True))] * 2
         )
+
+    def test_a_list_the_ring_says_reads_it_follows_an_again(self) -> None:
+        server = _server()
+        server._ring = Mock()
+        parsed = serve.Request.parse(
+            "lists=9000:6900.9302:6929&follow=9000:9302.9000:9"
+        )
+        self.assertEqual(parsed.follow, ((9000, 9302), (9000, 9)))
+        arrival = SETTLE._replace(
+            lists=_lists(9000, 9010, 9300), follow=((9000, 9300), (9000, 9))
+        )
+        _kept(server, 10025, arrival)
+        server.finished[WINDOW] = server.request = arrival
+        server.again(9000)
+        server.again(9010)  # read by none
+        self.assertEqual(
+            [asked.args[0].ids for asked in server._ring.call_args_list],
+            [(9000, 9300), (9010,)],
+        )
+
+    def test_a_reader_waits_for_the_bind_it_reads(self) -> None:
+        server = _server()
+        arrival = SETTLE._replace(
+            lists=_lists(9000, 9300), follow=((9000, 9300),), again=True
+        )
+        server._land = Mock()
+        self._run(server, arrival)
+        server._land.assert_called_once_with(10025, 9000, ANY)
+        server._land.reset_mock()
+        self._run(server, arrival._replace(again=False))
+        server._land.assert_not_called()
+
+    def test_a_bind_lands_once_its_list_names_it(self) -> None:
+        reads = ["1", "1", "2", "2"]
+        with (
+            patch.dict(serve._BINDS, {(10025, 9000): "2"}),
+            patch.object(serve, "infolabel", side_effect=lambda _: reads.pop(0)),
+            patch.object(serve.time, "sleep"),
+        ):
+            serve.Server._land(10025, 9000, lambda: False)
+        self.assertEqual(reads, ["2"])
 
     def test_a_cleared_cache_serves_every_list_again(self) -> None:
         self.props["moved_item"] = "m1"
@@ -2505,6 +2557,22 @@ class FontsTest(unittest.TestCase):
         self.assertNotIn("body", keys[0])
         self.assertIn("a.ttf|30", keys[0])
 
+    def test_a_clamped_line_leaves_room_for_kodis_shaping(self) -> None:
+        with (
+            patch.object(text, "infolabel", return_value="1920"),
+            patch.object(text, "_font_entry", return_value=("a.ttf", 30)),
+            patch.object(text, "font_file"),
+            patch.object(text, "load_font"),
+            patch.object(text, "KodiMetric", return_value=Mock(getlength=len)),
+            patch("resources.lib.shared.sqlite.TruncateCacheHandler") as cache,
+        ):
+            cache.return_value.get_entry.return_value = None
+            for width, clamped in ((9, "one[CR]three"), (10, "one three")):
+                fitted = text.clamp_text(
+                    text="one three", font="body", max_width=width, max_lines=2
+                )
+                self.assertEqual(fitted, clamped)
+
 
 class ThreadsTest(unittest.TestCase):
     def test_sqlite_keeps_a_connection_per_thread(self) -> None:
@@ -3403,6 +3471,110 @@ class RotateTest(unittest.TestCase):
             self.assertIsNone(serve.Server._slide(TURN, "b.jpg"))
 
 
+class RestTest(unittest.TestCase):
+    """A rested artwork list has the rest of it made, then the window's other lists."""
+
+    QUERY = "info=artwork&target={}&ahead=3&rest=2"
+
+    def setUp(self) -> None:
+        from resources.lib.plugin.areas.artwork import Recipe
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        self.server, self.made, self.playing, self.size = _server(), [], False, 0
+        self.failing = None
+        self.labels = {
+            "Container(3200).NumItems": "9",
+            "Container(3200).CurrentItem": "4",
+            "Container(3201).NumItems": "3",
+            "Container(3201).CurrentItem": "1",
+            "Container(3300).NumItems": "5",
+        }
+        self.server.recipes = {
+            (10025, "3201"): (self.QUERY.format(3201), Recipe({}, {}, []), 0),
+            (10000, "3300"): (self.QUERY.format(3300), Recipe({}, {}, []), 0),
+            (10025, "3200"): (self.QUERY.format(3200), Recipe({}, {}, []), 0),
+        }
+        self.server.free.set()
+        self.server.noted.wait = lambda timeout=None: False
+
+        def prepare(handler: PluginHandlers, recipe, offsets, fetch) -> bool:
+            self.made.append((handler.target, *offsets))
+            return None if handler.superseded() else offsets != self.failing
+
+        for target, name, new in (
+            (serve, "infolabel", lambda label: self.labels.get(label, "")),
+            (serve, "condition", lambda text: self.playing),
+            (serve, "get_total_size", lambda path: self.size),
+            (PluginHandlers, "_prepare_items", prepare),
+        ):
+            p = patch.object(target, name, new)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def rest(self) -> list:
+        """One rest in window 10025; the items made, as (list, offset)."""
+        self.made.clear()
+        self.server._rest(10025, 2, lambda: False)
+        return self.made
+
+    def test_other_lists_landings_then_near_to_far(self) -> None:
+        self.assertEqual(
+            self.rest(),
+            [(3201, 0), (3200, 1), (3200, -1), (3200, 2), (3200, -2), (3201, 1)],
+        )
+
+    def test_what_is_made_is_not_made_again(self) -> None:
+        self.rest()
+        self.assertEqual(self.rest(), [])
+        self.labels["Container(3200).CurrentItem"] = "5"
+        self.assertEqual(self.rest(), [(3200, 2)])
+        self.labels["Container(3201).ListItemAbsolute(0).Label"] = "New"
+        self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
+        self.labels["Container(3201).FolderPath"] = "videodb://tvshows/titles/2/"
+        self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
+        self.server.refill()  # Clear add-on cache deleted the images
+        self.assertEqual(len(self.rest()), 6)
+
+    def test_an_item_whose_fetch_failed_is_tried_at_the_next_rest(self) -> None:
+        self.failing = (2,)
+        self.assertEqual(len(self.rest()), 6)
+        self.assertEqual(self.rest(), [(3200, 2)])
+
+    def test_nothing_is_made_while_playing_or_over_its_room(self) -> None:
+        self.playing = True
+        self.assertEqual(self.rest(), [])
+        self.playing, self.size = False, serve.REST_ROOM
+        self.assertEqual(self.rest(), [])
+
+    def test_a_ring_ends_it_and_the_rest_is_made_next_time(self) -> None:
+        rings = iter((False, False, True))
+        self.server.noted.wait = lambda timeout=None: next(rings, False)
+        self.assertEqual(self.rest(), [(3201, 0), (3200, 1)])
+        self.assertEqual(self.rest()[0], (3200, -1))
+
+    def test_a_recipe_is_kept_at_a_rest_when_it_makes_other_images(self) -> None:
+        from resources.lib.plugin.areas import artwork
+
+        params = {"background_blur": "true", "clearlogo_crop": "true"}
+        bare = artwork.Recipe(params, {"background": "fanart", "clearlogo": ""}, [])
+        logo = bare._replace(keys={"background": "fanart", "clearlogo": "clearlogo"})
+        place = 10025, "3200"
+        other = bare._replace(params={})
+        # New, the same again, a logo found, an item with none, another view.
+        steps = (bare, True), (bare, False), (logo, True), (bare, False), (other, True)
+        with patch.object(artwork, "write_recipes") as write:
+            for made, changed in steps:
+                self.server.unkept = False
+                self.server._note_recipe(place, ("q", made, 0))
+                self.assertEqual(self.server.unkept, changed)
+                if made is bare and not changed:
+                    kept = self.server.recipes[place][1].keys
+            self.rest()
+            self.rest()
+        self.assertEqual(kept, logo.keys)
+        write.assert_called_once_with(self.server.recipes)
+
+
 class AheadTest(unittest.TestCase):
     """An artwork row naming ahead has its neighbours' images made while all is quiet."""
 
@@ -3492,6 +3664,36 @@ class AheadTest(unittest.TestCase):
         cuts = iter((self.server.free.clear,))
         made = self.make(lambda: next(cuts, bool)())
         self.assertEqual(made, [((1, 2, -1), True), ((1, 2, -1), False)])
+
+    def test_a_stop_of_playback_starts_a_rest_over(self) -> None:
+        with patch.object(serve, "Timer") as timer:
+            self.server.rest()  # no list yet
+            for query, timed in ((self.QUERY, 0), (self.QUERY + "&rest=4", 1)):
+                self.at = "4"
+                fields = serve.parse_plugin_argv(["", "", query])
+                self.server._look_ahead(SETTLE, 10025, query, fields)
+                self.server.rest()
+                self.assertEqual(timer.call_count, timed)
+        timer.assert_called_with(serve.REST, self.server.noted.set)
+
+    def test_made_neighbours_are_followed_by_the_rest(self) -> None:
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        self.at = "4"
+        query = self.QUERY + "&rest=4"
+        fields = serve.parse_plugin_argv(["", "", query])
+        self.server._look_ahead(SETTLE, 10025, query, fields)
+        self.server.free.set()
+        waits = iter((True,))
+        self.server.noted.wait = lambda: next(waits, False)
+        with (
+            patch.object(PluginHandlers, "_prepare_neighbours", return_value="recipe"),
+            patch.object(self.server, "_rest") as rest,
+            patch.object(self.server, "_note_recipe") as note,
+        ):
+            self.server._prepare()
+        self.assertEqual(rest.call_args.args[:2], (10025, 4))
+        self.assertEqual(note.call_args.args[0], (10025, "3200"))
 
     def test_a_stop_ends_both_threads(self) -> None:
         # The worker's last pass clears free after the stop has set it.

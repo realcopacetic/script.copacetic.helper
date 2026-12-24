@@ -23,7 +23,12 @@ from xbmcgui import (
 from resources.lib.builders.runtime import CUSTOM_ITEM, RuntimeStateManager
 from resources.lib.service.serve import ring
 from resources.lib.shared import logger as log
-from resources.lib.shared.utilities import ADDON, infolabel, window_property
+from resources.lib.shared.utilities import (
+    ADDON,
+    expand_localize,
+    infolabel,
+    window_property,
+)
 from resources.lib.windows.control_factory import create_handler
 from resources.lib.windows.controls import ButtonHandler, LockedCalls
 
@@ -137,6 +142,26 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
             return self.listitems[self.current_listitem]["runtime_index"]
         # Under parent_filter a display index isn't a source index: no fallback.
         return -1
+
+    def pick_parent(self, heading: str) -> str | None:
+        """
+        Ask, before the window opens, which entry of the mapping's ``parent_mapping``
+        to list the children of, and set ``parent_filter`` to it.
+
+        :param heading: Dialog heading; may hold ``$LOCALIZE[id]``.
+        :return: The entry's runtime_id, or None if cancelled.
+        """
+        manager = self.runtime_manager
+        parents = manager.mappings[self.mapping]["parent_mapping"]
+        rows = manager.live_rows(parents)
+        labels = [
+            manager.format_metadata(parents, i, "{label}", localize=True)
+            for i, _ in rows
+        ]
+        choice = xbmcgui.Dialog().select(expand_localize(heading), labels)
+        if choice >= 0:
+            self.parent_filter = rows[choice][1]["runtime_id"]
+        return self.parent_filter
 
     def onInit(self) -> None:
         """

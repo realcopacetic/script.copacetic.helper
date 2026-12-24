@@ -16,7 +16,7 @@ import time
 from contextlib import suppress
 from itertools import chain, count, cycle, islice, takewhile
 from queue import SimpleQueue
-from threading import Event, Lock, RLock, Thread
+from threading import Event, Lock, RLock, Thread, Timer
 from typing import Callable, Iterator, NamedTuple
 
 import xbmc
@@ -29,7 +29,9 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.text import row_width
 from resources.lib.shared.utilities import (
+    IMAGES,
     condition,
+    get_total_size,
     home,
     infolabel,
     json_call,
@@ -47,6 +49,7 @@ CALLS = frozenset(
     {
         "art_artist",
         "chapter_focus",
+        "close_editors",
         "container_reset",
         "focus",
         "lyrics_seek",
@@ -54,6 +57,8 @@ CALLS = frozenset(
         "playlist_goto",
         "rate_song",
         "search_backspace",
+        "search_next",
+        "set_edit",
         "set_search_query",
         "size_identity",
         "skip_segment",
@@ -66,6 +71,7 @@ LONG_CALLS = frozenset(
         "info",
         "info_back",
         "info_swap",
+        "load_profile",
         "play_album_resume",
         "play_item",
         "play_items",
@@ -118,6 +124,10 @@ LEAD = 1.5
 HOLD_POLL = 0.25
 # The most columns a grid has: a longer move is a jump.
 ROW_MAX = 12
+# Seconds an artwork list rests, nothing playing, before the rest of it is prepared.
+REST = 3
+# Bytes the helper's images may fill before a rest makes no more.
+REST_ROOM = 256 << 20
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
@@ -148,26 +158,36 @@ class Request(NamedTuple):
     item: str = ""
     echo: str = ""
     again: bool = False
+    # A list and one that reads it, served again after it.
+    follow: tuple[tuple[int, int], ...] = ()
 
     @classmethod
     def parse(cls, query: str) -> "Request":
         """
-        A ring's fields: lists as <list>:<probe> pairs, ids dot-separated; no mark is
-        the net's ring.
+        A ring's fields: lists as <list>:<probe> pairs, follow as <list>:<list>, ids
+        dot-separated; no mark is the net's ring.
 
         :param query: The ring's query, past serve?.
         :return: The request.
         """
         params = parse_plugin_argv(["", "", query])
-        pairs = filter(None, params.get("lists", "").split("."))
+        lists, follow = (
+            tuple(
+                tuple(map(int, pair.split(":")))
+                for pair in params.get(field, "").split(".")
+                if pair
+            )
+            for field in ("lists", "follow")
+        )
         return cls(
-            tuple(tuple(map(int, pair.split(":"))) for pair in pairs),
+            lists,
             params.get("mark", ""),
             params.get("is", ""),
             int(params.get("wait") or 0) / 1000,
             _ids(params.get("window", "")),
             params.get("item", ""),
             params.get("echo", ""),
+            follow=follow,
         )
 
     @property
@@ -204,6 +224,7 @@ class Ahead(NamedTuple):
     window_id: int
     query: str
     offsets: tuple[int, ...]
+    rest: int
 
 
 class Again(NamedTuple):
@@ -514,6 +535,9 @@ class Server:
         # The neighbours to make, as the worker leaves the thread free to.
         self.next, self.noted, self.free = None, Event(), Event()
         self.places = {}
+        # Each artwork list's last recipe, by window and target, the newest last (read
+        # from the last session's by _prepare); and each list's items made at rest.
+        self.recipes, self.rested, self.unkept = None, {}, False
         self.kept = {}
         self.calls = SimpleQueue()
         self.wire = None
@@ -559,8 +583,11 @@ class Server:
                     self.owed[(window_id, list_id)] = value
                 return
             place, arrival = owner
-            # The line follows, as a late answer can change its label (a tagline).
-            asked = {list_id, *({self.lines.get(window_id)} & {*arrival.ids})}
+            # The line follows, as a late answer can change its label (a tagline), as do
+            # the lists the ring says read this one.
+            follow = {reader for read, reader in arrival.follow if read == list_id}
+            follow.add(self.lines.get(window_id))
+            asked = {list_id, *(follow & {*arrival.ids})}
             if (ahead := self.ahead) and ahead[0] == place:
                 reached = asked & {*ahead[1]}
                 asked -= reached
@@ -570,6 +597,14 @@ class Server:
                 self.asked.setdefault(place, set()).update(asked)
             if not (self.busy or self.rung.is_set()):
                 self._again()
+
+    def rest(self) -> None:
+        """Playback stopped: the last artwork list's rest, put off for it, starts over."""
+        if (ahead := self.next) and ahead.rest:
+            # Kodi goes back to the list's window only after it tells of the stop.
+            timer = Timer(REST, self.noted.set)
+            timer.daemon = True
+            timer.start()
 
     def refill(self) -> None:
         """
@@ -581,6 +616,7 @@ class Server:
             for window_id in dict.fromkeys(window for window, _ in self.last):
                 for place, arrival in self._arrivals(window_id):
                     self.asked.setdefault(place, set()).update(arrival.ids)
+            self.rested = {}
             if not (self.busy or self.rung.is_set()):
                 self._again()
 
@@ -969,14 +1005,15 @@ class Server:
         self.places[place] = position, step
         steps = (step, 2 * step, -step) if abs(step) == 1 else (step, 1, -1)
         steps = steps[: to_int(fields["ahead"], 0)]
-        self.next = Ahead(request, window_id, query, steps)
+        rest = to_int(fields.get("rest"), 0)
+        self.next = Ahead(request, window_id, query, steps, rest)
         self.noted.set()
 
     def _prepare(self) -> None:
         """
         Make the last artwork list's neighbours' images while the worker is free or
-        waits on a probe. A serve, a move or a dialog ends it between images; what is
-        made stays cached, and the rest goes on once the worker is free again.
+        waits on a probe, then its rest's (_rest). A serve, a move or a dialog ends it
+        between images; what is made stays cached, and it goes on once the worker is free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS
@@ -985,7 +1022,7 @@ class Server:
             self.noted.clear()
             if self.stopped:
                 return
-            request, window_id, query, offsets = ahead = self.next
+            request, window_id, query, offsets, rest = ahead = self.next
             over = lambda: (
                 self.stopped
                 or self.next is not ahead
@@ -996,16 +1033,118 @@ class Server:
             params = parse_plugin_argv(["", "", query], raw=ART_URLS)
             # Named as a dialog's serve is; a window's reads the active one.
             window = window_id if request.windows else 0
+            recipe = None
             try:
                 if not over():
-                    PluginHandlers(params, busy, window=window)._prepare_neighbours(
-                        offsets
-                    )
+                    handler = PluginHandlers(params, busy, window=window)
+                    recipe = handler._prepare_neighbours(offsets)
             except Exception:
                 log.exception(f"{self.__class__.__name__} → neighbours of {request}")
                 continue
+            if rest and recipe and self.free.is_set():
+                try:
+                    place = window_id, params.get("target")
+                    self._note_recipe(place, (query, recipe, window))
+                    self._rest(window_id, rest, over)
+                except Exception:
+                    log.exception(f"{self.__class__.__name__} → rest of {request}")
             if not self.free.is_set() and not over():
                 self.noted.set()
+
+    def _note_recipe(self, place: tuple[int, str | None], made: tuple) -> None:
+        """
+        Note a list's recipe as the newest, with the art keys its last one found (an
+        item may lack a logo); one that changed is kept at the next rest (unkept).
+
+        :param place: The list's window and target.
+        :param made: Its query, recipe and named window.
+        """
+        from resources.lib.plugin.areas.artwork import read_recipes
+
+        if self.recipes is None:
+            self.recipes = read_recipes()
+        query, recipe, window = made
+        last = self.recipes.pop(place, None)
+        same = last and last[1].shape() == recipe.shape()
+        if same:
+            found = {art: key for art, key in recipe.keys.items() if key}
+            recipe = recipe._replace(keys=last[1].keys | found)
+        self.recipes[place] = query, recipe, window
+        self.unkept |= not same or recipe.keys != last[1].keys
+
+    def _rest(self, window_id: int, rest: int, over: Callable[[], bool]) -> None:
+        """
+        Once a list has rested (REST) with nothing playing, make the images of the rest
+        of it, nearest first, then of the window's other lists served before, cold art
+        fetched first. A ring, playback or a dialog ends it between images.
+
+        :param window_id: The rested list's window.
+        :param rest: The items to make each way.
+        :param over: Whether the rested list's serve no longer stands.
+        """
+        from resources.lib.art.opts import ART_URLS
+        from resources.lib.plugin.areas.artwork import write_recipes
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        busy = lambda: (
+            self.noted.is_set()
+            or not self.free.is_set()
+            or over()
+            or condition("Player.HasMedia")
+        )
+        if self.noted.wait(REST) or busy():
+            return
+        if self.unkept:
+            write_recipes(self.recipes)
+            self.unkept = False
+        lists = [kv for kv in reversed(self.recipes.items()) if kv[0][0] == window_id]
+        landings, steps = [], []
+        for other, (place, (query, recipe, window)) in enumerate(lists):
+            params = parse_plugin_argv(["", "", query], raw=ART_URLS)
+            handler = PluginHandlers(params, busy, window=window)
+            container = handler.target_container
+            if not (total := to_int(infolabel(f"{container}.NumItems"), 0)):
+                continue
+            at = to_int(infolabel(f"{container}.CurrentItem"), 0)
+            # A list that reads the same holds the same items: a new one comes first.
+            first = infolabel(f"{container}.ListItemAbsolute(0).Label")
+            folder = infolabel(f"{container}.FolderPath")
+            reads = total, first, folder, recipe.shape(), sorted(recipe.keys.items())
+            if self.rested.get(place, (None,))[0] != reads:
+                self.rested[place] = reads, set()
+            made = self.rested[place][1]
+            # The rested list's own item was served.
+            if not other:
+                made.add(at % total)
+            near = chain.from_iterable((n, -n) for n in count(1))
+            # Another list is landed on at its own item, which may be new since.
+            offsets = (
+                islice(chain((0,), near), min(rest, total))
+                if other
+                else islice(near, min(2 * rest, total - 1))
+            )
+            todo = [
+                (handler, recipe, made, spot, offset)
+                for offset in offsets
+                if (spot := (at + offset) % total) not in made
+            ]
+            landing = todo[:1] if other and todo and not todo[0][4] else []
+            landings += landing
+            steps += todo[len(landing) :]
+        # Each other list's own item first: where a move to it lands.
+        if not (work := landings + steps) or get_total_size(IMAGES) >= REST_ROOM:
+            return
+        for handler, recipe, made, spot, offset in work:
+            began = time.monotonic()
+            whole = handler._prepare_items(recipe, (offset,), fetch=True)
+            if whole is None:
+                return
+            # One whose fetch failed is tried again at the next rest.
+            if whole:
+                made.add(spot)
+            # Kodi gets as long again.
+            if self.noted.wait(time.monotonic() - began):
+                return
 
     def _serve(self, arrival: Request, net: bool = False) -> None:
         """
@@ -1035,13 +1174,19 @@ class Server:
                 self.window = window_id
             elif not request.again:
                 self._keep(place, request)
+        if not (net or arrival.windows or request.again) and self._aside(window_id):
+            return
         # Stopped first: on Kodi's abort, live's GUI call would wait out its stop.
         stale = lambda: (
             self.stopped or self.request is not arrival or not request.live()
         )
         held, fetching, skipped = [], False, False
+        reads = {reader: read for read, reader in request.follow}
         for i, (list_id, probe) in enumerate(request.lists):
             self.ahead = place, request.ids[i + 1 :], request.again
+            # A first serve's probe says wait meanwhile, by the arrival; an again can't.
+            if request.again and reads.get(list_id) in request.ids[:i]:
+                self._land(window_id, reads[list_id], stale)
             retried = False
             while (params := self._turn(probe, window_id, stale)) is not None:
                 self.free.clear()
@@ -1227,6 +1372,25 @@ class Server:
             and (net or not infolabel(f"{bound}(unsized)"))
         )
 
+    def _aside(self, window_id: int) -> bool:
+        """
+        Whether a window's ring came under a dialog the service serves (a move's, late,
+        as info opened): waiting here would shut out the dialog's late answers and the
+        net, so the net is rung for the dialog and serves the window once it closes.
+
+        :param window_id: The window rung for.
+        :return: True if its serve steps aside.
+        """
+        with self.lock:
+            served = {window for window, _ in self.last} - {window_id}
+        if not served or topmost_window_id() not in served:
+            return False
+        with self.lock:
+            if not self.rung.is_set():
+                self.heard, self.net = time.perf_counter(), True
+                self.rung.set()
+        return True
+
     def _window(self, arrival: Request) -> int:
         """
         The window a request's lists are in: the active window, or the one of the
@@ -1282,6 +1446,22 @@ class Server:
         query = params.removeprefix(PLUGIN)
         target_id = parse_plugin_argv(["", "", query]).get("target_id")
         return bool(target_id) and line_retired(target_id)
+
+    @staticmethod
+    def _land(window_id: int, list_id: int, stale: Callable[[], bool]) -> None:
+        """
+        Wait for a list's bind to land, on Kodi's next frame, so a probe that reads the
+        list reads its new items; under a dialog, or if none lands, FIT_WAIT at most.
+
+        :param window_id: Window holding the list.
+        :param list_id: The list bound.
+        :param stale: Whether the request is over.
+        """
+        bind = _BINDS.get((window_id, list_id))
+        read = f"Container({list_id}).ListItemAbsolute(0).Property(bind)"
+        until = time.monotonic() + FIT_WAIT
+        while infolabel(read) != bind and time.monotonic() < until and not stale():
+            time.sleep(FIT_POLL)
 
     def _turn(
         self, probe: int, window_id: int, stale: Callable[[], bool]

@@ -11,6 +11,7 @@ import os
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
+from datetime import date
 from functools import cache, partial, reduce
 from urllib.parse import quote, urlsplit
 
@@ -49,6 +50,7 @@ from resources.lib.shared.utilities import (
     NO_DIALOG,
     PVR_CHANNEL_MANAGER,
     SKINXML,
+    before_reset_path,
     build_pieces_path,
     clear_cache as _clear_cache_util,
     clear_label as _clear_label_util,
@@ -71,6 +73,7 @@ from resources.lib.shared.utilities import (
     to_float,
     to_int,
     topmost_window_id,
+    undo_reset,
     url_decode_path,
     window_property,
     xsp_path,
@@ -97,6 +100,10 @@ API_SOURCES = {
 SHADERTOY = "visualization.shadertoy"
 WAVEFORM = "visualization.waveform"
 WHEN_SETTLED = "helper_when_settled"
+# Set while the rebuild action runs; "reloaded" once Kodi is past its skin reload.
+REBUILDING = "helper_rebuilding"
+# Ends Kodi's 1 s wait for its event server on a profile switch.
+NUDGE = "special://home/addons/script.copacetic.helper/resources/nudge.py"
 # 250 points a line is calmest unresampled; Waveform can't blend: lines ghost, no fill.
 WAVEFORM_LOOK = {
     "points-per-line": 250,
@@ -390,27 +397,40 @@ def bake_profiles(**kwargs: str) -> None:
 
 
 @action
-def load_profile(name: str, held: str = "", **kwargs: str) -> None:
+def load_profile(name: str = "", held: str = "", **kwargs: str) -> None:
     """
     Load profile name, asking for a locked one's code, with this profile's slides
     cleared so none shows in it. A builder skin gets its outputs back first, so it
     starts without a rebuild; ours return if the code is cancelled or wrong.
 
-    :param name: Profile name.
+    :param name: Profile name, by default the value of held.
     :param held: Home property the skin holds through the switch, cleared if it fails.
     """
     from resources.lib.art.slideshow import clear_slides
     from resources.lib.shared.profiles import SWITCHING, restore_outputs
 
+    name = name or home().getProperty(held)
     current = infolabel("System.ProfileName")
     # Set first, so a slide on its way isn't published after the clear.
     window_property(SWITCHING, value="true")
     clear_slides()
     restored = skin_uses_builder() and restore_outputs(name)
+    monitor = xbmc.Monitor()
+    # The load freezes the picture, so the skin's cover is drawn first.
+    if held and not (_await_frame(monitor) and _await_frame(monitor)):
+        return
+    port = json_call(
+        "Settings.GetSettingValue",
+        params={"setting": "services.esport"},
+        parent="load_profile",
+    )
+    # Its own script, as Kodi stops this service before its event server.
+    if "result" in port:
+        xbmc.executebuiltin(f"RunScript({NUDGE},{port['result']['value']})")
     xbmc.executebuiltin(f"LoadProfile({paramify(name)},prompt)")
-    _await_load()
+    _await_load(monitor)
     # The new profile's service clears SWITCHING.
-    if infolabel("System.ProfileName") != current or xbmc.Monitor().abortRequested():
+    if infolabel("System.ProfileName") != current or monitor.abortRequested():
         return
     if restored:
         restore_outputs(current)
@@ -419,23 +439,38 @@ def load_profile(name: str, held: str = "", **kwargs: str) -> None:
     window_property(SWITCHING)
 
 
-def _await_load() -> None:
+def _await_frame(monitor: xbmc.Monitor) -> bool:
+    """
+    Wait until a builtin sent now has run and a frame has ended. wait=True would hold
+    the GIL.
+
+    :param monitor: Kodi's monitor.
+    :return: False if Kodi is stopping us.
+    """
+    token = str(time.monotonic_ns())
+    landed = f"String.IsEqual(Window(home).Property(helper_load_token),{token})"
+    # Kodi keeps a condition's answer until the frame ends, so asked before the
+    # token is sent, it can't turn true inside a profile load, which draws none.
+    condition(landed)
+    xbmc.executebuiltin(f"SetProperty(helper_load_token,{token},home)")
+    while not condition(landed):
+        if monitor.waitForAbort(0.05):
+            return False
+    return True
+
+
+def _await_load(monitor: xbmc.Monitor) -> None:
     """
     Wait until a LoadProfile just sent has loaded or been given up: two builtins in a
     row land, and a frame ends, with no dialog up. Kodi runs builtins under its code
-    prompt and while the load stops services; wait=True would hold the GIL.
+    prompt and while the load stops services.
+
+    :param monitor: Kodi's monitor.
     """
-    monitor, quiet = xbmc.Monitor(), 0
+    quiet = 0
     while quiet < 2:
-        token = str(time.monotonic_ns())
-        landed = f"String.IsEqual(Window(home).Property(helper_load_token),{token})"
-        # Kodi keeps a condition's answer until the frame ends, so asked before the
-        # token is sent, it can't turn true inside the load, which draws none.
-        condition(landed)
-        xbmc.executebuiltin(f"SetProperty(helper_load_token,{token},home)")
-        while not condition(landed):
-            if monitor.waitForAbort(0.1):
-                return
+        if not _await_frame(monitor):
+            return
         quiet = 0 if condition("System.HasVisibleModalDialog") else quiet + 1
         if monitor.waitForAbort(0.1):
             return
@@ -832,10 +867,11 @@ def _open_editors() -> list[str]:
     return infolabel("Window(home).Property(open_editors)").split()
 
 
-def close_editors() -> None:
+@action
+def close_editors(**kwargs: str) -> None:
     """
-    Closes the settings windows a ring opened, as the service stops: Kodi waits five
-    seconds for one, then kills its thread and leaves the window up.
+    Closes the settings windows a ring opened: as the service stops, since Kodi waits
+    five seconds for one, then kills its thread and leaves the window up; and on a ring.
     """
     for editor in _EDITORS:
         editor.close()
@@ -883,8 +919,6 @@ def dynamic_settings_window(**kwargs: str) -> None:
                 f"dynamic_settings_window: {override} is '{place}', item '{item}'"
             )
             return
-    suffix = f"_{parent_filter}" if parent_filter else ""
-    mapping_slot = f"current_mapping{suffix}"
 
     myWindow = DynamicEditor(f"{name}.xml", skin_path(SKINXML), "Default", "")
     myWindow.parent_filter = parent_filter
@@ -899,6 +933,14 @@ def dynamic_settings_window(**kwargs: str) -> None:
     myWindow.optional_buttons = optional_buttons
     myWindow.ring = ring
     manager = myWindow.runtime_manager
+    if parse_bool(kwargs.get("pick_parent")):
+        parent_filter = myWindow.pick_parent(kwargs.get("heading", ""))
+        if not parent_filter:
+            myWindow.release()
+            del myWindow
+            return
+    suffix = f"_{parent_filter}" if parent_filter else ""
+    mapping_slot = f"current_mapping{suffix}"
     added = None
     if override == "all":
         if not manager.override_rows(mapping):
@@ -1369,6 +1411,9 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         # Read empty: item is RunScript's parse, which may not equal the $ESCINFO stamp.
         unread = not read
     if not trailer:
+        if unread:
+            # Focus moved or a dialog opened before the read: the item may ask again.
+            window_property("trailer_played_item")
         return
     if unread and kwargs.get("item_info") and not item:
         # A lone quote in the skin's token lost it; with no item, nothing is stale.
@@ -2239,6 +2284,31 @@ def search_backspace(**kwargs: str) -> None:
     _ring_search(kwargs.get("ring"))
 
 
+@action
+def search_next(**kwargs: str) -> None:
+    """
+    Write what is likeliest to follow search_query into Home properties <prefix>.1 to
+    <prefix>.<slots> (<prefix>.N.label its letter: after a whole word the value starts
+    with a space), then move the focus onto them if the skin asks.
+
+    :param prefix: Property name stem.
+    :param slots: How many properties to write.
+    :param focus: Optional control to focus at its first item, when any is written.
+    :param fallback: Optional control to focus instead when none is.
+    :param if: A Kodi condition either focus move needs, such as the cursor's place.
+    """
+    from resources.lib.shared.find import next_keys
+
+    prefix, slots = kwargs["prefix"], to_int(kwargs["slots"])
+    keys = next_keys(home().getProperty("search_query"), slots)
+    for slot, key in enumerate(keys + [""] * (slots - len(keys)), 1):
+        window_property(f"{prefix}.{slot}", value=key)
+        window_property(f"{prefix}.{slot}.label", value=key.strip())
+    target = kwargs.get("focus" if keys else "fallback")
+    if target and (not (test := kwargs.get("if")) or condition(test)):
+        xbmc.executebuiltin(f"SetFocus({target}{',0,absolute' if keys else ''})")
+
+
 def _key(text: str, key: str) -> str:
     """
     Apply one search_log entry: ← deletes the last character, anything else appends.
@@ -2549,6 +2619,33 @@ def _recent_songs() -> list[dict]:
 
 # Former name, kept for skins that call it.
 REGISTRY["play_radio"] = start_mix
+
+
+@action
+def save_mix(id: str, **kwargs: str) -> None:
+    """
+    Saves a daily mix card's songs, the list its click plays, as a music playlist named
+    for the card and the day (shared.mix.save_playlist).
+
+    :param id: The card's genre ID (mix_genreid).
+    """
+    from resources.lib.apis.cache import cache_only
+    from resources.lib.shared.art_details import safe
+    from resources.lib.shared.mix import card, genre_ids, kept_mix, save_playlist
+
+    name = ""
+    try:
+        # A KeyError when the genre left the library since its card loaded.
+        genre = {v: k for k, v in genre_ids().items()}[to_int(id)]
+        with cache_only():
+            songs = kept_mix(card(genre), stale=True)["songs"]
+        name = safe(f"{ADDON.getLocalizedString(32838) % genre} {date.today()}")
+        name, saved = save_playlist(name, songs)
+        heading = 32866 if saved else 32867
+    except Exception:
+        log.exception(f"save_mix: genre {id}'s mix not saved")
+        heading = 32868
+    xbmcgui.Dialog().notification(ADDON.getLocalizedString(heading), name)
 
 
 def _languages(lang: str) -> list[str]:
@@ -3075,6 +3172,9 @@ def import_timing(info: str = "next_up", **kwargs: str) -> None:
     from resources.lib.script.import_timing import time_plugin_imports
 
     time_plugin_imports(info)
+    xbmcgui.Dialog().notification(
+        ADDON.getLocalizedString(32051), ADDON.getLocalizedString(32258)
+    )
 
 
 @action
@@ -3264,26 +3364,71 @@ def _waveform_look(look: dict[str, int | float]) -> None:
             waveform.setSettingNumber(key, value)
 
 
+def _wait_property(name: str, value: str, seconds: float) -> None:
+    """
+    Wait until a Home property holds a value, or Kodi quits.
+
+    :param name: Property name.
+    :param value: The value to wait for.
+    :param seconds: Longest wait.
+    """
+    window, monitor = home(), xbmc.Monitor()
+    deadline = time.monotonic() + seconds
+    while window.getProperty(name) != value and time.monotonic() < deadline:
+        if monitor.waitForAbort(0.1):
+            return
+
+
 @action
 def rebuild(**kwargs: str) -> None:
     """
-    Rebuild builder outputs and reload the skin. Regenerates all output XML (reusing
-    no template group from the last build), seeds missing runtime state mappings,
-    and refreshes the resolver cache; runtime state is kept unless reset is asked.
+    Rebuild every builder output, reusing no template group, and reload the skin,
+    under a progress bar. One runs at a time; a call meanwhile does nothing. Closes
+    every dialog first: Kodi holds a reload while one is open.
 
-    :param reset: 'true' to delete runtime state and outputs, then rebuild fresh.
+    :param reset: 'true' to ask, then start from the skin's defaults.
+    :param undo: 'true' to bring back the runtime state the last reset set aside.
     """
-    reset = kwargs.get("reset") == "true"
-    if reset:
-        # Before the outputs go, so the service doesn't take their loss for a zip's.
-        window_property("helper_reloading", value="rebuild")
-        reset_dev_state()
-
-    xbmcvfs.delete(build_pieces_path())
-    _rebuild()
-    _reload_skin()
-    xbmcgui.Dialog().notification(
-        ADDON.getLocalizedString(32000),
-        ADDON.getLocalizedString(32207 if reset else 32211),
-        time=4000,
+    reset, undo = kwargs.get("reset") == "true", kwargs.get("undo") == "true"
+    window, dialog = home(), xbmcgui.Dialog()
+    if window.getProperty(REBUILDING):
+        log.info("rebuild: one is already running")
+        return
+    heading = ADDON.getLocalizedString(32012 if reset else 32052 if undo else 32013)
+    window.setProperty(REBUILDING, "true")
+    try:
+        if reset and not dialog.yesno(heading, ADDON.getLocalizedString(32256)):
+            return
+        if undo and not os.path.exists(before_reset_path()):
+            dialog.notification(heading, ADDON.getLocalizedString(32257))
+            return
+        progress = xbmcgui.DialogProgressBG()
+        progress.create(heading)
+        try:
+            # An open editor would write its own copy of the state back, and a reload
+            # under one leaves the skin's settings blank until Kodi restarts.
+            if window.getProperty("active_editor_name"):
+                log.execute("NotifyAll(script.copacetic.helper,close_editors)")
+                _wait_property("active_editor_name", "", 60)
+                # One closed with changes builds and reloads first: let that end.
+                _wait_property("helper_reloading", "", 15)
+            log.execute("Dialog.Close(all,true)")
+            # Before the outputs go, so the service doesn't take their loss for a zip's.
+            window_property("helper_reloading", value="rebuild")
+            if reset:
+                reset_dev_state()
+            elif undo:
+                undo_reset()
+            xbmcvfs.delete(build_pieces_path())
+            _rebuild()
+            _reload_skin()
+            # Queued behind the reload, so it lands once that is done.
+            log.execute(f"SetProperty({REBUILDING},reloaded,home)")
+            _wait_property(REBUILDING, "reloaded", 60)
+        finally:
+            progress.close()
+    finally:
+        window.clearProperty(REBUILDING)
+    dialog.notification(
+        heading, ADDON.getLocalizedString(32207 if reset else 32211), time=4000
     )

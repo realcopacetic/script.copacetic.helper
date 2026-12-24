@@ -321,7 +321,8 @@ a request made just before a modal dialog opened or focus left its item, again o
 while it names that request's item, or whatever it holds when `trailer_info` read empty: the passed `item`
 then went through `RunScript`'s parsing, so a title with `\` or `"` differs from a
 stamp written with `$ESCINFO`. It also clears it when it drops a request that passed
-`item_info` but whose `trailer_info` read empty and whose `item` is empty.
+`item_info` but whose `trailer_info` read empty and whose `item` is empty, or one
+whose `trailer_info` read empty with no `trailer` passed.
 
 ## What your skin should do
 

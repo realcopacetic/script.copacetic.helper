@@ -334,6 +334,21 @@ class DataHandlerChipsTest(unittest.TestCase):
         both = self.fetch("album", genres, genre_chips=22, genre_row=10)
         self.assertEqual((both["genre_first"], both["genre_4"]), ("Pop", "Electronic"))
 
+    def test_set_span(self):
+        # count, first year, last year; the count needs no years
+        for years, span in {
+            (1993, 2020): ("2", "1993", "2020"),
+            (1993, 1993): ("2", "1993", ""),
+            (0,): ("1", None, None),
+            (): (None, None, None),
+        }.items():
+            movies = [{"year": year, "studio": []} for year in years]
+            with mock.patch.object(metadata.DataHandler, "_set_movies", movies):
+                found = self.fetch("set")
+            keys = ("set_count", "set_first_year", "set_last_year")
+            self.assertEqual(tuple(found.get(key) for key in keys), span)
+        self.assertNotIn("set_count", self.fetch("movie"))
+
     def test_mood_chips(self):
         # an artist's moods as its genres' chips, +N on the last (N260)
         self.labels["ListItem.Property(artist_mood)"] = "Energetic / Gritty / Urgent"
@@ -461,6 +476,69 @@ class DataHandlerChipsTest(unittest.TestCase):
         self.assertNotIn("one_track_album", self.fetch("song"))
         self.assertNotIn("one_track_album", self.fetch("album", one_track_album=True))
         self.assertEqual(self.songs_calls(), [])
+
+    def links(self, dbtype, limit=7):
+        """artist_links' properties as name: (label, dbtype, dbid)."""
+        found = self.fetch(dbtype, artist_links=limit)
+        return {
+            key: (found[key], found[f"{key}_dbtype"], found[f"{key}_dbid"])
+            for key in found
+            if key.rpartition("_")[2].isdigit()
+        }
+
+    def test_artist_links_album(self):
+        details = {"artistid": [4, 9], "artist": ["Bowie", "Queen"]}
+        self.answers["AudioLibrary.GetAlbumDetails"] = {"albumdetails": details}
+        self.assertEqual(
+            self.links("album"),
+            {
+                "artist_1": ("Bowie", "artist", "4"),
+                "artist_2": ("Queen", "artist", "9"),
+            },
+        )
+        self.assertEqual([*self.links("album", 1)], ["artist_1"])
+        self.assertEqual(self.songs_calls(), [])
+        self.assertNotIn("artist_1", self.fetch("album"))  # opt-in
+
+    def test_artist_links_compilation(self):
+        details = {"artistid": [2], "artist": ["Various Artists"]}
+        self.answers["AudioLibrary.GetAlbumDetails"] = {"albumdetails": details}
+        self.answers["AudioLibrary.GetSongs"] = {
+            "songs": [
+                {"artistid": [1], "artist": [""]},
+                {"artistid": [5], "artist": ["One"]},
+                {"artistid": [6, 5], "artist": ["Two", "One"]},
+            ]
+        }
+        self.assertEqual(
+            self.links("album"),
+            {"artist_1": ("One", "artist", "5"), "artist_2": ("Two", "artist", "6")},
+        )
+
+    def test_artist_links_song(self):
+        details = {
+            "artistid": [4, 9],
+            "artist": ["Bowie", "Queen"],
+            "albumartistid": [9, 2],
+            "albumartist": ["Queen", "Various Artists"],
+            "albumid": 3,
+            "album": "Hot Space",
+        }
+        self.answers["AudioLibrary.GetSongDetails"] = {"songdetails": details}
+        self.assertEqual(
+            self.links("song"),
+            {
+                "album_1": ("Hot Space", "album", "3"),
+                "artist_1": ("Bowie", "artist", "4"),
+                "artist_2": ("Queen", "artist", "9"),
+            },
+        )
+        # not in the library, and untagged
+        self.answers["AudioLibrary.GetSongDetails"] = {"songdetails": {}}
+        self.assertEqual(self.links("song"), {})
+        details |= {"artistid": [1], "artist": [""], "album": "", "albumartist": [""]}
+        self.answers["AudioLibrary.GetSongDetails"] = {"songdetails": details}
+        self.assertEqual(self.links("song"), {})
 
 
 if __name__ == "__main__":

@@ -124,8 +124,8 @@ interrupted. In order:
 
    Dev mode (`dev_mode`) is a setting of the helper add-on, in its *Developers*
    category: one switch for every skin in the profile, so it applies to whichever
-   skin is active. *Reset and rebuild*, beside it, runs `rebuild` with `reset=true`
-   for the active skin at once.
+   skin is active. *Reset and rebuild*, beside it, asks, then runs `rebuild`
+   with `reset=true` for the active skin; *Undo last reset* brings its settings back.
 
    Unless the device sleeps or the display is off, the first
    [slide](slideshow.md) shows once the check knows what it will build and before
@@ -470,6 +470,7 @@ back with the next play, speed dial change or slide.
 | `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
+| `helper_profile_restored` | The profile whose own output files were last put back, by [`load_profile`](../script/actions.md#load_profile) or [`ready_profile`](../script/actions.md#ready_profile). When it is the active profile, it started with no rebuild | profile name | When either looks for a profile's files | [Other profiles](#other-profiles) |
 | `helper_profile_switching` | Set by [`load_profile`](../script/actions.md#load_profile) as it starts a switch, in any skin | `true` | When the service starts (in the new profile, or after a stop); by `load_profile` when the profile didn't change | [Other profiles](#other-profiles) |
 | `other_profile.N.label`, `other_profile.N.thumb` | A skin that opts in becomes active; [`bake_profiles`](../script/actions.md#bake_profiles) | Each other profile's name and picture, N from 1 in Kodi's profile order, the loaded profile left out | Those past the last profile, when they are set again | [Other profiles](#other-profiles) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |
@@ -554,7 +555,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `extras/templates/mappings/mappings_emulators.json` | Skin file | When a game starts | [Games](games.md#the-emulators-mapping) |
 | `Window.IsActive(gameosd)` | Boolean condition | Each poll | [Games](games.md#when-the-game-osd-opens) |
 | `game_blur_off` | Window property | When the game OSD opens | [Games](games.md#when-the-game-osd-opens) |
-| `title_identity` | Font in `Font.xml` (first fontset) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
+| `title_identity` | Font in `Font.xml` (the fontset the user has picked, else the first) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
 | `lyrics_list` | Window property, on `visualisation` and `musicosd` | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
 | The lists `lyrics_list` names | Container (`NumItems`, `CurrentItem`, focus) | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
 | `slideshow_source`, `slideshow2_source` | Skin string | Each poll | [Slideshow](slideshow.md) |

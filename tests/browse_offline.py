@@ -625,6 +625,7 @@ class PathCase(unittest.TestCase):
 
     FOLDER = "special://videoplaylists/"
     XSP, M3U = FOLDER + "Kids.XSP", FOLDER + "Radio.M3U"
+    SAVED = FOLDER + "Queue.m3u8"  # as Kodi saves a queue
 
     def test_endpoints_in_any_case(self):
         for path in (
@@ -632,6 +633,7 @@ class PathCase(unittest.TestCase):
             "MUSICDB://albums/",
             self.XSP,
             self.M3U,
+            self.SAVED,
         ):
             self.assertTrue(browse._is_endpoint(path), path)
 
@@ -660,6 +662,7 @@ class PathCase(unittest.TestCase):
         rows = [
             {"file": self.XSP, "filetype": "directory"},
             {"file": self.M3U, "filetype": "file"},
+            {"file": self.SAVED, "filetype": "file"},
         ]
         with patch.object(
             browse, "_fetch_raw", lambda path: rows if path == self.FOLDER else []

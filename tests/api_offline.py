@@ -93,6 +93,7 @@ from resources.lib.library.music import (  # noqa: E402
 )
 from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
 from resources.lib.library import library as video_library  # noqa: E402
+from resources.lib.library import music as library_music  # noqa: E402
 from resources.lib.shared import metadata, progress, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
@@ -2552,7 +2553,8 @@ class QotsaRailsTest(Base):
         self.settings["listenbrainz_token"] = ""
         self.handler.limit = None
         featured = album(9, "Cracker Island", 2023, artistid=(7,))  # a guest spot
-        patch(self, *area_patches("library_rows", lambda *a: [*QOTSA_ALBUMS, featured]))
+        rows = [*QOTSA_ALBUMS, featured]
+        patch(self, (library_music, "library_rows", lambda *a: rows))
         self.assertNotIn(9, self.handler.discography())  # setting off: hidden
         self.settings["deezer"] = True  # a hidden album's credit takes no place
         self.net.answers = [DEEZER_SEARCH, DEEZER_TOP]
@@ -2561,7 +2563,7 @@ class QotsaRailsTest(Base):
         patch(self, (handlers.PluginHandlers, "_artist_songs", lambda *a: songs))
         ranked = self.handler.discography()
         self.assertEqual(sorted(ranked), [1, 2, 3, 4, 5, 6, 7, 8])
-        patch(self, *area_patches("condition", lambda condition: True))
+        patch(self, (library_music, "condition", lambda condition: True))
         self.assertIn(9, self.handler.discography())
 
     def test_discography_off_is_date_order(self):
@@ -2752,7 +2754,7 @@ class PopularityLabelTest(Base):
         patch(
             self,
             *area_patches("album_credit", lambda *a: Counter({2: 0.5})),
-            (handlers.PluginHandlers, "_artist_albums", lambda *a: one),
+            *area_patches("artist_albums", lambda *a: one),
         )
         self.assertIsNone(self.label("album", 2))
 
@@ -3286,6 +3288,67 @@ class SeasonsTest(unittest.TestCase):
         self.assertIsNone(self.seasons("videodb://tvshows/titles/7/-2/"))
         self.assertIsNone(self.seasons("videodb://recentlyaddedepisodes/"))
         self.assertIsNone(self.seasons(""))
+
+
+class ShuffledTest(unittest.TestCase):
+    path = "videodb://movies/genres/?xsp=%7B%22a%22%3A%22b%26c%22%7D&filter=%7B%7D"
+
+    def shuffled(self, seed, count=9):
+        self.asked = []
+
+        def rpc(request):
+            self.asked.append(json.loads(request)["params"]["directory"])
+            files = [{"file": f"g/{n}/", "label": str(n)} for n in range(count)]
+            return json.dumps({"result": {"files": files}})
+
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", rpc),
+            *area_patches("ListItem", lambda label, offscreen: label),
+        )
+        query = f"?info=shuffled&randomise={seed}&scanned=2&path={self.path}"
+        params = parse_plugin_argv(["", "", query])
+        items = handlers.PluginHandlers(params, query=query).shuffled()
+        self.assertTrue(all(folder for *_, folder in items))
+        return [file for file, *_ in items]
+
+    def test_one_order_a_seed_whole_path_asked_and_a_new_item_moves_none(self):
+        order = self.shuffled("23")
+        self.assertEqual(self.asked, [self.path])
+        self.assertEqual(order, self.shuffled("23"))
+        self.assertNotEqual(order, self.shuffled("24"))
+        self.assertEqual(order, [f for f in self.shuffled("23", 10) if f != "g/9/"])
+
+    def test_a_show_opens_in_the_library(self):
+        show = {"file": "smb://nas/A/", "label": "A", "type": "tvshow", "id": 7}
+        answer = {"result": {"files": [show | {"genre": ["Drama"]}]}}
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", lambda _: json.dumps(answer)),
+            *area_patches("ListItem", mock.MagicMock()),
+        )
+        query = f"info=shuffled&randomise=1&path={self.path}"
+        ((url, item, _),) = handlers.PluginHandlers(
+            {"randomise": "1"}, query=query
+        ).shuffled()
+        self.assertEqual(url, "videodb://tvshows/titles/7/")
+        item.getVideoInfoTag().setGenres.assert_called_with(["Drama"])
+
+    def test_a_music_list_has_thumbs(self):
+        answer = {"result": {"files": [{"file": "musicdb://genres/1/", "label": "A"}]}}
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", lambda _: json.dumps(answer)),
+            *area_patches("ListItem", mock.MagicMock()),
+        )
+        query = "info=shuffled&randomise=1&path=musicdb://genres/"
+        ((_, item, _),) = handlers.PluginHandlers(
+            {"randomise": "1"}, query=query
+        ).shuffled()
+        item.setArt.assert_called_with({"thumb": "DefaultFolder.png"})
+
+    def test_no_path(self):
+        self.assertIsNone(handlers.PluginHandlers({"info": "shuffled"}).shuffled())
 
 
 class FileLabelTest(unittest.TestCase):

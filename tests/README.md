@@ -68,6 +68,7 @@ python tests/soundtracks_offline.py
 # first, kept to a genre or year; daily mixes a genre bucket a card, by songs played,
 # kept until midnight, redrawn when similar artists answer otherwise; the cards in
 # play order; a card's click plays its bucket, a genre node's mix its genre alone;
+# a card's Save keeps its songs as a playlist, never over another;
 # a song's mix plays from cached similar artists and looks them up online after;
 # a recent mix seeded by dated plays only, with a toast when there are none;
 # the queue growing below ten songs left, kept to a mix's genres, the same queue
@@ -114,7 +115,8 @@ python tests/multiart_offline.py
 # follows, and leaves it alone with nothing to build, on a skin update, over a film or
 # over another's dots; a script
 # rebuild (script/actions.py) sets helper_reloading and clears it on failure
-# (action=rebuild reusing no template group), and the editor close and delete_orphans
+# (action=rebuild reusing no template group, one at a time, dialogs closed first, a reset
+# asked about and undone), and the editor close and delete_orphans
 # reload only when the build wrote a file (or for a host open once the session has
 # closed), else clear it; an editor that fails to open leaves no editor named; the
 # service's reload waits while a settings editor's session runs, ten minutes at most,
@@ -294,7 +296,8 @@ python tests/song_version_offline.py
 # and the chips it holds;
 # album_format an album's most common codec, lossless by sample rate, lossy by bitrate;
 # most_played an album's or artist's most played song (two plays or more and no tie;
-# a compilation's names its artist); one_track_album a song alone on its album
+# a compilation's names its artist); one_track_album a song alone on its album;
+# artist_links an album's or song's artists and album by library id, never Various Artists
 python tests/infoscreen_chips_offline.py
 
 # A picture's bar on info=progressbar (shared/progress.py ProgressBarManager.calculate,
@@ -412,6 +415,13 @@ python tests/image_files_offline.py
 # property written back to back with the query, only while it equals it and
 # hold_while's condition holds
 python tests/search_keys_offline.py
+
+# Search's best matches and likely next letters (shared/find.py) and the search_next
+# action on stubbed titles: the title itself, then starts, later words, anywhere, most
+# voted first; accents, punctuation and a leading article not needed; a space offered
+# with its next letter; the list read once until forget; the focus moved only while
+# the skin's condition holds, to the fallback when nothing follows
+python tests/search_find_offline.py
 
 # The info dialog's rail reset (script/actions.py rails_reset) on fake rails: a rail
 # back on its first item once its items land; the match rail on its dbid item, far

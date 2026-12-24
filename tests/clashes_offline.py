@@ -76,7 +76,7 @@ class Clashes(unittest.TestCase):
         self.service.slideshow, self.service.waitForAbort = Mock(), Mock()
         self.service.prune_due = float("inf")
         self.service.others_stale, self.service.others_build = False, None
-        self.service.clash_due = 0.0
+        self.service.clash_due, self.service.gui_state = 0.0, None
         self.service.asleep = self.service.display_off = False
         patcher = patch.object(monitor, "release_refresh", Mock())
         patcher.start()

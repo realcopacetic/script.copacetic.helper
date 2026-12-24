@@ -664,8 +664,8 @@ class Monitor(xbmc.Monitor):
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
         Kodi event hook, on the service's thread: scripts' clashes writes, artist steps,
-        folder walks, sleep and wake, a video update's TMDb id, a refresh's or library
-        end's cached ids; while active, queue edits, Stop rewatch, Clear, library news.
+        folder walks, sleep and wake, a stop, a video update's TMDb id, a refresh's or
+        library end's cached ids; active: queue edits, Stop rewatch, Clear, library news.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -717,6 +717,10 @@ class Monitor(xbmc.Monitor):
                 f"{'rests' if self.asleep else 'resumes'}"
             )
             return
+        if method == "Player.OnStop":
+            if server := self.server:
+                server.rest()
+            return
         if method == "AudioLibrary.OnUpdate":
             # Music updates don't reach 9010's video item
             # (DirectoryProvider): re-serve per burst.
@@ -759,6 +763,10 @@ class Monitor(xbmc.Monitor):
             if self.player_monitor and end == "OnScanFinished":
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
             patterns = [f"{GENRE_IDS}:%"]
+            if library == "VideoLibrary":
+                from resources.lib.shared.find import forget
+
+                forget()
             if library == "AudioLibrary":
                 from resources.lib.library.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES

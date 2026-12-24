@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "Ange en TMDB v3 API-nyckel eller v4-läsåtkomsttoken"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "Återställ och bygg om"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "Bygg om nu"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "Spara konstverk i"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "Logga modulernas importtider"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "Ångra senaste återställningen"
 
 
 
@@ -355,8 +364,8 @@ msgstr "Lägger till serieskapare, trailers, saknade handlingar och slogans samt
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "Rensar det aktiva skalets körtillstånd och alla dess byggda filer, bygger sedan om från standard och laddar om skalet."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "Återställer allt du har ställt in i skalet (menyn och raderna på Hem, layouter, sökning) till standard och bygger sedan om och laddar om skalet. Frågar först."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "Spara i Bilder sparar bredvid bilden som konstnärssidan öppnades från
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "Skriver de tjugo moduler som hjälptilläggets listor är långsammast att importera, med deras tider, till Kodis logg för att jämföra en enhet med en annan."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "Tar tillbaka inställningarna från före senaste ”Återställ och bygg om” och bygger sedan om och laddar om skalet. Kör igen för att byta tillbaka."
 
 
 
@@ -807,6 +822,24 @@ msgstr "Inget osett att spela"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "Inga låtar spelade än"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "Vill du återställa allt du har ställt in i det här skalet till standard? Du förlorar menyn på Hem, rader, layouter, sökning och andra val. Biblioteket, fästa objekt och konton behålls. ”Ångra senaste återställningen” tar tillbaka allt, tills du återställer igen."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "Ingen återställning att ångra"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Skrivet till Kodi-loggen"
 
 
 
@@ -1344,6 +1377,30 @@ msgstr "Ta bort alla"
 msgctxt "#32864"
 msgid "No playlist, folder or show has its own settings yet."
 msgstr "Ingen spellista, mapp eller serie har egna inställningar än."
+
+#. A context menu item on a daily mix card: keep it short. Saves the mix's songs as a music playlist.
+#: /resources/lib/library/music.py
+msgctxt "#32865"
+msgid "Save as playlist"
+msgstr "Spara som spellista"
+
+#. A toast's heading (one line, cut if long): keep it short. Playlists is the place in Kodi's music menu. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32866"
+msgid "Saved to Playlists"
+msgstr "Sparad i Spellistor"
+
+#. A toast's heading (one line, cut if long): keep it short. The same songs are already saved; its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32867"
+msgid "Already in your playlists"
+msgstr "Finns redan i dina spellistor"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32868"
+msgid "Couldn't save the playlist"
+msgstr "Spellistan kunde inte sparas"
 
 
 

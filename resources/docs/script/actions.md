@@ -71,6 +71,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`clear_art`](#clear_art) | Removes the current artwork of every artist or album in Kodi's list, ready for a refresh |
 | [`clear_cache`](#clear_cache) | Deletes the helper's processed artwork, the Commons pictures it fetched and its saved web service answers |
 | [`clear_label`](#clear_label) | Empties one or more fadelabel controls |
+| [`close_editors`](#close_editors) | Closes the settings windows the service opened |
 | [`container_reset`](#container_reset) | Selects a container's first item, or another, without focusing it |
 | [`delete_orphans`](#delete_orphans) | Removes builder entries whose parent entry is gone |
 | [`dialog_textviewer`](#dialog_textviewer) | Shows an infolabel's text in Kodi's text viewer |
@@ -113,7 +114,9 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`reset_clashes`](#reset_clashes) | Switches back on the add-ons switched off for clashing, and asks about each again |
 | [`resume_last`](#resume_last) | Carries on with the video played last: resumes it, or plays the next episode |
 | [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property, and random genre picks |
+| [`save_mix`](#save_mix) | Saves a daily mix's songs as a music playlist |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
+| [`search_next`](#search_next) | Writes the letters likeliest to follow `search_query` into Home properties, for an on-screen keyboard to offer |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
 | [`set_kodi_setting`](#set_kodi_setting) | Writes one of Kodi's own settings |
@@ -149,7 +152,7 @@ the action named. In any other skin they are hidden.
 
 | Item | Shows on | Runs |
 |---|---|---|
-| Shuffle | Library artists, albums and genres; years in the music library; music playlists (`.xsp`, `.m3u`) | [`shuffle`](#shuffle) |
+| Shuffle | Library artists, albums and genres; years in the music library; music playlists (`.xsp`, `.m3u`, `.m3u8`) | [`shuffle`](#shuffle) |
 | Start mix | Library songs, artists, albums and genres; years in the music library | [`start_mix`](#start_mix) |
 | Like | Library songs rated below `Skin.String(like_threshold)` | [`rate_song`](#rate_song), at the threshold |
 | Unlike | Library songs rated at or above `Skin.String(like_threshold)` | [`rate_song`](#rate_song) with `rating=0` |
@@ -389,7 +392,8 @@ all is asked of Wikidata.
   but over picture info or a slideshow saves beside the last picture shown. When that
   picture's folder is named for its own artist (by the file's name or its match: the
   whole name, its last words such as `Munch`, `Van Gogh` or `Bruegel` for Pieter
-  Bruegel the Elder, or its words in another order such as `Munch, Edvard`), the
+  Bruegel the Elder, or its words in another order such as `Munch, Edvard`; initials
+  written as one word count as spaced ones, so `JMW Turner` is `J. M. W. Turner`), the
   library keeps a folder per artist, so the work goes into its artist's folder beside
   it: the first one named for that artist the same way (two painters sharing a
   surname share its folder), else a new one under the artist's name. The path has no
@@ -743,6 +747,19 @@ fadelabel controls. Several ids, comma-separated, are emptied in one script run.
 
 ---
 
+## close_editors
+
+Closes every settings window the service opened (a
+[`dynamic_settings_window`](#dynamic_settings_window) sent as a ring), as Back out of
+them would: their changes are kept, and the outermost then rebuilds if there are any.
+Send it as a ring too: a `RunScript` can't reach the service's windows. No parameters.
+
+```
+NotifyAll(script.copacetic.helper,close_editors)
+```
+
+---
+
 ## container_reset
 
 Selects a container's first item, or another, in the topmost dialog (else the active
@@ -877,6 +894,8 @@ editable lists and hosting — is in
 | `controls_from` | mapping names, comma separated | none | Also load these mappings' controls. They edit the `mapping` above. |
 | `item` | a mapping item name | none | List only this mapping item's entries |
 | `parent` | an entry's `runtime_id` | none | Show only the children of this entry; new entries get it as their parent |
+| `pick_parent` | `true` | off | Ask first which entry of the mapping's `parent_mapping` to edit, in a list of their labels, then open as with that entry's `parent`. Back opens nothing. `1`, `yes` and `on` (any case) count as `true` too |
+| `heading` | text or `$LOCALIZE[id]` | none | The heading of `pick_parent`'s list |
 | `focus_item` | a mapping item name | first entry | Select the first entry of this mapping item when the window opens |
 | `override` | an infolabel's name, such as `Container.FolderPath`, or `all` | none | Edit settings kept for one place instead of the mapping's own rows. With an infolabel, the window lists only `item`'s row for what the infolabel reads now, adding it from `item`'s settings when there is none; if nothing is changed, it is removed again on close. Needs `item`; when the infolabel is empty nothing opens. `all` lists every such row, or says there are none. Reset (414) becomes Remove. See [One place's own settings](../builders/09-runtime-state.md#one-places-own-settings). |
 | `override_label` | an infolabel's name, such as `Container.FolderName` | `override`'s value | Names the place in the list: `Kids films • Movies` |
@@ -1042,12 +1061,13 @@ once: the service hears a ring within a millisecond
 so a repeated key's ring finds focus already moved and, with `from`, moves nothing.
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
-`container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
-`rate_song`, `search_backspace`, `set_search_query`, `size_identity` and `skip_segment`;
+`close_editors`, `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
+`rate_song`, `search_backspace`, `search_next`, `set_edit`, `set_search_query`,
+`size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
-`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `play_album_resume`,
-`play_item`, `play_items`, `play_trailer`, `player_stream`, `rails_reset`, `shuffle`,
-`start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
+`dynamic_settings_window`, `info`, `info_back`, `info_swap`, `load_profile`,
+`play_album_resume`, `play_item`, `play_items`, `play_trailer`, `player_stream`,
+`rails_reset`, `shuffle`, `start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
 `RunScript`. A settings window opened this way closes if the service stops.
 
 ```
@@ -1079,7 +1099,7 @@ param, is `%26`.
 A tool for comparing devices. Times every module a plugin call imports before its
 handler runs (`plugin.py`'s imports, then the one handler area its `info` needs, as
 the lookup loads it), as a new plugin interpreter loads them, and writes the twenty
-slowest to the Kodi log at info level. Each line gives the module's own time (self),
+slowest to the Kodi log at info level, with a notification once done. Each line gives the module's own time (self),
 its time with what it imports (cumulative, as `python -X importtime` counts them), its
 name and the module that imported it, under a line with the info, the count, the total
 and the Python version:
@@ -1341,8 +1361,12 @@ In order, it:
    [slideshow](../service/slideshow.md) properties, so no slide of this profile shows
    in the next one;
 2. in a skin that opts in, puts the other profile's copy of the output files in place;
-3. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
-   given up (the code was cancelled or wrong).
+3. if `held` is passed, waits two frames, so a cover the skin shows while that property
+   is set is on screen before the load freezes the picture;
+4. runs `LoadProfile(<name>,prompt)` and waits until Kodi has loaded the profile, or
+   given up (the code was cancelled or wrong). For the first 3 seconds it also sends
+   empty packets to Kodi's own event server (its port on this device), which saves up to
+   a second as Kodi stops it.
 
 The new profile's service clears `helper_profile_switching` when it starts. If the
 profile didn't change, the helper puts this profile's own output files back, clears
@@ -1352,7 +1376,7 @@ the output files; a cancelled switch gets a new slide at once.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `name` | profile name, as Kodi shows it | required | The profile to load |
+| `name` | profile name, as Kodi shows it | the value of `held` | The profile to load |
 | `held` | window property name | none | A Home window property your skin sets before the call, for example to cover the screen during the switch. The helper clears it if the switch fails. On a successful switch it is left to your skin. |
 
 The other profiles' names and pictures are in `other_profile.N.label` and
@@ -1363,11 +1387,15 @@ item of a profile switcher:
 <item>
   <label>$INFO[Window(home).Property(other_profile.1.label)]</label>
   <icon>$INFO[Window(home).Property(other_profile.1.thumb)]</icon>
-  <onclick>SetProperty(profile_switch,true,home)</onclick>
-  <onclick>RunScript(script.copacetic.helper,action=load_profile,"name=$INFO[Window(home).Property(other_profile.1.label)]",held=profile_switch)</onclick>
+  <onclick>SetProperty(profile_switch,$ESCINFO[Window(home).Property(other_profile.1.label)],home)</onclick>
+  <onclick>NotifyAll(script.copacetic.helper,load_profile?held=profile_switch)</onclick>
   <visible>!String.IsEmpty(Window(home).Property(other_profile.1.label))</visible>
 </item>
 ```
+
+The ring (`NotifyAll`) runs it in the service, which is about a second sooner on an
+Android TV box than `RunScript`. While `helper_active` is empty, use
+`RunScript(script.copacetic.helper,action=load_profile,held=profile_switch)`.
 
 ---
 
@@ -1666,7 +1694,7 @@ watches it:
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `trailer` | path or `plugin://` URL | required, or `trailer_info` | The trailer to play. Empty does nothing. |
+| `trailer` | path or `plugin://` URL | required, or `trailer_info` | The trailer to play. Empty does nothing, but clears `trailer_played_item` when `trailer_info` read empty too, so the item can ask again. |
 | `trailer_info` | an info label, such as `Container(50).ListItem.Trailer` | none | Read the trailer from this info label; when it reads a value it wins over `trailer`. Kodi's `RunScript` takes a `\` before a `\` or `"` as an escape, so `"trailer=$INFO[…]"` loses one from a UNC path (`\\NAS\…`) or a name with `"`, and the helper %-decodes every param; read here, the path arrives whole. It is read when the action runs, a moment after the skin's `<onfocus>`, from the topmost dialog as `$INFO` is: a busy dialog opened since then, or focus moved to an item with no trailer, makes it read empty, so pass `trailer` (and `item`) as well, which are used then. |
 | `item` | text | none | The focused item's label when the request was made. If the item under `source_prefix` has a different label when playback starts, the trailer is treated as out of date. |
 | `item_info` | an info label, such as `Container(50).ListItem.Label` | none | Read `item` from this info label, with `trailer_info`: only when `trailer_info` reads a value, so the trailer and the label are both read or both passed and name one item. Name the item of the container `trailer_info` reads. It is read first, so focus moving between the two reads gives the old label, and the service finds the trailer out of date. With `item_info` given, a request whose `trailer_info` read empty and whose passed `item` is empty (a lone `"` in the skin's tokens can lose it) does nothing and clears `trailer_played_item`, as with no item the trailer could never be found out of date. |
@@ -2044,17 +2072,23 @@ new mappings, refreshes the resolver cache and reloads the skin. Every template 
 built again: unlike a settings window's rebuild or the service's checks, which reuse
 the template groups that haven't changed, it reuses nothing from the last build. User settings are
 kept unless you ask for a reset. A notification confirms it, or says the build failed,
-with no reload; the next start tries again. The rebuild sets
-[`helper_reloading`](#dynamic_settings_window), so the skin can cover it. See [Runtime State →
+with no reload; the next start tries again. It runs one at a time, under a progress
+bar, and a call while one runs does nothing. As Kodi puts a skin reload off until every
+dialog has closed, it first closes them all, settings windows included. The rebuild sets
+[`helper_reloading`](#dynamic_settings_window), so the skin can cover it.
+`Window(home).Property(helper_rebuilding)` is set from the start of the call, the reset
+question included, until the skin has reloaded. See [Runtime State →
 Reset vs rebuild](../builders/09-runtime-state.md#reset-vs-rebuild).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `reset` | `true` | off | First delete all settings and output files, so everything is rebuilt from your template defaults. |
+| `reset` | `true` | off | Ask first, then set the settings file aside and delete the output files, so everything is rebuilt from your template defaults. |
+| `undo` | `true` | off | Swap the settings file with the one the last reset set aside, then rebuild. A second undo swaps them back; with no reset to undo, only a notification says so. |
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=rebuild)</onclick>
 <onclick>RunScript(script.copacetic.helper,action=rebuild,reset=true)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=rebuild,undo=true)</onclick>
 ```
 
 ---
@@ -2249,6 +2283,26 @@ Example from Copacetic, on window load:
 
 ---
 
+## save_mix
+
+Saves a [`daily_mixes`](../plugins/library.md#daily_mixes) card's songs as a music
+playlist: the list its click plays, in the same order. The card's context menu item
+**Save as playlist** runs this action. The playlist is an `.m3u8` in Kodi's music
+playlists folder, as Kodi saves a queue, named for the card and the day, such as
+"Rock mix 2026-12-24". It never replaces another: the same songs saved again are left
+as they are, and other songs under that name get "Rock mix 2026-12-24 (2)". A
+notification says which happened.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | genre database id | required | The card's genre, its `ListItem.Property(mix_genreid)` |
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=save_mix,id=$INFO[ListItem.Property(mix_genreid)])</onclick>
+```
+
+---
+
 ## search_backspace
 
 For an on-screen keyboard whose keys append to `Window(home).Property(search_query)`
@@ -2295,6 +2349,37 @@ Examples from Copacetic:
 <!-- delete key -->
 <onclick>SetProperty(search_log,"$INFO[Window(home).Property(search_log)]←",home)</onclick>
 <onclick>NotifyAll(script.copacetic.helper,search_backspace)</onclick>
+```
+
+---
+
+## search_next
+
+For an on-screen keyboard that offers the letters likeliest to come next. It reads
+`Window(home).Property(search_query)` and looks at every library film and show with a
+word that starts as the query ends (accents, punctuation and a leading *The*, *A* or
+*An* don't count), weighing each by its votes. The titles are read once and kept in
+the service for ten minutes, or until a library scan or clean, so send it as a ring
+after every key.
+
+Once a whole word is typed, the next key is a space with the letter after it (`toy`
+gives ` s` for *Toy Story*): append the property's value to the query as it is, and
+show `.label`.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `prefix` | a Home property name stem | required | Properties `<prefix>.1` up are written |
+| `slots` | a number | required | How many are written; those past the last key are cleared |
+| `focus` | a control id | none | Focused at its first item when at least one key is written |
+| `fallback` | a control id | none | Focused instead when none is (a list with no items can't keep the focus) |
+| `if` | a Kodi condition, `+` as `%2B`, `,` as `%2C` | none | Either focus move happens only while it holds, so a cursor moved since the click stays put |
+
+**Sets:** `Window(home).Property(<prefix>.N)` (what to append) and
+`Window(home).Property(<prefix>.N.label)` (what to show), likeliest first.
+
+```xml
+<!-- after a letter key's own SetProperty lines -->
+<onclick>NotifyAll(script.copacetic.helper,search_next?prefix=search_next&amp;slots=5&amp;focus=216&amp;if=Control.HasFocus(215))</onclick>
 ```
 
 ---

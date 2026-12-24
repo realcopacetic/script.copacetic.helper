@@ -101,11 +101,13 @@ msgid "Enter a TMDB v3 API key or v4 read access token"
 msgstr "TMDB v3 API 키 또는 v4 읽기 액세스 토큰 입력"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32012"
 msgid "Reset and rebuild"
 msgstr "초기화 후 다시 빌드"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32013"
 msgid "Rebuild now"
 msgstr "지금 다시 빌드"
@@ -318,9 +320,16 @@ msgid "Save artworks to"
 msgstr "미술 작품 저장 위치"
 
 #: /resources/settings.xml
+#: /resources/lib/script/actions.py
 msgctxt "#32051"
 msgid "Log module import times"
 msgstr "모듈 가져오기 시간 기록"
+
+#: /resources/settings.xml
+#: /resources/lib/script/actions.py
+msgctxt "#32052"
+msgid "Undo last reset"
+msgstr "마지막 초기화 되돌리기"
 
 
 
@@ -355,8 +364,8 @@ msgstr "TV 쇼 제작자, 예고편, 누락된 줄거리와 태그라인, 추가
 
 #: /resources/settings.xml
 msgctxt "#32112"
-msgid "Clears the active skin's runtime state and all its builder outputs, then rebuilds from defaults and reloads the skin."
-msgstr "현재 스킨의 실행 상태와 빌더 출력 파일을 모두 지운 다음, 기본값으로 다시 빌드하고 스킨을 새로 고칩니다."
+msgid "Puts everything you've set up in the skin (Home's menu and rows, layouts, search) back to its defaults, then rebuilds and reloads the skin. Asks first."
+msgstr "스킨에서 설정한 모든 것(홈 메뉴와 줄, 레이아웃, 검색)을 기본값으로 되돌린 다음, 스킨을 다시 빌드하고 새로 고칩니다. 먼저 확인합니다."
 
 #. runtime_state is a file's name: keep it as it is.
 #: /resources/settings.xml
@@ -484,6 +493,12 @@ msgstr "아티스트 페이지에서 작품의 콘텍스트 메뉴로 “사진�
 msgctxt "#32151"
 msgid "Writes to the Kodi log the twenty modules the helper's lists are slowest to import, with their times, to compare one device with another."
 msgstr "도우미의 목록에서 가져오는 데 가장 오래 걸리는 모듈 20개와 걸린 시간을 Kodi 로그에 기록합니다. 장치 간 비교에 사용할 수 있습니다."
+
+#. "Reset and rebuild" is #32012: use its translation.
+#: /resources/settings.xml
+msgctxt "#32152"
+msgid "Brings back the setup you had before the last Reset and rebuild, then rebuilds and reloads the skin. Run it again to swap back."
+msgstr "마지막 '초기화 후 다시 빌드' 이전의 설정을 되살린 다음, 스킨을 다시 빌드하고 새로 고칩니다. 다시 실행하면 원래대로 바뀝니다."
 
 
 
@@ -807,6 +822,24 @@ msgstr "재생할 안 본 항목 없음"
 msgctxt "#32255"
 msgid "No songs played yet"
 msgstr "아직 재생한 노래 없음"
+
+#. A yes/no question. "Undo last reset" is #32052: use its translation.
+#: /resources/lib/script/actions.py
+msgctxt "#32256"
+msgid "Put everything you've set up in this skin back to its defaults? You'll lose your Home menu, rows, layouts, search and other choices. Your library, pins and accounts are kept. Undo last reset brings it all back, until you reset again."
+msgstr "이 스킨에서 설정한 모든 것을 기본값으로 되돌릴까요? 홈 메뉴, 줄, 레이아웃, 검색 및 기타 선택 사항이 사라집니다. 라이브러리, 고정한 항목, 계정은 유지됩니다. 다시 초기화하기 전까지는 '마지막 초기화 되돌리기'로 모두 되살릴 수 있습니다."
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32257"
+msgid "No reset to undo"
+msgstr "되돌릴 초기화가 없음"
+
+#. A toast (one line, cut if long): keep it short.
+#: /resources/lib/script/actions.py
+msgctxt "#32258"
+msgid "Written to the Kodi log"
+msgstr "Kodi 로그에 기록됨"
 
 
 
@@ -1344,6 +1377,30 @@ msgstr "모두 제거"
 msgctxt "#32864"
 msgid "No playlist, folder or show has its own settings yet."
 msgstr "개별 설정이 있는 재생목록, 폴더, TV 쇼가 아직 없습니다."
+
+#. A context menu item on a daily mix card: keep it short. Saves the mix's songs as a music playlist.
+#: /resources/lib/library/music.py
+msgctxt "#32865"
+msgid "Save as playlist"
+msgstr "재생목록으로 저장"
+
+#. A toast's heading (one line, cut if long): keep it short. Playlists is the place in Kodi's music menu. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32866"
+msgid "Saved to Playlists"
+msgstr "재생목록에 저장됨"
+
+#. A toast's heading (one line, cut if long): keep it short. The same songs are already saved; its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32867"
+msgid "Already in your playlists"
+msgstr "이미 재생목록에 있음"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32868"
+msgid "Couldn't save the playlist"
+msgstr "재생목록을 저장할 수 없음"
 
 
 

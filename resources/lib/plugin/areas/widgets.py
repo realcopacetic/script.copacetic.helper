@@ -17,6 +17,7 @@ from operator import itemgetter
 from typing import Any
 
 from xbmc import getLocalizedString
+from xbmcgui import ListItem
 from xbmcplugin import SORT_METHOD_LASTPLAYED
 
 from resources.lib.apis.cache import cache_only, cached
@@ -29,6 +30,7 @@ from resources.lib.library.library import (
     fetch_raw,
     random_rows,
     seeded_genres,
+    seeded_sort,
     title_filter,
     video_genre_sizes,
 )
@@ -53,7 +55,7 @@ from resources.lib.shared.utilities import (
     set_plugincontent,
     to_int,
 )
-from resources.lib.plugin.areas.base import _VIDEO_METHODS, _MUSIC_NAMES
+from resources.lib.plugin.areas.base import SEARCH_LIMIT, _VIDEO_METHODS, _MUSIC_NAMES
 
 _TITLES = "videodb://tvshows/titles/"
 _TITLES_PATH = re.compile(rf"{_TITLES}(\d+)/(?:(-?\d+)/)?")
@@ -476,6 +478,72 @@ class WidgetHandlers:
         return build_items(rows, media_type, tag_applier=apply_videoinfotag) or None
 
     @log.duration
+    def search_best(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the films and shows that answer query= best: the title
+        itself, then titles starting with it, then a later word, then any holding it.
+
+        :return: List of directory items for Kodi, or None if none match.
+        """
+        from resources.lib.shared.find import best
+
+        picks = best(
+            self.search_query, SEARCH_LIMIT if self.limit is None else self.limit
+        )
+        if not picks:
+            return
+        set_plugincontent(content="videos")
+        built = {}
+        for media_type in ("movie", "tvshow"):
+            wanted = {p.dbid for p in picks if p.media_type == media_type}
+            if not wanted:
+                continue
+            rows = fetch_raw(
+                f"VideoLibrary.Get{_VIDEO_METHODS[media_type]}s",
+                media_type,
+                [title_filter(p.title for p in picks if p.media_type == media_type)],
+                sort=None,
+                parent="search_best",
+                properties=trim_properties(media_type, HEAVY_FIELDS),
+            )
+            rows = [row for row in rows if row[f"{media_type}id"] in wanted]
+            items = build_items(rows, media_type, tag_applier=apply_videoinfotag)
+            built |= {
+                (media_type, row[f"{media_type}id"]): item
+                for row, item in zip(rows, items)
+            }
+        return [built[key] for p in picks if (key := (p.media_type, p.dbid)) in built]
+
+    @log.duration
+    def shuffled(self) -> list[DirectoryItem] | None:
+        """
+        Any folder's items, as plain folders in one order per randomise= seed, for a
+        row of tabs. path= comes last: all after it is the folder's, options included.
+        """
+        path = self.query.partition("path=")[2]
+        if not path:
+            return
+        listed = json_call(
+            "Files.GetDirectory",
+            ["genre"],
+            params={"directory": path},
+            parent="shuffled",
+        )
+        items = []
+        for item in listed.get("result", {}).get("files", []):
+            li = ListItem(item["label"], offscreen=True)
+            url = item["file"]
+            if item.get("type") == "tvshow" and "id" in item:
+                # Kodi gives a show's folder on disk as its file.
+                url = f"{_TITLES}{item['id']}/"
+                li.getVideoInfoTag().setGenres(item["genre"])
+            elif path.startswith(("musicdb://", "library://music/")):
+                # With no thumb, Kodi opens the music database again for each item.
+                li.setArt({"thumb": "DefaultFolder.png"})
+            items.append((url, li, True))
+        return seeded_sort(items, self.randomise, key=itemgetter(0))
+
+    @log.duration
     def speed_dial(self) -> list[DirectoryItem] | None:
         """
         Pinned music entries in pin order, then the sources played most recently.
@@ -518,13 +586,14 @@ class WidgetHandlers:
         logo = (
             json_call(
                 "PVR.GetChannelDetails",
-                properties=["thumbnail"],
+                # Not thumbnail: on Kodi 22 that's the picture of what's on now.
+                properties=["icon"],
                 params=params,
                 parent="broadcasts",
             )
             .get("result", {})
             .get("channeldetails", {})
-            .get("thumbnail", "")
+            .get("icon", "")
         )
         items = broadcast_items(
             broadcasts, params["channelid"], logo, datetime.now(timezone.utc)

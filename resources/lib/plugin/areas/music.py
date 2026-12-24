@@ -23,12 +23,12 @@ from resources.lib.library.library import (
     title_filter,
 )
 from resources.lib.library.music import (
-    ALBUM_RANK_PROPERTIES,
     ALBUM_SONG_PROPERTIES,
     POPULAR,
     SONG_RANK_PROPERTIES,
     WEIGHTS,
     album_credit,
+    artist_albums,
     artist_identity,
     artist_places,
     deezer_match,
@@ -57,7 +57,6 @@ from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import skin_metric, wrap_text
 from resources.lib.shared.utilities import (
     ADDON,
-    condition,
     fold,
     home,
     library_details,
@@ -293,7 +292,7 @@ class MusicHandlers:
 
         if not (self._require("id") and (artistid := to_int(self.dbid))):
             return
-        albums = self._artist_albums(artistid, "discography")
+        albums = artist_albums(artistid, "discography")
         rankings, songs = [], []
         if albums and (deezer.enabled() or listenbrainz.enabled()):
             # Top songs' own lists and order, so the two rails agree.
@@ -303,24 +302,6 @@ class MusicHandlers:
         set_plugincontent(content="albums")
         rows = rank_albums(rankings, songs, albums)[: self.limit]
         return [library_item(row, "album") for row in rows] or None
-
-    @staticmethod
-    def _artist_albums(artistid: int, parent: str) -> list[dict]:
-        """
-        A library artist's albums as its folder shows them: albums it only features on
-        need Kodi's "Show song and album artists" (the artistid filter takes song
-        artists too).
-
-        :param artistid: Library artist id.
-        :param parent: Caller name for logging.
-        :return: Album rows with ALBUM_RANK_PROPERTIES, possibly empty.
-        """
-        albums = library_rows(
-            "album", {"artistid": artistid}, None, None, parent, ALBUM_RANK_PROPERTIES
-        )
-        if condition("System.GetBool(musiclibrary.showcompilationartists)"):
-            return albums
-        return [album for album in albums if artistid in album["artistid"]]
 
     @log.duration
     def popularity_label(self) -> list[DirectoryItem]:
@@ -410,7 +391,7 @@ class MusicHandlers:
         if not album or album["compilation"]:
             return ""
         artistid = album["artistid"][0]
-        albums = self._artist_albums(artistid, _LABEL)
+        albums = artist_albums(artistid, _LABEL)
         plays = Counter(dict.fromkeys(map(itemgetter("albumid"), albums), 0))
         for song in self._artist_songs(artistid, ["albumid", "playcount"], _LABEL):
             if song["albumid"] in plays:
@@ -469,7 +450,7 @@ class MusicHandlers:
         if not album or album["compilation"]:
             return ""
         artistid = album["artistid"][0]
-        albums = self._artist_albums(artistid, _LABEL)
+        albums = artist_albums(artistid, _LABEL)
         rankings, songs = self._popularity(artistid, ALBUM_SONG_PROPERTIES, _LABEL)
         # Ranked over the artist's albums as Discography does: it must lead alone.
         credit = album_credit(rankings, songs, albums)

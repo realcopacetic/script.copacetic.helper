@@ -23,6 +23,7 @@ from resources.lib.shared.mix import credits
 from resources.lib.shared.utilities import (
     ADDON,
     VERSION,
+    condition,
     fold,
     json_call,
     library_details,
@@ -142,8 +143,8 @@ def mix_cards(
 ) -> list[DirectoryItem]:
     """
     Daily mixes as cards, named by their most played genre still in the library:
-    "<genre> mix", that genre and its bucket, an eyebrow with its count, its artists in
-    play order (MIX_NAMES named, MIX_SLIDES thumbs). Opens that genre; a click plays it.
+    "<genre> mix", its bucket, an eyebrow with its count, its artists in play order
+    (MIX_NAMES named, MIX_SLIDES thumbs). Opens the genre; a click plays it, Save saves it.
 
     :param mixes: (card, kept_mix dict) pairs, each with a genre still in the library.
     :param ids: The library's genre ids by name (genre_ids).
@@ -194,6 +195,8 @@ def mix_cards(
                 "mix_genreid": str(ids[genre]),
             }
         )
+        run = f"RunScript(script.copacetic.helper,action=save_mix,id={ids[genre]})"
+        li.addContextMenuItems([(ADDON.getLocalizedString(32865), run)])
         cards.append((f"musicdb://genres/{ids[genre]}/", li, True))
     return cards
 
@@ -492,6 +495,27 @@ def library_rows(
         parent=parent,
     )
     return rows.get("result", {}).get(f"{type}s", [])
+
+
+def artist_albums(
+    artistid: int, parent: str, properties: list[str] = ALBUM_RANK_PROPERTIES
+) -> list[dict]:
+    """
+    A library artist's albums as its folder shows them: albums it only features on
+    need Kodi's "Show song and album artists" (the artistid filter takes song
+    artists too).
+
+    :param artistid: Library artist id.
+    :param parent: Caller name for logging.
+    :param properties: Properties to fetch, artistid among them.
+    :return: Album rows, possibly empty.
+    """
+    albums = library_rows(
+        "album", {"artistid": artistid}, None, None, parent, properties
+    )
+    if condition("System.GetBool(musiclibrary.showcompilationartists)"):
+        return albums
+    return [album for album in albums if artistid in album["artistid"]]
 
 
 def artist_names(parent: str, album_artists: bool = False) -> dict[str, str]:

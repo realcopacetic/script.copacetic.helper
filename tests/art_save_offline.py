@@ -855,6 +855,17 @@ class ArtSaveTest(unittest.TestCase):
             ("Munch, Edvard", "Edvard Munch", True),
             ("Hokusai", "Katsushika Hokusai", True),
             ("Renée Sintenis", "Renee Sintenis", True),  # accents fold
+            # initials with or without their points
+            ("JMW Turner", "J. M. W. Turner", True),
+            ("J.M.W. Turner", "J. M. W. Turner", True),
+            ("Turner, JMW", "J. M. W. Turner", True),
+            ("JAM Whistler", "J. A. M. Whistler", True),
+            ("W. Turner", "J. M. W. Turner", True),
+            ("LEE", "Laurie Lee", True),
+            ("JW Turner", "J. M. W. Turner", False),
+            ("E. L. Kirchner", "Albert Emil Kirchner", False),
+            ("Jo Davidson", "J. O. Davidson", False),
+            ("JMW Turner", "William Turner", False),
             ("Paintings", "Edvard Munch", False),
             ("Bruegel", "Pieter Bruegel the Elder", True),
             ("Holbein", "Hans Holbein the Younger", True),

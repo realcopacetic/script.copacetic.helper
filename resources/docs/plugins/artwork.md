@@ -139,13 +139,19 @@ fetch instead of making its own, and the helper reads Kodi's copy (scaled to at 
 [service serves](../service/serve.md#the-services-own-news)) has it fetched aside:
 it asks for every such image at once, prepares its images up to the first of them,
 then stops, binding nothing, and is served again once the fetch ends. Any other call
-waits for the fetch.
+waits for the fetch, up to five seconds.
+
+A server that doesn't answer (a NAS asleep, a connection that hangs) holds up one served
+call only: 1.5 seconds for a share, three for a web image. That call and those after it
+return without the picture, so a skin's text still shows, and are served again once the
+server answers.
 
 A web image that fails to download is not asked for again for 15 minutes, so a dead logo costs one request per quarter
-hour rather than holding up every call. Changed art has a new URL, so it is fetched as
+hour rather than holding up every call. It is asked for again after a minute if its
+server had sent nothing before, as then the connection may be what failed. Changed art has a new URL, so it is fetched as
 usual. An outage counts the same way (the network still waking, a 429 or 503, a
 sleeping server): on a device waking from sleep before its network is back, web
-images asked for in that time come back on the next serve after 15 minutes, or
+images asked for in that time come back on the next serve after a minute, or
 sooner if Kodi caches the image itself when it draws it.
 
 "Icon" is just a name for a second image. Use it for anything: a poster, a thumbnail,
@@ -202,7 +208,7 @@ values mean.
 | `<prefix>_darken_surface` | `art`, `blur` | `art` | The image you draw the darken over: the image itself or its blur. The helper measures that one. With `blur` on an image that is not blurred, it measures the image itself. |
 | `<prefix>_darken_max` | whole number | none | A cap on the darken: the value returned is never higher. Bright art may then fall short of the ratio. The value is not checked, so keep it between `0` and `100`. |
 | `<prefix>_darken_label` | any text | — | The text in the first rectangle; other rectangles are used as passed. Pass the label's whole text box as its rectangle: the helper wraps the label at the box's width as Kodi does (at plain spaces; a no-break space holds) and shrinks the rectangle to the widest line, left edge kept, never widened. Needs `<prefix>_darken_label_font`; without it the rectangles are used as passed. With no `<prefix>_darken_rects`, the label's box is the whole frame. |
-| `<prefix>_darken_label_font` | a font name from your `Font.xml`, e.g. `description_l` | — | The font the label is drawn in. The helper reads its file and size from the first fontset in `16x9/Font.xml`, and measures at your skin's own size (frame pixels are skin pixels). `<style>` (e.g. uppercase) is not applied. A name that is not in `Font.xml`, or a font file that can't be read, logs a warning and the rectangles are used as passed. Measurements are cached by the font's name: after changing the font in `Font.xml`, run [`clear_cache`](../script/actions.md#clear_cache). |
+| `<prefix>_darken_label_font` | a font name from your `Font.xml`, e.g. `description_l` | — | The font the label is drawn in. The helper reads its file and size from `16x9/Font.xml`, in the fontset the user has picked (else the first), and measures at your skin's own size (frame pixels are skin pixels). `<style>` (e.g. uppercase) is not applied. A name that is not in `Font.xml`, or a font file that can't be read, logs a warning and the rectangles are used as passed. Measurements are cached by the font's name: after changing the font in `Font.xml`, run [`clear_cache`](../script/actions.md#clear_cache). |
 | `<prefix>_darken_label_pitch` | whole number, signed | — | The label's line pitch in frame pixels. The rectangle also shrinks to whole lines of this from the side the sign names: negative for text that hangs from the bottom of its box and wraps upward (`-41`), positive for text that starts at the top. At most the box's height in lines. Without it the rectangle keeps its height. |
 
 ### Element on art and palette (background and icon)
@@ -235,7 +241,8 @@ show; with no rectangles that is the part of the image the frame shows.
 | `multiart_fadelabel` | control id | — | A FadeLabel to fill with the family, in display order. See [Multiart in a FadeLabel](#multiart-in-a-fadelabel). |
 | `slide_check` | `open` | — | In a `slides` probe's params: a slide binds once Python opens it (its header read, nothing processed) instead of once its `background` is made, so a skin that draws no blur behind its slides needn't ask `background_blur` for one. Without it, a slide binds only with a background. See [Multiart](../service/serve.md#the-services-own-news). |
 | `trailer_hold` | `true`, `false` | `false` | With `slides`: while the helper's own trailer request is on its way (`trailer_state` `pending`), no slide binds; once it plays, fails or is reaped, the next slide waits a full dwell, so the art never changes as an autoplay trailer opens. See [Multiart](../service/serve.md#the-services-own-news). |
-| `ahead` | `0`–`3` | `0` | Served lists only: how many neighbours' images to make once this row is bound: the next item the way focus came, the one after it, then the one behind. Each image is read by the art key the item's own came from. |
+| `ahead` | `0`–`3` | `0` | Served lists only: how many neighbours' images to make once this row is bound: the next item the way focus came, the one after it, then the one behind. In a grid, where focus came down or up a row: the item on the next row, then the items either side. Each image is read by the art key the item's own came from. |
+| `rest` | `0`–`24` | `0` | With `ahead`, served lists only: once the row has rested 3 s with nothing playing, make the images of this many more items each way, and of the window's other artwork lists, fetching art Kodi has not cached first. See [Rest](../service/serve.md). |
 
 ### Other
 

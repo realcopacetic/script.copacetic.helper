@@ -158,7 +158,7 @@ class Handler(unittest.TestCase):
             calls.append((method, params))
             if method == "PVR.GetBroadcasts":
                 return {"result": {"broadcasts": broadcasts}} if broadcasts else {}
-            return {"result": {"channeldetails": {"thumbnail": "image://logo/"}}}
+            return {"result": {"channeldetails": {"icon": "image://logo/"}}}
 
         with patch_areas(json_call=json_call, set_items=lambda items: items):
             items = handlers.PluginHandlers(

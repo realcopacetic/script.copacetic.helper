@@ -994,14 +994,118 @@ class ReloadGate(unittest.TestCase):
         with patch.object(actions, "infolabel", lambda label: label == wizard):
             self.assertEqual(self.orphans(True), (False, False, False))
 
-    def test_rebuild_action_always_reloads(self):
-        self.assertEqual(self.outcome(actions.rebuild, False), (True, True, False))
 
-    def test_rebuild_action_reuses_no_template_group(self):
+class RebuildAction(unittest.TestCase):
+    """
+    rebuild() closes every dialog, then rebuilds and always reloads, one at a time; a
+    reset asks first and sets the state aside, which an undo swaps back in.
+    """
+
+    def setUp(self):
+        self.home = sys.modules["xbmcgui"].Window()
+        self.before = Path(utilities.before_reset_path())
+        STATE.write_text("mine")
+        self.before.unlink(missing_ok=True)
+        for path in (STATE, self.before):
+            self.addCleanup(path.unlink, missing_ok=True)
+        self.addCleanup(window_property, "helper_reloading")
+
+    def run_action(self, yes=True, build=None, **kwargs):
+        """Run it; return its steps in order, and the progress bar."""
+        steps = Mock()
+        steps.build.side_effect = build
+        steps.wait.side_effect = lambda *args: steps.held(
+            self.home.getProperty(actions.REBUILDING)
+        )
+        DIALOG.reset_mock()
+        DIALOG.return_value.yesno.return_value = yes
+        bar = Mock()
+        with (
+            patch.object(actions, "_rebuild", steps.build),
+            patch.object(actions, "_reload_skin", steps.reload),
+            patch.object(actions, "_wait_property", steps.wait),
+            patch.object(actions.log, "execute", steps.execute),
+            patch.object(actions.xbmcgui, "DialogProgressBG", bar, create=True),
+        ):
+            try:
+                actions.rebuild(**kwargs)
+            finally:
+                self.assertEqual(self.home.getProperty(actions.REBUILDING), "")
+        return steps.mock_calls, bar.return_value
+
+    def test_always_reloads_under_a_bar_that_outlasts_the_reload(self):
+        steps, bar = self.run_action()
+        self.assertEqual(
+            steps,
+            [
+                call.execute("Dialog.Close(all,true)"),
+                call.build(),
+                call.reload(),
+                call.execute(f"SetProperty({actions.REBUILDING},reloaded,home)"),
+                call.wait(actions.REBUILDING, "reloaded", 60),
+                call.held("true"),
+            ],
+        )
+        self.assertEqual(bar.mock_calls, [call.create("32013"), call.close()])
+        self.assertEqual(STATE.read_text(), "mine")
+
+    def test_open_settings_windows_close_before_the_other_dialogs(self):
+        self.home.setProperty("active_editor_name", "viewsettings")
+        self.addCleanup(window_property, "active_editor_name")
+        steps, _ = self.run_action()
+        self.assertEqual(
+            steps[:6],
+            [
+                call.execute("NotifyAll(script.copacetic.helper,close_editors)"),
+                call.wait("active_editor_name", "", 60),
+                call.held("true"),
+                call.wait("helper_reloading", "", 15),
+                call.held("true"),
+                call.execute("Dialog.Close(all,true)"),
+            ],
+        )
+
+    def test_a_second_one_does_nothing(self):
+        def press_again():
+            for kwargs in ({}, {"reset": "true"}, {"undo": "true"}):
+                actions.rebuild(**kwargs)
+
+        steps, _ = self.run_action(build=press_again)
+        self.assertEqual(steps.count(call.build()), 1)
+        DIALOG.return_value.yesno.assert_not_called()
+
+    def test_reuses_no_template_group(self):
         pieces = Path(utilities.build_pieces_path())
         pieces.write_text("{}")
-        self.outcome(actions.rebuild, False)
+        self.run_action()
         self.assertFalse(pieces.exists())
+
+    def test_a_reset_answered_no_touches_nothing(self):
+        self.assertEqual(self.run_action(yes=False, reset="true")[0], [])
+        self.assertEqual(STATE.read_text(), "mine")
+        self.assertFalse(self.before.exists())
+
+    def test_a_reset_builds_with_no_state_and_undo_swaps_it_back(self):
+        def seed():
+            self.assertFalse(STATE.exists())
+            STATE.write_text("defaults")
+
+        self.run_action(build=seed, reset="true")
+        for state, before in (("mine", "defaults"), ("defaults", "mine")):
+            self.run_action(undo="true")
+            self.assertEqual(STATE.read_text(), state)
+            self.assertEqual(self.before.read_text(), before)
+
+    def test_undo_brings_the_state_back_after_a_reset_that_failed(self):
+        with self.assertRaises(OSError):
+            self.run_action(build=OSError("disk full"), reset="true")
+        self.run_action(undo="true")
+        self.assertEqual(STATE.read_text(), "mine")
+
+    def test_undo_with_no_reset_only_says_so(self):
+        self.assertEqual(self.run_action(undo="true")[0], [])
+        DIALOG.return_value.notification.assert_called_once_with("32052", "32257")
+        self.assertEqual(STATE.read_text(), "mine")
 
 
 class ReplacedOutputs(unittest.TestCase):
@@ -1813,6 +1917,12 @@ class TrailerFromAnInfoLabel(unittest.TestCase):
     def test_unread_under_a_modal_unstamps_a_title_its_parse_changed(self):
         # the parsed item lost a \ and a ": compared, the exact stamp was kept
         self.assertEqual(self.unread(True, **self.BOTH, **self.PARSED), ("", None, []))
+
+    def test_unread_with_no_trailer_passed_unstamps(self):
+        # the skins pass none: focus had moved on, or a dialog opened, before the read
+        self.assertEqual(self.unread(**self.BOTH), ("", None, []))
+        # an empty trailer from a skin that reads its own isn't a missed read
+        self.assertEqual(self.unread(trailer=""), (self.LABEL, None, []))
 
     def test_unread_with_no_item_drops_the_request(self):
         # a lone " in the label swallowed item= into trailer=: no item to find stale

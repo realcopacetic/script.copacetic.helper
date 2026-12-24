@@ -12,8 +12,9 @@ from contextlib import closing, suppress
 from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
+from threading import Event, Lock, Thread, Timer
 from typing import Any, Callable, Mapping
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from uuid import uuid4
 
 import xbmc
@@ -36,9 +37,18 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# Seconds a failed web source is not asked for again.
+# Seconds a failed web source is not asked for again; fewer when its server has sent
+# nothing yet, as then the connection may be what failed.
 DEAD_SOURCE_TTL = 900
+DEAD_SERVER_TTL = 60
 WEB = ("http://", "https://")
+# Seconds a picture still on its way is waited for: a served call's copy off a share,
+# which holds up every other list, its web one, and any for a call nothing re-serves.
+PATIENCE = 1.5
+WEB_PATIENCE = 3
+OWN_PATIENCE = 5
+# Late copies kept for the re-serve they ask for, at most.
+KEPT = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,7 +83,7 @@ class ArtworkCacheManager:
         """
         Resolve the copy Kodi draws for a URL and hash it (kodi_copy_path); a web
         source whose copy Kodi lacks (none, or gone) is fetched into its texture cache
-        first, in place, or aside.
+        first, in place, or aside; from a stalled server, aside but not waited for.
 
         :param url: Original artwork URL.
         :param aside: A served call's re-serve: the fetch runs aside and calls it.
@@ -89,8 +99,12 @@ class ArtworkCacheManager:
             if not _dead(decoded_url):
                 if aside:
                     FETCHES.ask(decoded_url, aside)
-                    return None
-                if kodi_copy(decoded_url):
+                    if not stalled(decoded_url):
+                        overdue = Timer(WEB_PATIENCE, _overdue, (decoded_url, aside))
+                        overdue.daemon = True
+                        overdue.start()
+                        return None
+                elif in_time(decoded_url, lambda: kodi_copy(decoded_url)):
                     cached_image_path = kodi_copy_path(decoded_url, own_path)
         cached_image_path = cached_image_path or own_path
         suffix, cached_thumb = cached_image_path.suffix, cached_image_path.name
@@ -166,12 +180,13 @@ class ArtworkCacheManager:
             base, cache_key=cache_key, dest_thumb=dest_thumb, version=version
         )
 
-    def source_path(self, ctx: CacheContext) -> str | None:
+    def source_path(self, ctx: CacheContext, aside: Asker | None = None) -> str | None:
         """
         The file to open the source from: Kodi's texture-cache copy, else a local file
         in place (a picture on disk), else a temp copy (a share, the web, image://).
 
         :param ctx: CacheContext for the source.
+        :param aside: A served call's re-serve, for a copy that lands late.
         :return: Path of the file, or None when the source can't be copied.
         """
         if validate_path(path := str(ctx.cached_image_path)):
@@ -180,21 +195,33 @@ class ArtworkCacheManager:
         path = xbmcvfs.translatePath(ctx.decoded_url)
         if "://" not in path and validate_path(path):
             return path
-        return self.source_temp_path(ctx)
+        return self.source_temp_path(ctx, aside)
 
-    def source_temp_path(self, ctx: CacheContext) -> str | None:
+    def source_temp_path(
+        self, ctx: CacheContext, aside: Asker | None = None
+    ) -> str | None:
         """
         Copy the source artwork to a temp file of this call's own (a parallel serve's
-        copy would replace it mid-read); return its path. A web source that fails to
-        copy is not asked for again for DEAD_SOURCE_TTL.
+        copy would replace it mid-read); return its path, None for one still on its way,
+        which is kept for the re-serve. A failed web source is dead for a while.
         """
-        if _dead(ctx.decoded_url):
+        url = ctx.decoded_url
+        if kept := _KEPT.pop(url, None):
+            return kept
+        # A web source from a stalled server is already being fetched.
+        if _dead(url) or (url.startswith(WEB) and stalled(url)):
             return None
         temp_path = str(Path(self.temp_folder) / f"{uuid4().hex}_{ctx.cached_thumb}")
-        if xbmcvfs.copy(ctx.decoded_url, temp_path):
+        copied = in_time(
+            url,
+            lambda: xbmcvfs.copy(url, temp_path),
+            aside,
+            lambda: _keep(url, temp_path),
+        )
+        if copied:
             return temp_path
-        if ctx.decoded_url.startswith(WEB):
-            _mark_dead(ctx.decoded_url)
+        if copied is not None and url.startswith(WEB):
+            _mark_dead(url)
         return None
 
     def read_lookup(
@@ -360,9 +387,126 @@ def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
     fetched = image.size() > 0
     image.close()
     log.debug(f"artwork cache → Kodi fetched {url}: {fetched}")
-    if not fetched:
+    if fetched:
+        _landed(url)
+    elif url.startswith(WEB):
         _mark_dead(url)
     return fetched
+
+
+def fetch_ahead(url: str) -> bool | None:
+    """
+    Have Kodi cache a picture it has no copy of, for an item not on show yet.
+
+    :param url: Decoded artwork URL, as Kodi keys it.
+    :return: Whether Kodi has its copy now; None when its server kept it waiting.
+    """
+    return False if _dead(url) else in_time(url, lambda: kodi_copy(url))
+
+
+# Servers that sent a picture; the ones that kept a call waiting since, each with the
+# served calls to tell once it answers, newest last (the last told is the one owed);
+# and the stalled ones being tried again now.
+_ANSWERED, _STALLED, _TRYING = set(), {}, set()
+_LOCK = Lock()
+# Source URL to its copy that landed after the wait, for the next call to take.
+_KEPT = {}
+
+
+def _server(url: str) -> str:
+    """The host a source is read from, an image:// wrapper's inner one; "" on disk."""
+    return unquote(url).rpartition("://")[2].partition("/")[0].rpartition("@")[2]
+
+
+def stalled(url: str) -> bool:
+    """Whether a source's server kept a call waiting and has sent nothing since."""
+    return _server(url) in _STALLED
+
+
+def _landed(url: str) -> None:
+    """Note that a source's server answers, and tell the calls that went without it."""
+    server = _server(url)
+    _ANSWERED.add(server)
+    with _LOCK:
+        waiting = _STALLED.pop(server, ())
+    for aside in waiting:
+        aside()
+
+
+def _keep(url: str, path: str) -> None:
+    """Keep a late copy for the call that comes back for it, the last few only."""
+    old = [_KEPT.pop(url, None)]
+    _KEPT[url] = path
+    if len(_KEPT) > KEPT:
+        old.append(_KEPT.pop(next(iter(_KEPT)), None))
+    for stale in filter(None, old):
+        xbmcvfs.delete(stale)
+
+
+def in_time(
+    url: str,
+    fetch: Callable[[], Any],
+    aside: Asker | None = None,
+    late: Callable[[], None] | None = None,
+) -> Any:
+    """
+    A fetch off a server on its own thread, waited for a few seconds: a server asleep or
+    gone holds a read for up to 30 s, and every list waits on a served call's. A stalled
+    server is tried again by one fetch at a time, never waited for.
+
+    :param url: The source's URL.
+    :param fetch: Reads it; truthy when it landed.
+    :param aside: A served call's re-serve, called once a server it left answers.
+    :param late: Called first, for a fetch that lands after the wait.
+    :return: The fetch's answer; None when not waited out, or not tried.
+    """
+    if not (server := _server(url)):
+        return fetch()
+    asides = {aside: None} if aside else {}
+    with _LOCK:
+        if not (waits := server not in _STALLED):
+            _STALLED[server] |= asides
+            if server in _TRYING:
+                return None
+            _TRYING.add(server)
+    answers, ended = [], Event()
+
+    def run() -> None:
+        answer = False
+        try:
+            answer = fetch()
+        except Exception:
+            log.exception(f"artwork cache → {url}")
+        with _LOCK:
+            answers.append(answer)
+            on_time = waits
+            _TRYING.discard(server)
+        ended.set()
+        if answer:
+            if late and not on_time:
+                late()
+            _landed(url)
+
+    Thread(target=run, daemon=True).start()
+    if not waits:
+        return None
+    patience = WEB_PATIENCE if url.startswith(WEB) else PATIENCE
+    ended.wait(patience if aside else OWN_PATIENCE)
+    with _LOCK:
+        if answers:
+            return answers[0]
+        waits = False
+        _STALLED.setdefault(server, {}).update(asides)
+    log.debug(f"artwork cache → {server} keeps a picture waiting")
+    return None
+
+
+def _overdue(url: str, aside: Asker) -> None:
+    """A web source still on its way: its server is stalled, so serve without it."""
+    if url in FETCHES.asked and FETCHES.waits(aside):
+        with _LOCK:
+            _STALLED.setdefault(_server(url), {})
+        aside()
 
 
 def _dead(url: str) -> bool:
@@ -372,8 +516,13 @@ def _dead(url: str) -> bool:
 
 
 def _mark_dead(url: str) -> None:
-    """Note a web source's failure, for _dead."""
-    window_property(_dead_key(url), str(time.time()))
+    """Note a web source's failure, for _dead: briefly unless its server answers."""
+    server, failed = _server(url), time.time()
+    if server not in _ANSWERED:
+        failed -= DEAD_SOURCE_TTL - DEAD_SERVER_TTL
+    # A second failure in a row is the server's, until it sends something again.
+    _ANSWERED.discard(server)
+    window_property(_dead_key(url), str(failed))
 
 
 def _dead_key(url: str) -> str:

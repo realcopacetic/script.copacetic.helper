@@ -1671,7 +1671,8 @@ class ArtDetailsTest(unittest.TestCase):
                 "creator": TURNER,  # a work: the context menu's save items show
             },
         )
-        self.assertEqual(dido["art"]["thumb"], "")  # its empty look, for now
+        # an icon for now: with no thumb Kodi gives a path of its own, that never loads
+        self.assertEqual(dido["art"]["thumb"], "DefaultPicture.png")
         # no English label: Untitled, as it saves; its save items still show
         self.assertEqual((untitled["label"], untitled["label2"]), ("Untitled", ""))
         self.assertEqual(untitled["properties"]["creator"], TURNER)
@@ -1702,7 +1703,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertFalse(art.PAGES.queue)
         art._ask(("similar", TURNER), ALIVE)  # kept by another serve
         (constable,) = rail()
-        self.assertEqual(constable["art"]["thumb"], "")
+        self.assertEqual(constable["art"]["thumb"], "DefaultActor.png")
         self.assertFalse(art.TILES.queue)  # nor its pictures
         params["ask"] = "true"
         rail()
@@ -1858,13 +1859,17 @@ class ArtDetailsTest(unittest.TestCase):
         # past it until a screenful has landed
         broken, *rest = self.IMAGES[: art.SCREEN + 2]
         self.refuse_picture[commons.url(broken, art.TILE)] = HttpError(404)
-        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN)
+        self.assertEqual(art._fetch_tiles(art.Row((broken, *rest)), ALIVE), art.SCREEN)
         self.assertEqual(self.fetched, self.scaled([broken, *rest[: art.SCREEN]]))
         self.fetched = []
         self.assertTrue(commons.refused(broken, art.TILE))
-        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN + 1)
+        self.assertEqual(
+            art._fetch_tiles(art.Row((broken, *rest)), ALIVE), art.SCREEN + 1
+        )
         self.assertEqual(self.fetched, self.scaled(rest[-1:]))  # not the broken one
-        self.assertEqual(art._fetch_tiles((broken, *rest), ALIVE), art.SCREEN + 1)
+        self.assertEqual(
+            art._fetch_tiles(art.Row((broken, *rest)), ALIVE), art.SCREEN + 1
+        )
         self.assertEqual(len(self.fetched), 1)  # nothing due: nothing asked
 
     def test_a_turn_where_nothing_lands_goes_on(self):
@@ -1872,16 +1877,76 @@ class ArtDetailsTest(unittest.TestCase):
         # asks on until a screenful lands, so the rest is fetched while it is open
         failing = self.IMAGES[: art.SCREEN]
         self.refuse_picture |= {url: HttpError(503) for url in self.scaled(failing)}
-        self.assertEqual(art._fetch_tiles(tuple(self.IMAGES), ALIVE), 2)
+        self.assertEqual(art._fetch_tiles(art.Row(tuple(self.IMAGES)), ALIVE), 2)
         self.assertEqual(self.fetched, self.scaled(self.IMAGES))
 
     def test_later_turns_take_two_screens(self):
         # the first turn a screenful (on screen first), then two a turn: fewer
         # re-serves (rebinds) of the rail
         images = [f"{self.IMAGES[0]}?{n}" for n in range(5 * art.SCREEN)]
-        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), art.SCREEN)
-        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 3 * art.SCREEN)
-        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 5 * art.SCREEN)
+        self.assertEqual(art._fetch_tiles(art.Row(tuple(images)), ALIVE), art.SCREEN)
+        self.assertEqual(
+            art._fetch_tiles(art.Row(tuple(images)), ALIVE), 3 * art.SCREEN
+        )
+        self.assertEqual(
+            art._fetch_tiles(art.Row(tuple(images)), ALIVE), 5 * art.SCREEN
+        )
+
+    def cursor(self, at, has_focus=lambda list_id: True):
+        """Row's reads of Kodi: a list's focus, and its cursor from 1."""
+        for name, value in (
+            ("condition", lambda test: has_focus(test[len("Control.HasFocus(") : -1])),
+            ("infolabel", lambda label: str(at)),
+        ):
+            patcher = mock.patch.object(art, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_focused_rail_fetches_about_its_cursor(self):
+        # the cursor's picture alone ends the first turn, its neighbours the next, so
+        # a fast scroll's stop fills at once, not after the pictures passed
+        self.cursor(13)
+        images = [f"{self.IMAGES[0]}?{n}" for n in range(1, 31)]
+        row = art.Row(tuple(images), "50")
+        self.assertEqual(art._fetch_tiles(row, ALIVE), 1)
+        self.assertEqual(self.fetched, self.scaled([images[12]]))
+        self.assertEqual(art._fetch_tiles(row, ALIVE), 3)
+        self.assertEqual(self.fetched[1:], self.scaled([images[13], images[11]]))
+        for _ in range(9):
+            landed = art._fetch_tiles(row, ALIVE)
+        self.assertEqual(landed, len(images))  # and in the end all of them
+        self.assertEqual(len(self.fetched), len(images))  # each once
+
+    def test_a_focused_rail_goes_before_the_rest(self):
+        # a row that landed something gives way to one whose list has focus; with
+        # none focused, the one asked longest ago goes first
+        self.asides()
+        focused = {"51"}
+        self.cursor(1, lambda list_id: list_id in focused)
+        other = [f"{self.IMAGES[0]}?{n}" for n in range(3 * art.SCREEN)]
+        first, second = art.Row(tuple(other), "50"), art.Row(tuple(self.IMAGES), "51")
+        for row in (first, second):
+            art.TILES.ask(row, mock.Mock(current=lambda: True), 0)
+        self.assertEqual((first.outranked(), second.outranked()), (True, False))
+        portrait = art.Row((self.IMAGES[0],))  # no list: before both
+        art.TILES.ask(portrait, mock.Mock(current=lambda: True), 0)
+        self.assertEqual((second.outranked(), portrait.outranked()), (True, False))
+        art.TILES.asked.pop(portrait)
+        focused.clear()
+        self.assertEqual((first.outranked(), second.outranked()), (False, True))
+        focused.add("51")
+
+        def leave(seconds):
+            # it waits its turn, fetching nothing; the focused one ends meanwhile
+            self.assertEqual(self.fetched, [])
+            art.TILES.asked.pop(second, None)
+            return False
+
+        with mock.patch.object(art, "Monitor") as monitor:
+            monitor.return_value.waitForAbort.side_effect = leave
+            self.assertEqual(art._fetch_tiles(first, ALIVE), art.SCREEN)
+            self.assertEqual(monitor.return_value.waitForAbort.call_count, 2)
+        self.assertEqual(self.fetched, self.scaled(other[: art.SCREEN]))
 
     def test_a_rail_not_yet_focused_fetches_two_screens(self):
         # focused=false: the turns stop at two screens and ask nothing more; the
@@ -1903,6 +1968,9 @@ class ArtDetailsTest(unittest.TestCase):
                 given = params | ({"focused": focused} if focused else {})
                 list(handlers.PluginHandlers(given, again=asker).art_rail())
             self.assertEqual(tiles.call_args.kwargs["first"], first)
+        with mock.patch.object(art, "tiles", return_value=[]) as tiles:
+            list(handlers.PluginHandlers(params | {"list": "50"}).art_rail())
+        self.assertEqual(tiles.call_args.kwargs["list_id"], "50")
 
     def test_the_first_screen_comes_first_whatever_else_is_in(self):
         # later pictures in (the prune took the oldest, the first screen's) don't
@@ -1911,7 +1979,9 @@ class ArtDetailsTest(unittest.TestCase):
         for image in images[art.SCREEN : 2 * art.SCREEN]:
             commons.fetch(image, art.TILE)
         self.fetched = []
-        self.assertEqual(art._fetch_tiles(tuple(images), ALIVE), 2 * art.SCREEN)
+        self.assertEqual(
+            art._fetch_tiles(art.Row(tuple(images)), ALIVE), 2 * art.SCREEN
+        )
         self.assertEqual(self.fetched, self.scaled(images[: art.SCREEN]))
 
     def test_a_429_holds_commons_and_the_fetch_waits_it_out(self):
@@ -1944,7 +2014,7 @@ class ArtDetailsTest(unittest.TestCase):
             mock.patch.object(Monitor, "waitForAbort", wait),
             mock.patch.object(commons, "fetch", fetch),
         ):
-            self.assertEqual(art._fetch_tiles((first,), ALIVE), 1)
+            self.assertEqual(art._fetch_tiles(art.Row((first,)), ALIVE), 1)
         self.assertEqual(held[0], (True, False))  # Commons held, Wikidata free
         self.assertEqual(waits.count(1), 1)
         self.assertEqual(self.fetched, self.scaled([first, first]))  # once more
@@ -1970,7 +2040,7 @@ class ArtDetailsTest(unittest.TestCase):
             mock.patch.object(commons, "fetch", fetch),
             mock.patch.object(art, "busy", lambda queue: False),
         ):
-            self.assertEqual(art._fetch_tiles((first, other), ALIVE), 1)
+            self.assertEqual(art._fetch_tiles(art.Row((first, other)), ALIVE), 1)
             self.assertTrue(commons.refused(first, art.TILE))  # for the hold
         self.assertEqual(asked, [first, first, other])
 
@@ -2002,7 +2072,7 @@ class ArtDetailsTest(unittest.TestCase):
 
         with mock.patch.object(commons.http, "get_bytes", fetched):
             self.assertEqual(
-                art._fetch_tiles(tuple(self.IMAGES), lambda: current[0]), 1
+                art._fetch_tiles(art.Row(tuple(self.IMAGES)), lambda: current[0]), 1
             )
         self.assertEqual(len(self.fetched), 1)
 
@@ -2230,7 +2300,9 @@ class ArtDetailsTest(unittest.TestCase):
         bad = commons.url(self.IMAGES[0], art.TILE)
         body = lambda url, timeout: b"%PDF" if url == bad else self.picture(url)
         with mock.patch.object(commons.http, "get_bytes", body):
-            self.assertEqual(art._fetch_tiles(tuple(self.IMAGES[:3]), ALIVE), 2)
+            self.assertEqual(
+                art._fetch_tiles(art.Row(tuple(self.IMAGES[:3])), ALIVE), 2
+            )
         self.assertTrue(commons.refused(self.IMAGES[0], art.TILE))
         self.assertEqual(self.fetched, self.scaled(self.IMAGES[1:3]))
         portrait = "http://commons.wikimedia.org/wiki/Special:FilePath/"

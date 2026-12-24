@@ -9,6 +9,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `in_progress` | Movies and episodes you have started but not finished. |
 | `next_up` | The next unwatched episode of each TV show you are watching. |
 | `seasons` | The seasons of the library TV show a listing shows, for season tabs over its episodes. |
+| `shuffled` | The items of any folder, in random order. |
 | `random_movies` | Movies in random order. |
 | `random_tvshows` | TV shows in random order. |
 | `random_albums` | Music library albums in random order. |
@@ -26,6 +27,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
 | `similar_music` | Library artists, albums or songs by an artist's similar artists (Deezer, ListenBrainz), then in its genres. |
 | `top_songs` | A library artist's most popular songs (ListenBrainz all-time, Deezer now, blended), then its most played. |
+| `search_best` | Library films and shows that answer a search best, the title itself first. |
 | `search_songs` | Library songs matching a search, or the songs added last. |
 | `discography` | A library artist's albums, most popular (ListenBrainz and Deezer, blended) first. |
 | `soundtracks` | A movie's, TV show's or season's soundtrack albums, or the movie or TV show an album is from. |
@@ -163,6 +165,24 @@ The path changes with the listing, so the list reloads each time a season opens 
 `current` moves to it. The call makes one `VideoLibrary.GetSeasons` request and is
 not guarded.
 
+## `shuffled`
+
+The items of any folder Kodi can list, in random order: genres, film sets or TV shows
+for a row of tabs, say. The order holds for as long as `randomise` stays the same, and an
+item added or removed moves no other.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `randomise` | any text | — | A seed. The same seed gives the same order. Without it, as in [`random_movies`](#random_movies); an empty seed changes the order on every call. |
+| `path` | a folder's path, such as `videodb://movies/genres/` | required | The folder to list. Put it **last**: everything after `path=` belongs to it, its own options included. |
+
+Each item has only its label and path, a TV show its `ListItem.Genre` too, and opens as a
+folder. For a new order each day:
+
+```xml
+<content>plugin://script.copacetic.helper/?info=shuffled&amp;randomise=$INFO[System.Date(dd)]&amp;path=videodb://movies/genres/</content>
+```
+
 ## `random_movies`
 
 | Param | Accepted values | Default | What it does |
@@ -248,6 +268,9 @@ saved (from a Start mix, the endless queue or an info screen). When a click find
 lead artist's similar artists have changed since (it asks Deezer and ListenBrainz
 once playback has started), the card's mix is drawn again on the next load; until
 then the card and its click keep the list it named.
+
+The card's context menu starts with **Save as playlist**, which keeps the day's songs
+as a music playlist ([`save_mix`](../script/actions.md#save_mix)).
 
 Each card is named by the genre of its bucket you played most: its label is *Genre*
 mix and its `Genre` that genre, so a skin's genre icon shows the bucket's.
@@ -602,6 +625,23 @@ add-on setting **Include json call/response logs** on, the payload follows it.
 
 ```xml
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=top_songs&amp;id=$INFO[ListItem.DBID]&amp;limit=10</content>
+```
+
+## `search_best`
+
+The library films and shows that answer the search text best, in one list: the title
+itself first, then titles starting with the text, then those with a later word starting
+with it, then any holding it; most voted first within each, then newest. Accents,
+punctuation and a leading *The*, *A* or *An* needn't be typed (`amelie` finds *Amélie*,
+`spiderman` *Spider-Man*). It matches titles only; with no text the list is empty.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `limit` | a number | `30` | The most titles listed |
+| `query` | search text, last | none | The text to find, as [`set_search_query`](../script/actions.md#set_search_query) writes it, or plain |
+
+```xml
+<content sortby="userpreference">plugin://script.copacetic.helper/?info=search_best&amp;limit=12&amp;query=$INFO[Window(home).Property(search_query)]</content>
 ```
 
 ## `search_songs`
