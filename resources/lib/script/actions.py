@@ -1381,6 +1381,9 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         # Read empty: item is RunScript's parse, which may not equal the $ESCINFO stamp.
         unread = not read
     if not trailer:
+        if unread:
+            # Focus moved or a dialog opened before the read: the item may ask again.
+            window_property("trailer_played_item")
         return
     if unread and kwargs.get("item_info") and not item:
         # A lone quote in the skin's token lost it; with no item, nothing is stale.
