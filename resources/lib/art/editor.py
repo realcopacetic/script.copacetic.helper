@@ -568,7 +568,8 @@ class ImageEditor:
         # Only the call that opens the source resolves and deletes it.
         source_path = ""
         if (image := shared["images"].get(url)) is None:
-            if not (source_path := self.cache_manager.source_path(ctx)):
+            source_path = self.cache_manager.source_path(ctx, shared["aside"])
+            if not source_path:
                 return None
 
         try:
