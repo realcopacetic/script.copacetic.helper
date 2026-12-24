@@ -971,6 +971,10 @@ class PlayerMonitor(Player):
         side-effect. Absolute (play=False), so idempotent — a session never
         resumes, only plays through or is reaped.
         """
+        # A film opened over the trailer is the player before its start clears the
+        # session: focus has left the row by then, and the pause would be the film's.
+        if not self._is_trailer_playback():
+            return
         self._parked_at = time.monotonic()
         json_call(
             method="Player.PlayPause",
