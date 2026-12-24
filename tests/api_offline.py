@@ -4517,6 +4517,22 @@ class LrclibTest(Base):
         self.assertIsNone(self.cache.get(self.key()))
 
 
+class RandomRows(unittest.TestCase):
+    """random_rows' second fetch keeps the pool's rules, so few titles come back."""
+
+    def test_the_details_fetch_keeps_the_pools_rules(self):
+        asked = []
+
+        def fetch(filters, properties):
+            asked.append(filters)
+            return [{"songid": 7, "label": "Intro"}]
+
+        rule = {"field": "playcount", "operator": "greaterthan", "value": "4"}
+        rows = video_library.random_rows(fetch, [rule], ("songid", "title"), "s", 5)
+        self.assertEqual([row["songid"] for row in rows], [7])
+        self.assertEqual(asked, [[rule], [rule, video_library.title_filter(["Intro"])]])
+
+
 class RandomGenreArtists(unittest.TestCase):
     """random_genre on artists: a song with no genre comes back as id 0 (M474)."""
 
