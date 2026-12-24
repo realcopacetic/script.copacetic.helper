@@ -5,12 +5,20 @@ RunScript entry: hands the call to script/main.py, which runs the named action
 from script/actions.py.
 """
 
-from resources.lib.shared import guimeter
+import sys
 
-guimeter.install()
+from resources.lib.plugin.ask import filled
 
-from resources.lib.script.main import Main
-from resources.lib.script.actions import REGISTRY
+SEED = "action=roll_seed"
 
-if __name__ == "__main__":
+if __name__ == "__main__" and not (
+    SEED in sys.argv and filled("-1", "\x1f".join(sys.argv))
+):
+    from resources.lib.shared import guimeter
+
+    guimeter.install()
+
+    from resources.lib.script.main import Main
+    from resources.lib.script.actions import REGISTRY
+
     Main(REGISTRY)

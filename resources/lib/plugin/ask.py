@@ -6,6 +6,7 @@ next to no imports: Kodi starts a new Python for every call.
 """
 
 import sys
+import time
 
 # Not socket, whose own imports cost about what the ask saves.
 import _socket
@@ -19,16 +20,17 @@ READY_SECS = 1
 # How often a wait for a slow row looks whether Kodi wants this call to end.
 TURN_SECS = 0.2
 GONE_SECS = 1
+START_SECS = 10
 
 
-def filled() -> bool:
+def filled(*ask: str) -> bool:
     """
     Ask the service to fill this call's row, and wait until it has: a plugin handle
     works from any Python in Kodi, but only while the call it came with runs.
 
     :return: False when the call must run its handler itself.
     """
-    port, _, key = Window(10000).getProperty(ROWS_PROPERTY).partition(":")
+    port, _, key = _address()
     if not port:
         return False
     door = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
@@ -38,13 +40,28 @@ def filled() -> bool:
         # Asked only once the service answers, so a stuck one can't fill the row later.
         if door.recv(1) != READY:
             return False
-        door.sendall("\n".join((key, *sys.argv[1:3])).encode())
+        door.sendall("\n".join((key, *(ask or sys.argv[1:3]))).encode())
         door.shutdown(_socket.SHUT_WR)
         return _answer(door)
     except OSError:
         return False
     finally:
         door.close()
+
+
+def _address() -> tuple[str, str, str]:
+    """
+    Where the service takes asks. While a start's splash is up it is on its way, and a
+    Python of its own would only hold it up, so wait for it.
+    """
+    home, monitor = Window(10000), Monitor()
+    end = time.monotonic() + START_SECS
+    while not (address := home.getProperty(ROWS_PROPERTY)):
+        if not home.getProperty("splash") or time.monotonic() > end:
+            break
+        if monitor.waitForAbort(0.05):
+            break
+    return address.partition(":")
 
 
 def _answer(door: _socket.socket) -> bool:

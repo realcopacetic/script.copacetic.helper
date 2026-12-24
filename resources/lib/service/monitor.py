@@ -138,8 +138,9 @@ class Monitor(xbmc.Monitor):
     check, player monitor and slideshow; leaving it releases them.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, kept: dict | None = None) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
+        self.kept = kept
         self.idle = False
         # An add-on update restarts the service, and Kodi doesn't announce the display
         # off again to it.
@@ -189,7 +190,8 @@ class Monitor(xbmc.Monitor):
         # A hop rung as the last service stopped: left set, it swallows every Back.
         window_property("info_hop")
         clear_leftovers()
-        clear_slides()
+        if not kept:
+            clear_slides()
         move_lookups()
         # Home's properties go with Kodi's exit, the kept count of Clears doesn't.
         window_property(CACHE_VERSION, str(cache_version() or ""))
@@ -320,11 +322,12 @@ class Monitor(xbmc.Monitor):
         if not (retry and self.slideshow):
             path, version = self.skin
             log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
-            self.slideshow = Slideshow()
+            self.slideshow = Slideshow(self.kept)
+            self.kept = None
+            self.rows = RowServer()
             self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
-        self.rows = RowServer()
         publish_profiles()
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")
@@ -540,6 +543,8 @@ class Monitor(xbmc.Monitor):
         through a start-up build; one that raises is logged.
         """
         if self.asleep or self.display_off:
+            return
+        if self.slideshow.shown:
             return
         try:
             self.slideshow.tick()
