@@ -55,7 +55,7 @@ from resources.lib.shared.utilities import (
     set_plugincontent,
     to_int,
 )
-from resources.lib.plugin.areas.base import _VIDEO_METHODS, _MUSIC_NAMES
+from resources.lib.plugin.areas.base import SEARCH_LIMIT, _VIDEO_METHODS, _MUSIC_NAMES
 
 _TITLES = "videodb://tvshows/titles/"
 _TITLES_PATH = re.compile(rf"{_TITLES}(\d+)/(?:(-?\d+)/)?")
@@ -476,6 +476,43 @@ class WidgetHandlers:
             properties=trim_properties(media_type, HEAVY_FIELDS),
         )
         return build_items(rows, media_type, tag_applier=apply_videoinfotag) or None
+
+    @log.duration
+    def search_best(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the films and shows that answer query= best: the title
+        itself, then titles starting with it, then a later word, then any holding it.
+
+        :return: List of directory items for Kodi, or None if none match.
+        """
+        from resources.lib.shared.find import best
+
+        picks = best(
+            self.search_query, SEARCH_LIMIT if self.limit is None else self.limit
+        )
+        if not picks:
+            return
+        set_plugincontent(content="videos")
+        built = {}
+        for media_type in ("movie", "tvshow"):
+            wanted = {p.dbid for p in picks if p.media_type == media_type}
+            if not wanted:
+                continue
+            rows = fetch_raw(
+                f"VideoLibrary.Get{_VIDEO_METHODS[media_type]}s",
+                media_type,
+                [title_filter(p.title for p in picks if p.media_type == media_type)],
+                sort=None,
+                parent="search_best",
+                properties=trim_properties(media_type, HEAVY_FIELDS),
+            )
+            rows = [row for row in rows if row[f"{media_type}id"] in wanted]
+            items = build_items(rows, media_type, tag_applier=apply_videoinfotag)
+            built |= {
+                (media_type, row[f"{media_type}id"]): item
+                for row, item in zip(rows, items)
+            }
+        return [built[key] for p in picks if (key := (p.media_type, p.dbid)) in built]
 
     @log.duration
     def shuffled(self) -> list[DirectoryItem] | None:
