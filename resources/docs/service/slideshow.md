@@ -69,9 +69,9 @@ published for it and the service tries another fetched item a second later, one 
 second, instead of waiting for the interval. When the last fetched item fails, it waits
 for the interval before it fetches again, so a source whose items all fail is tried at
 most 20 items per interval. A slide that took a second or more to fail waits a whole
-interval from when it failed: a network share that doesn't answer holds each try for
-Kodi's network timeout (30 seconds by default), and the service does nothing else
-meanwhile. The interval also counts from when a fetch of new items ends, so a slow
+interval from when it failed: a server that doesn't answer holds the first try for five
+seconds, in which the service does nothing else, and the next ones not at all until it
+answers. The interval also counts from when a fetch of new items ends, so a slow
 fetch doesn't shorten the slide, and a fetch that finds nothing is tried again an
 interval after it, not at once.
 

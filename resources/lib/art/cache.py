@@ -6,7 +6,6 @@ thumb (as its texture database names it, a web source fetched into it first), un
 output names and the artwork database rows. Used by editor.py and multiart.py.
 """
 
-import re
 import sqlite3
 import time
 from contextlib import closing, suppress
@@ -43,10 +42,13 @@ from resources.lib.shared.utilities import (
 DEAD_SOURCE_TTL = 900
 DEAD_SERVER_TTL = 60
 WEB = ("http://", "https://")
-# Seconds a serve goes without a picture still on its way: a copy off a share, which
-# holds up every other list, and a web one fetched aside.
+# Seconds a picture still on its way is waited for: a served call's copy off a share,
+# which holds up every other list, its web one, and any for a call nothing re-serves.
 PATIENCE = 1.5
 WEB_PATIENCE = 3
+OWN_PATIENCE = 5
+# Late copies kept for the re-serve they ask for, at most.
+KEPT = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,21 +202,22 @@ class ArtworkCacheManager:
     ) -> str | None:
         """
         Copy the source artwork to a temp file of this call's own (a parallel serve's
-        copy would replace it mid-read); return its path, None for a copy still under
-        way after PATIENCE. A web source that fails is not asked for again for a while.
+        copy would replace it mid-read); return its path, None for one still on its way,
+        which is kept for the re-serve. A failed web source is dead for a while.
         """
         url = ctx.decoded_url
+        if kept := _KEPT.pop(url, None):
+            return kept
         # A web source from a stalled server is already being fetched aside.
-        if _dead(url) or (url.startswith(WEB) and stalled(url)):
+        if _dead(url) or (aside and url.startswith(WEB) and stalled(url)):
             return None
         temp_path = str(Path(self.temp_folder) / f"{uuid4().hex}_{ctx.cached_thumb}")
-
-        def late() -> None:
-            xbmcvfs.delete(temp_path)
-            if aside:
-                aside()
-
-        copied = in_time(url, lambda: xbmcvfs.copy(url, temp_path), late)
+        copied = in_time(
+            url,
+            lambda: xbmcvfs.copy(url, temp_path),
+            aside,
+            lambda: _keep(url, temp_path),
+        )
         if copied:
             return temp_path
         if copied is not None and url.startswith(WEB):
@@ -391,47 +394,71 @@ def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
     return fetched
 
 
-# Servers that sent a picture, the ones that kept a serve waiting past PATIENCE since,
-# and the stalled ones being tried again now.
-_ANSWERED, _STALLED, _TRYING = set(), set(), set()
+# Servers that sent a picture; the ones that kept a call waiting since, each with the
+# served calls to tell once it answers; and the stalled ones being tried again now.
+_ANSWERED, _STALLED, _TRYING = set(), {}, set()
+_LOCK = Lock()
+# Source URL to its copy that landed after the wait, for the next call to take.
+_KEPT = {}
 
 
 def _server(url: str) -> str:
-    """The scheme and host a source is read from: an image:// wrapper's inner one."""
-    return next(reversed(re.findall(r"\w+://[^/]*", unquote(url))), "")
+    """The host a source is read from, an image:// wrapper's inner one; "" on disk."""
+    return unquote(url).rpartition("://")[2].partition("/")[0].rpartition("@")[2]
 
 
 def stalled(url: str) -> bool:
-    """Whether a source's server kept a serve waiting and has sent nothing since."""
+    """Whether a source's server kept a call waiting and has sent nothing since."""
     return _server(url) in _STALLED
 
 
 def _landed(url: str) -> None:
-    """Note that a source's server answers."""
-    _ANSWERED.add(_server(url))
-    _STALLED.discard(_server(url))
+    """Note that a source's server answers, and tell the calls that went without it."""
+    server = _server(url)
+    _ANSWERED.add(server)
+    with _LOCK:
+        waiting = _STALLED.pop(server, ())
+    for aside in waiting:
+        aside()
+
+
+def _keep(url: str, path: str) -> None:
+    """Keep a late copy for the call that comes back for it, the last few only."""
+    old = [_KEPT.pop(url, None)]
+    _KEPT[url] = path
+    if len(_KEPT) > KEPT:
+        old.append(_KEPT.pop(next(iter(_KEPT)), None))
+    for stale in filter(None, old):
+        xbmcvfs.delete(stale)
 
 
 def in_time(
-    url: str, fetch: Callable[[], Any], late: Callable[[], None] | None = None
+    url: str,
+    fetch: Callable[[], Any],
+    aside: Asker | None = None,
+    late: Callable[[], None] | None = None,
 ) -> Any:
     """
-    A fetch off a server on a thread of its own, waited for a second or three: a server
-    asleep or gone holds a read for up to 30 s, and every list waits on this one. A
-    stalled server is tried again by one fetch at a time, never waited for.
+    A fetch off a server on its own thread, waited for a few seconds: a server asleep or
+    gone holds a read for up to 30 s, and every list waits on a served call's. A stalled
+    server is tried again by one fetch at a time, never waited for.
 
     :param url: The source's URL.
     :param fetch: Reads it; truthy when it landed.
-    :param late: Called for one that lands after the wait.
+    :param aside: A served call's re-serve, called once a server it left answers.
+    :param late: Called first, for a fetch that lands after the wait.
     :return: The fetch's answer; None when not waited out, or not tried.
     """
     if not (server := _server(url)):
         return fetch()
-    waits, answers, lock, ended = not stalled(url), [], Lock(), Event()
-    if not waits:
-        if server in _TRYING:
-            return None
-        _TRYING.add(server)
+    asides = {aside} if aside else set()
+    with _LOCK:
+        if not (waits := server not in _STALLED):
+            _STALLED[server] |= asides
+            if server in _TRYING:
+                return None
+            _TRYING.add(server)
+    answers, ended = [], Event()
 
     def run() -> None:
         answer = False
@@ -439,32 +466,35 @@ def in_time(
             answer = fetch()
         except Exception:
             log.exception(f"artwork cache → {url}")
-        with lock:
+        with _LOCK:
             answers.append(answer)
             on_time = waits
-        _TRYING.discard(server)
-        if answer:
-            _landed(url)
+            _TRYING.discard(server)
         ended.set()
-        if answer and late and not on_time:
-            late()
+        if answer:
+            if late and not on_time:
+                late()
+            _landed(url)
 
     Thread(target=run, daemon=True).start()
-    if waits:
-        ended.wait(WEB_PATIENCE if url.startswith(WEB) else PATIENCE)
-    with lock:
-        if waits and answers:
+    if not waits:
+        return None
+    patience = WEB_PATIENCE if url.startswith(WEB) else PATIENCE
+    ended.wait(patience if aside else OWN_PATIENCE)
+    with _LOCK:
+        if answers:
             return answers[0]
         waits = False
-        _STALLED.add(server)
+        _STALLED.setdefault(server, set()).update(asides)
     log.debug(f"artwork cache → {server} keeps a picture waiting")
     return None
 
 
 def _overdue(url: str, aside: Asker) -> None:
     """A web source still on its way: its server is stalled, so serve without it."""
-    if FETCHES.waits(aside):
-        _STALLED.add(_server(url))
+    if url in FETCHES.asked and FETCHES.waits(aside):
+        with _LOCK:
+            _STALLED.setdefault(_server(url), set())
         aside()
 
 

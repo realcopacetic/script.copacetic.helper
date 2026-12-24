@@ -139,13 +139,19 @@ fetch instead of making its own, and the helper reads Kodi's copy (scaled to at 
 [service serves](../service/serve.md#the-services-own-news)) has it fetched aside:
 it asks for every such image at once, prepares its images up to the first of them,
 then stops, binding nothing, and is served again once the fetch ends. Any other call
-waits for the fetch.
+waits for the fetch, up to five seconds.
+
+A server that doesn't answer (a NAS asleep, a connection that hangs) holds up one served
+call only: 1.5 seconds for a share, three for a web image. That call and those after it
+return without the picture, so a skin's text still shows, and are served again once the
+server answers.
 
 A web image that fails to download is not asked for again for 15 minutes, so a dead logo costs one request per quarter
-hour rather than holding up every call. Changed art has a new URL, so it is fetched as
+hour rather than holding up every call. It is asked for again after a minute if its
+server had sent nothing before, as then the connection may be what failed. Changed art has a new URL, so it is fetched as
 usual. An outage counts the same way (the network still waking, a 429 or 503, a
 sleeping server): on a device waking from sleep before its network is back, web
-images asked for in that time come back on the next serve after 15 minutes, or
+images asked for in that time come back on the next serve after a minute, or
 sooner if Kodi caches the image itself when it draws it.
 
 "Icon" is just a name for a second image. Use it for anything: a poster, a thumbnail,
