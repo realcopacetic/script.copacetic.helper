@@ -109,7 +109,7 @@ from resources.lib.plugin import handlers, registry  # noqa: E402
 from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.areas import base  # noqa: E402
 from resources.lib.service import serve  # noqa: E402
-from resources.lib.shared import sqlite, text, typewriter  # noqa: E402
+from resources.lib.shared import placement, sqlite, text, typewriter  # noqa: E402
 from resources.lib.shared import logger as log  # noqa: E402
 from resources.lib.shared.hash import file_hash, kept_hash  # noqa: E402
 
@@ -2414,6 +2414,48 @@ class GuardTest(unittest.TestCase):
         ph = handlers.PluginHandlers({"info": "progressbar"}, superseded)
         with patch_areas(getCurrentWindowId=MagicMock(return_value=10025)):
             self.assertIs(ph._guard().superseded, superseded)
+
+    def test_an_info_dialog_is_asked_for_only_under_a_modal(self) -> None:
+        asked = Mock(return_value=True)
+        for modal, opened in ((base.NO_DIALOG, False), (12003, True)):
+            with patch_areas(getCurrentWindowDialogId=lambda: modal, condition=asked):
+                self.assertIs(base._info_open(), opened)
+        asked.assert_called_once_with(base._INFO_OPEN)
+
+
+class PlacementTest(unittest.TestCase):
+    """reposition_control on one control, its probe answered and its height kept."""
+
+    def setUp(self) -> None:
+        self.probe = Mock(return_value=True)
+        self.control = Mock(**{"getHeight.return_value": 90})
+        self.window = Mock(**{"getControl.return_value": self.control})
+        for patcher in (
+            patch.object(placement, "condition", self.probe),
+            patch.object(placement, "topmost_window_id", return_value=10000),
+            patch.object(placement, "Window", return_value=self.window),
+            patch.object(placement, "_FOUND", set()),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_control_found_once_is_not_probed_again(self) -> None:
+        self.assertTrue(placement.reposition_control(4043, h=60))
+        self.assertTrue(placement.reposition_control(4043, h=80))
+        self.probe.assert_called_once()
+        self.assertEqual(self.control.setHeight.call_args_list, [((60,),), ((80,),)])
+
+    def test_a_height_it_has_is_not_set(self) -> None:
+        self.assertTrue(placement.reposition_control(4043, h=90))
+        self.control.setHeight.assert_not_called()
+
+    def test_a_control_gone_with_its_layout_is_probed_again(self) -> None:
+        placement.reposition_control(4043, h=60)
+        self.window.getControl.side_effect = RuntimeError
+        self.assertFalse(placement.reposition_control(4043, h=60))
+        self.probe.return_value = False
+        self.assertFalse(placement.reposition_control(4043, h=60))
+        self.assertEqual(self.window.getControl.call_count, 2)  # the last not looked up
 
 
 class FavouriteTest(unittest.TestCase):
