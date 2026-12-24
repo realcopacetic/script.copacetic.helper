@@ -178,6 +178,9 @@ class ImageEditor:
                 )
             }
             self._compose(records, art_opts, shared)
+            for art_type, record in records.items():
+                if art_opts[art_type].blur_live and "processed_path" in record:
+                    record["processed_path"] = shared["contexts"][art_type].decoded_url
             return policy.flatten_art_attributes(records.items())
         except _Stopped:
             return None

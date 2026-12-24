@@ -135,6 +135,7 @@ class ArtOpts:
     :param crop: Enable crop.
     :param blur: Enable blur.
     :param blur_radius: Blur radius override.
+    :param blur_live: Return the source URL as the art; the skin's Kodi blurs it.
     :param darken: Darken options for this art_type.
     :param edge_trim: Border to discard before blurring, percent per side.
     :param ratio: Contrast target for compose.
@@ -151,6 +152,7 @@ class ArtOpts:
     crop: bool
     blur: bool
     blur_radius: int | None
+    blur_live: bool
     darken: DarkenOpts | None
     edge_trim: float
     ratio: float
@@ -207,6 +209,7 @@ class ArtOpts:
             crop=parse_bool(params.get(f"{art_type}_crop")),
             blur=parse_bool(params.get(f"{art_type}_blur")),
             blur_radius=to_int(params.get(f"{art_type}_blur_radius"), None),
+            blur_live=parse_bool(params.get(f"{art_type}_blur_live")),
             darken=(
                 DarkenOpts.from_params(params, art_type)
                 if art_type in ("background", "icon")
