@@ -206,7 +206,8 @@ class Slideshow:
 
         :return: "" for profile 1, "2" for profile 2.
         """
-        if not condition("Skin.HasSetting(slideshow2)"):
+        # Read as a label ("True" or empty) as a condition waits for Kodi's next frame.
+        if not infolabel("Skin.HasSetting(slideshow2)"):
             return ""
         hour = time.localtime().tm_hour
         start = self._timer_hour("slideshow_start", 6)

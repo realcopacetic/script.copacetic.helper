@@ -19,6 +19,7 @@ from xbmcgui import Window
 
 from resources.lib.shared.geometry import PlacementOpts, align_x, align_y, compute_rect
 from resources.lib.shared import logger as log
+from resources.lib.shared.placement import move
 from resources.lib.shared.text import fit_lines, plain_text, skin_metric
 from resources.lib.shared.utilities import home, infolabel, to_int, topmost_window_id
 
@@ -223,9 +224,11 @@ def type_line(
     if _superseded():
         return _abort("superseded")
 
-    control.setWidth(width)
+    if control.getWidth() != width:
+        control.setWidth(width)
+    # Always: a text box's getHeight is its last layout's, which a hide can leave old.
     control.setHeight(line_h)
-    control.setPosition(posx, posy)
+    move(control, posx, posy)
 
     current_height = line_h
     current_posy = posy

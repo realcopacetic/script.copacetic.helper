@@ -3439,7 +3439,6 @@ class ProgressbarTest(unittest.TestCase):
             *area_patches("get_infolabels", label_reads(self.label)),
             *area_patches("infolabel", self.label),
             (progress.time, "strptime", kodi_strptime),
-            (progress, "condition", lambda expr: self.watched),
             (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches("getCurrentWindowId", lambda: 10025),
@@ -3462,7 +3461,10 @@ class ProgressbarTest(unittest.TestCase):
         self.handler.again = None  # a plugin call's; served, its list's re-serve
 
     def label(self, path):
-        return self.labels.get(path.removeprefix("Container(50).ListItem."), "")
+        field = path.removeprefix("Container(50).ListItem.")
+        if field == "Overlay" and self.watched:
+            return "OverlayWatched.png"
+        return self.labels.get(field, "")
 
     def prop_all(self, **labels):
         self.labels = labels
