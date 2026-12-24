@@ -146,7 +146,7 @@ class ReapTest(unittest.TestCase):
             monitor._pause_session()
         self.assertEqual(monitor._parked_at, 100.0)
 
-    def test_a_film_opened_over_the_trailer_is_never_paused(self):
+    def test_a_film_opened_over_the_trailer_is_not_paused(self):
         monitor = object.__new__(player.PlayerMonitor)
         monitor._parked_at = 0.0
         with (
