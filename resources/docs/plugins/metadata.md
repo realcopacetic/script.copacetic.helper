@@ -263,13 +263,14 @@ breaks the lines exactly where the helper measured them.
 The width is measured the way Kodi draws the font at the current screen resolution,
 with sizes in 1920×1080 skin pixels, and lines break where Kodi breaks them: at plain
 spaces (a no-break space holds), with a word wider than the label cut after the last
-letter that fits. Results are cached by the font's name, so after changing the font in `Font.xml` run
-[`clear_cache`](../script/actions.md#clear_cache).
+letter that fits. The helper keeps 1% of the width spare, as Kodi's text shaping can
+draw some letter pairs a little wider than the font's own widths say. Results are
+cached by the font's file and size, so a font changed in `Font.xml` is measured again.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `truncate_width` | whole number (skin pixels) | `0` | Width of the label. `0` turns cutting off. |
-| `truncate_font` | a font name from your `Font.xml`, e.g. `description_l` | — | Font of the label. The helper reads its file and size from the first fontset in `16x9/Font.xml`. Required with `truncate_width`: without it the label is not cut and a warning is logged. A name that is not in `Font.xml` logs a warning and the text is returned uncut. |
+| `truncate_font` | a font name from your `Font.xml`, e.g. `description_l` | — | Font of the label. The helper reads its file and size from `16x9/Font.xml`, in the fontset the user has picked (else the first). Required with `truncate_width`: without it the label is not cut and a warning is logged. A name that is not in `Font.xml` logs a warning and the text is returned uncut. |
 | `truncate_lines` | whole number | `3` | Most lines to keep. |
 | `truncate_label` | any text | — | Text to cut. |
 | `truncate_label_id` | control id | — | Read the text from this label control instead (`Control.GetLabel`). It is read when the call starts, before any TMDB wait, so a label that follows the focus still gives this item's text. |
