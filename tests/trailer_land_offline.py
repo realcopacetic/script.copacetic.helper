@@ -141,9 +141,21 @@ class ReapTest(unittest.TestCase):
         with (
             mock.patch.object(player, "json_call"),
             mock.patch.object(player.time, "monotonic", lambda: 100.0),
+            mock.patch.object(monitor, "_is_trailer_playback", lambda: True),
         ):
             monitor._pause_session()
         self.assertEqual(monitor._parked_at, 100.0)
+
+    def test_a_film_opened_over_the_trailer_is_never_paused(self):
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._parked_at = 0.0
+        with (
+            mock.patch.object(player, "json_call") as call,
+            mock.patch.object(monitor, "_is_trailer_playback", lambda: False),
+        ):
+            monitor._orphan_trailer()  # focus left the row: the film is the player
+        call.assert_not_called()
+        self.assertEqual(monitor._parked_at, 0.0)
 
     def test_reap(self):
         props, did = {"trailer_state": "orphaned"}, []
