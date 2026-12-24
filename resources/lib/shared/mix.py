@@ -2,8 +2,9 @@
 
 """
 Music mixes: songs drawn around seed songs, artists or genres and spread so no
-artist bunches; the daily mix cards from what you played lately. Called by
-library/music.py, plugin/areas/widgets.py, service/ (monitor, player), script/actions.py.
+artist bunches; the daily mix cards from what you played lately, and a mix saved as a
+playlist. Called by library/music.py, plugin/areas/widgets.py, service/ (monitor,
+player), script/actions.py.
 """
 
 import random
@@ -11,10 +12,14 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from datetime import date, datetime, time, timedelta
 from functools import reduce
+from itertools import count
 from math import ceil
 from operator import itemgetter
 
+import xbmcvfs
+
 from resources.lib.shared.genres import genre_bucket
+from resources.lib.shared.paths import folder
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import json_call
 
@@ -459,3 +464,35 @@ def recheck_similar(key: str, mix: dict) -> None:
     # Only while this key still holds this mix.
     if look_up_similar(mix):
         ApiCacheHandler().expire_held(_mix_key(key), mix)
+
+
+def save_playlist(name: str, songs: Sequence[dict]) -> tuple[str, bool]:
+    """
+    Saves songs as a music playlist, as Kodi saves a queue (CPlayListM3U::Save), never
+    over another: a name taken by other songs is numbered.
+
+    :param name: File name, without its extension.
+    :param songs: Song dicts with file, artist and label, in play order.
+    :return: The playlist's name; False if it already held these songs, else True.
+    """
+    lines = (f"#EXTINF:0,{s['artist'][0]} - {s['label']}\n{s['file']}\n" for s in songs)
+    data = f"#EXTM3U\n{''.join(lines)}".encode()
+    # special://musicplaylists/ is a multipath, which Kodi can't write to.
+    playlists = json_call(
+        "Settings.GetSettingValue",
+        params={"setting": "system.playlistspath"},
+        parent="save_playlist",
+    )["result"]["value"]
+    title = name
+    for n in count(2):
+        path = f"{folder(playlists)}music/{title}.m3u8"
+        if not xbmcvfs.exists(path):
+            break
+        with xbmcvfs.File(path) as file:
+            if file.readBytes() == data:
+                return title, False
+        title = f"{name} ({n})"
+    with xbmcvfs.File(path, "w") as file:
+        if not file.write(data):
+            raise OSError(f"not written: {path}")
+    return title, True

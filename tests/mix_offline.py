@@ -6,6 +6,7 @@ count for (their own albums), plays its familiar seeds first and keeps to keep;
 daily mixes: genre buckets by songs played, kept until midnight and replayed as kept,
 redrawn once a lead's similar artists answer otherwise; the cards name the list's
 artists in play order; a card's click plays its bucket, a genre node's its genre;
+a card's Save keeps the same list as a playlist, never over another;
 a song's mix plays from cached similar artists, then looks them up online;
 a recent mix seeds from dated plays only and says so when there are none;
 the queue grows below ten songs left, only from the queue, kept to a mix's genres.
@@ -41,6 +42,7 @@ sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0  # handlers imports it
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.library import music  # noqa: E402
+from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import player  # noqa: E402
 from resources.lib.shared import mix  # noqa: E402
 
@@ -722,6 +724,90 @@ class Click(unittest.TestCase):
             played = self.start("album")
         played["play_files"].assert_not_called()
         self.assertEqual(played["toasts"], [])
+
+
+class Save(unittest.TestCase):
+    """A card's Save: actions.save_mix over a music playlists folder in memory."""
+
+    NAME = f"RB-Soul mix {date.today()}"
+    FOLDER = "special://profile/playlists/"
+
+    def setUp(self):
+        self.files, self.writes = {}, True
+        self.songs = [
+            {"file": "/m/Björk.flac", "artist": ["Björk", "Tricky"], "label": "Jóga"},
+            {"file": "/m/2.flac", "artist": ["Low"], "label": "Words"},
+        ]
+        test = self
+
+        class File:
+            def __init__(self, path: str, mode: str = "r"):
+                self.path = path
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+            def readBytes(self) -> bytearray:
+                return bytearray(test.files[self.path])
+
+            def write(self, data: bytes) -> bool:
+                if test.writes:
+                    test.files[self.path] = data
+                return test.writes
+
+        vfs = mock.Mock(File=File, exists=self.files.__contains__)
+        for target, name, value in (
+            (mix, "xbmcvfs", vfs),
+            (mix, "json_call", lambda *a, **k: {"result": {"value": self.FOLDER}}),
+            (mix, "genre_ids", lambda: {"R*B/Soul": 3}),
+            (mix, "kept_mix", self.kept),
+            (actions, "ADDON", mock.Mock()),
+        ):
+            patcher = mock.patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        actions.ADDON.getLocalizedString = {32838: "%s mix"}.get
+
+    def kept(self, key: str, stale: bool) -> dict:
+        self.assertEqual((key, stale), (mix.card("R*B/Soul"), True))
+        return {"songs": self.songs}
+
+    def save(self, id: str = "3") -> str:
+        """The playlist the toast names."""
+        with mock.patch.object(actions.xbmcgui, "Dialog", create=True) as dialog:
+            actions.save_mix(id=id)
+        return dialog.return_value.notification.call_args.args[1]
+
+    def path(self, name: str) -> str:
+        return f"{self.FOLDER}music/{name}.m3u8"
+
+    def test_the_card_s_songs_in_order_as_kodi_saves_a_queue(self):
+        self.assertEqual(self.save(), self.NAME)  # a name every file system takes
+        self.assertEqual(
+            self.files[self.path(self.NAME)].decode(),
+            "#EXTM3U\n#EXTINF:0,Björk - Jóga\n/m/Björk.flac\n"
+            "#EXTINF:0,Low - Words\n/m/2.flac\n",
+        )
+
+    def test_saved_again_only_with_other_songs_and_never_over_another(self):
+        self.save()
+        first = dict(self.files)
+        self.assertEqual(self.save(), self.NAME)
+        self.assertEqual(self.files, first)
+        self.songs = self.songs[::-1]
+        for _ in range(2):
+            self.assertEqual(self.save(), f"{self.NAME} (2)")
+        self.assertEqual(self.files | first, self.files)
+        self.assertEqual(len(self.files), 2)
+
+    def test_a_folder_that_takes_no_file_or_a_genre_gone_writes_nothing(self):
+        self.writes = False
+        self.assertEqual(self.save(), self.NAME)
+        self.assertEqual(self.save("8"), "")
+        self.assertEqual(self.files, {})
 
 
 class Rail(unittest.TestCase):

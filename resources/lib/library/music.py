@@ -142,8 +142,8 @@ def mix_cards(
 ) -> list[DirectoryItem]:
     """
     Daily mixes as cards, named by their most played genre still in the library:
-    "<genre> mix", that genre and its bucket, an eyebrow with its count, its artists in
-    play order (MIX_NAMES named, MIX_SLIDES thumbs). Opens that genre; a click plays it.
+    "<genre> mix", its bucket, an eyebrow with its count, its artists in play order
+    (MIX_NAMES named, MIX_SLIDES thumbs). Opens the genre; a click plays it, Save saves it.
 
     :param mixes: (card, kept_mix dict) pairs, each with a genre still in the library.
     :param ids: The library's genre ids by name (genre_ids).
@@ -194,6 +194,8 @@ def mix_cards(
                 "mix_genreid": str(ids[genre]),
             }
         )
+        run = f"RunScript(script.copacetic.helper,action=save_mix,id={ids[genre]})"
+        li.addContextMenuItems([(ADDON.getLocalizedString(32865), run)])
         cards.append((f"musicdb://genres/{ids[genre]}/", li, True))
     return cards
 

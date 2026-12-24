@@ -11,6 +11,7 @@ import os
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
+from datetime import date
 from functools import cache, partial, reduce
 from urllib.parse import quote, urlsplit
 
@@ -2560,6 +2561,33 @@ def _recent_songs() -> list[dict]:
 
 # Former name, kept for skins that call it.
 REGISTRY["play_radio"] = start_mix
+
+
+@action
+def save_mix(id: str, **kwargs: str) -> None:
+    """
+    Saves a daily mix card's songs, the list its click plays, as a music playlist named
+    for the card and the day (shared.mix.save_playlist).
+
+    :param id: The card's genre ID (mix_genreid).
+    """
+    from resources.lib.apis.cache import cache_only
+    from resources.lib.shared.art_details import safe
+    from resources.lib.shared.mix import card, genre_ids, kept_mix, save_playlist
+
+    name = ""
+    try:
+        # A KeyError when the genre left the library since its card loaded.
+        genre = {v: k for k, v in genre_ids().items()}[to_int(id)]
+        with cache_only():
+            songs = kept_mix(card(genre), stale=True)["songs"]
+        name = safe(f"{ADDON.getLocalizedString(32838) % genre} {date.today()}")
+        name, saved = save_playlist(name, songs)
+        heading = 32866 if saved else 32867
+    except Exception:
+        log.exception(f"save_mix: genre {id}'s mix not saved")
+        heading = 32868
+    xbmcgui.Dialog().notification(ADDON.getLocalizedString(heading), name)
 
 
 def _languages(lang: str) -> list[str]:
