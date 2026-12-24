@@ -6,14 +6,18 @@ publishes one set of window properties per slide on an interval. Run by
 service/monitor.py.
 """
 
+import json
 import random
 import time
 from urllib.parse import parse_qsl, quote
+
+import xbmcvfs
 
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
+from resources.lib.service.kept import KEPT
 from resources.lib.shared import logger as log
 from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.utilities import (
@@ -93,7 +97,7 @@ class Slideshow:
         ".avif",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, kept: dict | None = None) -> None:
         """Initialise processing pipeline and scheduling state."""
         self.image_processor = ImageEditor().image_processor
         self.art = []
@@ -108,6 +112,10 @@ class Slideshow:
         self.query = ""
         # The session's first slide becomes the next splash.
         self.splash_due = True
+        if kept and tuple(kept["profile"]) == (profile := self._config()):
+            self.profile, self.query = profile, kept["query"]
+            self.shown = kept["item"], kept["fanart"]
+            self.next_slide_at = time.monotonic() + self._interval()
 
     def tick(self) -> None:
         """
@@ -180,6 +188,7 @@ class Slideshow:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
                 if self.splash_due:
+                    self._keep(item, fanart, query, slide)
                     self.splash_due = not save_splash(
                         self.image_processor, fanart, self._splash_blur(slide, query)
                     )
@@ -187,6 +196,18 @@ class Slideshow:
                 self.next_slide_at = end + interval
             elif self.art:
                 self.next_slide_at = start
+
+    def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
+        """Keep a slide for the next start to show before anything is imported."""
+        record = {
+            "profile": self.profile,
+            "item": item,
+            "fanart": fanart,
+            "query": query,
+            "slide": slide,
+        }
+        with open(xbmcvfs.translatePath(KEPT), "w", encoding="utf-8") as file:
+            json.dump(record, file)
 
     def _config(self) -> tuple[str, str]:
         """
