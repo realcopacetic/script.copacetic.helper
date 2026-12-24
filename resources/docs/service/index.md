@@ -554,7 +554,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `extras/templates/mappings/mappings_emulators.json` | Skin file | When a game starts | [Games](games.md#the-emulators-mapping) |
 | `Window.IsActive(gameosd)` | Boolean condition | Each poll | [Games](games.md#when-the-game-osd-opens) |
 | `game_blur_off` | Window property | When the game OSD opens | [Games](games.md#when-the-game-osd-opens) |
-| `title_identity` | Font in `Font.xml` (first fontset) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
+| `title_identity` | Font in `Font.xml` (the fontset the user has picked, else the first) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
 | `lyrics_list` | Window property, on `visualisation` and `musicosd` | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
 | The lists `lyrics_list` names | Container (`NumItems`, `CurrentItem`, focus) | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
 | `slideshow_source`, `slideshow2_source` | Skin string | Each poll | [Slideshow](slideshow.md) |
