@@ -121,6 +121,7 @@ quote, which Kodi's builtin parser acts on:
 | `window` | the ids of the dialogs the lists are in, dot-separated: served in the one on top; under any other dialog (a menu, the spinner) the serve waits until one is (or none is open); absent, the active window |
 | `item` | a container whose item each bind names, read at the serve (a cursor's value names its list); absent, the part of `is` before its last `/` |
 | `echo` | text bound back as `Property(echo)` (an info dialog's open token on its rails' rings) |
+| `follow` | lists served again with another when its late answer lands, as their probes read it: `<list>:<reader>` pairs, dot-separated (a painter's details, then the blur of its portrait). Without it such a list waits for [the net](#the-net) |
 
 With no `lists`, the ring serves the window's last request again under its own mark (an
 info dialog closing back to its window). With no `mark` (bare `serve`), the ring is
