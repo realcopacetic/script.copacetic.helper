@@ -1061,7 +1061,7 @@ so a repeated key's ring finds focus already moved and, with `from`, moves nothi
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `close_editors`, `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
-`rate_song`, `search_backspace`, `set_search_query`, `size_identity` and `skip_segment`;
+`rate_song`, `search_backspace`, `set_edit`, `set_search_query`, `size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
 `dynamic_settings_window`, `info`, `info_back`, `info_swap`, `play_album_resume`,
 `play_item`, `play_items`, `play_trailer`, `player_stream`, `rails_reset`, `shuffle`,
