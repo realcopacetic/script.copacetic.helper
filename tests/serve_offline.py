@@ -6,7 +6,8 @@ ring runs the focus action, one at a time (a second Left's from moves nothing), 
 that raises is logged and the next runs, as does a worker's pass; a probe's
 params are handled (a plugin prefix dropped) and bound with the ring's is, the item
 before its visit and the probe text, none binds one blank item, an empty probe nothing,
-wait is read again (5 s at most); under a dialog the request waits (a probe, line or
+wait is read again (5 s at most); under a dialog the request waits, or steps aside for
+the net under one the service serves (a probe, line or
 slide read a new dialog answered too; a handler that stopped is read again once), and a
 newer ring, a window change or a moved mark drops it unbound; a list a dialog covered
 mid-run is owed again; a list bound for the arrival from the same probe text
@@ -459,6 +460,15 @@ class ServeTest(unittest.TestCase):
         ):
             self._run(server, SETTLE)
         server._bind.assert_not_called()
+
+    def test_a_window_ring_under_a_served_dialog_steps_aside(self) -> None:
+        server = _server()
+        _kept(server, 12003, ITEM)  # info, opened as the move's late ring came
+        with patch.object(serve, "topmost_window_id", return_value=12003):
+            self._run(server, SETTLE)
+        server._handle.assert_not_called()
+        self.assertIs(server.last[WINDOW], SETTLE)  # the net's once info closes
+        self.assertTrue(server.net and server.rung.is_set())  # the net's, for info
 
     def test_a_moved_cursor_drops(self) -> None:
         server = _server()
