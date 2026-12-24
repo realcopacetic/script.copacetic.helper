@@ -3332,6 +3332,19 @@ class ShuffledTest(unittest.TestCase):
         self.assertEqual(url, "videodb://tvshows/titles/7/")
         item.getVideoInfoTag().setGenres.assert_called_with(["Drama"])
 
+    def test_a_music_list_has_thumbs(self):
+        answer = {"result": {"files": [{"file": "musicdb://genres/1/", "label": "A"}]}}
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", lambda _: json.dumps(answer)),
+            *area_patches("ListItem", mock.MagicMock()),
+        )
+        query = "info=shuffled&randomise=1&path=musicdb://genres/"
+        ((_, item, _),) = handlers.PluginHandlers(
+            {"randomise": "1"}, query=query
+        ).shuffled()
+        item.setArt.assert_called_with({"thumb": "DefaultFolder.png"})
+
     def test_no_path(self):
         self.assertIsNone(handlers.PluginHandlers({"info": "shuffled"}).shuffled())
 

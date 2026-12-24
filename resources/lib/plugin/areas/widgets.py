@@ -500,6 +500,9 @@ class WidgetHandlers:
                 # Kodi gives a show's folder on disk as its file.
                 url = f"{_TITLES}{item['id']}/"
                 li.getVideoInfoTag().setGenres(item["genre"])
+            elif path.startswith(("musicdb://", "library://music/")):
+                # With no thumb, Kodi opens the music database again for each item.
+                li.setArt({"thumb": "DefaultFolder.png"})
             items.append((url, li, True))
         return seeded_sort(items, self.randomise, key=itemgetter(0))
 
