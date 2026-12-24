@@ -29,7 +29,9 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.parser import parse_plugin_argv
 from resources.lib.shared.text import row_width
 from resources.lib.shared.utilities import (
+    IMAGES,
     condition,
+    get_total_size,
     home,
     infolabel,
     json_call,
@@ -119,6 +121,10 @@ LEAD = 1.5
 HOLD_POLL = 0.25
 # The most columns a grid has: a longer move is a jump.
 ROW_MAX = 12
+# Seconds an artwork list rests, nothing playing, before the rest of it is prepared.
+REST = 3
+# Bytes the helper's images may fill before a rest makes no more.
+REST_ROOM = 256 << 20
 # A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
@@ -215,6 +221,7 @@ class Ahead(NamedTuple):
     window_id: int
     query: str
     offsets: tuple[int, ...]
+    rest: int
 
 
 class Again(NamedTuple):
@@ -525,6 +532,9 @@ class Server:
         # The neighbours to make, as the worker leaves the thread free to.
         self.next, self.noted, self.free = None, Event(), Event()
         self.places = {}
+        # Each artwork list's last recipe, by window and target, the newest last (read
+        # from the last session's by _prepare); and each list's items made at rest.
+        self.recipes, self.rested = None, {}
         self.kept = {}
         self.calls = SimpleQueue()
         self.wire = None
@@ -584,6 +594,11 @@ class Server:
                 self.asked.setdefault(place, set()).update(asked)
             if not (self.busy or self.rung.is_set()):
                 self._again()
+
+    def rest(self) -> None:
+        """Playback stopped: the last artwork list's rest, put off for it, starts over."""
+        if (ahead := self.next) and ahead.rest:
+            self.noted.set()
 
     def refill(self) -> None:
         """
@@ -983,14 +998,15 @@ class Server:
         self.places[place] = position, step
         steps = (step, 2 * step, -step) if abs(step) == 1 else (step, 1, -1)
         steps = steps[: to_int(fields["ahead"], 0)]
-        self.next = Ahead(request, window_id, query, steps)
+        rest = to_int(fields.get("rest"), 0)
+        self.next = Ahead(request, window_id, query, steps, rest)
         self.noted.set()
 
     def _prepare(self) -> None:
         """
         Make the last artwork list's neighbours' images while the worker is free or
-        waits on a probe. A serve, a move or a dialog ends it between images; what is
-        made stays cached, and the rest goes on once the worker is free again.
+        waits on a probe, then its rest's (_rest). A serve, a move or a dialog ends it
+        between images; what is made stays cached, and it goes on once the worker is free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS
@@ -999,7 +1015,7 @@ class Server:
             self.noted.clear()
             if self.stopped:
                 return
-            request, window_id, query, offsets = ahead = self.next
+            request, window_id, query, offsets, rest = ahead = self.next
             over = lambda: (
                 self.stopped
                 or self.next is not ahead
@@ -1010,16 +1026,106 @@ class Server:
             params = parse_plugin_argv(["", "", query], raw=ART_URLS)
             # Named as a dialog's serve is; a window's reads the active one.
             window = window_id if request.windows else 0
+            recipe = None
             try:
                 if not over():
-                    PluginHandlers(params, busy, window=window)._prepare_neighbours(
-                        offsets
-                    )
+                    handler = PluginHandlers(params, busy, window=window)
+                    recipe = handler._prepare_neighbours(offsets)
             except Exception:
                 log.exception(f"{self.__class__.__name__} → neighbours of {request}")
                 continue
+            if rest and recipe and self.free.is_set():
+                try:
+                    place = window_id, params.get("target")
+                    self._keep_recipe(place, (query, recipe, window))
+                    self._rest(window_id, rest, over)
+                except Exception:
+                    log.exception(f"{self.__class__.__name__} → rest of {request}")
             if not self.free.is_set() and not over():
                 self.noted.set()
+
+    def _keep_recipe(self, place: tuple[int, str | None], made: tuple) -> None:
+        """
+        Note a list's recipe as the newest, and keep it for the next session when it
+        makes other images than the list's last.
+
+        :param place: The list's window and target.
+        :param made: Its query, recipe and named window.
+        """
+        from resources.lib.plugin.areas.artwork import read_recipes, write_recipes
+
+        if self.recipes is None:
+            self.recipes = read_recipes()
+        last = self.recipes.pop(place, None)
+        self.recipes[place] = made
+        if not last or last[1].shape() != made[1].shape():
+            write_recipes(self.recipes)
+
+    def _rest(self, window_id: int, rest: int, over: Callable[[], bool]) -> None:
+        """
+        Once a list has rested (REST) with nothing playing, make the images of the rest
+        of it, nearest first, then of the window's other lists served before, cold art
+        fetched first. A ring, playback or a dialog ends it between images; after each
+        item Kodi gets as long again. Nothing is made once the images fill REST_ROOM.
+
+        :param window_id: The rested list's window.
+        :param rest: The items to make each way.
+        :param over: Whether the rested list's serve no longer stands.
+        """
+        from resources.lib.art.opts import ART_URLS
+        from resources.lib.plugin.handlers import PluginHandlers
+
+        busy = lambda: (
+            self.noted.is_set()
+            or not self.free.is_set()
+            or over()
+            or condition("Player.HasMedia")
+        )
+        if self.noted.wait(REST) or busy():
+            return
+        lists = [kv for kv in reversed(self.recipes.items()) if kv[0][0] == window_id]
+        landings, steps = [], []
+        for other, (place, (query, recipe, window)) in enumerate(lists):
+            params = parse_plugin_argv(["", "", query], raw=ART_URLS)
+            handler = PluginHandlers(params, busy, window=window)
+            container = handler.target_container
+            if not (total := to_int(infolabel(f"{container}.NumItems"), 0)):
+                continue
+            at = to_int(infolabel(f"{container}.CurrentItem"), 0)
+            # A list that reads the same holds the same items: a new one comes first.
+            first = infolabel(f"{container}.ListItemAbsolute(0).Label")
+            reads = total, first, recipe.shape()
+            if self.rested.get(place, (None,))[0] != reads:
+                self.rested[place] = reads, set()
+            made = self.rested[place][1]
+            # The rested list's own item was served.
+            if not other:
+                made.add(at % total)
+            near = chain.from_iterable((n, -n) for n in count(1))
+            # Another list is landed on at its own item, which may be new since.
+            offsets = (
+                islice(chain((0,), near), min(rest, total))
+                if other
+                else islice(near, min(2 * rest, total - 1))
+            )
+            todo = [
+                (handler, recipe, made, spot, offset)
+                for offset in offsets
+                if (spot := (at + offset) % total) not in made
+            ]
+            landing = todo[:1] if other and todo and not todo[0][4] else []
+            landings += landing
+            steps += todo[len(landing) :]
+        # Each other list's own item first: where a move to it lands.
+        if not (work := landings + steps) or get_total_size(IMAGES) >= REST_ROOM:
+            return
+        for handler, recipe, made, spot, offset in work:
+            began = time.monotonic()
+            if not handler._prepare_items(recipe, (offset,), fetch=True):
+                return
+            made.add(spot)
+            if self.noted.wait(time.monotonic() - began):
+                return
 
     def _serve(self, arrival: Request, net: bool = False) -> None:
         """

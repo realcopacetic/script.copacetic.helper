@@ -936,6 +936,7 @@ class Neighbours(unittest.TestCase):
         near: dict[str, str],
         cached: tuple[str, ...] = ("p1.jpg", "f1.jpg", "l1.png"),
         over: tuple[bool, ...] = (),
+        fetched: dict[str, bool | None] | None = None,
         **params: str,
     ) -> list[tuple[dict, dict, str | None]]:
         """
@@ -944,6 +945,7 @@ class Neighbours(unittest.TestCase):
         :param near: The neighbour's labels, by field (Art(poster), Label, Year).
         :param cached: The images Kodi has a copy of.
         :param over: Whether the serve is over, at each ask; then not.
+        :param fetched: Made at rest: what a fetch of each image Kodi lacks answers.
         :param params: Params over PARAMS.
         """
         own = {
@@ -977,7 +979,13 @@ class Neighbours(unittest.TestCase):
                 editor, "ImageEditor", lambda: SimpleNamespace(image_processor=images)
             ),
         ):
-            handler._prepare_neighbours((1,))
+            if fetched is None:
+                handler._prepare_neighbours((1,))
+            else:
+                with mock.patch.object(cache, "fetch_ahead", fetched.get):
+                    self.went_on = handler._prepare_items(
+                        handler._recipe(), (1,), fetch=True
+                    )
         return runs
 
     NEAR = {
@@ -1018,6 +1026,33 @@ class Neighbours(unittest.TestCase):
 
     def test_a_move_during_the_reads_makes_nothing(self):
         self.assertEqual(self.made(self.NEAR, over=(True,)), [])
+
+    def test_at_rest_art_kodi_lacks_is_fetched_first(self):
+        fetched = {"f1.jpg": True, "l1.png": False}
+        ((jobs, *_),) = self.made(self.NEAR, cached=("p1.jpg",), fetched=fetched)
+        self.assertEqual(set(jobs), {"background", "icon"})
+        self.assertTrue(self.went_on)
+
+    def test_a_server_that_keeps_a_fetch_waiting_ends_the_rest(self):
+        runs = self.made(self.NEAR, cached=("p1.jpg",), fetched={"f1.jpg": None})
+        self.assertEqual((runs, self.went_on), ([], False))
+
+    def test_a_recipe_makes_the_same_of_any_item(self):
+        recipe = areas_artwork.Recipe(
+            self.PARAMS | {"icon_url": "a"}, {"icon": "x"}, []
+        )
+        other = recipe._replace(params=recipe.params | {"icon_url": "b"})
+        radius = recipe._replace(params=recipe.params | {"icon_blur_radius": "9"})
+        self.assertEqual(recipe.shape(), other.shape())
+        self.assertNotEqual(recipe.shape(), radius.shape())
+
+    def test_recipes_are_kept_for_the_next_session(self):
+        recipe = areas_artwork.Recipe({"a": "b"}, {"icon": "poster"}, ["Heat", "1995"])
+        kept = {(10000, "3200"): ("q", recipe, 0), (10025, None): ("r", recipe, 10025)}
+        with mock.patch.object(areas_artwork, "RECIPES", STAGE / "recipes.json"):
+            self.assertEqual(areas_artwork.read_recipes(), {})
+            areas_artwork.write_recipes(kept)
+            self.assertEqual(areas_artwork.read_recipes(), kept)
 
 
 if __name__ == "__main__":
