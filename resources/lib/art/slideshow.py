@@ -16,7 +16,7 @@ from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
-from resources.lib.service.kept import KEPT, build_marks
+from resources.lib.service.kept import KEPT, PROPS, build_marks
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
@@ -34,19 +34,6 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-PROPS = (
-    "slideshow_fanart",
-    "slideshow_blur",
-    "slideshow_clearlogo",
-    "slideshow_title",
-    "slideshow_darken",
-    "slideshow_slot",
-    "slideshow_clearlogo_a",
-    "slideshow_title_a",
-    "slideshow_clearlogo_b",
-    "slideshow_title_b",
-    "slideshow_empty",
-)
 # The full-screen windows that show no slide: the visualisation shows its blur.
 UNSEEN = f"[{FULL_SCREEN}] + !Window.IsActive(visualisation)"
 
@@ -114,9 +101,14 @@ class Slideshow:
         self.query = ""
         # The session's first slide becomes the next splash.
         self.splash_due = True
+        # Slides are kept only once no build is due, whose dots go up before any slide.
+        self.settled = False
+        self.unkept, self.marks = None, None
+        self.from_kept = False
         if kept and tuple(kept["profile"]) == (profile := self._config()):
             self.profile, self.query = profile, kept["query"]
             self.shown = kept["item"], kept["fanart"]
+            self.from_kept = True
             self.next_slide_at = time.monotonic() + self._interval()
 
     def tick(self) -> None:
@@ -125,6 +117,9 @@ class Slideshow:
         one rest first as a window opens on it or full screen closes; when only the
         skin's params change, republish its darken, also under a paused visualisation.
         """
+        if self.settled and self.unkept:
+            unkept, self.unkept = self.unkept, None
+            self._keep(*unkept)
         now = time.monotonic()
         # 0.0 is the service asking for a slide at once.
         forced = not self.next_slide_at or self._config() != self.profile
@@ -173,7 +168,7 @@ class Slideshow:
         start = time.monotonic()
         self.next_slide_at = start + interval
         if not self.art:
-            if changed:
+            if changed or self.from_kept:
                 clear_slides()
                 self.shown = None
             # Tells the splash it needn't wait.
@@ -189,11 +184,11 @@ class Slideshow:
             if slide:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
+                self.from_kept = False
+                # Another window's darkening would show on Home at the next start.
+                if condition("Window.IsActive(home)"):
+                    self.unkept = item, fanart, query, slide
                 if self.splash_due:
-                    try:
-                        self._keep(item, fanart, query, slide)
-                    except OSError:
-                        log.exception(f"{self.__class__.__name__} → Slide not kept")
                     self.splash_due = not save_splash(
                         self.image_processor, fanart, self._splash_blur(slide, query)
                     )
@@ -203,13 +198,21 @@ class Slideshow:
                 self.next_slide_at = start
 
     def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
-        """Keep a slide for the next start to show before anything is imported."""
+        """
+        Keep a slide for the next start to show before anything is imported: the first
+        of a session, and again once a build or an install would rule it out.
+        """
         outputs = [
             skin_path(config["write_path"]) for config in BUILDER_CONFIG.values()
         ]
+        try:
+            if (marks := build_marks(outputs)) == self.marks:
+                return
+        except OSError:
+            return
         record = {
             "outputs": outputs,
-            "build": build_marks(outputs),
+            "build": marks,
             "profile": self.profile,
             "item": item,
             "fanart": fanart,
@@ -217,6 +220,7 @@ class Slideshow:
             "slide": slide,
         }
         write_json(xbmcvfs.translatePath(KEPT), record)
+        self.marks = marks
 
     def _config(self) -> tuple[str, str]:
         """

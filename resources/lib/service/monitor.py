@@ -15,6 +15,7 @@ from typing import Any, Callable
 from xml.etree.ElementTree import ParseError
 
 import xbmc
+import xbmcvfs
 
 from resources.lib.apis import commons
 from resources.lib.apis.tmdb.context import forget_tmdb_id
@@ -30,6 +31,7 @@ from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
 from resources.lib.plugin.ask import ROWS_PROPERTY, STARTING_PROPERTY
 from resources.lib.service import clashes, gui_scale
+from resources.lib.service.kept import KEPT
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
 from resources.lib.service.rows import RowServer
 from resources.lib.service.serve import Server
@@ -249,7 +251,9 @@ class Monitor(xbmc.Monitor):
         """After the first pass, rows of a skin without the service needn't wait."""
         if self.starting:
             self.starting = False
-            window_property(STARTING_PROPERTY)
+            # No GUI calls on Kodi's abort: it may hold the GUI lock.
+            if not self.abortRequested():
+                window_property(STARTING_PROPERTY)
 
     def _guard(self, step: Callable, *args: Any) -> None:
         """
@@ -498,6 +502,9 @@ class Monitor(xbmc.Monitor):
         try:
             try:
                 build, dev = self._planned_build()
+                self.slideshow.settled = not build
+                if build:
+                    xbmcvfs.delete(KEPT)
                 # Before the slide ends the start-up splash, so reload_splash holds it
                 # (60 s cap); not over a film or another's dots.
                 if (
@@ -512,6 +519,7 @@ class Monitor(xbmc.Monitor):
                 if start:
                     self._first_slide()
             written = build and build.run()
+            self.slideshow.settled = not dev
             if not build:
                 # A profile from before copies were kept, or one whose copy is old.
                 save_outputs()

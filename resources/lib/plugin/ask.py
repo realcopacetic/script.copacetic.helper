@@ -71,7 +71,7 @@ def _address() -> str | None:
         if not starting or time.monotonic() > end:
             # Read again: the service sets it before it says it has started.
             return home.getProperty(ROWS_PROPERTY)
-        if monitor.waitForAbort(0.05):
+        if monitor.waitForAbort(0.1):
             return None
     return address
 
