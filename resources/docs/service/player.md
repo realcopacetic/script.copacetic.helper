@@ -310,8 +310,8 @@ and starts after 0 (an intro), so its dots can sit above that line. The label is
 text, empty for a gap;
 the properties are `index` (from 0), `time` (milliseconds, with any `[offset:]`
 applied), `gap` (`true` on an empty line), `long` (`true` when the line needs more than
-two lines 660 px wide in the font named `title_identity` in the skin's `Font.xml` (its
-first fontset), as Kodi wraps it, so a skin can draw it smaller in its playing line's
+two lines 660 px wide in the font named `title_identity` in the skin's `Font.xml` (in
+the fontset the user has picked, else the first), as Kodi wraps it, so a skin can draw it smaller in its playing line's
 box; without that font no line is marked) and `m4`, `m3`, `m2`, `m1`, `p1` ... `p5`
 (the indexes four above to five below this line). The last are for a fade by distance
 from the selected line while the list is browsed. For a match, compare a row's
@@ -334,7 +334,7 @@ from the skin.
 `plugin://script.copacetic.helper/?info=lyrics_plain&wrap_width=660&wrap_font=<font>&revision=$INFO[Window(home).Property(lyrics_revision)]`,
 for a list that scrolls a whole line at a time. The label is the line's text, empty for
 the blank line between verses. With `wrap_width` (skin pixels) and `wrap_font` (a font
-name in the skin's `Font.xml`, its first fontset), a line wider than that is split
+name in the skin's `Font.xml`, in the fontset the user has picked), a line wider than that is split
 where Kodi would wrap it, one item each part; without them, or for a font that isn't
 there, each line is one item. Every item has the same path, so when the list fetches a
 new song's lines Kodi selects the first. The text is also `lyrics_plain`, for a textbox.
