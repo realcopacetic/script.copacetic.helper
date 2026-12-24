@@ -68,6 +68,7 @@ LONG_CALLS = frozenset(
         "info",
         "info_back",
         "info_swap",
+        "load_profile",
         "play_album_resume",
         "play_item",
         "play_items",
