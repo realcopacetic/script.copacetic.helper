@@ -55,7 +55,8 @@ They're different operations and the difference matters:
 | | Keeps user choices? | Regenerates output XML? |
 |---|---|---|
 | **Rebuild** (`action=rebuild`, editor close, dev-mode start) | Yes | Yes |
-| **Reset** (`reset=true`, dev-mode "Reset and rebuild") | No — the active skin's whole file goes back to defaults | Yes |
+| **Reset** (`reset=true`, dev-mode "Reset and rebuild") | No — the active skin's whole file goes back to defaults, after a yes/no dialog | Yes |
+| **Undo last reset** (`undo=true`) | Brings back the file the last reset set aside | Yes |
 | The editor's **Reset** button | No — for that mapping only (or one parent's entries; under `controls` or `item`, only the fields its controls edit in the rows it lists) | Yes, when the window closes |
 
 Removed or reordered `items`, changed `default_order` or an item's `parent`, and want the *list itself* regenerated? That's a reset for an editable list. A fixed list follows `items` on its own: new rows, order, saved values following a field to its new item, and dropping removed items' rows that hold no saved choices. Other metadata and `config_fields` changes are read live, so a rebuild is enough.
