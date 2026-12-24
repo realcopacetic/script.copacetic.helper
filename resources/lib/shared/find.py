@@ -127,7 +127,8 @@ def best(query: str, limit: int) -> list[Title]:
 def next_keys(query: str, count: int) -> list[str]:
     """
     What is likeliest to be typed next, by the votes of the titles with a word starting
-    as the query ends: a character, or a space and one where a word has ended.
+    as the query ends: a character, or a space and one where a word has ended. A
+    repeat of the last character comes first.
 
     :param query: Query text, as typed.
     :param count: Most to return.
@@ -140,7 +141,9 @@ def next_keys(query: str, count: int) -> list[str]:
     for title in titles():
         if after := _after(title.start, typed) or _after(title.words, typed):
             tally[after] += title.weight // VOTE + 500
-    return [key for key, _ in tally.most_common(count)]
+    # The key just typed leads when it can follow: a quick second press lands here.
+    keys = sorted(tally, key=lambda key: (key != typed[-1], -tally[key]))
+    return keys[:count]
 
 
 def _after(words: str, typed: str) -> str:
