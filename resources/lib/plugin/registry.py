@@ -89,6 +89,9 @@ AREAS = {
             "seasons",
             "shuffled",
             "speed_dial",
+            "tonight",
+            "watch_mix",
+            "watch_mixes",
         ),
     ),
 }

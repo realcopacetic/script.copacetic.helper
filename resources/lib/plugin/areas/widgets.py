@@ -15,6 +15,7 @@ from heapq import merge
 from itertools import chain, islice
 from operator import itemgetter
 from typing import Any
+from urllib.parse import urlencode
 
 from xbmc import getLocalizedString
 from xbmcgui import ListItem
@@ -44,6 +45,8 @@ from resources.lib.library.music import (
 from resources.lib.library.pvr import BROADCAST_FIELDS, broadcast_items
 from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
+from resources.lib.shared import watch
+from resources.lib.shared.logger import ADDON_ID
 from resources.lib.shared.mix import genre_ids, kept_mix, leading_cards, played_songs
 from resources.lib.shared.speed_dial import SpeedDial
 from resources.lib.shared.utilities import (
@@ -58,6 +61,14 @@ from resources.lib.shared.utilities import (
 from resources.lib.plugin.areas.base import _VIDEO_METHODS, _MUSIC_NAMES
 
 _TITLES = "videodb://tvshows/titles/"
+# A mix card's list keeps its row's folders and age.
+_WATCH_SCOPE = ("folders", "folders_mode", "max_age")
+# Titles a mix card's plot names, and its count's string by kind.
+_MIX_TITLES = 4
+# The picks whose posters a card slides through, and what it takes from the first.
+_MIX_SLIDES = 6
+_MIX_ART = ("poster", "fanart", "landscape")
+_MIX_COUNT = {"movie": 32874, "tvshow": 32883}
 _TITLES_PATH = re.compile(rf"{_TITLES}(\d+)/(?:(-?\d+)/)?")
 
 
@@ -356,6 +367,139 @@ class WidgetHandlers:
             live = ((key, mix) for key, mix in drawn if ids.keys() & mix["genres"])
             mixes = [*islice(live, self.limit)]
         return mix_cards(mixes, ids) if mixes else None
+
+    @log.duration
+    def tonight(self) -> list[DirectoryItem] | None:
+        """
+        One film or episode for this evening, kept for the day (shared.watch): the
+        first of its shortlist that ends in time and is still unwatched, its reason
+        the item's `reason`. max_age=N keeps to certificates that allow age N.
+        """
+        set_plugincontent(content="videos", category=ADDON.getLocalizedString(32869))
+        scope = self.filter_folders, to_int(self.params.get("max_age"), None)
+        picks = [*watch.kept(*scope)["tonight"]]
+        while pick := watch.fitting(picks, datetime.now()):
+            kind, *named = pick[:4]
+            if items := self._watch_items(kind, [named], episodes=True):
+                watch.note_shown(*scope, pick)
+                items[0][1].setProperty("tonight", "true")
+                return items
+            picks.remove(pick)
+        return None
+
+    @log.duration
+    def watch_mixes(self) -> list[DirectoryItem] | None:
+        """
+        A card per film or TV mix of the day (shared.watch.mixes), with its first
+        picks' art, its titles as the plot and its count as `reason`; a card opens
+        its list (watch_mix). max_age=N keeps to certificates that allow age N.
+        """
+        set_plugincontent(category=ADDON.getLocalizedString(32873))
+        max_age = to_int(self.params.get("max_age"), None)
+        mixes = watch.kept(self.filter_folders, max_age)["mixes"][: self.limit]
+        scope = {key: self.params[key] for key in _WATCH_SCOPE if key in self.params}
+        art = {
+            (kind, row[f"{kind}id"]): row["art"]
+            for kind in watch.METHODS
+            if (
+                leads := [
+                    pick
+                    for mix in mixes
+                    if mix["kind"] == kind
+                    for pick in mix["picks"][:_MIX_SLIDES]
+                ]
+            )
+            for row in self._watch_rows(kind, leads, ["art"])
+        }
+        cards = []
+        for mix in mixes:
+            titles = [title for _, title, _ in mix["picks"]]
+            slides = [
+                found
+                for dbid, *_ in mix["picks"][:_MIX_SLIDES]
+                if (found := art.get((mix["kind"], dbid)))
+            ]
+            posters = [slide["poster"] for slide in slides if "poster" in slide]
+            li = ListItem(mix["label"], offscreen=True)
+            # The first pick's poster and fanart; the picks' posters as its slides.
+            li.setArt(
+                {key: slides[0][key] for key in _MIX_ART if slides and key in slides[0]}
+                | {f"square{n or ''}": url for n, url in enumerate(posters)}
+                | {"icon": "DefaultVideoPlaylists.png"}
+            )
+            if titles[_MIX_TITLES:]:
+                plot = ADDON.getLocalizedString(32841) % ", ".join(titles[:_MIX_TITLES])
+            else:
+                *first, last = titles
+                plot = ADDON.getLocalizedString(32840) % (", ".join(first), last)
+            li.getVideoInfoTag().setPlot(plot)
+            count = _MIX_COUNT[mix["kind"]]
+            li.setProperty("reason", ADDON.getLocalizedString(count) % len(titles))
+            query = urlencode({"info": "watch_mix", "key": mix["key"]} | scope)
+            cards.append((f"plugin://{ADDON_ID}/?{query}", li, True))
+        return cards or None
+
+    @log.duration
+    def watch_mix(self) -> list[DirectoryItem] | None:
+        """
+        One of the day's mixes as a list (key=, as watch_mixes' cards give it), each
+        title's reason its `reason`; those watched since the draw are left out.
+        """
+        max_age = to_int(self.params.get("max_age"), None)
+        mixes = watch.kept(self.filter_folders, max_age)["mixes"]
+        if not (
+            mix := next((m for m in mixes if m["key"] == self.params["key"]), None)
+        ):
+            return None
+        set_plugincontent(content=f"{mix['kind']}s", category=mix["label"])
+        return self._watch_items(mix["kind"], mix["picks"]) or None
+
+    def _watch_rows(
+        self, kind: str, picks: list[list], properties: list[str]
+    ) -> list[dict[str, Any]]:
+        """
+        Kept picks' library rows, in the picks' order.
+
+        :param kind: movie or tvshow.
+        :param picks: [id, title, reason] lists.
+        :param properties: Fields to read.
+        :return: Row dicts; a pick the library lost has none.
+        """
+        order = {dbid: n for n, (dbid, *_) in enumerate(picks)}
+        titles = title_filter(title for _, title, _ in picks)
+        rows = fetch_raw(
+            watch.METHODS[kind], kind, [titles], None, "watch", properties=properties
+        )
+        return sorted(
+            (row for row in rows if row[f"{kind}id"] in order),
+            key=lambda row: order[row[f"{kind}id"]],
+        )
+
+    def _watch_items(
+        self, kind: str, picks: list[list], episodes: bool = False
+    ) -> list[DirectoryItem]:
+        """
+        Kept picks still unwatched as items, in the picks' order, with their reasons.
+
+        :param kind: movie or tvshow.
+        :param picks: [id, title, reason] lists.
+        :param episodes: A show gives its next episode, not itself.
+        :return: (path, ListItem, is_folder) per pick.
+        """
+        fields = trim_properties(kind, HEAVY_FIELDS)
+        rows = self._watch_rows(kind, picks, fields)
+        if kind == "movie":
+            rows = [row for row in rows if not row["playcount"]]
+        elif episodes:
+            kind, rows = "episode", self._next_up_cards(rows)
+        else:
+            rows = [row for row in rows if not row["watchedepisodes"]]
+        reasons = {dbid: reason for dbid, _, reason in picks}
+        owner = "tvshowid" if kind == "episode" else f"{kind}id"
+        items = build_items(rows, kind, tag_applier=apply_videoinfotag)
+        for row, (_, li, _) in zip(rows, items):
+            li.setProperty("reason", reasons[row[owner]])
+        return items
 
     @log.duration
     def random_genre(self) -> list[DirectoryItem] | None:

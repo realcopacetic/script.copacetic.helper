@@ -48,6 +48,8 @@ VIDEO = {
     "Random TV shows": {"info": "random_tvshows"} | SEED,
     "Random genre - movies": {"info": "random_genre", "type": "movie"} | SEED,
     "Random genre - TV shows": {"info": "random_genre", "type": "tvshow"} | SEED,
+    "Tonight": {"info": "tonight"},
+    "For you": {"info": "watch_mixes"},
 }
 MUSIC = {
     "Speed dial": {"info": "speed_dial"},
@@ -57,8 +59,8 @@ MUSIC = {
     "Random genre - artists": {"info": "random_genre", "type": "artist"} | SEED,
 }
 # Listings the root must never offer: they need an item, artist, label or channel,
-# serve the skin's own controls rather than a list to browse, or (daily_mixes) list
-# cards only the skin's rail click plays
+# serve the skin's own controls rather than a list to browse, (daily_mixes) list
+# cards only the skin's rail click plays, or (watch_mix) are one card's list
 EXCLUDED = {
     "actor_credits",
     "art_artist",
@@ -96,6 +98,7 @@ EXCLUDED = {
     "text",
     "top_songs",
     "typewriter",
+    "watch_mix",
     "writer_credits",
 }
 STRINGS = {
@@ -109,6 +112,8 @@ STRINGS = {
     32613: "Random genre - albums",
     32614: "Random genre - artists",
     32826: "Speed dial",
+    32869: "Tonight",
+    32873: "For you",
     32836: "Rediscover",
 }
 
