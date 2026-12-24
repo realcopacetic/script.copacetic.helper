@@ -8,6 +8,7 @@ has its backdrop at once. Imports next to nothing: every start pays for it.
 import json
 import os
 
+import xbmc
 import xbmcvfs
 from xbmcgui import Window
 
@@ -25,18 +26,17 @@ def show_kept() -> dict | None:
         with open(xbmcvfs.translatePath(KEPT), encoding="utf-8") as file:
             kept = json.load(file)
         slide = kept["slide"]
-        if not os.path.isfile(xbmcvfs.translatePath(slide["blur"])):
+        if kept["skin"] != xbmc.getSkinDir() or not os.path.isfile(
+            xbmcvfs.translatePath(slide["blur"])
+        ):
             return None
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError, KeyError, TypeError):
         return None
     for key in ("fanart", "blur", "darken", "clearlogo", "title"):
-        value = slide[key]
-        home.setProperty(f"slideshow_{key}", value) if value else home.clearProperty(
-            f"slideshow_{key}"
-        )
+        home.setProperty(f"slideshow_{key}", slide.get(key) or "")
     for key in ("clearlogo", "title"):
         home.clearProperty(f"slideshow_{key}_b")
-        home.setProperty(f"slideshow_{key}_a", slide[key] or "")
+        home.setProperty(f"slideshow_{key}_a", slide.get(key) or "")
     home.clearProperty("slideshow_empty")
     home.setProperty("slideshow_slot", "a")
     return kept

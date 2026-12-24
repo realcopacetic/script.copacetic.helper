@@ -315,10 +315,13 @@ class Monitor(xbmc.Monitor):
             log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
             self.slideshow = Slideshow(self.kept)
             self.kept = None
-            self.rows = RowServer()
+            if not self.rows:
+                self.rows = RowServer()
             self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
+        if not self.rows:
+            self.rows = RowServer()
         publish_profiles()
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")
