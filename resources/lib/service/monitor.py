@@ -139,6 +139,7 @@ class Monitor(xbmc.Monitor):
     def __init__(self, kept: dict | None = None) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
         self.kept = kept
+        self.starting = True
         self.idle = False
         # An add-on update restarts the service, and Kodi doesn't announce the display
         # off again to it.
@@ -206,7 +207,6 @@ class Monitor(xbmc.Monitor):
         unless empty (Kodi unregisters a skin it is installing); while it opts in, poll
         at most 1 s apart (screensaver: endless queue and lyrics only), else every 2 s.
         """
-        starting = True
         while not self.abortRequested():
             try:
                 skin = skin_path()
@@ -221,9 +221,7 @@ class Monitor(xbmc.Monitor):
                     self._follow(skin, version)
                 elif self.player_monitor and version:
                     self._guard(self._watch_outputs)
-                if starting:
-                    # No service for this skin, so its rows needn't wait.
-                    starting = window_property(STARTING_PROPERTY)
+                self._started()
                 if self.player_monitor and not self.idle:
                     self.poller()
                 elif self.player_monitor and self.player_monitor.isPlayingAudio():
@@ -234,7 +232,7 @@ class Monitor(xbmc.Monitor):
                     self.waitForAbort(2)
             except Exception:
                 # Kodi never restarts a service that ends, so one bad pass isn't fatal.
-                window_property(STARTING_PROPERTY)
+                self._started()
                 log.exception_once(
                     f"{self.__class__.__name__} → Pass failed", self.failures
                 )
@@ -244,6 +242,12 @@ class Monitor(xbmc.Monitor):
         if self.player_monitor:
             self._deactivate(gui=False)
         log.info(f"{self.__class__.__name__} → Stopped")
+
+    def _started(self) -> None:
+        """After the first pass, rows of a skin without the service needn't wait."""
+        if self.starting:
+            self.starting = False
+            window_property(STARTING_PROPERTY)
 
     def _guard(self, step: Callable, *args: Any) -> None:
         """

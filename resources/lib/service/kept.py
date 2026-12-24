@@ -9,25 +9,28 @@ import json
 import os
 
 import xbmc
-import xbmcaddon
 import xbmcvfs
 from xbmcgui import Window
 
 KEPT = "special://profile/addon_data/script.copacetic.helper/slide.json"
+# Kodi writes both anew with every install.
+INSTALLS = (
+    "special://skin/addon.xml",
+    "special://home/addons/script.copacetic.helper/addon.xml",
+)
 
 
 def build_marks(outputs: list[str]) -> list:
     """
-    What a build depends on, cheaply: the skin, both versions and the built files.
+    What a build depends on, cheaply: the skin, both installs and the built files. Not
+    the versions, which a test zip leaves as they were.
 
     :param outputs: The built files' paths.
     :return: A list JSON gives back unchanged.
     """
-    skin = xbmc.getSkinDir()
-    marks = [skin, xbmcaddon.Addon(skin).getAddonInfo("version")]
-    marks.append(xbmcaddon.Addon().getAddonInfo("version"))
-    for path in outputs:
-        stat = os.stat(path)
+    marks = [xbmc.getSkinDir()]
+    for path in (*INSTALLS, *outputs):
+        stat = os.stat(xbmcvfs.translatePath(path))
         marks.append([stat.st_size, stat.st_mtime_ns])
     return marks
 
