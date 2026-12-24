@@ -678,7 +678,7 @@ _CONTENT_GATE = dict.fromkeys(("artists", "albums", "songs"), "music") | {
 def _is_endpoint(path: str) -> bool:
     """
     Return True if path is a content endpoint, returned directly without fetching or
-    drilling into: videodb:// / musicdb:// database paths and *.xsp / *.m3u playlists.
+    drilling into: videodb:// / musicdb:// database paths and *.xsp / *.m3u(8) playlists.
     """
     # Kodi reads a protocol and an extension in any case (CURL::SetProtocol and
     # URIUtils::HasExtension lower-case them).
@@ -686,7 +686,7 @@ def _is_endpoint(path: str) -> bool:
     return (
         any(lowered.startswith(p) for p in _ENDPOINT_PREFIXES)
         or lowered.endswith(".xsp")
-        or lowered.endswith(".m3u")
+        or lowered.endswith((".m3u", ".m3u8"))
     )
 
 
@@ -862,12 +862,12 @@ def _get_directory(path: str, heading: str):
 
 def _walk_playlists(path: str):
     """
-    Recursively collect .xsp and .m3u items from *path*.
+    Recursively collect .xsp, .m3u and .m3u8 items from *path*.
     """
     items = []
     for item in _fetch_raw(path) or []:
         f = item["file"]
-        if f.lower().endswith((".xsp", ".m3u")):
+        if f.lower().endswith((".xsp", ".m3u", ".m3u8")):
             items.append(item)
         elif item["filetype"] == "directory" and not f.lower().endswith(
             (".xml/", ".xml")
@@ -1281,7 +1281,7 @@ def _browse_playlist_list(playlist_items, heading: str):
 
 
 def _suits_media(path: str, media: str) -> bool:
-    """Return True if a playlist suits media: an .m3u, or an .xsp of its types."""
+    """Return True if a playlist suits media: an .m3u(8), or an .xsp of its types."""
     return (
         not path.lower().endswith(".xsp")
         or _read_xsp_type(path) in _PLAYLIST_TYPES[media]
