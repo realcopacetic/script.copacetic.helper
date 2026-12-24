@@ -268,6 +268,9 @@ lead artist's similar artists have changed since (it asks Deezer and ListenBrain
 once playback has started), the card's mix is drawn again on the next load; until
 then the card and its click keep the list it named.
 
+The card's context menu starts with **Save as playlist**, which keeps the day's songs
+as a music playlist ([`save_mix`](../script/actions.md#save_mix)).
+
 Each card is named by the genre of its bucket you played most: its label is *Genre*
 mix and its `Genre` that genre, so a skin's genre icon shows the bucket's.
 `ListItem.Property(eyebrow)` is a short heading with the mix's real length, "Daily mix ·

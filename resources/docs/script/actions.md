@@ -114,6 +114,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`reset_clashes`](#reset_clashes) | Switches back on the add-ons switched off for clashing, and asks about each again |
 | [`resume_last`](#resume_last) | Carries on with the video played last: resumes it, or plays the next episode |
 | [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property, and random genre picks |
+| [`save_mix`](#save_mix) | Saves a daily mix's songs as a music playlist |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
@@ -2265,6 +2266,26 @@ Example from Copacetic, on window load:
 
 ```xml
 <onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:$VAR[random_genre_slots_movie]|tvshow:$VAR[random_genre_slots_tvshow])</onload>
+```
+
+---
+
+## save_mix
+
+Saves a [`daily_mixes`](../plugins/library.md#daily_mixes) card's songs as a music
+playlist: the list its click plays, in the same order. The card's context menu item
+**Save as playlist** runs this action. The playlist is an `.m3u8` in Kodi's music
+playlists folder, as Kodi saves a queue, named for the card and the day, such as
+"Rock mix 2026-12-24". It never replaces another: the same songs saved again are left
+as they are, and other songs under that name get "Rock mix 2026-12-24 (2)". A
+notification says which happened.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | genre database id | required | The card's genre, its `ListItem.Property(mix_genreid)` |
+
+```xml
+<onclick>RunScript(script.copacetic.helper,action=save_mix,id=$INFO[ListItem.Property(mix_genreid)])</onclick>
 ```
 
 ---

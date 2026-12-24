@@ -1378,6 +1378,30 @@ msgctxt "#32864"
 msgid "No playlist, folder or show has its own settings yet."
 msgstr "Żadna lista odtwarzania, folder ani serial nie ma jeszcze własnych ustawień."
 
+#. A context menu item on a daily mix card: keep it short. Saves the mix's songs as a music playlist.
+#: /resources/lib/library/music.py
+msgctxt "#32865"
+msgid "Save as playlist"
+msgstr "Zapisz jako listę odtwarzania"
+
+#. A toast's heading (one line, cut if long): keep it short. Playlists is the place in Kodi's music menu. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32866"
+msgid "Saved to Playlists"
+msgstr "Zapisano w listach odtwarzania"
+
+#. A toast's heading (one line, cut if long): keep it short. The same songs are already saved; its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32867"
+msgid "Already in your playlists"
+msgstr "Już jest w twoich listach odtwarzania"
+
+#. A toast's heading (one line, cut if long): keep it short. Its line is the playlist's name.
+#: /resources/lib/script/actions.py
+msgctxt "#32868"
+msgid "Couldn't save the playlist"
+msgstr "Nie udało się zapisać listy odtwarzania"
+
 
 
 
