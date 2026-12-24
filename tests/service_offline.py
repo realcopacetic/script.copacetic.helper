@@ -74,7 +74,11 @@ class Editor:
 
 
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
-_module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
+_module(
+    "resources.lib.art.slideshow",
+    Slideshow=lambda kept=None: Mock(shown=None),
+    clear_slides=Mock(),
+)
 _module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
 _module("resources.lib.service.rows", RowServer=Mock)
 _module("resources.lib.service.serve", Server=Mock)
@@ -210,7 +214,7 @@ class BuildBoundary(unittest.TestCase):
 
     def test_a_first_slide_that_raises_still_lets_the_build_run(self):
         build = built(written=False)
-        slideshow = Mock(**{"tick.side_effect": OSError("share gone")})
+        slideshow = Mock(shown=None, **{"tick.side_effect": OSError("share gone")})
         with patch.object(monitor, "Slideshow", return_value=slideshow):
             self.follow(build)
         build.return_value.run.assert_called_once()
@@ -653,7 +657,7 @@ class StartRebuildDots(unittest.TestCase):
         DIALOG.reset_mock()
         self.addCleanup(window_property, "helper_building")
         self.seen, self.version, self.at_reload = [], "1", []
-        slideshow = Mock(**{"tick.side_effect": lambda: self.note("slide")})
+        slideshow = Mock(shown=None, **{"tick.side_effect": lambda: self.note("slide")})
         for patcher in (
             patch.object(monitor, "Slideshow", return_value=slideshow),
             patch.object(monitor, "skin_uses_builder", lambda: True),
@@ -1397,6 +1401,7 @@ class PlayedVersion(unittest.TestCase):
 class LyricsUnderTheScreensaver(unittest.TestCase):
     def test_only_the_queue_and_lyrics_follow_while_audio_plays(self):
         service = object.__new__(monitor.Monitor)
+        service.kept, service.starting = None, False
         service.idle, service.skin = True, ("skin", "1")
         service.activating = False
         service.player_monitor = Mock(
@@ -1429,6 +1434,7 @@ class LoopRaises(unittest.TestCase):
     def service(self, passes: int) -> monitor.Monitor:
         """A service whose loop runs so many passes, its waits noted in self.waits."""
         service = object.__new__(monitor.Monitor)
+        service.kept, service.starting = None, False
         service.idle, service.skin = False, ("skin", "1")
         service.activating = service.reload_due = False
         service.player_monitor, service.slideshow = Mock(), None
@@ -1545,6 +1551,7 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
 
     def service(self) -> monitor.Monitor:
         service = object.__new__(monitor.Monitor)
+        service.kept, service.starting = None, False
         service.idle, service.skin = False, ("skin", "1")
         service.activating, service.failures = False, set()
         service.player_monitor, service.slideshow = Mock(), Mock()
