@@ -14,6 +14,7 @@ from resources.lib.shared.json import JSONMerger, read_json, write_json
 from resources.lib.shared.utilities import (
     ADDON,
     TEMPLATES,
+    json_call,
     resolver_cache_path,
     skin_id,
     skin_path,
@@ -103,6 +104,16 @@ def load_template_data(base_folder: str) -> tuple[dict, dict, dict]:
     return load_template_data_from_source(base_folder)
 
 
+def _library_genres() -> list[str]:
+    """
+    The music library's genre names, so the genre icons test only for those.
+
+    :return: Genre labels; empty for no music library.
+    """
+    reply = json_call("AudioLibrary.GetGenres", parent="library_genres")
+    return [row["label"] for row in reply.get("result", {}).get("genres", [])]
+
+
 def load_template_data_from_source(base_folder: str) -> tuple[dict, dict, dict]:
     """
     Walk source template folders directly. Used by the build pipeline (which
@@ -122,7 +133,7 @@ def load_template_data_from_source(base_folder: str) -> tuple[dict, dict, dict]:
         base_folder=base_folder, subfolders=[MAPPINGS_FOLDER], grouping_key=None
     )
     mappings = {
-        "music_genres": genre_mapping(),
+        "music_genres": genre_mapping(_library_genres()),
         **dict(mappings_merger.yield_merged_data()),
     }
     configs_data = _templates_by_mapping(base_folder, CONFIGS_FOLDER)

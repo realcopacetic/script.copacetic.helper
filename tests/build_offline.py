@@ -147,6 +147,7 @@ def install_stubs(
         PlayList=lambda kind: None,
         log=log,
         getCondVisibility=lambda condition: False,
+        executeJSONRPC=lambda request: '{"result": {}}',
         # Omega, the target (utilities.kodi_major); every other label is empty.
         getInfoLabel=lambda label: {"System.BuildVersion": "21.3 (21.3.0)"}.get(
             label, ""

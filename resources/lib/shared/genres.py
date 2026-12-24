@@ -6,6 +6,7 @@ else a MusicBrainz genre no term finds, by its parent's (SUBGENRES): a name of
 WORD_LENGTH anywhere in it, a shorter one as a whole tag.
 """
 
+from collections.abc import Iterable
 from functools import cache
 from string import ascii_lowercase, ascii_uppercase
 
@@ -214,19 +215,27 @@ def genre_bucket(genre: str) -> str | None:
     )
 
 
-def genre_mapping() -> dict:
+def genre_mapping(library: Iterable[str] | None = None) -> dict:
     """
     The builder's music_genres mapping: the rows' terms (genre_match contains), then
-    SUBGENRES (contains from WORD_LENGTH, else tag, a whole tag), each with its
-    genre_bucket ("none": the fallback).
+    the SUBGENRES a ``library`` genre holds (contains from WORD_LENGTH, else tag, a
+    whole tag), each with its genre_bucket ("none": the fallback).
 
+    :param library: The music library's genre names; None keeps every subgenre.
     :return: Static mapping definition.
     """
     found = [(term, bucket or "none") for bucket, terms in _ROWS for term in terms]
     terms = {term: ("contains", bucket) for term, bucket in found}
+    tags = None if library is None else {name.translate(_LOWER) for name in library}
     terms |= {
         name: ("contains" if len(name) >= WORD_LENGTH else "tag", bucket)
         for name, bucket in SUBGENRES.items()
+        if tags is None
+        or (
+            any(name in tag for tag in tags)
+            if len(name) >= WORD_LENGTH
+            else name in tags
+        )
     }
     return {
         "mode": "static",
