@@ -16,7 +16,7 @@ import time
 from contextlib import suppress
 from itertools import chain, count, cycle, islice, takewhile
 from queue import SimpleQueue
-from threading import Event, Lock, RLock, Thread
+from threading import Event, Lock, RLock, Thread, Timer
 from typing import Callable, Iterator, NamedTuple
 
 import xbmc
@@ -537,7 +537,7 @@ class Server:
         self.places = {}
         # Each artwork list's last recipe, by window and target, the newest last (read
         # from the last session's by _prepare); and each list's items made at rest.
-        self.recipes, self.rested = None, {}
+        self.recipes, self.rested, self.unkept = None, {}, False
         self.kept = {}
         self.calls = SimpleQueue()
         self.wire = None
@@ -601,7 +601,10 @@ class Server:
     def rest(self) -> None:
         """Playback stopped: the last artwork list's rest, put off for it, starts over."""
         if (ahead := self.next) and ahead.rest:
-            self.noted.set()
+            # Kodi goes back to the list's window only after it tells of the stop.
+            timer = Timer(REST, self.noted.set)
+            timer.daemon = True
+            timer.start()
 
     def refill(self) -> None:
         """
@@ -613,6 +616,7 @@ class Server:
             for window_id in dict.fromkeys(window for window, _ in self.last):
                 for place, arrival in self._arrivals(window_id):
                     self.asked.setdefault(place, set()).update(arrival.ids)
+            self.rested = {}
             if not (self.busy or self.rung.is_set()):
                 self._again()
 
@@ -1040,42 +1044,46 @@ class Server:
             if rest and recipe and self.free.is_set():
                 try:
                     place = window_id, params.get("target")
-                    self._keep_recipe(place, (query, recipe, window))
+                    self._note_recipe(place, (query, recipe, window))
                     self._rest(window_id, rest, over)
                 except Exception:
                     log.exception(f"{self.__class__.__name__} → rest of {request}")
             if not self.free.is_set() and not over():
                 self.noted.set()
 
-    def _keep_recipe(self, place: tuple[int, str | None], made: tuple) -> None:
+    def _note_recipe(self, place: tuple[int, str | None], made: tuple) -> None:
         """
-        Note a list's recipe as the newest, and keep it for the next session when it
-        makes other images than the list's last.
+        Note a list's recipe as the newest, with the art keys its last one found (an
+        item may lack a logo); one that changed is kept at the next rest (unkept).
 
         :param place: The list's window and target.
         :param made: Its query, recipe and named window.
         """
-        from resources.lib.plugin.areas.artwork import read_recipes, write_recipes
+        from resources.lib.plugin.areas.artwork import read_recipes
 
         if self.recipes is None:
             self.recipes = read_recipes()
+        query, recipe, window = made
         last = self.recipes.pop(place, None)
-        self.recipes[place] = made
-        if not last or last[1].shape() != made[1].shape():
-            write_recipes(self.recipes)
+        same = last and last[1].shape() == recipe.shape()
+        if same:
+            found = {art: key for art, key in recipe.keys.items() if key}
+            recipe = recipe._replace(keys=last[1].keys | found)
+        self.recipes[place] = query, recipe, window
+        self.unkept |= not same or recipe.keys != last[1].keys
 
     def _rest(self, window_id: int, rest: int, over: Callable[[], bool]) -> None:
         """
         Once a list has rested (REST) with nothing playing, make the images of the rest
         of it, nearest first, then of the window's other lists served before, cold art
-        fetched first. A ring, playback or a dialog ends it between images; after each
-        item Kodi gets as long again. Nothing is made once the images fill REST_ROOM.
+        fetched first. A ring, playback or a dialog ends it between images.
 
         :param window_id: The rested list's window.
         :param rest: The items to make each way.
         :param over: Whether the rested list's serve no longer stands.
         """
         from resources.lib.art.opts import ART_URLS
+        from resources.lib.plugin.areas.artwork import write_recipes
         from resources.lib.plugin.handlers import PluginHandlers
 
         busy = lambda: (
@@ -1086,6 +1094,9 @@ class Server:
         )
         if self.noted.wait(REST) or busy():
             return
+        if self.unkept:
+            write_recipes(self.recipes)
+            self.unkept = False
         lists = [kv for kv in reversed(self.recipes.items()) if kv[0][0] == window_id]
         landings, steps = [], []
         for other, (place, (query, recipe, window)) in enumerate(lists):
@@ -1097,7 +1108,8 @@ class Server:
             at = to_int(infolabel(f"{container}.CurrentItem"), 0)
             # A list that reads the same holds the same items: a new one comes first.
             first = infolabel(f"{container}.ListItemAbsolute(0).Label")
-            reads = total, first, recipe.shape()
+            folder = infolabel(f"{container}.FolderPath")
+            reads = total, first, folder, recipe.shape(), sorted(recipe.keys.items())
             if self.rested.get(place, (None,))[0] != reads:
                 self.rested[place] = reads, set()
             made = self.rested[place][1]
@@ -1124,9 +1136,13 @@ class Server:
             return
         for handler, recipe, made, spot, offset in work:
             began = time.monotonic()
-            if not handler._prepare_items(recipe, (offset,), fetch=True):
+            whole = handler._prepare_items(recipe, (offset,), fetch=True)
+            if whole is None:
                 return
-            made.add(spot)
+            # One whose fetch failed is tried again at the next rest.
+            if whole:
+                made.add(spot)
+            # Kodi gets as long again.
             if self.noted.wait(time.monotonic() - began):
                 return
 

@@ -389,7 +389,7 @@ def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
     log.debug(f"artwork cache → Kodi fetched {url}: {fetched}")
     if fetched:
         _landed(url)
-    else:
+    elif url.startswith(WEB):
         _mark_dead(url)
     return fetched
 

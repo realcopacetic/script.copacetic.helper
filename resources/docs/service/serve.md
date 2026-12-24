@@ -402,11 +402,12 @@ during an artwork call's art reads, is waited out and the list read again.
   session or an earlier one, kept in `addon_data/art_recipes.json`), then `n` items
   each way along the rested list, nearest first, then `n` items of each other list.
   Here art Kodi hasn't cached is fetched first, through Kodi's own texture cache; a
-  server that doesn't answer in 5 s ends the run. A ring, playback or a dialog ends it
-  before the next image, and a playback's stop starts it over. Each list's made items
-  are remembered until the list reads differently (its count, its first item, or the
-  images asked for), so a later rest costs three reads a list. Nothing is made once the
-  helper's images fill 256 MB.
+  server that doesn't answer in 5 s ends the run, and an item whose fetch failed is
+  tried again at the next rest. A ring, playback or a dialog ends it before the next
+  image, and 3 s after a playback's stop it starts over. Each list's made items are
+  remembered until the list reads differently (its folder, its count, its first item,
+  or the images asked for) or the cache is cleared, so a later rest costs four reads a
+  list. Nothing is made once the helper's images fill 256 MB.
 - **Multiart.** When an artwork row that names `slides=<list>:<probe>` binds a family
   (`multiart`, `multiart1` …, two images or more), the service turns it on that list:
   every 5 s it makes the next slide with the params in that probe and binds one item
