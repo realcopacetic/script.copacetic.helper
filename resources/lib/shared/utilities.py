@@ -358,8 +358,8 @@ def topmost_window_id() -> int:
     return dialog_id if dialog_id != NO_DIALOG else getCurrentWindowId()
 
 
-# Kodi 22 and older reorder a condition's terms as they test them, with no lock: two
-# threads reading labels built on the same $VAR at once crash it (xbmc #31258).
+# Kodi 22 reorders a condition's terms as it tests them, with no lock: threads reading
+# labels on the same $VAR at once crash it. Its own drawing still can (xbmc #31258).
 _reading = Lock()
 
 
