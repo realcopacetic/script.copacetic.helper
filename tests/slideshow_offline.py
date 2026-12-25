@@ -165,7 +165,7 @@ class EmptySource(unittest.TestCase):
         kept_slide = {
             "profile": ["custom", "smb://nas/"],
             "query": "",
-            "item": {},
+            "item": {"fanart": "old.jpg"},
             "fanart": "old.jpg",
         }
         window = slideshow.home()
@@ -182,6 +182,7 @@ class EmptySource(unittest.TestCase):
             patch.object(slideshow.xbmcvfs, "delete", create=True) as delete,
         ):
             show = slideshow.Slideshow(kept_slide)
+            self.assertIn("old.jpg", show.seen)  # not the next one again
             for now, fanart in ((105, "old.jpg"), (164, "old.jpg"), (165, "")):
                 with self.subTest(now):
                     clock.return_value = now

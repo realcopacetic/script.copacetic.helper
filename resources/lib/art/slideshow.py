@@ -110,6 +110,7 @@ class Slideshow:
         if kept and tuple(kept["profile"]) == (profile := self._config()):
             self.profile, self.query = profile, kept["query"]
             self.shown = kept["item"], kept["fanart"]
+            self.seen.add(kept["item"]["fanart"])
             self.next_slide_at = time.monotonic() + self._interval()
             self.kept_until = self.next_slide_at + self.LATE
 
