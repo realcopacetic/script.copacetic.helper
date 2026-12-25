@@ -190,6 +190,26 @@ class EmptySource(unittest.TestCase):
                     self.assertEqual(window.getProperty("slideshow_fanart"), fanart)
         delete.assert_called_once_with(slideshow.KEPT)
 
+    def test_a_long_interval_waits_no_longer_beside_a_kept_slide(self):
+        with (
+            patch.object(slideshow, "ImageEditor"),
+            patch.object(slideshow.time, "monotonic", return_value=100.0),
+            patch.object(slideshow.Slideshow, "_interval", return_value=300),
+            patch.object(slideshow.Slideshow, "_config", return_value=("global", "")),
+            patch.object(slideshow.Slideshow, "_fetch_batch"),
+        ):
+            show = slideshow.Slideshow(
+                {
+                    "profile": ["global", ""],
+                    "query": "",
+                    "item": {"fanart": "a"},
+                    "fanart": "a",
+                }
+            )
+            self.assertEqual(show.next_slide_at, 130.0)
+            show._advance("")
+        self.assertEqual(show.next_slide_at, 130.0)
+
 
 class Splash(unittest.TestCase):
     SLIDE = {"fanart": "fanart.jpg", "blur": "blurs/slide.png"}

@@ -89,7 +89,7 @@ The service needs a few seconds after Kodi starts before it can pick a slide (ab
 an Nvidia Shield). So that your window has its background straight away, it keeps the
 first slide it publishes over Home in `slide.json`, in the profile's own `addon_data`
 folder, and publishes it again as its very first step at the next start. The slideshow
-carries on from there, an interval later, with another slide.
+carries on from there with another slide, an interval later (30 seconds at most).
 
 The kept slide isn't shown when its blur is gone, or when the skin, the helper or a
 built file has changed since, as a rebuild may be due. If the source has changed, the

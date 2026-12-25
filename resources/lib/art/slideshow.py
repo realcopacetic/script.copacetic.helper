@@ -63,6 +63,8 @@ class Slideshow:
     RETRY_WITHIN = 1
     # Seconds a kept slide stays for a source with nothing yet, as a server waking up.
     LATE = 60
+    # Seconds until the slide after it at most, or between looks at such a source.
+    KEPT_WAIT = 30
 
     LIBRARY_MAP = {"movies": "movies", "tvshows": "tvshows", "music": "artists"}
     TYPE_MAP = {
@@ -111,7 +113,8 @@ class Slideshow:
             self.profile, self.query = profile, kept["query"]
             self.shown = kept["item"], kept["fanart"]
             self.seen.add(kept["item"]["fanart"])
-            self.next_slide_at = time.monotonic() + self._interval()
+            wait = min(self._interval(), self.KEPT_WAIT)
+            self.next_slide_at = time.monotonic() + wait
             self.kept_until = self.next_slide_at + self.LATE
 
     def tick(self) -> None:
@@ -175,6 +178,8 @@ class Slideshow:
                 clear_slides()
                 self.shown = self.kept_until = self.kept_for = None
                 xbmcvfs.delete(KEPT)
+            elif self.kept_until:
+                self.next_slide_at = start + min(interval, self.KEPT_WAIT)
             # Tells the splash it needn't wait.
             window_property("slideshow_empty", value="true")
             return

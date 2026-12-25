@@ -77,7 +77,8 @@ hand their work to the service.
 This happens at start-up and each time the user switches to such a skin. After an
 in-place update (same folder, new version, once Kodi has registered it) only step 1
 runs again: the player monitor and slideshow keep running, so playback isn't
-interrupted. In order:
+interrupted. First it starts listening for the helper's own plugin calls
+(`helper_rows`), so rows fill while the check runs. Then, in order:
 
 1. The build check runs on the skin's own runtime state and resolver cache
    ([one pair per skin](../builders/09-runtime-state.md#life-of-the-file); in
@@ -143,8 +144,7 @@ interrupted. In order:
    [speed dial](../plugins/speed_dial.md#window-properties) pinned-item properties and,
    if something is already playing, that file's player properties. It starts
    listening for the skin's [served list](serve.md) and
-   [focus](../script/actions.md#through-the-service) rings and for the helper's own
-   plugin calls (`helper_rows`), and serves the load ring
+   [focus](../script/actions.md#through-the-service) rings, and serves the load ring
    left in `serve_load` (or `serve_load_dialog`) once it can hear them. It sets the
    other profiles' `other_profile.N.label` and `other_profile.N.thumb`, then blurs each
    profile's picture for a login screen, in the background (see

@@ -741,6 +741,8 @@ class Monitor(xbmc.Monitor):
             # Home still names the deleted blur and logo: the next slide now, not later.
             if slideshow := self.slideshow:
                 slideshow.next_slide_at = 0.0
+                # The kept slide names that blur too, so keep the new one.
+                slideshow.kept_for = None
             return
         # In any skin, as the property is public.
         if method in SLEEP_WAKE:
