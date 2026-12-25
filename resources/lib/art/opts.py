@@ -10,6 +10,7 @@ from typing import Callable, Mapping
 
 from resources.lib.art import policy
 from resources.lib.art.names import ART_TYPES, ART_URLS  # noqa: F401 re-exported
+from resources.lib.shared.text import font_entry
 from resources.lib.shared.utilities import parse_bool, to_float, to_int
 
 
@@ -85,15 +86,16 @@ class DarkenOpts:
     def match_fields(self) -> dict[str, object]:
         """
         Return the prepare fields that vary the cache key; compose fields stay out.
-        Used by ArtOpts.match_fields; values of None are excluded.
+        The font counts only with a label, by its file and size; None is excluded.
         """
+        font = font_entry(self.label_font) if self.label and self.label_font else None
         return {
             k: v
             for k, v in {
                 "darken_rects": self.rects,
                 "darken_frame": self.frame,
                 "darken_label": self.label,
-                "darken_label_font": self.label_font,
+                "darken_label_font": font and f"{font[0]}|{font[1]}",
                 "darken_label_pitch": self.label_pitch,
             }.items()
             if v is not None
