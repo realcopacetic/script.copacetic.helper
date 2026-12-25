@@ -100,8 +100,8 @@ def lookup(
 ) -> "Segments | None":
     """
     A new video's segments, with the skin's skip setting on: TheIntroDB's answer for
-    a library film or episode, or an add-on's film by its ids, while it is on, asked on
-    a thread for the poller to publish.
+    a library film or episode, or an add-on's by its ids, while it is on, asked on a
+    thread for the poller to publish.
 
     :param aborted: abortRequested of a Monitor made on the service thread.
     :param total: The file's length in seconds.
@@ -109,7 +109,7 @@ def lookup(
     :param dbid: Library id of the film or the episode's show; 0 for any other video.
     :param season: An episode's season number.
     :param episode: An episode's number.
-    :param ids: A film's own uniqueids by type, read when dbid is 0 (an add-on's).
+    :param ids: An add-on's film's or show's uniqueids by type, read when dbid is 0.
     :return: Segments; None with the setting off.
     """
     if not condition(ENABLED):
