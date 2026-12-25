@@ -305,6 +305,7 @@ def condition(condition: str) -> bool:
     :param condition: String condition (e.g., "Skin.HasSetting(x)").
     :return: Boolean result.
     """
+    _wait_reload()
     return xbmc.getCondVisibility(condition)
 
 
@@ -363,6 +364,31 @@ def topmost_window_id() -> int:
 _reading = Lock()
 
 
+# Kodi 22 crashes when a label or condition is read while it loads a skin, and for its
+# first frames after: every interpreter's reads wait until this time, on Home.
+RELOAD_QUIET = "helper_reload_quiet"
+RELOAD_QUIET_SECS = 3.0
+_quiet_checked = 0.0
+
+
+def quiet_reload() -> None:
+    """Hold the helper's label and condition reads from now through a skin reload."""
+    home().setProperty(RELOAD_QUIET, str(time.time() + RELOAD_QUIET_SECS))
+
+
+def _wait_reload() -> None:
+    """Wait out a reload's quiet time (quiet_reload), looked up every 50 ms at most."""
+    global _quiet_checked
+    if time.monotonic() - _quiet_checked < 0.05:
+        return
+    # A time further off than the quiet lasts is a moved clock's.
+    while 0 < (left := to_float(home().getProperty(RELOAD_QUIET)) - time.time()):
+        if left > RELOAD_QUIET_SECS:
+            break
+        time.sleep(min(left, 0.05))
+    _quiet_checked = time.monotonic()
+
+
 def infolabel(infolabel: str) -> str:
     """
     Retrieves the value of a Kodi InfoLabel expression, one thread at a time.
@@ -370,6 +396,7 @@ def infolabel(infolabel: str) -> str:
     :param infolabel: The InfoLabel string.
     :return: Evaluated string value.
     """
+    _wait_reload()
     with _reading:
         return xbmc.getInfoLabel(infolabel)
 
