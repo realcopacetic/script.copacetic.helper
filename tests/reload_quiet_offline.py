@@ -1,7 +1,7 @@
 """
-Offline checks for the quiet round a skin reload (shared/utilities.py quiet_reload):
-a label or condition read waits until the time quiet_reload wrote on Home has passed,
-reads at once with none set, and ignores a time further off than the quiet lasts.
+Offline checks for the quiet round a skin reload (shared/utilities.py reload_skin):
+a label or condition read waits until Kodi has run the clear queued behind the reload,
+then for its first frames; so long at most; at once with none set or a moved clock's.
 Run from the helper root: python tests/reload_quiet_offline.py
 """
 
@@ -45,15 +45,29 @@ class QuietTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def test_reads_wait_out_a_reload(self) -> None:
-        utilities.quiet_reload()
-        self.assertEqual(utilities.infolabel("System.Time"), "read")
-        self.assertAlmostEqual(sum(self.slept), utilities.RELOAD_QUIET_SECS)
-        self.slept.clear()
-        utilities.quiet_reload()
-        self.now += 1  # past the 50 ms between looks
+    def test_reads_wait_until_the_skin_has_loaded_and_settled(self) -> None:
+        did = []
+        with mock.patch.object(utilities.xbmc, "executebuiltin", did.append):
+            utilities.reload_skin()
+        cleared = f"ClearProperty({utilities.RELOAD_QUIET},home)"
+        self.assertEqual(did, ["ReloadSkin()", cleared])  # cleared behind the load
+        loaded = self.now + 2
+
+        def sleep(seconds: float) -> None:
+            self.now += seconds
+            if self.now >= loaded:
+                self.props.pop(utilities.RELOAD_QUIET, None)  # Kodi runs the clear
+
+        with mock.patch.object(utilities.time, "sleep", sleep):
+            self.assertEqual(utilities.infolabel("System.Time"), "read")
+        self.assertAlmostEqual(self.now, loaded + utilities.RELOAD_SETTLE_SECS, 1)
+
+    def test_a_load_that_never_ends_is_waited_for_so_long(self) -> None:
+        with mock.patch.object(utilities.xbmc, "executebuiltin"):
+            utilities.reload_skin()
         self.assertTrue(utilities.condition("true"))
-        self.assertAlmostEqual(sum(self.slept), utilities.RELOAD_QUIET_SECS - 1)
+        waited = utilities.RELOAD_QUIET_SECS + utilities.RELOAD_SETTLE_SECS
+        self.assertAlmostEqual(sum(self.slept), waited, delta=0.1)
 
     def test_no_reload_no_wait(self) -> None:
         utilities.infolabel("System.Time")

@@ -436,6 +436,12 @@ class ServiceReload(unittest.TestCase):
             patch.object(monitor, "skin_path", lambda: "skin"),
             patch.object(monitor, "skin_version", lambda path: "1"),
             patch.object(monitor.xbmc, "executebuiltin"),
+            # Its quiet has its own checks (reload_quiet_offline.py).
+            patch.object(
+                monitor,
+                "reload_skin",
+                lambda: monitor.xbmc.executebuiltin("ReloadSkin()"),
+            ),
             patch.object(monitor, "infolabel", home_label),
         ):
             patcher.start()
