@@ -376,11 +376,22 @@ _quiet_checked = 0.0
 
 def reload_skin() -> None:
     """ReloadSkin; returns once it has loaded, reads held until its first frames end."""
+    settle_skin("ReloadSkin()")
+
+
+def settle_skin(reload: str = "") -> None:
+    """
+    Hold reads until a skin load has ended and its first frames are drawn; returns
+    once it has loaded.
+
+    :param reload: The builtin that starts the load; none for one Kodi is in.
+    """
     window, until = home(), time.time() + RELOAD_QUIET_SECS
     window.clearProperty(RELOAD_LOADED)
     window.setProperty(RELOAD_QUIET, str(until))
-    xbmc.executebuiltin("ReloadSkin()")
-    # Queued behind the reload: Kodi runs it once the skin has loaded.
+    if reload:
+        xbmc.executebuiltin(reload)
+    # Queued behind the load: Kodi runs it once the skin has loaded.
     xbmc.executebuiltin(f"SetProperty({RELOAD_LOADED},true,home)")
     monitor = xbmc.Monitor()
     # Slept, not waitForAbort: that runs player callbacks here, whose reads would wait.
