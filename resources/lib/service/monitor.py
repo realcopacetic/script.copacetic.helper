@@ -505,7 +505,7 @@ class Monitor(xbmc.Monitor):
                 self.slideshow.settled = not build
                 if build:
                     xbmcvfs.delete(KEPT)
-                    self.slideshow.marks = None
+                    self.slideshow.kept_for = None
                 # Before the slide ends the start-up splash, so reload_splash holds it
                 # (60 s cap); not over a film or another's dots.
                 if (
