@@ -65,7 +65,7 @@ from resources.lib.shared.utilities import (
     library_details,
     move_lookups,
     notify_build_failed,
-    quiet_reload,
+    reload_skin,
     skin_path,
     skin_uses_builder,
     skin_version,
@@ -590,8 +590,7 @@ class Monitor(xbmc.Monitor):
                 if self.waitForAbort(RELOAD_COVER_SECS):
                     return
             self.rebuilding = False
-            quiet_reload()
-            xbmc.executebuiltin("ReloadSkin()")
+            reload_skin()
             return
         if raised:
             window_property("helper_reloading")
