@@ -365,19 +365,28 @@ _reading = Lock()
 
 
 # Kodi 22 crashes on a label or condition read as it loads a skin or draws its first
-# frames: reads wait while this time on Home is ahead, then RELOAD_SETTLE_SECS more.
+# frames: every interpreter's reads wait while this time on Home is ahead.
 RELOAD_QUIET = "helper_reload_quiet"
+RELOAD_LOADED = "helper_reload_loaded"
+# The longest a load is waited for, then the time its first frames are given.
 RELOAD_QUIET_SECS = 15.0
-RELOAD_SETTLE_SECS = 1.5
+RELOAD_SETTLE_SECS = 2.0
 _quiet_checked = 0.0
 
 
 def reload_skin() -> None:
-    """ReloadSkin, the helper's label and condition reads held until it has loaded."""
-    home().setProperty(RELOAD_QUIET, str(time.time() + RELOAD_QUIET_SECS))
+    """ReloadSkin; returns once it has loaded, reads held until its first frames end."""
+    window, until = home(), time.time() + RELOAD_QUIET_SECS
+    window.clearProperty(RELOAD_LOADED)
+    window.setProperty(RELOAD_QUIET, str(until))
     xbmc.executebuiltin("ReloadSkin()")
     # Queued behind the reload: Kodi runs it once the skin has loaded.
-    xbmc.executebuiltin(f"ClearProperty({RELOAD_QUIET},home)")
+    xbmc.executebuiltin(f"SetProperty({RELOAD_LOADED},true,home)")
+    monitor = xbmc.Monitor()
+    while not window.getProperty(RELOAD_LOADED) and time.time() < until:
+        if monitor.waitForAbort(0.05):
+            break
+    window.setProperty(RELOAD_QUIET, str(time.time() + RELOAD_SETTLE_SECS))
 
 
 def _wait_reload() -> None:
@@ -385,19 +394,12 @@ def _wait_reload() -> None:
     global _quiet_checked
     if time.monotonic() - _quiet_checked < 0.05:
         return
-    waited = False
     # A time further off than a load is waited for is a moved clock's.
-    while 0 < _reload_left() <= RELOAD_QUIET_SECS:
-        time.sleep(0.05)
-        waited = True
-    if waited:
-        time.sleep(RELOAD_SETTLE_SECS)
+    while 0 < (left := to_float(home().getProperty(RELOAD_QUIET)) - time.time()):
+        if left > RELOAD_QUIET_SECS:
+            break
+        time.sleep(min(left, 0.05))
     _quiet_checked = time.monotonic()
-
-
-def _reload_left() -> float:
-    """Seconds a reload still under way may be waited for; none: 0 or less."""
-    return to_float(home().getProperty(RELOAD_QUIET)) - time.time()
 
 
 def infolabel(infolabel: str) -> str:

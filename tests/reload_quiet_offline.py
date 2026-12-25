@@ -1,7 +1,8 @@
 """
 Offline checks for the quiet round a skin reload (shared/utilities.py reload_skin):
-a label or condition read waits until Kodi has run the clear queued behind the reload,
-then for its first frames; so long at most; at once with none set or a moved clock's.
+reload_skin returns once Kodi has run the builtin queued behind the reload (so long at
+most), and a label or condition read waits for its first frames after that; at once
+with none set or a moved clock's.
 Run from the helper root: python tests/reload_quiet_offline.py
 """
 
@@ -26,6 +27,7 @@ class QuietTest(unittest.TestCase):
         home = mock.Mock(
             getProperty=lambda key: self.props.get(key, ""),
             setProperty=self.props.__setitem__,
+            clearProperty=lambda key: self.props.pop(key, None),
         )
 
         def sleep(seconds: float) -> None:
@@ -45,29 +47,40 @@ class QuietTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def test_reads_wait_until_the_skin_has_loaded_and_settled(self) -> None:
-        did = []
-        with mock.patch.object(utilities.xbmc, "executebuiltin", did.append):
-            utilities.reload_skin()
-        cleared = f"ClearProperty({utilities.RELOAD_QUIET},home)"
-        self.assertEqual(did, ["ReloadSkin()", cleared])  # cleared behind the load
-        loaded = self.now + 2
+    def reload(self, loads_after: float | None) -> list:
+        """reload_skin with a load that ends after so long (None: never); its builtins."""
+        did, started = [], self.now
 
-        def sleep(seconds: float) -> None:
+        def wait(seconds: float) -> bool:
             self.now += seconds
-            if self.now >= loaded:
-                self.props.pop(utilities.RELOAD_QUIET, None)  # Kodi runs the clear
+            if loads_after is not None and self.now >= started + loads_after:
+                self.props[utilities.RELOAD_LOADED] = "true"  # Kodi's queued builtin
+            return False
 
-        with mock.patch.object(utilities.time, "sleep", sleep):
-            self.assertEqual(utilities.infolabel("System.Time"), "read")
-        self.assertAlmostEqual(self.now, loaded + utilities.RELOAD_SETTLE_SECS, 1)
+        monitor = mock.Mock(waitForAbort=wait)
+        with (
+            mock.patch.object(utilities.xbmc, "executebuiltin", did.append),
+            mock.patch.object(utilities.xbmc, "Monitor", lambda: monitor, create=True),
+        ):
+            utilities.reload_skin()
+        return did
+
+    def test_reads_wait_until_the_skin_has_loaded_and_settled(self) -> None:
+        started = self.now
+        loaded = f"SetProperty({utilities.RELOAD_LOADED},true,home)"
+        self.assertEqual(self.reload(2), ["ReloadSkin()", loaded])  # behind the load
+        self.assertAlmostEqual(self.now, started + 2, delta=0.1)
+        self.assertEqual(utilities.infolabel("System.Time"), "read")
+        self.assertTrue(utilities.condition("true"))
+        settled = started + 2 + utilities.RELOAD_SETTLE_SECS
+        self.assertAlmostEqual(self.now, settled, delta=0.1)
 
     def test_a_load_that_never_ends_is_waited_for_so_long(self) -> None:
-        with mock.patch.object(utilities.xbmc, "executebuiltin"):
-            utilities.reload_skin()
-        self.assertTrue(utilities.condition("true"))
-        waited = utilities.RELOAD_QUIET_SECS + utilities.RELOAD_SETTLE_SECS
-        self.assertAlmostEqual(sum(self.slept), waited, delta=0.1)
+        started = self.now
+        self.reload(None)
+        self.assertAlmostEqual(
+            self.now, started + utilities.RELOAD_QUIET_SECS, delta=0.1
+        )
 
     def test_no_reload_no_wait(self) -> None:
         utilities.infolabel("System.Time")
