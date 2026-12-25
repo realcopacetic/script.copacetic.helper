@@ -2356,11 +2356,15 @@ Examples from Copacetic:
 ## search_next
 
 For an on-screen keyboard that offers the letters likeliest to come next. It reads
-`Window(home).Property(search_query)` and looks at every library film and show with a
-word that starts as the query ends (accents, punctuation and a leading *The*, *A* or
-*An* don't count), weighing each by its votes. The titles are read once and kept in
-the service for ten minutes, or until a library scan or clean, so send it as a ring
-after every key.
+`Window(home).Property(search_query)` and looks at every library film and show where
+the query starts a word of the title (accents, punctuation and a leading *The*, *A* or
+*An* don't count). Each such title counts towards the character that follows the
+query in it, more for more votes. The titles are read once and kept in the service for
+ten minutes, or until a library scan or clean, so send it as a ring after every key.
+
+The letter just typed comes first whenever it can follow again (`gre` offers `e` first,
+for *Green Book*), so a quick second press of the same key lands on it. The rest follow,
+likeliest first.
 
 Once a whole word is typed, the next key is a space with the letter after it (`toy`
 gives ` s` for *Toy Story*): append the property's value to the query as it is, and
@@ -2427,13 +2431,22 @@ on-screen keyboard from buttons.
 
 The edit control is focused while the text is written, which fires its
 `<ontextchange>`. Focus moves when the script runs, a moment after the click, so a
-move the user makes in between is undone. For a search box, the keys can write the
-query property themselves instead (see [`search_backspace`](#search_backspace)).
+move the user makes in between is undone. Sent as a ring through the running service
+([Through the service](#through-the-service)), it runs within a moment instead of after
+the interpreter starts: use that to empty an edit control as its window opens, before
+the user can type into it. For a search box, the keys can write the query property
+themselves instead (see [`search_backspace`](#search_backspace)).
 
 Example from Copacetic, the view menu's clear button, which empties the filter box:
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=set_edit,id=19,return_id=19)</onclick>
+```
+
+The same as a ring, in a window's `<onload>` (an example):
+
+```xml
+<onload>NotifyAll(script.copacetic.helper,set_edit?id=19&amp;mode=clear)</onload>
 ```
 
 ---
