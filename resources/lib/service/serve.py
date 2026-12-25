@@ -219,7 +219,7 @@ class Turn(NamedTuple):
 
 
 class Ahead(NamedTuple):
-    """An artwork list bound for an arrival, whose neighbours' images are still to make."""
+    """An artwork list bound for an arrival, its neighbours' images still to make."""
 
     request: Request
     window_id: int
@@ -549,7 +549,7 @@ class Server:
         Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
-        """Release the threads: a Monitor's listener within a second, the rest at once."""
+        """Release the threads: a Monitor's listener within a second, others at once."""
         from resources.lib.script.actions import close_editors
 
         self.stopped = True
@@ -600,7 +600,7 @@ class Server:
                 self._again()
 
     def rest(self) -> None:
-        """Playback stopped: the last artwork list's rest, put off for it, starts over."""
+        """Playback stopped: the last artwork list's rest, put off, starts over."""
         if (ahead := self.next) and ahead.rest:
             # Kodi goes back to the list's window only after it tells of the stop.
             timer = Timer(REST, self.noted.set)
@@ -737,8 +737,9 @@ class Server:
     def _again(self) -> None:
         """
         With the worker free, ring the first arrival a late answer asked for: the lists
-        asked, all its own if its serve stopped short. Those of a window another ring has
-        since, or that a newer ring names, are owed to its next ring. Under the lock.
+        asked, all its own if its serve stopped short. Those of a window another ring
+        has since, or that a newer ring names, are owed to its next ring. Under the
+        lock.
         """
         while self.asked:
             place = next(iter(self.asked))
@@ -783,7 +784,7 @@ class Server:
                 self.asked.setdefault(place, set()).update(request.ids[start:])
 
     def _idle(self) -> None:
-        """The worker is free: the net may ring, as may a late answer asked meanwhile."""
+        """The worker is free: the net may ring, or a late answer asked meanwhile."""
         with self.lock:
             self.busy = False
             if not self.rung.is_set():
@@ -1014,7 +1015,8 @@ class Server:
         """
         Make the last artwork list's neighbours' images while the worker is free or
         waits on a probe, then its rest's (_rest). A serve, a move or a dialog ends it
-        between images; what is made stays cached, and it goes on once the worker is free.
+        between images; what is made stays cached, and it goes on once the worker is
+        free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS

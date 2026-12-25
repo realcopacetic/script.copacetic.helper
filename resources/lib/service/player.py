@@ -946,7 +946,7 @@ class PlayerMonitor(Player):
         elif parse_bool(infolabel("Window(home).Property(trailer_fullscreen)")):
             enter_fullscreen()
         else:
-            # Zoomed before playing reveals it, so the berth never fades in unzoomed.
+            # Zoomed before playing reveals it, so the trailer never fades in unzoomed.
             self.zoom.apply_zoom_if_needed()
             window_property("trailer_state", value="playing")
 
