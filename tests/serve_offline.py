@@ -161,7 +161,6 @@ def _server(*probes: str) -> serve.Server:
     server.request, server.rung, server.stopped = serve.Request(), Event(), False
     server.lock = RLock()
     server.heard, server.last, server.window, server.finished = 0.0, {}, 0, {}
-    server._first_frame = lambda window_id: None
     server.ahead, server.asked = None, {}
     server.busy, server.net, server.failed = False, False, {}
     server.owed, server.lines, server.infos = {}, {}, {}
@@ -3876,22 +3875,6 @@ class MusicOsdTest(unittest.TestCase):
             patch_areas(condition=MagicMock(return_value=False)),  # closed
         ):
             self.assertEqual(handlers.PluginHandlers(params).window_id, 9999)
-
-
-class FirstFrameTest(unittest.TestCase):
-    def test_a_window_not_served_last_waits_out_a_frame_once(self) -> None:
-        server, did = object.__new__(serve.Server), []
-        server.drawn = None
-        with (
-            patch.object(serve, "topmost_window_id", lambda: did.append("call")),
-            patch.object(serve.time, "sleep", lambda secs: did.append("sleep")),
-        ):
-            server._first_frame(10000)
-            self.assertEqual(did, ["call", "sleep", "call"])
-            server._first_frame(10000)
-            self.assertEqual(len(did), 3)
-            server._first_frame(10025)
-        self.assertEqual(len(did), 6)
 
 
 if __name__ == "__main__":

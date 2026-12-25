@@ -521,8 +521,6 @@ class Server:
         self.lock = RLock()
         self.heard = 0.0
         self.last = {}
-        # The window whose first frame has passed (_first_frame).
-        self.drawn = None
         self.window = 0
         self.finished = {}
         self.ahead, self.asked = None, {}
@@ -1466,22 +1464,6 @@ class Server:
         while infolabel(read) != bind and time.monotonic() < until and not stale():
             time.sleep(FIT_POLL)
 
-    def _first_frame(self, window_id: int) -> None:
-        """
-        Wait out the first frame of a window not served last: it sets the window's
-        labels, and Kodi 22 crashes on a label read meanwhile.
-
-        :param window_id: Window the request is for.
-        """
-        if window_id == self.drawn:
-            return
-        # Kodi lets a window call in before a frame's work, so the second call, a
-        # moment later, returns after that frame.
-        topmost_window_id()
-        time.sleep(FIT_POLL)
-        topmost_window_id()
-        self.drawn = window_id
-
     def _turn(
         self, probe: int, window_id: int, stale: Callable[[], bool]
     ) -> str | None:
@@ -1494,7 +1476,6 @@ class Server:
         :param stale: Whether the request is over.
         :return: The probe's text (empty: skip it); None once the request is over.
         """
-        self._first_frame(window_id)
         # From the first wait read; time under a dialog doesn't count.
         until = None
         while not (self.stopped or stale()):
