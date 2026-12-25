@@ -25,6 +25,7 @@ from resources.lib.service.trailer import (
     enter_fullscreen,
     held_for,
     is_stale,
+    player_taken,
     start_flight,
 )
 from resources.lib.shared import logger as log
@@ -1430,18 +1431,25 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         and not condition(f"System.AddonIsEnabled({url.netloc})")
     ):
         return
-    if ("playing", trailer, item, window) == tuple(
+    # A trailer that lands after its title was left freezes the scroll as it opens,
+    # so after one the rest must last longer; every check below runs after the wait.
+    held = held_for(kwargs.get("hold", ""))
+    if held and xbmc.Monitor().waitForAbort(held):
+        return
+    state, *session = (
         infolabel(f"Window(home).Property(trailer_{key})")
         for key in ("state", "request", "item", "window")
+    )
+    if session == [trailer, item, window] and (
+        state == "playing" or held and state == "pending"
     ):
-        # Landed after a quick away-and-back: the return's rest asks again.
+        # Landed after a quick away-and-back: the return's rest asks again. Or asked
+        # for during the wait, by that return or by a full-screen press.
         return
-    # A trailer that lands after its title was left freezes the scroll as it opens,
-    # so after one the rest must last longer; the checks below run after the wait.
-    if (wait := held_for(kwargs.get("hold", ""))) and xbmc.Monitor().waitForAbort(wait):
-        return
-    if (window != "infoscreen" and condition(_MODAL_OPEN)) or is_stale(
-        item, kwargs.get("source_prefix", ""), kwargs.get("focus_ids", "")
+    if (
+        (window != "infoscreen" and condition(_MODAL_OPEN))
+        or is_stale(item, kwargs.get("source_prefix", ""), kwargs.get("focus_ids", ""))
+        or (held and player_taken())
     ):
         # A dialog opened or focus moved on after the gate, while this script started:
         # unstamp the item so its next focus asks again.

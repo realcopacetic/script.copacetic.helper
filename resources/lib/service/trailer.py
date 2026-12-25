@@ -112,6 +112,20 @@ def held_for(hold: str) -> float:
     return to_float(hold) * min(to_int(count), MISS_STEPS)
 
 
+def player_taken() -> bool:
+    """
+    True when something other than our trailer plays, or opens behind a busy dialog
+    with no flight of ours on its way: a held request must not replace it.
+    """
+    if condition("Player.HasMedia"):
+        return infolabel("Player.Filenameandpath") not in (
+            infolabel("Window(home).Property(trailer_file)"),
+            infolabel("Window(home).Property(trailer_request)"),
+        )
+    busy = getCurrentWindowDialogId() in (BUSY_DIALOG, BUSY_NOCANCEL_DIALOG)
+    return busy and not infolabel("Window(home).Property(trailer_flight)")
+
+
 def ladder_steps(zoom: float) -> tuple[int, int]:
     """
     The coarse and fine percents of the skin's zoom ladder whose product is the

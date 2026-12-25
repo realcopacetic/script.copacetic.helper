@@ -1794,6 +1794,7 @@ class TrailerUnderAModal(unittest.TestCase):
         self, modal: bool, window: str, stamp: str = "Heat", **kwargs: str
     ) -> tuple:
         props, flights = {"trailer_played_item": stamp}, []
+        self.props = props
         with (
             patch.object(
                 actions, "condition", lambda c: modal and c == actions._MODAL_OPEN
@@ -1812,17 +1813,33 @@ class TrailerUnderAModal(unittest.TestCase):
         return props.get("trailer_played_item"), props.get("trailer_state"), flights
 
     def test_a_held_request_waits_then_checks_again(self):
-        for aborted, stale, after in (
-            (False, False, ("Heat", "pending", ["t.mp4"])),
-            (False, True, ("", None, [])),  # left during the wait
-            (True, False, ("Heat", None, [])),
+        ours = {"request": "t.mp4", "item": "Heat", "window": "home"}
+        for aborted, stale, taken, during, after in (
+            (False, False, False, {}, ("Heat", "pending", ["t.mp4"])),
+            (False, True, False, {}, ("", None, [])),  # left during the wait
+            (False, False, True, {}, ("", None, [])),  # a film started during it
+            (True, False, False, {}, ("Heat", None, [])),
+            # Asked for again during the wait, and landed or still on its way.
+            (False, False, False, {"state": "playing"} | ours, ("Heat", "playing", [])),
+            (False, False, False, {"state": "pending"} | ours, ("Heat", "pending", [])),
         ):
             waits = []
-            monitor = Mock(waitForAbort=lambda s: waits.append(s) or aborted)
+
+            def wait(seconds):
+                waits.append(seconds)
+                self.props.update({f"trailer_{k}": v for k, v in during.items()})
+                return aborted
+
             with (
                 patch.object(actions, "held_for", lambda hold: float(hold) * 2),
-                patch.object(actions.xbmc, "Monitor", lambda: monitor, create=True),
+                patch.object(
+                    actions.xbmc,
+                    "Monitor",
+                    lambda: Mock(waitForAbort=wait),
+                    create=True,
+                ),
                 patch.object(actions, "is_stale", return_value=stale),
+                patch.object(actions, "player_taken", lambda: taken),
             ):
                 self.assertEqual(self.request(False, "home", hold="2"), after)
             self.assertEqual(waits, [4.0])

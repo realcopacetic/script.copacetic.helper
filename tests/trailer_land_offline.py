@@ -287,6 +287,29 @@ class ReapTest(unittest.TestCase):
             self.assertEqual(props["trailer_reaped"], "")
 
 
+class TakenTest(unittest.TestCase):
+    """player_taken: another video plays, or opens with no flight of ours in the air."""
+
+    def taken(self, playing="", dialog=trailer.NO_DIALOG, **props):
+        labels = {"Player.Filenameandpath": playing} | {
+            f"{PROPERTY}trailer_{key})": value for key, value in props.items()
+        }
+        with (
+            mock.patch.object(trailer, "condition", lambda c: bool(playing)),
+            mock.patch.object(trailer, "getCurrentWindowDialogId", lambda: dialog),
+            mock.patch.object(trailer, "infolabel", lambda name: labels.get(name, "")),
+        ):
+            return trailer.player_taken()
+
+    def test_player_taken(self):
+        self.assertFalse(self.taken())
+        self.assertTrue(self.taken("film.mkv", file="heat.mp4"))
+        self.assertFalse(self.taken("heat.mp4", file="heat.mp4"))
+        self.assertFalse(self.taken("heat.mp4", request="heat.mp4"))
+        self.assertTrue(self.taken(dialog=trailer.BUSY_DIALOG))
+        self.assertFalse(self.taken(dialog=trailer.BUSY_DIALOG, flight="heat.mp4"))
+
+
 class StaleTest(unittest.TestCase):
     """is_stale: focus off the ids, a modal over a request with none, another item."""
 
