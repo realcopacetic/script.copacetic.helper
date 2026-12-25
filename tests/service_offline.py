@@ -899,12 +899,15 @@ class ReloadSkinAction(unittest.TestCase):
         for name in ("scan_version_video", "scan_version_music"):
             home.setProperty(name, "7")
             self.addCleanup(window_property, name)
-        with patch.object(actions.log, "execute") as execute:
+        did = []
+        with (
+            patch.object(actions.log, "execute", did.append),
+            patch.object(actions, "reload_skin", lambda: did.append("reload_skin")),
+        ):
             actions._reload_skin()
         # Queued with the reload, so no tick of reload_splash falls between them.
         self.assertEqual(
-            execute.call_args_list,
-            [call("SetProperty(helper_reloading,reload,home)"), call("ReloadSkin()")],
+            did, ["SetProperty(helper_reloading,reload,home)", "reload_skin"]
         )
         self.assertEqual(home.getProperty("scan_version_video"), "")
         self.assertEqual(home.getProperty("scan_version_music"), "")
