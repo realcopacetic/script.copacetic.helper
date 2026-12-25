@@ -66,6 +66,7 @@ from resources.lib.shared.utilities import (
     paramify,
     parse_bool,
     play_files,
+    quiet_reload,
     reset_dev_state,
     skin_path,
     skin_string,
@@ -154,6 +155,7 @@ def _reload_skin() -> None:
     # Queued: Kodi runs it before the reload, almost always in one pass of its
     # messages, so reload_splash's 1 s check can't drop reload before the reload.
     log.execute("SetProperty(helper_reloading,reload,home)")
+    quiet_reload()
     log.execute("ReloadSkin()")
 
 
