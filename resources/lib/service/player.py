@@ -541,7 +541,8 @@ class PlayerMonitor(Player):
         blurred, as player_game_blur (none while the skin sets game_blur_off), trying
         each poll until made; cleared on close, so no opening shows the last scene.
         """
-        is_open = condition("Window.IsActive(gameosd)")
+        # A condition waits for Kodi's next frame, so none is asked with no game.
+        is_open = self.isPlayingGame() and condition("Window.IsActive(gameosd)")
         if is_open == self._game_osd:
             return
         path = infolabel("Player.Filenameandpath")
@@ -971,6 +972,10 @@ class PlayerMonitor(Player):
         side-effect. Absolute (play=False), so idempotent — a session never
         resumes, only plays through or is reaped.
         """
+        # A film opened over the trailer is the player before its start clears the
+        # session: focus has left the row by then, and the pause would be the film's.
+        if not self._is_trailer_playback():
+            return
         self._parked_at = time.monotonic()
         json_call(
             method="Player.PlayPause",

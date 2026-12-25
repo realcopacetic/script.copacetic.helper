@@ -8,7 +8,7 @@ windows' identity logo fitted to the playing item's. Called by plugin/areas
 
 from __future__ import annotations
 
-from xbmcgui import Window
+from xbmcgui import Control, Window
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
@@ -25,6 +25,36 @@ IDENTITY_WINDOWS = {
     "videoosd": (12901, "width"),
     "fullscreeninfo": (10142, "height"),
 }
+# The window and control ids reposition_control has found; a layout can drop one.
+_FOUND = set()
+
+
+# A setter waits for the GUI lock, which Kodi opens once a frame; a getter reads the
+# copy getControl took, so it costs nothing and is current for this serve's Window.
+def move(control: Control, x: int, y: int) -> None:
+    """
+    Set a control's position unless it is already there.
+
+    :param control: The control.
+    :param x: Its left in px.
+    :param y: Its top in px.
+    """
+    if (control.getX(), control.getY()) != (x, y):
+        control.setPosition(x, y)
+
+
+def resize(control: Control, width: int, height: int) -> None:
+    """
+    Set a control's width and height, each unless it already has it.
+
+    :param control: The control.
+    :param width: Its width in px.
+    :param height: Its height in px.
+    """
+    if control.getWidth() != width:
+        control.setWidth(width)
+    if control.getHeight() != height:
+        control.setHeight(height)
 
 
 def reposition_control(
@@ -37,9 +67,8 @@ def reposition_control(
     window_id: int | None = None,
 ) -> bool:
     """
-    Set any provided geometry on a control; unset axes are left untouched.
-    Setters only (no getWidth/getX), so it never reads a control that may be
-    mid-layout. Position needs both x and y; a lone axis is ignored.
+    Set any provided geometry the control hasn't already; unset axes are left
+    untouched. Position needs both x and y; a lone axis is ignored.
 
     :param control_id: Target control id on the current window.
     :param x: New left in px, or None to leave unchanged.
@@ -52,8 +81,11 @@ def reposition_control(
     if window_id is None:
         window_id = topmost_window_id()
         # Probe first: a getControl miss logs an engine error even when caught, and
-        # Control.IsEnabled is false for a missing control.
-        if not condition(f"Control.IsEnabled({control_id})"):
+        # Control.IsEnabled is false for a missing control. Once found it isn't asked
+        # again, as a condition waits for Kodi's next frame.
+        if (window_id, control_id) not in _FOUND and not condition(
+            f"Control.IsEnabled({control_id})"
+        ):
             log.debug(
                 f"reposition_control: control {control_id} not found "
                 f"in window {window_id}"
@@ -64,8 +96,10 @@ def reposition_control(
     try:
         ctrl = window.getControl(control_id)
     except RuntimeError:
+        _FOUND.discard((window_id, control_id))
         log.debug(f"reposition_control: no control {control_id} in {window_id}")
         return False
+    _FOUND.add((window_id, control_id))
 
     log.debug(
         f"reposition_control: window={window_id} control={control_id} "
@@ -74,10 +108,10 @@ def reposition_control(
 
     if w is not None:
         ctrl.setWidth(w)
-    if h is not None:
+    if h is not None and ctrl.getHeight() != h:
         ctrl.setHeight(h)
     if x is not None and y is not None:
-        ctrl.setPosition(x, y)
+        move(ctrl, x, y)
     return True
 
 

@@ -3439,7 +3439,6 @@ class ProgressbarTest(unittest.TestCase):
             *area_patches("get_infolabels", label_reads(self.label)),
             *area_patches("infolabel", self.label),
             (progress.time, "strptime", kodi_strptime),
-            (progress, "condition", lambda expr: self.watched),
             (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
             *area_patches("getCurrentWindowId", lambda: 10025),
@@ -3462,7 +3461,10 @@ class ProgressbarTest(unittest.TestCase):
         self.handler.again = None  # a plugin call's; served, its list's re-serve
 
     def label(self, path):
-        return self.labels.get(path.removeprefix("Container(50).ListItem."), "")
+        field = path.removeprefix("Container(50).ListItem.")
+        if field == "Overlay" and self.watched:
+            return "OverlayWatched.png"
+        return self.labels.get(field, "")
 
     def prop_all(self, **labels):
         self.labels = labels
@@ -4513,6 +4515,22 @@ class LrclibTest(Base):
         )
         actions.clear_api_cache(source="lrclib")
         self.assertIsNone(self.cache.get(self.key()))
+
+
+class RandomRows(unittest.TestCase):
+    """random_rows' second fetch keeps the pool's rules, so few titles come back."""
+
+    def test_the_details_fetch_keeps_the_pools_rules(self):
+        asked = []
+
+        def fetch(filters, properties):
+            asked.append(filters)
+            return [{"songid": 7, "label": "Intro"}]
+
+        rule = {"field": "playcount", "operator": "greaterthan", "value": "4"}
+        rows = video_library.random_rows(fetch, [rule], ("songid", "title"), "s", 5)
+        self.assertEqual([row["songid"] for row in rows], [7])
+        self.assertEqual(asked, [[rule], [rule, video_library.title_filter(["Intro"])]])
 
 
 class RandomGenreArtists(unittest.TestCase):

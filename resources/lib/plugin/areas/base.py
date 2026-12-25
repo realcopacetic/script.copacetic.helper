@@ -66,7 +66,8 @@ def _info_open() -> bool:
     Whether an info dialog is open, from its registration to the end of its close:
     Python's container reads can answer for its rails, which share the windows' ids.
     """
-    return condition(_INFO_OPEN)
+    # A condition waits for Kodi's next frame, so none is asked with no modal up.
+    return getCurrentWindowDialogId() != NO_DIALOG and condition(_INFO_OPEN)
 
 
 class _FocusGuard:
