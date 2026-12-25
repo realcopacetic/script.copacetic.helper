@@ -364,9 +364,8 @@ def topmost_window_id() -> int:
 _reading = Lock()
 
 
-# Kodi 22 crashes when a label or condition is read while it loads a skin, and for its
-# first frames after: every interpreter's reads wait while this time on Home, the
-# longest a load is waited for, is ahead, then RELOAD_SETTLE_SECS more.
+# Kodi 22 crashes on a label or condition read as it loads a skin or draws its first
+# frames: reads wait while this time on Home is ahead, then RELOAD_SETTLE_SECS more.
 RELOAD_QUIET = "helper_reload_quiet"
 RELOAD_QUIET_SECS = 15.0
 RELOAD_SETTLE_SECS = 1.5
