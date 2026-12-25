@@ -66,7 +66,6 @@ from resources.lib.shared.utilities import (
     move_lookups,
     notify_build_failed,
     reload_skin,
-    settle_skin,
     skin_path,
     skin_uses_builder,
     skin_version,
@@ -269,10 +268,6 @@ class Monitor(xbmc.Monitor):
         # Cached by special://skin, which follows the skin.
         load_font.cache_clear()
         if skin != self.skin[0]:
-            # Kodi 22 crashes on a read as the skin it switched to first draws. Not at
-            # Kodi's start, when the service finds its first skin.
-            if self.skin[0] is not None:
-                settle_skin()
             self.reload_due = False
             if self.player_monitor:
                 self._deactivate()
