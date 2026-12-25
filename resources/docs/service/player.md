@@ -68,9 +68,10 @@ order:
    The last chapter counts only as credits or a preview, which run to the end of the
    file. Any other name (`Prologue`, a cold open) is not a segment.
 2. **[TheIntroDB](https://theintrodb.org)**, for a library film or episode, or an
-   add-on's film (`movie` media type) by the ids its item carries, while the
-   helper's *TheIntroDB* setting is on (the default). An add-on's episodes aren't
-   asked: their ids are often the episode's own, not the show's. Nor is a trailer
+   add-on's film (`movie` media type) by the ids its item carries, or its episode by
+   its show's (`tvshow.tmdb`, `tvshow.tvdb`, `tvshow.imdb`, as TMDbHelper sets), while
+   the helper's *TheIntroDB* setting is on (the default). An add-on's episode without
+   them isn't asked: its plain ids are often its own. Nor is a trailer
    started with Kodi's *Play trailer*, which carries its film's ids and path: a
    file that is the item's own trailer is left out. The service asks once
    at AV start, in the background (segments show once it answers), by the film's (or the episode's show's) TMDB id, then TVDB, then IMDb (a TMDB lookup

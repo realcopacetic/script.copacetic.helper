@@ -619,16 +619,20 @@ class PlayerMonitor(Player):
             if condition(f"Window.IsVisible({window})"):
                 size_identity(window)
         segments.clear()
-        # An add-on's film by its ids; not episodes (often the episode's own), nor Play
-        # trailer: it copies the film's tag, file path too, so both paths are compared.
+        # An add-on's film by its ids, its episode by its show's. Not Play trailer: it
+        # copies the item's tag, file path too, so both paths are compared.
         ids = {}
         trailer = tag.getTrailer()
-        if (
-            library == ("movie", 0)
-            and media_type == "movie"
-            and (not trailer or trailer not in (path, playing))
-        ):
-            ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
+        if library == ("movie", 0) and (not trailer or trailer not in (path, playing)):
+            if media_type == "movie":
+                ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
+            elif media_type == "episode":
+                library = ("tvshow", 0, tag.getSeason(), tag.getEpisode())
+                ids = {
+                    k: v
+                    for k in theintrodb.IDS
+                    if (v := tag.getUniqueID(f"tvshow.{k}"))
+                }
         self._segments = segments.lookup(
             self._monitor.abortRequested, total, *library, ids=ids
         )
