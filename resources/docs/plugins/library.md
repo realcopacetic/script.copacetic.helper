@@ -177,7 +177,9 @@ item added or removed moves no other.
 | `path` | a folder's path, such as `videodb://movies/genres/` | required | The folder to list. Put it **last**: everything after `path=` belongs to it, its own options included. |
 
 Each item has only its label and path, a TV show its `ListItem.Genre` too, and opens as a
-folder. For a new order each day:
+folder. In a music folder (a `musicdb://` or `library://music/` path) each item's
+`ListItem.Art(thumb)` is `DefaultFolder.png`, which keeps Kodi from looking for a picture
+of its own for every item. For a new order each day:
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=shuffled&amp;randomise=$INFO[System.Date(dd)]&amp;path=videodb://movies/genres/</content>
