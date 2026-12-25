@@ -15,8 +15,8 @@ from xbmcgui import Window
 
 # Home's property with the service's "port:key", set while it takes asks.
 ROWS_PROPERTY = "helper_rows"
-# Home's property from the service's first line until it takes asks.
-STARTING_PROPERTY = "helper_starting"
+# Home's property once the service's first pass is over, whether it takes asks or not.
+STARTED_PROPERTY = "helper_started"
 READY, FILLED, REFUSED = b"r", b"f", b"n"
 READY_SECS = 1
 # How often a wait for a slow row looks whether Kodi wants this call to end.
@@ -58,8 +58,8 @@ def filled(*ask: str) -> bool:
 
 def _address() -> str | None:
     """
-    Where the service takes asks. While a start's splash is up it is on its way, and a
-    Python of its own would only hold it up, so wait for it.
+    Where the service takes asks. Until it has started, wait for it: it is on its way,
+    and a Python of this call's own would only hold it up.
 
     :return: "port:key", empty when there is no service to wait for; None once Kodi
         wants the call to end.
@@ -67,8 +67,7 @@ def _address() -> str | None:
     home, monitor = Window(10000), Monitor()
     end = time.monotonic() + START_SECS
     while not (address := home.getProperty(ROWS_PROPERTY)):
-        starting = home.getProperty("splash") or home.getProperty(STARTING_PROPERTY)
-        if not starting or time.monotonic() > end:
+        if home.getProperty(STARTED_PROPERTY) or time.monotonic() > end:
             # Read again: the service sets it before it says it has started.
             return home.getProperty(ROWS_PROPERTY)
         if monitor.waitForAbort(0.1):

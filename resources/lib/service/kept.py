@@ -55,11 +55,9 @@ def show_kept() -> dict | None:
     :return: The kept record, None when nothing was shown.
     """
     home = Window(10000)
-    # Rows wait for the service from here (plugin/ask.py).
-    home.setProperty("helper_starting", "true")
-    # A stopped service leaves its address behind, and maybe another profile's slide.
-    home.clearProperty("helper_rows")
-    for key in PROPS:
+    # A stopped service leaves these behind, and maybe another profile's slide. Rows
+    # wait for this one from here (plugin/ask.py).
+    for key in ("helper_started", "helper_rows", *PROPS):
         home.clearProperty(key)
     try:
         with open(xbmcvfs.translatePath(KEPT), encoding="utf-8") as file:

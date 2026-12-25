@@ -56,7 +56,9 @@ any time without restarting Kodi.
 ### When the service starts
 
 Kodi starts the service at its own start, at each profile load and after a helper
-update. Before the service looks at the skin, it clears `scan_version_video` and
+update. Its first step, before it has loaded its own code, is to show
+[the last session's slide](slideshow.md#the-last-sessions-slide) and clear
+`helper_started`. Before the service looks at the skin, it clears `scan_version_video` and
 `scan_version_music` (see [On library scans](#on-library-scans)) and
 `helper_profile_switching` (see [Other profiles](#other-profiles)), empties the images as a
 Clear does the first time after the update that moved the lookup database beside them
@@ -468,6 +470,7 @@ back with the next play, speed dial change or slide.
 | `helper_reloading` | Just before the service reloads the skin after an in-place update; on a start, a switch into the skin or a helper restart, as soon as the check knows it will build (before the first slide), if it's empty. Never while `fullscreenvideo`, `fullscreengame`, `visualisation` or `slideshow` is active | `reload` after an update; `rebuild` through a start's build, then `reload` just before its reload | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed, or a start's build fails or writes nothing | [Script actions](../script/actions.md#dynamic_settings_window) |
 | `helper_building` | Each time the service checks its outputs: on a start, a switch into the skin, a helper restart, a skin update or outputs replaced from outside, from the start of the check (while it plans the build) until the reload after a build has been sent (or no build or reload follows), in any window | `true` | When the check, its build and its reload are done, or any of them fails; so every check clears one left set | [`when_settled`](../script/actions.md#when_settled) |
 | `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
+| `helper_started` | The service has looked at the active skin for the first time, or failed to start; until then the helper's own plugin calls wait for it. Not for skins | `true` | The service starts again | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_profile_restored` | The profile whose own output files were last put back, by [`load_profile`](../script/actions.md#load_profile) or [`ready_profile`](../script/actions.md#ready_profile). When it is the active profile, it started with no rebuild | profile name | When either looks for a profile's files | [Other profiles](#other-profiles) |
