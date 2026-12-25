@@ -604,7 +604,6 @@ def move_lookups() -> None:
         for folder in [BLURS, CROPS, TEXTS, COMMONS]:
             _empty(folder)
         # Higher than the old count: a new image never takes a path Kodi failed on.
-        create_dir(IMAGES)
         version = _read_count(OLD_LOOKUPS[0]) + 1
         replace_file(CACHE_VERSION_FILE, str(version).encode())
         log.info("Lookups moved beside the images; the images are made again.")
@@ -633,7 +632,6 @@ def clear_cache(**kwargs: str) -> None:
     # After the delete, which would take a new-count image made meanwhile; before the
     # rows go, so an old-count row written later is dropped (write_lookup).
     version = cache_version() + 1
-    create_dir(IMAGES)
     replace_file(CACHE_VERSION_FILE, str(version).encode())
 
     import sqlite3

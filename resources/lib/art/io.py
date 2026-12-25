@@ -19,7 +19,7 @@ def write_image(path: str, image: Image.Image, fmt: str, cfg: ColorConfig) -> No
     Write a PIL image to a local path using configured JPEG/PNG settings, replacing
     the file whole: Kodi draws it straight from disk and never sees it half written.
 
-    :param path: Destination path, in an existing folder.
+    :param path: Destination path; its folder is made if missing.
     :param image: PIL image to save.
     :param fmt: "JPEG" or "PNG".
     :param cfg: Colour/encode configuration.

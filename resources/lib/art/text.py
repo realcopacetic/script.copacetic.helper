@@ -18,7 +18,6 @@ from resources.lib.shared.text import fit_paragraphs, plain_text
 from resources.lib.shared.utilities import (
     TEXTS,
     cache_version,
-    create_dir,
     validate_path,
 )
 
@@ -33,8 +32,7 @@ class TextRenderer:
     """
 
     def __init__(self) -> None:
-        """Ensure the text-mask cache folder exists and load PNG settings."""
-        create_dir(TEXTS)
+        """Load PNG settings."""
         self.cfg = ColorConfig()
 
     def render(

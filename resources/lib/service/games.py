@@ -17,7 +17,6 @@ from resources.lib.shared.json import read_json
 from resources.lib.shared.utilities import (
     BLURS,
     TEMPLATES,
-    create_dir,
     infolabel,
     skin_path,
 )
@@ -98,6 +97,5 @@ def autosave_blur(editor: ImageEditor, path: str) -> str:
         return ""
     for old in Path(BLURS).glob(f"{BLUR}*.jpg"):
         os.remove(old)
-    create_dir(BLURS)
     write_image(str(blur), blurred["image"], "JPEG", editor.cfg)
     return str(blur)
