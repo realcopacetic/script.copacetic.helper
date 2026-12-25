@@ -273,6 +273,9 @@ class Monitor(xbmc.Monitor):
             # Kodi's start, when the service finds its first skin.
             if self.skin[0] is not None:
                 settle_switch()
+                if skin_path() != skin:
+                    # Answered No: Kodi has gone back, and this skin is not followed.
+                    return
             self.reload_due = False
             if self.player_monitor:
                 self._deactivate()
