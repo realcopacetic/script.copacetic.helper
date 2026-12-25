@@ -61,6 +61,8 @@ class Slideshow:
     REST = 5
     # Seconds: a slower failed slide (a dead share) waits the full interval.
     RETRY_WITHIN = 1
+    # Seconds a kept slide stays for a source with nothing yet, as a server waking up.
+    LATE = 60
 
     LIBRARY_MAP = {"movies": "movies", "tvshows": "tvshows", "music": "artists"}
     TYPE_MAP = {
@@ -103,13 +105,13 @@ class Slideshow:
         self.splash_due = True
         # Slides are kept only once no build is due, whose dots go up before any slide.
         self.settled = False
-        self.unkept, self.marks = None, None
-        self.from_kept = False
+        self.unkept, self.kept_for = None, None
+        self.kept_until = None
         if kept and tuple(kept["profile"]) == (profile := self._config()):
             self.profile, self.query = profile, kept["query"]
             self.shown = kept["item"], kept["fanart"]
-            self.from_kept = True
             self.next_slide_at = time.monotonic() + self._interval()
+            self.kept_until = self.next_slide_at + self.LATE
 
     def tick(self) -> None:
         """
@@ -168,9 +170,10 @@ class Slideshow:
         start = time.monotonic()
         self.next_slide_at = start + interval
         if not self.art:
-            if changed or self.from_kept:
+            if changed or self.kept_until and start >= self.kept_until:
                 clear_slides()
-                self.shown = None
+                self.shown = self.kept_until = self.kept_for = None
+                xbmcvfs.delete(KEPT)
             # Tells the splash it needn't wait.
             window_property("slideshow_empty", value="true")
             return
@@ -184,7 +187,7 @@ class Slideshow:
             if slide:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
-                self.from_kept = False
+                self.kept_until = None
                 # Another window's darkening would show on Home at the next start.
                 if condition("Window.IsActive(home)"):
                     self.unkept = item, fanart, query, slide
@@ -200,15 +203,16 @@ class Slideshow:
     def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
         """
         Keep a slide for the next start to show before anything is imported: the first
-        of a session, and again once a build or an install would rule it out.
+        of a session, and again once a build, an install or a new source rules it out.
         """
         outputs = [
             skin_path(config["write_path"]) for config in BUILDER_CONFIG.values()
         ]
         try:
-            if (marks := build_marks(outputs)) == self.marks:
-                return
+            marks = build_marks(outputs)
         except OSError:
+            return
+        if (marks, self.profile) == self.kept_for:
             return
         record = {
             "outputs": outputs,
@@ -220,7 +224,7 @@ class Slideshow:
             "slide": slide,
         }
         write_json(xbmcvfs.translatePath(KEPT), record)
-        self.marks = marks
+        self.kept_for = marks, self.profile
 
     def _config(self) -> tuple[str, str]:
         """

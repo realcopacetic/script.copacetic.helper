@@ -160,6 +160,35 @@ class EmptySource(unittest.TestCase):
         self.assertEqual(window.getProperty("slideshow_empty"), "true")
         self.assertIsNone(show.shown)
 
+    def test_a_kept_slide_waits_a_minute_for_a_late_source(self):
+        self.addCleanup(slideshow.clear_slides)
+        kept_slide = {
+            "profile": ["custom", "smb://nas/"],
+            "query": "",
+            "item": {},
+            "fanart": "old.jpg",
+        }
+        window = slideshow.home()
+        window.setProperty("slideshow_fanart", "old.jpg")
+        clock = Mock(return_value=100.0)
+        with (
+            patch.object(slideshow, "ImageEditor"),
+            patch.object(slideshow.time, "monotonic", clock),
+            patch.object(slideshow.Slideshow, "_interval", return_value=5),
+            patch.object(slideshow.Slideshow, "_fetch_custom"),
+            patch.object(
+                slideshow.Slideshow, "_config", return_value=("custom", "smb://nas/")
+            ),
+            patch.object(slideshow.xbmcvfs, "delete", create=True) as delete,
+        ):
+            show = slideshow.Slideshow(kept_slide)
+            for now, fanart in ((105, "old.jpg"), (164, "old.jpg"), (165, "")):
+                with self.subTest(now):
+                    clock.return_value = now
+                    show._advance("")
+                    self.assertEqual(window.getProperty("slideshow_fanart"), fanart)
+        delete.assert_called_once_with(slideshow.KEPT)
+
 
 class Splash(unittest.TestCase):
     SLIDE = {"fanart": "fanart.jpg", "blur": "blurs/slide.png"}
