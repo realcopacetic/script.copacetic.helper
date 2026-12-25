@@ -2968,6 +2968,9 @@ def set_kodi_setting(id: str, value: str, **kwargs: str) -> None:
         params={"setting": id, "value": value},
         parent="set_kodi_setting",
     )
+    # JSON-RPC changes it in memory only; Skin.Reset has Kodi write guisettings.xml, and
+    # of a name no skin setting has, changes nothing else.
+    log.execute("Skin.Reset(set_kodi_setting)")
 
 
 @action

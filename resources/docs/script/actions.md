@@ -2444,6 +2444,7 @@ Writes one of Kodi's own settings (JSON-RPC `Settings.SetSettingValue`), so a sk
 offer it in a [wizard](#wizard) step or a row of its own settings. The value is read as
 the type the setting holds now: on/off, a whole number, a number or text. It isn't for
 settings that hold a list. Read an on/off one back with `System.GetBool(<id>)`.
+Kodi saves its settings straight after, so the value survives a forced stop.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
