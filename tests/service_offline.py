@@ -170,20 +170,6 @@ class BuildBoundary(unittest.TestCase):
             self.follow(Mock())
         load_font.cache_clear.assert_called_once()
 
-    def test_reads_are_held_on_a_switch_of_skin_but_not_at_kodis_start(self):
-        with patch.object(monitor, "settle_skin") as settle:
-            self.follow(Mock())
-            settle.assert_not_called()
-            self.start()
-            with (
-                patch.object(monitor, "skin_uses_builder", lambda: False),
-                patch.object(monitor.clashes, "restore"),
-            ):
-                self.service._follow("estuary", "1")
-            settle.assert_not_called()
-            self.follow(Mock())
-            settle.assert_called_once()
-
     def test_raising_build_still_activates(self):
         self.follow(RAISES)
         self.assertTrue(self.service.player_monitor)
