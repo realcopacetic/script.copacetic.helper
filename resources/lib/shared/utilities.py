@@ -340,6 +340,7 @@ def focused_control_id(window_id: int) -> int:
 # NO_DIALOG (WINDOW_INVALID) when no dialog is open.
 NO_DIALOG = 9999
 HOME_WINDOW = 10000
+YESNO_DIALOG = 10100
 BUSY_DIALOG = 10138
 BUSY_NOCANCEL_DIALOG = 10160
 PVR_CHANNEL_MANAGER = 10604
@@ -376,11 +377,22 @@ _quiet_checked = 0.0
 
 def reload_skin() -> None:
     """ReloadSkin; returns once it has loaded, reads held until its first frames end."""
+    settle_skin("ReloadSkin()")
+
+
+def settle_skin(reload: str = "") -> None:
+    """
+    Hold reads until a skin load has ended and its first frames are drawn; returns
+    once it has loaded.
+
+    :param reload: The builtin that starts the load; none for one Kodi is in.
+    """
     window, until = home(), time.time() + RELOAD_QUIET_SECS
     window.clearProperty(RELOAD_LOADED)
     window.setProperty(RELOAD_QUIET, str(until))
-    xbmc.executebuiltin("ReloadSkin()")
-    # Queued behind the reload: Kodi runs it once the skin has loaded.
+    if reload:
+        xbmc.executebuiltin(reload)
+    # Queued behind the load: Kodi runs it once the skin has loaded.
     xbmc.executebuiltin(f"SetProperty({RELOAD_LOADED},true,home)")
     monitor = xbmc.Monitor()
     # Slept, not waitForAbort: that runs player callbacks here, whose reads would wait.
@@ -389,6 +401,18 @@ def reload_skin() -> None:
             return
         time.sleep(0.05)
     window.setProperty(RELOAD_QUIET, str(time.time() + RELOAD_SETTLE_SECS))
+
+
+def settle_switch() -> None:
+    """
+    Hold reads through a skin switch of Kodi's: the load, its keep-this-skin question,
+    and the reload of Home a Yes starts, where Kodi 22 crashes on a label read.
+    """
+    settle_skin()
+    window, monitor = home(), xbmc.Monitor()
+    while getCurrentWindowDialogId() == YESNO_DIALOG and not monitor.abortRequested():
+        window.setProperty(RELOAD_QUIET, str(time.time() + RELOAD_SETTLE_SECS))
+        time.sleep(0.2)
 
 
 def _wait_reload() -> None:
