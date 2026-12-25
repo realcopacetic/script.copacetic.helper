@@ -410,9 +410,19 @@ def settle_switch() -> None:
     """
     settle_skin()
     window, monitor = home(), xbmc.Monitor()
-    while getCurrentWindowDialogId() == YESNO_DIALOG and not monitor.abortRequested():
+    # Kodi's question closes itself 10 s after the last press; another's may not.
+    until, asked = time.time() + 2 * RELOAD_QUIET_SECS, False
+    while (
+        getCurrentWindowDialogId() == YESNO_DIALOG
+        and time.time() < until
+        and not monitor.abortRequested()
+    ):
+        asked = True
         window.setProperty(RELOAD_QUIET, str(time.time() + RELOAD_SETTLE_SECS))
         time.sleep(0.2)
+    if asked and not monitor.abortRequested():
+        # A Yes loads Home again: wait that load out too.
+        settle_skin()
 
 
 def _wait_reload() -> None:

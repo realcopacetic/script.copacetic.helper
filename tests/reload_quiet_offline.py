@@ -74,10 +74,14 @@ class QuietTest(unittest.TestCase):
 
     def test_a_switch_holds_reads_until_its_question_is_answered(self) -> None:
         answered = self.now + 6  # the load takes 1 s; Yes comes 5 s after it
-        dialog = lambda: (
-            utilities.YESNO_DIALOG if self.now < answered else utilities.NO_DIALOG
-        )
         self.loads_at = self.now + 1
+
+        def dialog() -> int:
+            if self.now < answered:
+                return utilities.YESNO_DIALOG
+            self.loads_at = answered + 1  # Yes loads Home again
+            return utilities.NO_DIALOG
+
         monitor = mock.Mock(abortRequested=lambda: False)
         with (
             mock.patch.object(utilities.xbmc, "executebuiltin"),
@@ -85,9 +89,9 @@ class QuietTest(unittest.TestCase):
             mock.patch.object(utilities, "getCurrentWindowDialogId", dialog),
         ):
             utilities.settle_switch()
-        self.assertAlmostEqual(self.now, answered, delta=0.3)
+        self.assertAlmostEqual(self.now, answered + 1, delta=0.3)
         self.assertEqual(utilities.infolabel("System.Time"), "read")
-        settled = answered + utilities.RELOAD_SETTLE_SECS
+        settled = answered + 1 + utilities.RELOAD_SETTLE_SECS
         self.assertAlmostEqual(self.now, settled, delta=0.3)
 
     def test_a_load_that_never_ends_is_waited_for_so_long(self) -> None:
