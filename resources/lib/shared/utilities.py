@@ -383,9 +383,11 @@ def reload_skin() -> None:
     # Queued behind the reload: Kodi runs it once the skin has loaded.
     xbmc.executebuiltin(f"SetProperty({RELOAD_LOADED},true,home)")
     monitor = xbmc.Monitor()
+    # Slept, not waitForAbort: that runs player callbacks here, whose reads would wait.
     while not window.getProperty(RELOAD_LOADED) and time.time() < until:
-        if monitor.waitForAbort(0.05):
-            break
+        if monitor.abortRequested():
+            return
+        time.sleep(0.05)
     window.setProperty(RELOAD_QUIET, str(time.time() + RELOAD_SETTLE_SECS))
 
 

@@ -23,7 +23,7 @@ from resources.lib.shared import utilities  # noqa: E402
 
 class QuietTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.props, self.now, self.slept = {}, 1000.0, []
+        self.props, self.now, self.slept, self.loads_at = {}, 1000.0, [], None
         home = mock.Mock(
             getProperty=lambda key: self.props.get(key, ""),
             setProperty=self.props.__setitem__,
@@ -33,6 +33,9 @@ class QuietTest(unittest.TestCase):
         def sleep(seconds: float) -> None:
             self.slept.append(seconds)
             self.now += seconds
+            if self.loads_at is not None and self.now >= self.loads_at:
+                self.props[utilities.RELOAD_LOADED] = "true"  # Kodi's queued builtin
+                self.loads_at = None
 
         for target, name, value in (
             (utilities, "home", lambda: home),
@@ -49,15 +52,9 @@ class QuietTest(unittest.TestCase):
 
     def reload(self, loads_after: float | None) -> list:
         """reload_skin with a load that ends after so long (None: never); its builtins."""
-        did, started = [], self.now
-
-        def wait(seconds: float) -> bool:
-            self.now += seconds
-            if loads_after is not None and self.now >= started + loads_after:
-                self.props[utilities.RELOAD_LOADED] = "true"  # Kodi's queued builtin
-            return False
-
-        monitor = mock.Mock(waitForAbort=wait)
+        did = []
+        self.loads_at = None if loads_after is None else self.now + loads_after
+        monitor = mock.Mock(abortRequested=lambda: False)
         with (
             mock.patch.object(utilities.xbmc, "executebuiltin", did.append),
             mock.patch.object(utilities.xbmc, "Monitor", lambda: monitor, create=True),
