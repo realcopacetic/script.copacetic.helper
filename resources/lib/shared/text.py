@@ -135,12 +135,12 @@ def skin_font(name: str) -> tuple[str, int] | None:
     :param name: Kodi font name, e.g. "description_l".
     :return: (path Kodi loads it from, size in skin px), or None.
     """
-    if (entry := _font_entry(name)) is None:
+    if (entry := font_entry(name)) is None:
         return None
     return font_file(entry[0]), entry[1]
 
 
-def _font_entry(name: str) -> tuple[str, int] | None:
+def font_entry(name: str) -> tuple[str, int] | None:
     """
     A font's <filename> and size in the loaded fontset; Font.xml is read once per
     version of the file and fontset.
@@ -158,7 +158,7 @@ def _font_spec(
     path: str, mtime_ns: int, fontset: str, name: str
 ) -> tuple[str, int] | None:
     """
-    _font_entry's answer from one version of a Font.xml: the fontset whose id is
+    font_entry's answer from one version of a Font.xml: the fontset whose id is
     fontset, any case, else the first, as CGUIFontManager::LoadFonts.
 
     :param path: The skin's Font.xml.
@@ -595,7 +595,7 @@ def clamp_text(
 
     max_width *= _SHAPING_ROOM
     # Keyed by the font's file and size, so a skin's new font for the name re-clamps
-    if (spec := _font_entry(font)) is None:
+    if (spec := font_entry(font)) is None:
         return text
     scale_x = to_int(infolabel("System.ScreenWidth")) / _SKIN_WIDTH
     scale_y = to_int(infolabel("System.ScreenHeight")) / _SKIN_HEIGHT

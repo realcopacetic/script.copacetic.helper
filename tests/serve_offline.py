@@ -38,8 +38,9 @@ under a new token, and a ring from Python writes its token first; a dialog's rin
 served in the dialog it names, waited for under a menu until one it names is on top, is
 dropped once that dialog closes, and binds its echo; clean_name reads the query it was
 served with, not argv; a favourite with no library item answers the blank item; a
-guard's superseded test comes first; Font.xml is read once per version, and a clamp is
-keyed by the font's file and size; a bind sets each item's path and uses a new Window;
+guard's superseded test comes first; Font.xml is read once per version, and a clamp and a
+darken's measurement are keyed by the font's file and size; a bind sets each item's path
+and uses a new Window;
 SQLite keeps one connection per thread, closed as it ends, and cache_only holds one
 thread only; served
 artwork fetches TMDb's extras aside, noting no miss; a thumb's digest is kept by its
@@ -105,6 +106,7 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.apis import cache  # noqa: E402
 from resources.lib.art import editor  # noqa: E402
+from resources.lib.art.opts import ArtOpts  # noqa: E402
 from resources.lib.plugin import handlers, registry  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
@@ -2548,6 +2550,7 @@ class FontsTest(unittest.TestCase):
             + self.FONT.format("body", "sc.ttf", 30).replace("Default", "Noto Sans SC")
             + "</fonts>"
         )
+        label = {"icon_darken_label": "T", "icon_darken_label_font": "body"}
         with (
             patch.object(text, "skin_path", return_value=str(xml)),
             patch.object(text, "font_file", side_effect=lambda name: name),
@@ -2559,6 +2562,9 @@ class FontsTest(unittest.TestCase):
             ):
                 with patch.object(text, "infolabel", return_value=fontset):
                     self.assertEqual(text.skin_font("body"), (expected, 30))
+                    # The darken's measurement is kept per font, not per font name.
+                    fields = ArtOpts.from_params(label, "icon").match_fields()
+                    self.assertEqual(fields["darken_label_font"], f"{expected}|30")
 
     def test_font_file_looks_where_kodi_does(self) -> None:
         addon = STAGE / "resource.fonts.x"
@@ -2609,7 +2615,7 @@ class FontsTest(unittest.TestCase):
         ):
             cache.return_value.get_entry = hit
             for spec in (("a.ttf", 30), ("b.ttf", 30)):
-                with patch.object(text, "_font_entry", return_value=spec):
+                with patch.object(text, "font_entry", return_value=spec):
                     text.clamp_text(text="T", font="body", max_width=9, max_lines=1)
         self.assertNotEqual(*keys)
         self.assertNotIn("body", keys[0])
@@ -2618,7 +2624,7 @@ class FontsTest(unittest.TestCase):
     def test_a_clamped_line_leaves_room_for_kodis_shaping(self) -> None:
         with (
             patch.object(text, "infolabel", return_value="1920"),
-            patch.object(text, "_font_entry", return_value=("a.ttf", 30)),
+            patch.object(text, "font_entry", return_value=("a.ttf", 30)),
             patch.object(text, "font_file"),
             patch.object(text, "load_font"),
             patch.object(text, "KodiMetric", return_value=Mock(getlength=len)),
