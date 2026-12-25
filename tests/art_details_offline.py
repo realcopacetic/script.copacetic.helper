@@ -1917,6 +1917,23 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(landed, len(images))  # and in the end all of them
         self.assertEqual(len(self.fetched), len(images))  # each once
 
+    def test_a_cursor_moved_to_a_fetched_picture_ends_the_turn(self):
+        # moved on to one this turn fetched, not shown yet: served as the next lands,
+        # not once the turn's two screens are in
+        images = [f"{self.IMAGES[0]}?{n}" for n in range(1, 31)]
+        for image in images[: art.SCREEN]:
+            commons.fetch(image, art.TILE)
+        self.fetched = []
+        self.cursor(1)
+
+        def moved(label):
+            return str(9 if len(self.fetched) > 3 else 1)
+
+        with mock.patch.object(art, "infolabel", moved):
+            landed = art._fetch_tiles(art.Row(tuple(images), "50"), ALIVE)
+        self.assertEqual(landed, art.SCREEN + 4)
+        self.assertEqual(self.fetched, self.scaled(images[6:10]))
+
     def test_a_focused_rail_goes_before_the_rest(self):
         # a row that landed something gives way to one whose list has focus; with
         # none focused, the one asked longest ago goes first
