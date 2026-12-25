@@ -21,8 +21,9 @@ All properties on this page are on the Home window (`10000`).
   property below is cleared. If the new skin opts in, its first slide follows at once.
 - When the source settings change, the next slide is published at once from the new
   source, unless the slideshow is paused or held; then it waits until it resumes.
-- When `slideshow_artwork_params` changes, the current slide's darken is published
-  again at once (see [Processing options](#processing-options)).
+- When `slideshow_artwork_params` changes, the current slide's darken is worked out and
+  published again on the loop's next pass, up to a second later, not at the next slide
+  (see [Processing options](#processing-options)).
 - The current slide stays for at least 5 seconds after `slideshow_artwork_params`
   changes, or after a pause or hold that a slide came due in, so a window never opens on
   a slide that changes at once.
