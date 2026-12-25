@@ -5,7 +5,8 @@ full-screen windows (video, game, visualisation, picture slideshow) and the skin
 hold; new darken params redarken the shown slide under a visualisation, whose blur
 shows, but wait under the other full-screen windows, which show no slide; the shown
 slide rests as a window opens on it or full screen closes, unless one is asked for at
-once; the splash saves the slide's own blur only when the skin's params ask and the
+once; a due slide also waits out the last second's keys and the skin's covered
+condition; the splash saves the slide's own blur only when the skin's params ask and the
 slide was blurred; a slide that comes ready during a profile switch isn't shown; a new
 source with nothing in it clears the slide.
 Run from the helper root: python tests/slideshow_offline.py
@@ -31,30 +32,35 @@ WINDOWS = ("fullscreenvideo", "fullscreengame", "visualisation", "slideshow")
 PARAMS = "Window(home).Property(slideshow_artwork_params)"
 
 
-def evaluate(text: str, active: set, hold: bool) -> bool:
-    """Read a condition of window tests, a hold test, !, +, | and [ ] as Kodi does."""
+def evaluate(text: str, active: set, hold: bool, idle: bool = True) -> bool:
+    """Read a condition of window, hold and idle tests, !, +, | and [ ] as Kodi does."""
     text = re.sub(
         r"Window\.IsActive\((\w+)\)", lambda m: str(m[1] in active), text
     ).replace("!String.IsEmpty(Window(home).Property(slideshow_hold))", str(hold))
+    text = text.replace("System.IdleTime(1)", str(idle))
     text = text.replace("!", " not ").replace("+", " and ").replace("|", " or ")
     return eval(text.replace("[", "(").replace("]", ")"))
 
 
 class Rests(unittest.TestCase):
     def setUp(self):
-        self.active, self.hold = set(), False
+        self.active, self.hold, self.idle = set(), False, True
         self.labels = {PARAMS: "darken=1"}
         with patch.object(slideshow, "ImageEditor"):
             self.show = slideshow.Slideshow()
         self.show._config, self.show.profile = Mock(return_value="global"), "global"
         self.show._advance, self.show._redarken = Mock(), Mock()
         for name, value in (
-            ("condition", lambda text: evaluate(text, self.active, self.hold)),
+            ("condition", self._evaluate),
             ("infolabel", lambda label: self.labels.get(label, "")),
         ):
             patcher = patch.object(slideshow, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def _evaluate(self, text: str) -> bool:
+        """Read a condition by this test's windows, hold and idle time."""
+        return evaluate(text, self.active, self.hold, self.idle)
 
     def test_a_due_slide_shows_on_the_skin(self):
         self.show.tick()
@@ -110,6 +116,29 @@ class Rests(unittest.TestCase):
             self.show.tick()
             self.show._advance.assert_not_called()
             self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+
+    def test_a_slide_waits_for_a_pause_in_the_keys_and_while_covered(self):
+        self._shown("darken=1", 100.0)
+        self.labels["Window(home).Property(slideshow_covered)"] = (
+            "Window.IsActive(rows)"
+        )
+        with patch.object(slideshow.time, "monotonic", side_effect=range(100, 300, 10)):
+            self.idle = False
+            self.show.tick()
+            self.idle, self.active = True, {"rows"}
+            self.show.tick()
+            self.show._advance.assert_not_called()
+            self.active = set()
+            self.show.tick()
+            self.show._advance.assert_not_called()  # the shown one rests first
+            self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+
+    def test_a_slide_asked_for_at_once_does_not_wait_for_a_pause(self):
+        self._shown("darken=1", 0.0)
+        self.idle = False
+        self.show.tick()
         self.show._advance.assert_called_once_with("darken=1")
 
     def test_a_long_interval_is_not_cut_short_by_a_rest(self):

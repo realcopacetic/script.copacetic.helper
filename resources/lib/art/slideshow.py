@@ -97,7 +97,7 @@ class Slideshow:
         self.seen = set()
         self.profile = None
         self.next_slide_at = 0.0
-        # A slide came due under a full-screen window or the skin's hold.
+        # A slide came due while paused.
         self.held = False
         self.slot = infolabel("Window(home).Property(slideshow_slot)") or "b"
         self.shown = None
@@ -120,7 +120,7 @@ class Slideshow:
     def tick(self) -> None:
         """
         Publish the next slide on interval lapse or profile change, but let the shown
-        one rest first as a window opens on it or full screen closes; when only the
+        one rest first as a window opens on it or a pause ends; when only the
         skin's params change, republish its darken, also under a paused visualisation.
         """
         if self.settled and self.unkept:
@@ -132,7 +132,7 @@ class Slideshow:
         due = forced or now >= self.next_slide_at
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
         moved = bool(self.shown) and query != self.query
-        paused = due and self._paused()
+        paused = due and (self._paused() or not forced and self._unwanted())
         self.held |= paused
         rest = self.shown and not forced and (moved or self.held)
         if due and not paused and not rest:
@@ -155,6 +155,15 @@ class Slideshow:
         return condition(
             f"{FULL_SCREEN} | !String.IsEmpty(Window(home).Property(slideshow_hold))"
         )
+
+    @staticmethod
+    def _unwanted() -> bool:
+        """
+        True within a second of a key, as Kodi reads the slide on its main thread, or
+        while the skin's ``Window(home).Property(slideshow_covered)`` condition holds.
+        """
+        covered = infolabel("Window(home).Property(slideshow_covered)")
+        return condition(" | ".join(filter(None, ("!System.IdleTime(1)", covered))))
 
     def _advance(self, query: str) -> None:
         """

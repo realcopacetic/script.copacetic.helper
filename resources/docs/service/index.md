@@ -567,6 +567,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `slideshow_start`, `slideshow2_start` | Skin string | Each poll, when `slideshow2` is on | [Slideshow](slideshow.md) |
 | `slideshow_interval` | Skin string | After each slide | [Slideshow](slideshow.md) |
 | `slideshow_artwork_params` | Window property | Before each slide | [Slideshow](slideshow.md) |
+| `slideshow_covered` | Window property | When a slide is due | [Slideshow](slideshow.md#when-it-runs) |
 | `slideshow_hold` | Window property | Each poll | [Slideshow](slideshow.md#when-it-runs) |
 | `helper_profile_switching` | Window property | Each poll (slideshow), before each slide is published, and before the output files are read | [Other profiles](#other-profiles) |
 | `Window.IsActive(loginscreen)` | Boolean condition | When the output files have changed, before they are checked | [Outputs changed from outside](#outputs-changed-from-outside) |
