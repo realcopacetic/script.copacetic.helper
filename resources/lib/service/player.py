@@ -321,6 +321,8 @@ class PlayerMonitor(Player):
         path = infolabel("Player.Filenameandpath")
         if path == self._landed:
             self._landed = None
+            # Opening it spent the "start windowed" a flight that never played left.
+            self._dropped_flight = False
             self._land(path)
             return
         if self._dropped_flight:
@@ -1091,6 +1093,8 @@ class PlayerMonitor(Player):
         :param gone: The path of the flight that ended without playing.
         """
         window_property("trailer_flight")
+        # Kodi keeps the flight's "start windowed" for whatever opens next.
+        self._dropped_flight = True
         state = infolabel("Window(home).Property(trailer_state)")
         request = infolabel("Window(home).Property(trailer_request)")
         if state == "pending" and request != gone and not self._trailer_is_stale():
