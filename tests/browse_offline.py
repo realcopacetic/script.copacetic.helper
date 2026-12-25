@@ -434,6 +434,19 @@ class LiveTV(Browser):
         menu = self.MENU | {"current": "pvr://channels/tv/*"}
         self.assertNotIn("sortby", self.run_browser(menu, [8], "videodb://movies/")[0])
 
+    def test_a_new_add_on_row_keeps_the_add_on_s_order(self):
+        addon = "plugin://plugin.video.foo/?info=popular"
+        # Adding a row passes the focused row's path, so an add-on's counts too.
+        for stored in (None, "videodb://movies/titles/", "pvr://channels/tv/*", addon):
+            result, _ = self.run_browser(self.WIDGET | {"current": stored}, [7], addon)
+            self.assertEqual(
+                (result["sortby"], result["sortorder"]), ("userpreference", "ascending")
+            )
+        cfg = self.WIDGET | {"current": addon}
+        result, _ = self.run_browser(cfg, [7], "videodb://movies/titles/")
+        self.assertEqual((result["sortby"], result["sortorder"]), (None, None))
+        self.assertNotIn("sortby", self.run_browser(self.MENU, [8, 1], addon)[0])
+
     def test_back_from_the_rows_returns_to_the_top(self):
         result, calls = self.run_browser(self.WIDGET, [4, 0, -1])
         self.assertIsNone(result)
