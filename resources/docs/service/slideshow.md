@@ -37,6 +37,11 @@ All properties on this page are on the Home window (`10000`).
   backdrop is plain). Clear the property to let it run again. As under
   `visualisation`, a change of `slideshow_artwork_params` still republishes the
   current slide while it is held.
+- The next slide on the interval also waits until a second after the last key, so it
+  never lands on a press, and while the condition in
+  `Window(home).Property(slideshow_covered)` is true. Set that once to a condition that
+  is true where your skin hides the slideshow, such as `Control.IsVisible(5307)`. The
+  current slide stays published. The first slide and a change of source don't wait.
 - [`load_profile`](../script/actions.md#load_profile) clears every property below
   before it switches profile, and no slide is published until the new profile's
   service starts, so a slide of this profile never shows in the next one. If the
