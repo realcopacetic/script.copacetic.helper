@@ -89,7 +89,6 @@ def fetch(image: str, width: int) -> None:
                 return ""
             body = http.get_bytes(url(image, width), TIMEOUT)
         try:
-            FOLDER.mkdir(parents=True, exist_ok=True)
             replace_file(file, jpeg(body, fit=True))
         except OSError as exc:
             # Not a picture PIL reads (Commons sends a narrower original whole: a PDF),

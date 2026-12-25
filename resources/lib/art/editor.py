@@ -28,7 +28,6 @@ from resources.lib.shared.sqlite import ArtworkCacheHandler
 from resources.lib.shared.utilities import (
     BLURS,
     CROPS,
-    create_dir,
     infolabel,
     to_float,
 )
@@ -463,7 +462,6 @@ class ImageEditor:
         )
         color = text or color
         path = str(Path(spec["folder"]) / ctx.dest_thumb)
-        create_dir(spec["folder"])
         write_image(path, image, "PNG", self.cfg)
         self.cache_manager.write_lookup(
             policy.filter_db_payload(
@@ -592,7 +590,6 @@ class ImageEditor:
 
             if folder and "image" in result:
                 processed_path = str(Path(folder) / ctx.dest_thumb)
-                create_dir(folder)
                 write_image(
                     processed_path,
                     result["image"],

@@ -423,7 +423,6 @@ class Monitor(xbmc.Monitor):
             notify_build_failed()
         finally:
             self.outputs = self.outputs_polled = output_stats()
-            self.others_stale = True
             if self.rebuilding:
                 self.rebuilding = False
                 window_property("helper_reloading")
