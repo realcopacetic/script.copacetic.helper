@@ -452,11 +452,9 @@ class BuildElements:
     @log.duration
     def run(self) -> bool:
         """
-        Execute the build pipeline. Drops the template cache, so a failed build
-        retries next start; seeds missing state mappings, runs the selected builders
-        (reusing the last build's unchanged groups), writes the outputs that changed and
-        keeps this profile's copy of them. Another profile's build writes only its copies
-        and may reuse the loaded profile's groups, which the same checks clear.
+        Run the selected builders, reusing the last build's unchanged groups, and write
+        the outputs that changed and this profile's copy; another profile's build writes
+        only its copies. The template cache goes first, so a failed build retries.
 
         :return: True when any output file was written.
         """

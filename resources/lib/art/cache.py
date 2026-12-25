@@ -404,9 +404,8 @@ def fetch_ahead(url: str) -> bool | None:
     return False if _dead(url) else in_time(url, lambda: kodi_copy(url))
 
 
-# Servers that sent a picture; the ones that kept a call waiting since, each with the
-# served calls to tell once it answers, newest last (the last told is the one owed);
-# and the stalled ones being tried again now.
+# Servers that sent a picture; stalled ones, each with the served calls to tell once it
+# answers (newest last, the one owed); and the stalled ones being tried again now.
 _ANSWERED, _STALLED, _TRYING = set(), {}, set()
 _LOCK = Lock()
 # Source URL to its copy that landed after the wait, for the next call to take.

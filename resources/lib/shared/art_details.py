@@ -1001,10 +1001,9 @@ def tiles(
 
 def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
     """
-    Fetch a row's pictures not in and not refused lately, nearest first, each while the
-    page is open; one a 429 refused is asked again once its hold is waited out. A turn
-    ends as a focused list's cursor, neighbours or screen are in, one of them new, at a
-    turn's worth (SCREEN, then two), or as another row goes first.
+    Fetch a row's missing pictures nearest first while the page is open, one refused by
+    a 429 again after its hold. A turn ends after SCREEN pictures (twice that past the
+    first screen), for another row, or as the cursor, its neighbours or screen fill.
 
     :param row: The pictures and their list.
     :param live: Whether an asker's page is still open.

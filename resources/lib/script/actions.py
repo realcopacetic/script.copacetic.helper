@@ -1385,10 +1385,9 @@ def playlist_goto(position: str, **kwargs: str) -> None:
 @action
 def play_trailer(trailer: str = "", **kwargs: str) -> None:
     """
-    Request a trailer, stamping the item it is for so a stale start is parked.
-    It plays at once, or when the trailer still resolving ahead of it lands; one
-    already playing for the same item and window plays on. None starts under a modal
-    or for an item focus has left.
+    Request a trailer, stamped with its item so a stale start is parked. It waits for
+    one still resolving; one already playing for the same item and window plays on.
+    None starts under a modal or for an item focus has left.
 
     :param trailer: Player path or plugin URL to play.
     :param trailer_info: Optional info label to read the trailer from, else trailer.

@@ -736,10 +736,9 @@ class Server:
 
     def _again(self) -> None:
         """
-        With the worker free, ring the first arrival a late answer asked for: the lists
-        asked, all its own if its serve stopped short. Those of a window another ring
-        has since, or that a newer ring names, are owed to its next ring. Under the
-        lock.
+        Under the lock, with the worker free: ring the first arrival a late answer asked
+        for, with the lists asked (all its own if its serve stopped short). Lists another
+        window's or a newer ring has taken are owed to their window's next ring.
         """
         while self.asked:
             place = next(iter(self.asked))
@@ -1013,10 +1012,9 @@ class Server:
 
     def _prepare(self) -> None:
         """
-        Make the last artwork list's neighbours' images while the worker is free or
-        waits on a probe, then its rest's (_rest). A serve, a move or a dialog ends it
-        between images; what is made stays cached, and it goes on once the worker is
-        free.
+        Make the last artwork list's neighbours' images, then its rest's (_rest), while
+        the worker is free or waits on a probe. A serve, a move or a dialog ends it
+        between images; it goes on once the worker is free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS

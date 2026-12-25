@@ -170,11 +170,8 @@ class MetadataHandlers:
     @log.duration
     def metadata(self) -> list[DirectoryItem] | None:
         """
-        Cleaned metadata on a helper list item; aborts if focus changes. random_pick,
-        genre_chips, genre_row, genre_paths, mood_chips, album_format, most_played,
-        wikidata, compilation_artists, name_counts, one_track_album, artist_links,
-        place_chips, story_*, original_language, heading_*, set_suffix, years_present,
-        album_count.
+        Cleaned metadata on a helper list item; aborts if focus changes. Its opt-in
+        params are listed in resources/docs/plugins/metadata.md.
 
         :return: List of directory items for Kodi, or None if aborted/failed.
         """
