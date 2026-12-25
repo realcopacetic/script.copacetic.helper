@@ -273,7 +273,7 @@ All values are on the helper container's list item, as `ListItem.Art(...)`.
 | `background_blur_radius`, `icon_blur_radius` | `<prefix>_blur=true` | The radius used. |
 | `<prefix>_darken` | `<prefix>_darken=true` | How much to darken the image: the exact % black, `0`–`100`. |
 | `<prefix>_element_color` | `<prefix>_element_colors` is passed | The candidate colour to draw the element in. |
-| `<prefix>_band` | `<prefix>_element_colors` is passed, the image is blurred and a band is needed | PNG to draw behind the element, the size of `<prefix>_darken_frame` (the blur's when it isn't passed), with its own alpha: the blur, or a copy of it with the clashing pixels tinted. Empty when no band is needed. |
+| `<prefix>_band` | `<prefix>_element_colors` is passed, the image is blurred and a band is needed | PNG to draw behind the element, the size of the blur (so `<prefix>_darken_frame`'s shape, stretched by Kodi as the blur is), with its own alpha: the blur, or a copy of it with the clashing pixels tinted. Empty when no band is needed. |
 | `<prefix>_palette_primary` | `<prefix>_palette=true` | The palette's main colour. |
 | `<prefix>_palette_secondary` | `<prefix>_palette=true`, and the image has a colour | A lighter, softer colour of the same hue. Empty for a neutral image. |
 | `<prefix>_palette_darken` | `<prefix>_palette=true` | The % black the darken surface needs for `_palette_primary` to read at the ratio; with `<prefix>_palette_ratio`, the accent's floor (see [Palette](#palette)). |
@@ -393,8 +393,8 @@ rectangle (its worst ratio), and the first step that works wins:
 Steps 2 and 3 need the blur. If the image is not blurred, the helper always stops at
 step 1 and returns the candidate that reads best, even if it falls short of the ratio.
 
-**The band's shape.** At steps 2 and 3 `_band` is a PNG the size of
-`<prefix>_darken_frame` (the blur's when no frame is passed). Its alpha is solid over
+**The band's shape.** At steps 2 and 3 `_band` is a PNG the size of the blur, which
+has `<prefix>_darken_frame`'s shape: draw it over the frame and Kodi stretches it. Its alpha is solid over
 each rectangle as the label shrinks it (its widest line, at its lines), and on out
 to a superellipse (power 2.5, between an ellipse and a rectangle)
 drawn through the rectangle's corners; from there it falls smoothly to 0 on a second

@@ -72,7 +72,7 @@ PROCESS_SPEC = {
         ),
         "require": ("processed_path", "element_color"),
         # Part of the band's cache token: raise it when its output changes.
-        "version": 5,
+        "version": 6,
     },
 }
 # The EXIF tag Kodi turns a picture upright by, to draw and cache it.

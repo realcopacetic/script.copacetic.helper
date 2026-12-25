@@ -242,9 +242,9 @@ class ColorDarken:
         self, blur: Image.Image, opts: ArtOpts, tints: dict[str, str]
     ) -> tuple[str | None, Image.Image]:
         """
-        The band behind the element, at the frame's size: the blur (step 2) or its
-        changed copy (step 3, with tints) over the label-clamped rects, its alpha
-        falling to 0 over the feather; clear elsewhere.
+        The band behind the element, at the blur's size, which Kodi stretches to the
+        frame: the blur (step 2) or its changed copy (step 3, with tints) over the
+        label-clamped rects, its alpha falling to 0 over the feather; clear elsewhere.
 
         :param blur: The band's blur, RGB.
         :param opts: ArtOpts carrying rects, frame, label, ratio, feather and inset.
@@ -252,7 +252,6 @@ class ColorDarken:
         :return: (chosen element colour, None without tints; the RGBA band).
         """
         frame = opts.darken.frame
-        blur = self._at_frame(blur, frame)
         k, _, _ = self._cover(blur.size, frame)
         # At least 1, as ramp divides by it.
         m = max(1, round(opts.band_feather / k))
@@ -353,12 +352,12 @@ class ColorDarken:
 
     def _at_frame(self, blur: Image.Image, frame: str | None) -> Image.Image:
         """
-        A framed blur, made small, at its frame's size, as the band and its rects work
-        in frame px; a blur with no frame stays as it is.
+        A framed blur, made small, at its frame's size, as the measurement's rects
+        work in frame px; a blur with no frame stays as it is.
 
         :param blur: The blur, RGB.
         :param frame: Frame size "w,h", or None.
-        :return: The blur the band and the measurement read.
+        :return: The blur the measurement reads.
         """
         return blur.resize(self._frame(frame), Image.BILINEAR) if frame else blur
 
