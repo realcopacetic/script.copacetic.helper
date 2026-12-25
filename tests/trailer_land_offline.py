@@ -157,6 +157,31 @@ class ReapTest(unittest.TestCase):
         call.assert_not_called()
         self.assertEqual(monitor._parked_at, 0.0)
 
+    def test_a_cancel_that_crossed_the_landing_is_parked(self):
+        props, paused = {"trailer_state": "cancelled"}, []
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._reaped_at, monitor._landed, monitor._resume_waiting = 0.0, True, False
+        with (
+            mock.patch.object(
+                player,
+                "infolabel",
+                lambda label: props.get(label[22:-1], ""),
+            ),
+            mock.patch.object(
+                player,
+                "window_property",
+                lambda key, value="": props.__setitem__(key, value),
+            ),
+            mock.patch.object(monitor, "_is_trailer_playback", lambda: True),
+            mock.patch.object(monitor, "_pause_session", lambda: paused.append(1)),
+        ):
+            props["trailer_flight"] = "plugin://trailer"  # still on its way: left
+            monitor.watch_trailer_session()
+            self.assertEqual((props["trailer_state"], paused), ("cancelled", []))
+            props["trailer_flight"] = ""  # landed as playing, then cancelled
+            monitor.watch_trailer_session()
+        self.assertEqual((props["trailer_state"], paused), ("interrupted", [1]))
+
     def test_reap(self):
         props, did = {"trailer_state": "orphaned"}, []
         idle, clock = False, 100.0
