@@ -472,9 +472,8 @@ class Monitor(xbmc.Monitor):
         polled = output_stats()
         if polled == self.outputs:
             return
-        # A log off from the master leaves this running, while ready_profile puts back
-        # another profile's outputs; a pick restarts it, and its start checks them. A
-        # screensaver can hide that screen, so wait for its end too.
+        # At the login screen, which a screensaver can hide, ready_profile may have put
+        # back another profile's outputs; the start after a pick checks them.
         if self.idle or condition("Window.IsActive(loginscreen)"):
             return
         settled, self.outputs_polled = polled == self.outputs_polled, polled
@@ -915,10 +914,8 @@ class Monitor(xbmc.Monitor):
 
     def poller(self) -> None:
         """
-        Polling loop: trailer session watchdog, seek offset expiry, Play next's
-        switch-off, skip segments, endless queue, the game OSD's blur, slideshow (not
-        while asleep or the display is off), the GUI's scale, held speed dial refreshes,
-        clashes on a feature or add-on change, other profiles' outputs, lyrics, a daily
+        Polling loop: whatever no notification or ring announces, from the trailer
+        watchdog to the slideshow (not while asleep or the display is off) and a daily
         cache prune.
         """
         # Wall-clock, so it runs on through suspend.

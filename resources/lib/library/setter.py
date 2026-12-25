@@ -214,9 +214,8 @@ def apply_videoinfotag(
             try:
                 add_method(detail_cls(**s))
             except TypeError:
-                # Kodi 22 adds fields these classes don't take, an audio stream's flags
-                # among them. It picks the audio it describes by those, so the details
-                # are left to its own lookup.
+                # Kodi 22 adds fields these classes don't take. It picks the audio it
+                # describes by some (flags), so the details are left to its own lookup.
                 log.debug(f"apply_videoinfotag: Bad {kind} stream detail: {s!r}")
                 continue
 

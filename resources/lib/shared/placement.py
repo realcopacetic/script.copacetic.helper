@@ -80,9 +80,8 @@ def reposition_control(
     """
     if window_id is None:
         window_id = topmost_window_id()
-        # Probe first: a getControl miss logs an engine error even when caught, and
-        # Control.IsEnabled is false for a missing control. Once found it isn't asked
-        # again, as a condition waits for Kodi's next frame.
+        # Probe first, as a getControl miss logs an engine error even when caught; only
+        # until found, as a condition waits for Kodi's next frame.
         if (window_id, control_id) not in _FOUND and not condition(
             f"Control.IsEnabled({control_id})"
         ):
