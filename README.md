@@ -29,6 +29,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`plugin.py`](plugin.py) — Plugin entry (plugin://script.copacetic.helper/): notes the start time, then asks the running service to fill the row, or hands over to plugin/main.py.
 - [`script.py`](script.py) — RunScript entry: hands the call to script/main.py, which runs the named action from script/actions.py.
 - [`service.py`](service.py) — Service entry Kodi starts with the add-on: runs the background monitor in service/monitor.py.
+- [`resources/nudge.py`](resources/nudge.py) — Run by load_profile beside the load. Kodi stops its event server on the way and waits up to 1 s for it to look up from its port; a packet, which it drops, makes it look.
 
 **`plugin/`**
 
@@ -143,6 +144,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`art_details.py`](resources/lib/shared/art_details.py) — Art details: a picture named "Artist - 'Title' (Year)" in a marked folder, or given a Q-id, matched to its painting on Wikidata, the verdict kept by path and mtime, its details.json entry laid over it, a folder's starter details.json; its artist's page; a gallery work saved to Pictures.
 - [`chips.py`](resources/lib/shared/chips.py) — The info screen's chips: the names two chips hold, a row's fit and each chip's start, and each genre's listing in the item's library (genre ids cached to a scan's end).
 - [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
+- [`find.py`](resources/lib/shared/find.py) — Search's best matches and likely next letters, from a list of the library's film and show titles kept in memory: no query per key, and no accents or punctuation needed.
 - [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
 - [`guimeter.py`](resources/lib/shared/guimeter.py) — Counts calls that take Kodi's GUI locks, per thread, for the debug timing lines; a slow call is named.
 - [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.
@@ -152,7 +154,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`logger.py`](resources/lib/shared/logger.py) — The helper's Kodi log: lines tagged with the add-on id, debug lines shown by setting or muted in a block, builtins run with a log line, and the duration decorator.
 - [`lrc.py`](resources/lib/shared/lrc.py) — LRC lyrics as timed lines and as plain text, and the Home properties the lyrics service publishes them in.
 - [`metadata.py`](resources/lib/shared/metadata.py) — An item's metadata for info=metadata (DataHandler): its labels, chips, a set's years, an album's format, most played song and compilation artists, a one-track single's song; TMDb's merged into the library's (merge_metadata).
-- [`mix.py`](resources/lib/shared/mix.py) — Music mixes: songs drawn around seed songs, artists or genres and spread so no artist bunches; the daily mix cards from what you played lately.
+- [`mix.py`](resources/lib/shared/mix.py) — Music mixes: songs drawn around seed songs, artists or genres and spread so no artist bunches; the daily mix cards from what you played lately, and a mix saved as a playlist.
 - [`notices.py`](resources/lib/shared/notices.py) — Words the script and the service share: what the script's actions send the service for art_artist's step, a folder walk, stop_rewatch's bar and a cleared cache's lists, and the scan and cache versions' Home properties.
 - [`parser.py`](resources/lib/shared/parser.py) — Entry-point arguments: plugin URLs and RunScript arguments parsed into params.
 - [`paths.py`](resources/lib/shared/paths.py) — Folder paths as Kodi shows them: a folder's path with its separator, a path without its user details, whether a listed folder shows a file and whether a folder's subfolders are named paths.
