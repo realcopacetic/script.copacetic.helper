@@ -24,5 +24,5 @@ if __name__ == "__main__":
         from xbmcgui import Window
 
         if not xbmc.Monitor().abortRequested():
-            Window(10000).clearProperty("helper_starting")
+            Window(10000).setProperty("helper_started", "true")
         raise

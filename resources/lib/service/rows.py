@@ -18,7 +18,6 @@ from resources.lib.plugin.ask import (
     REFUSED,
     ROWS_PROPERTY,
     SCRIPT,
-    STARTING_PROPERTY,
 )
 from resources.lib.plugin.main import hand_back
 from resources.lib.plugin.registry import AREAS, LOG_TAG, info_handler
@@ -45,7 +44,6 @@ class RowServer:
         self.port = self.door.getsockname()[1]
         Thread(target=self._listen, daemon=True).start()
         window_property(ROWS_PROPERTY, value=f"{self.port}:{self.key}")
-        window_property(STARTING_PROPERTY)
 
     def stop(self) -> None:
         """

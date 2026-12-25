@@ -15,7 +15,8 @@ All properties on this page are on the Home window (`10000`).
   until it resumes.
 - The first slide is published as soon as the loop starts, including right after the
   user switches to your skin. After that, a new slide is published each time the
-  interval passes.
+  interval passes. When Kodi starts, the last session's slide usually shows even sooner
+  (see [The last session's slide](#the-last-sessions-slide)).
 - Whenever the active skin changes, and when the service stops (by
   [its next start](index.md#when-the-active-skin-changes-or-the-service-stops)), every
   property below is cleared. If the new skin opts in, its first slide follows at once.
@@ -63,7 +64,8 @@ returns nothing, `slideshow_empty` is set, no new slide is published and the las
 stays, unless the source itself just changed (a new source or path, the other schedule
 taking over, or a path set to None): then every other property above is cleared, so the
 old slide doesn't stay on screen. The service's first fetch counts as a change too, so a
-source that answers nothing then shows no slide.
+source that answers nothing then shows no slide, unless it is showing
+[the last session's](#the-last-sessions-slide).
 
 If a slide fails (its fanart can't be opened, or the blur gives nothing), nothing is
 published for it and the service tries another fetched item a second later, one item a
@@ -80,6 +82,20 @@ The slots are for a skin that animates the logo out and the next one in: a prope
 skin reads can't keep its old value, so the outgoing logo needs its own. Show each
 slot while `slideshow_slot` names it, and its `Visible` and `Hidden` animations play
 on every slide, with no other trigger (see [Showing the slideshow](#showing-the-slideshow)).
+
+## The last session's slide
+
+The service needs a few seconds after Kodi starts before it can pick a slide (about 3 on
+an Nvidia Shield). So that your window has its background straight away, it keeps the
+first slide it publishes over Home in `slide.json`, in the profile's own `addon_data`
+folder, and publishes it again as its very first step at the next start. The slideshow
+carries on from there, an interval later, with another slide.
+
+The kept slide isn't shown when its blur is gone, or when the skin, the helper or a
+built file has changed since, as a rebuild may be due. If the source has changed, the
+service replaces it as soon as it can. If the source returns nothing, as from a server
+that is still waking up, it stays for a minute after the first fetch, then every
+property is cleared and the file is deleted.
 
 ## A picture for the next start
 

@@ -128,8 +128,10 @@ the lists of library items (the credits, music and widget rails, `cast`, `season
 `lyrics` and the like) skip most of this: the call asks the running service, which has
 everything imported, and the service gives Kodi the items. Your paths stay the same.
 Such a row logs `plugin random_genre filled by the service in 1830ms`, with its GUI locks, instead. The call
-runs the handler itself, with the steps above, while the service isn't running yet or
-if the handler fails there.
+runs the handler itself, with the steps above, if the service isn't running or the
+handler fails there. While Kodi starts, a call that comes before the service is ready
+waits for it, 10 seconds at most: loading the helper once for all your rows is quicker
+than once for each, side by side.
 
 To see which modules the imports are, run [`import_timing`](../script/actions.md#import_timing).
 

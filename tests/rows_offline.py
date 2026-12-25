@@ -93,7 +93,6 @@ class RowsTest(unittest.TestCase):
     def test_a_call_during_a_start_waits_for_the_service(self):
         self.handlers["next_up"] = lambda: []
         address = self.home.pop(ask.ROWS_PROPERTY)
-        self.home[ask.STARTING_PROPERTY] = "true"
         turns = []
 
         def wait(secs):
@@ -110,7 +109,6 @@ class RowsTest(unittest.TestCase):
 
     def test_kodi_stopping_during_a_start_runs_nothing(self):
         self.home.pop(ask.ROWS_PROPERTY)
-        self.home[ask.STARTING_PROPERTY] = "true"
         self.ending = True
         self.assertTrue(self.call(7, "?info=next_up"))
         self.assertEqual(self.filled, [])
@@ -120,6 +118,7 @@ class RowsTest(unittest.TestCase):
         time.sleep(0.1)
         self.assertFalse(self.call(1, "?info=cast"))
         self.home.clear()
+        self.home[ask.STARTED_PROPERTY] = "true"
         self.assertFalse(self.call(1, "?info=cast"))
 
     def test_silent_service(self):

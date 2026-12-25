@@ -29,7 +29,7 @@ from resources.lib.builders.build_elements import (
 )
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
-from resources.lib.plugin.ask import ROWS_PROPERTY, STARTING_PROPERTY
+from resources.lib.plugin.ask import ROWS_PROPERTY, STARTED_PROPERTY
 from resources.lib.service import clashes, gui_scale
 from resources.lib.service.kept import KEPT
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
@@ -248,12 +248,12 @@ class Monitor(xbmc.Monitor):
         log.info(f"{self.__class__.__name__} → Stopped")
 
     def _started(self) -> None:
-        """After the first pass, rows of a skin without the service needn't wait."""
+        """After the first pass, rows needn't wait, whether or not the skin opts in."""
         if self.starting:
             self.starting = False
             # No GUI calls on Kodi's abort: it may hold the GUI lock.
             if not self.abortRequested():
-                window_property(STARTING_PROPERTY)
+                window_property(STARTED_PROPERTY, value="true")
 
     def _guard(self, step: Callable, *args: Any) -> None:
         """

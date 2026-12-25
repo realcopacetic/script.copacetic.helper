@@ -288,7 +288,7 @@ class Kept(unittest.TestCase):
                 spoil()
                 self.assertIsNone(kept.show_kept())
                 shown = [c.args[0] for c in self.home.setProperty.call_args_list]
-                self.assertEqual(set(shown), {"helper_starting"})
+                self.assertEqual(shown, [])
 
 
 if __name__ == "__main__":
