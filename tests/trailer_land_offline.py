@@ -1,7 +1,8 @@
 """
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
 Home's properties faked: a landing nobody waits for is parked on Home and stopped
-elsewhere, a stale one parked, a parked one stopped after REAP_AFTER seconds hidden and idle,
+elsewhere, a stale one parked, a parked one stopped once REAP_AFTER seconds hidden and
+REAP_IDLE seconds idle,
 one with a newer request behind it paused while that starts; each landing nobody
 waited for lengthens the next requests' hold, and a wanted one ends it; only a true
 trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed
@@ -259,7 +260,7 @@ class ReapTest(unittest.TestCase):
             mock.patch.object(
                 player,
                 "condition",
-                lambda c: idle and f"System.IdleTime({player.REAP_AFTER})" in c,
+                lambda c: idle and f"System.IdleTime({player.REAP_IDLE})" in c,
             ),
             mock.patch.object(player.log, "execute", did.append),
             mock.patch.object(player.time, "monotonic", lambda: clock),
