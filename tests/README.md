@@ -193,7 +193,7 @@ python tests/editor_offline.py
 python tests/runtime_field_offline.py
 
 # set_kodi_setting (script/actions.py) with JSON-RPC stubbed: the value sent as the type
-# the setting holds now
+# the setting holds now, then a skin builtin that has Kodi save it
 python tests/kodi_setting_offline.py
 
 # JSON files (shared/json.py write_json): a missing folder (the helper's add-on data on a
