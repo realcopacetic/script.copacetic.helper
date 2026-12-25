@@ -1927,7 +1927,7 @@ class ArtDetailsTest(unittest.TestCase):
         self.cursor(1)
 
         def moved(label):
-            return str(9 if len(self.fetched) > 3 else 1)
+            return str(8 if len(self.fetched) > 3 else 1)
 
         with mock.patch.object(art, "infolabel", moved):
             landed = art._fetch_tiles(art.Row(tuple(images), "50"), ALIVE)
