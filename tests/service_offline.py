@@ -1790,7 +1790,9 @@ class MultiLanguageSubtitles(unittest.TestCase):
 class TrailerUnderAModal(unittest.TestCase):
     """A play_trailer that lands under a modal is dropped and unstamps its item."""
 
-    def request(self, modal: bool, window: str, stamp: str = "Heat") -> tuple:
+    def request(
+        self, modal: bool, window: str, stamp: str = "Heat", **kwargs: str
+    ) -> tuple:
         props, flights = {"trailer_played_item": stamp}, []
         with (
             patch.object(
@@ -1806,8 +1808,24 @@ class TrailerUnderAModal(unittest.TestCase):
             ),
             patch.object(actions, "start_flight", flights.append),
         ):
-            actions.play_trailer("t.mp4", item="Heat", window=window)
+            actions.play_trailer("t.mp4", item="Heat", window=window, **kwargs)
         return props.get("trailer_played_item"), props.get("trailer_state"), flights
+
+    def test_a_held_request_waits_then_checks_again(self):
+        for aborted, stale, after in (
+            (False, False, ("Heat", "pending", ["t.mp4"])),
+            (False, True, ("", None, [])),  # left during the wait
+            (True, False, ("Heat", None, [])),
+        ):
+            waits = []
+            monitor = Mock(waitForAbort=lambda s: waits.append(s) or aborted)
+            with (
+                patch.object(actions, "held_for", lambda hold: float(hold) * 2),
+                patch.object(actions.xbmc, "Monitor", lambda: monitor, create=True),
+                patch.object(actions, "is_stale", return_value=stale),
+            ):
+                self.assertEqual(self.request(False, "home", hold="2"), after)
+            self.assertEqual(waits, [4.0])
 
     def test_modal_drops_the_request_and_clears_the_stamp(self):
         self.assertEqual(self.request(True, "videos"), ("", None, []))

@@ -2,7 +2,8 @@
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
 Home's properties faked: a landing nobody waits for is parked on Home and stopped
 elsewhere, a stale one parked, a parked one stopped after REAP_AFTER seconds hidden and idle,
-one with a newer request behind it paused while that starts; only a true
+one with a newer request behind it paused while that starts; each landing nobody
+waited for lengthens the next requests' hold, and a wanted one ends it; only a true
 trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed
 before it shows; a sleep cancels a pending request, and a wake stops the trailer it
 replays. A start clears what a service stopped on Kodi's abort left: the published
@@ -69,6 +70,7 @@ class LandTest(unittest.TestCase):
             (player, "enter_fullscreen", lambda: did.append("fullscreen")),
             (monitor, "_trailer_is_stale", lambda: stale),
             (monitor, "_pause_session", lambda: did.append("pause")),
+            (player, "note_landing", lambda wanted: setattr(self, "wanted", wanted)),
         ):
             patcher = mock.patch.object(target, name, value, create=True)
             patcher.start()
@@ -88,15 +90,18 @@ class LandTest(unittest.TestCase):
                     with mock.patch.object(player, "topmost_window_id", lambda: window):
                         self.assertEqual(self.land(trailer_state=state), did)
                     self.assertEqual(self.props["trailer_state"], after)
+                    self.assertFalse(self.wanted)
 
     def test_stale_is_parked(self):
         self.assertEqual(self.land(stale=True, trailer_state="pending"), ["pause"])
         self.assertEqual(self.props["trailer_state"], "orphaned")
+        self.assertFalse(self.wanted)
 
     def test_a_newer_request_starts(self):
         did = self.land(trailer_state="pending", trailer_request="ronin.mp4")
         self.assertEqual(did, ["pause", "start ronin.mp4"])
         self.assertEqual(self.props["trailer_state"], "pending")
+        self.assertFalse(self.wanted)
 
     def test_fullscreen_only_when_true(self):
         for value in ("true", "1", "yes"):
@@ -104,12 +109,41 @@ class LandTest(unittest.TestCase):
                 did = self.land(trailer_state="pending", trailer_fullscreen=value)
                 self.assertEqual(did, ["fullscreen"])
                 self.assertEqual(self.props["trailer_state"], "pending")
+                self.assertTrue(self.wanted)
         for value in ("", "x", "false"):
             with self.subTest(value=value):
                 did = self.land(trailer_state="pending", trailer_fullscreen=value)
                 self.assertEqual(did, ["zoom"])
                 self.assertEqual(self.zoomed_in, "pending")
                 self.assertEqual(self.props["trailer_state"], "playing")
+                self.assertTrue(self.wanted)
+
+
+class HoldTest(unittest.TestCase):
+    """Landings nobody waited for lengthen a request's hold, two at most, for a while."""
+
+    def test_misses_count_until_one_is_wanted_or_they_age(self):
+        props, clock = {}, [1000.0]
+        with (
+            mock.patch.object(
+                trailer, "infolabel", lambda label: props.get("trailer_missed", "")
+            ),
+            mock.patch.object(
+                trailer, "window_property", lambda k, value="": props.update({k: value})
+            ),
+            mock.patch.object(trailer.time, "time", lambda: clock[0]),
+        ):
+            self.assertEqual(trailer.held_for("2"), 0.0)
+            for held in (2.0, 4.0, 4.0):
+                trailer.note_landing(wanted=False)
+                self.assertEqual(trailer.held_for("2"), held)
+            self.assertEqual(trailer.held_for(""), 0.0)  # a request that names no hold
+            clock[0] += trailer.MISS_LASTS
+            self.assertEqual(trailer.held_for("2"), 0.0)
+            trailer.note_landing(wanted=False)  # an aged count starts over
+            self.assertEqual(trailer.held_for("2"), 2.0)
+            trailer.note_landing(wanted=True)
+            self.assertEqual(trailer.held_for("2"), 0.0)
 
 
 class FlightTest(unittest.TestCase):

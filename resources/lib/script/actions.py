@@ -23,6 +23,7 @@ import xbmcvfs
 from resources.lib.service.trailer import (
     TrailerZoomController,
     enter_fullscreen,
+    held_for,
     is_stale,
     start_flight,
 )
@@ -1400,6 +1401,7 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
     :param fullscreen: "true" to take the trailer full screen as soon as it starts.
     :param measure: "true" to measure a YouTube trailer's bars for the viewport zoom.
     :param zoom: "ladder" to zoom by the skin's videowindow animations, not Kodi's.
+    :param hold: Optional seconds to wait for each recent trailer nobody waited for.
     """
     item, window = kwargs.get("item", ""), kwargs.get("window", "")
     # Read as a pair, clear of RunScript and parser decoding; an empty read keeps both.
@@ -1433,6 +1435,10 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
         for key in ("state", "request", "item", "window")
     ):
         # Landed after a quick away-and-back: the return's rest asks again.
+        return
+    # A trailer that lands after its title was left freezes the scroll as it opens,
+    # so after one the rest must last longer; the checks below run after the wait.
+    if (wait := held_for(kwargs.get("hold", ""))) and xbmc.Monitor().waitForAbort(wait):
         return
     if (window != "infoscreen" and condition(_MODAL_OPEN)) or is_stale(
         item, kwargs.get("source_prefix", ""), kwargs.get("focus_ids", "")

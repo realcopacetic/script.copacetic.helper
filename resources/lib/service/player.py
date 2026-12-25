@@ -27,6 +27,7 @@ from resources.lib.service.trailer import (
     TrailerZoomController,
     enter_fullscreen,
     is_stale,
+    note_landing,
     start_flight,
 )
 from resources.lib.shared import logger as log
@@ -934,6 +935,10 @@ class PlayerMonitor(Player):
         window_property("trailer_flight")
         self._resume_waiting = False
         state = infolabel("Window(home).Property(trailer_state)")
+        waiting = infolabel("Window(home).Property(trailer_request)")
+        stale = state != "pending" or self._trailer_is_stale()
+        # Counted for the next requests' hold, unless this is the one waited for.
+        note_landing(wanted=not stale and waiting == path)
         if state != "pending":
             # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on
             # Home, park it for the watchdog; orphaned would read as played to its end.
@@ -943,8 +948,7 @@ class PlayerMonitor(Player):
             else:
                 log.execute("PlayerControl(Stop)")
             return
-        waiting = infolabel("Window(home).Property(trailer_request)")
-        if self._trailer_is_stale():
+        if stale:
             self._orphan_trailer()
         elif waiting != path:
             self._pause_session()

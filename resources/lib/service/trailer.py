@@ -37,6 +37,10 @@ TRAILER_PARKED = (
 )
 # A request on its way: from play_trailer until its trailer plays, fails or is reaped.
 TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
+# A landing nobody waited for counts towards the next requests' hold for this long (s).
+MISS_LASTS = 30
+# The most landings a hold counts.
+MISS_STEPS = 2
 
 
 def enter_fullscreen() -> None:
@@ -75,6 +79,37 @@ def start_flight(trailer: str) -> None:
     if condition(TRAILER_PARKED):
         log.execute("PlayerControl(Stop)")
     log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
+
+
+def note_landing(wanted: bool) -> None:
+    """
+    Count a landing nobody waited for in trailer_missed ("count|time"), or forget
+    the count once one is wanted; held_for reads it.
+
+    :param wanted: The trailer landed for the item that still has focus.
+    """
+    if wanted:
+        window_property("trailer_missed")
+        return
+    count, _, at = infolabel("Window(home).Property(trailer_missed)").partition("|")
+    fresh = time.time() - to_float(at) < MISS_LASTS
+    window_property(
+        "trailer_missed", value=f"{to_int(count) * fresh + 1}|{time.time()}"
+    )
+
+
+def held_for(hold: str) -> float:
+    """
+    Seconds a request waits beyond its rest: ``hold`` for each recent landing
+    nobody waited for, MISS_STEPS at most.
+
+    :param hold: The request's hold param, seconds a landing; "" for none.
+    :return: Seconds to wait before asking Kodi, 0.0 for none.
+    """
+    count, _, at = infolabel("Window(home).Property(trailer_missed)").partition("|")
+    if time.time() - to_float(at) >= MISS_LASTS:
+        return 0.0
+    return to_float(hold) * min(to_int(count), MISS_STEPS)
 
 
 def ladder_steps(zoom: float) -> tuple[int, int]:
