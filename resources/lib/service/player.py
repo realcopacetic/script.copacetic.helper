@@ -993,6 +993,15 @@ class PlayerMonitor(Player):
         if self._reaped_at and time.monotonic() - self._reaped_at > REAP_HOLD:
             self._reaped_at = 0.0
             window_property("trailer_reaped")
+        if (
+            state == "cancelled"
+            and self._is_trailer_playback()
+            and not infolabel("Window(home).Property(trailer_flight)")
+        ):
+            # The skin's cancel crossed the landing, which read pending: park it now.
+            self._pause_session()
+            window_property("trailer_state", value="interrupted")
+            return
         if state in ("pending", "cancelled"):
             return
         if state == "fullscreen":
