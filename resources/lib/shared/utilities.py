@@ -365,28 +365,40 @@ _reading = Lock()
 
 
 # Kodi 22 crashes when a label or condition is read while it loads a skin, and for its
-# first frames after: every interpreter's reads wait until this time, on Home.
+# first frames after: every interpreter's reads wait while this time on Home, the
+# longest a load is waited for, is ahead, then RELOAD_SETTLE_SECS more.
 RELOAD_QUIET = "helper_reload_quiet"
-RELOAD_QUIET_SECS = 3.0
+RELOAD_QUIET_SECS = 15.0
+RELOAD_SETTLE_SECS = 1.5
 _quiet_checked = 0.0
 
 
-def quiet_reload() -> None:
-    """Hold the helper's label and condition reads from now through a skin reload."""
+def reload_skin() -> None:
+    """ReloadSkin, the helper's label and condition reads held until it has loaded."""
     home().setProperty(RELOAD_QUIET, str(time.time() + RELOAD_QUIET_SECS))
+    xbmc.executebuiltin("ReloadSkin()")
+    # Queued behind the reload: Kodi runs it once the skin has loaded.
+    xbmc.executebuiltin(f"ClearProperty({RELOAD_QUIET},home)")
 
 
 def _wait_reload() -> None:
-    """Wait out a reload's quiet time (quiet_reload), looked up every 50 ms at most."""
+    """Wait out a reload (reload_skin) and its first frames; a look every 50 ms."""
     global _quiet_checked
     if time.monotonic() - _quiet_checked < 0.05:
         return
-    # A time further off than the quiet lasts is a moved clock's.
-    while 0 < (left := to_float(home().getProperty(RELOAD_QUIET)) - time.time()):
-        if left > RELOAD_QUIET_SECS:
-            break
-        time.sleep(min(left, 0.05))
+    waited = False
+    # A time further off than a load is waited for is a moved clock's.
+    while 0 < _reload_left() <= RELOAD_QUIET_SECS:
+        time.sleep(0.05)
+        waited = True
+    if waited:
+        time.sleep(RELOAD_SETTLE_SECS)
     _quiet_checked = time.monotonic()
+
+
+def _reload_left() -> float:
+    """Seconds a reload still under way may be waited for; none: 0 or less."""
+    return to_float(home().getProperty(RELOAD_QUIET)) - time.time()
 
 
 def infolabel(infolabel: str) -> str:
