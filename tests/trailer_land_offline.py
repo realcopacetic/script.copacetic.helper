@@ -133,6 +133,26 @@ class FlightTest(unittest.TestCase):
             self.assertIn("PlayMedia", did[-1])
 
 
+class GoneFlightTest(unittest.TestCase):
+    def test_a_flight_that_never_played_marks_the_next_video(self):
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._dropped_flight, monitor._landed = False, "heat.mp4"
+        with (
+            mock.patch.object(
+                player,
+                "infolabel",
+                lambda label: "heat.mp4" if label.startswith("Player") else "",
+            ),
+            mock.patch.object(player, "window_property"),
+            mock.patch.object(monitor, "_land") as land,
+        ):
+            monitor._next_request("plugin://trailer")
+            self.assertTrue(monitor._dropped_flight)
+            monitor.onAVStarted()  # the next trailer's own start spends it
+        land.assert_called_once()
+        self.assertFalse(monitor._dropped_flight)
+
+
 class ReapTest(unittest.TestCase):
     """A parked, rewound trailer is unloaded once idle, trailer_reaped set around it."""
 
