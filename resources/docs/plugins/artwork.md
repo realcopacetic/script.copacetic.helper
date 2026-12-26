@@ -146,9 +146,10 @@ call only: 1.5 seconds for a share, three for a web image. That call and those a
 return without the picture, so a skin's text still shows, and are served again once the
 server answers.
 
-A web image that fails to download is not asked for again for 15 minutes, so a dead logo costs one request per quarter
-hour rather than holding up every call. It is asked for again after a minute if its
-server had sent nothing before, as then the connection may be what failed. Changed art has a new URL, so it is fetched as
+A web image that fails to download is asked for again after a minute, as the connection
+may be what failed. If it fails again, and its server has sent something since the last
+failure, it is left for 15 minutes, so a dead logo costs few requests rather than
+holding up every call. Changed art has a new URL, so it is fetched as
 usual. An outage counts the same way (the network still waking, a 429 or 503, a
 sleeping server): on a device waking from sleep before its network is back, web
 images asked for in that time come back on the next serve after a minute, or

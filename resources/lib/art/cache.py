@@ -37,8 +37,8 @@ from resources.lib.shared.utilities import (
     window_property,
 )
 
-# Seconds a failed web source is not asked for again; fewer when its server has sent
-# nothing yet, as then the connection may be what failed.
+# Seconds a failed web source is not asked for again; fewer the first time, or when its
+# server has sent nothing yet, as then the connection may be what failed.
 DEAD_SOURCE_TTL = 900
 DEAD_SERVER_TTL = 60
 WEB = ("http://", "https://")
@@ -374,7 +374,7 @@ def kodi_copy(url: str, live: Callable[[], bool] = lambda: True) -> bool | None:
     """
     Have Kodi's texture cache fetch a web picture (ImageFile.cpp Open caches it), so a
     draw of the same URL waits for this fetch rather than making its own. One that
-    fails is not asked for again for DEAD_SOURCE_TTL.
+    fails is left a while (_mark_dead).
 
     :param url: Decoded artwork URL, as Kodi keys it.
     :param live: Whether the fetch is still wanted.
@@ -516,13 +516,13 @@ def _dead(url: str) -> bool:
 
 
 def _mark_dead(url: str) -> None:
-    """Note a web source's failure, for _dead: briefly unless its server answers."""
-    server, failed = _server(url), time.time()
-    if server not in _ANSWERED:
+    """Note a web source's failure: briefly at first, or while its server is silent."""
+    key, server, failed = _dead_key(url), _server(url), time.time()
+    if server not in _ANSWERED or not infolabel(f"Window(home).Property({key})"):
         failed -= DEAD_SOURCE_TTL - DEAD_SERVER_TTL
     # A second failure in a row is the server's, until it sends something again.
     _ANSWERED.discard(server)
-    window_property(_dead_key(url), str(failed))
+    window_property(key, str(failed))
 
 
 def _dead_key(url: str) -> str:
