@@ -24,7 +24,6 @@ from resources.lib.shared.utilities import (
     home,
     infolabel,
     json_call,
-    replace_file,
     resolver_cache_path,
     runtime_state_path,
     skin_id,
@@ -105,18 +104,6 @@ def save_outputs() -> None:
             shutil.copyfile(output, copies / output.name)
     except Exception:
         log.exception("profiles → Unable to keep a copy of the outputs")
-
-
-def put_back_outputs() -> None:
-    """Put this profile's copies back over any output a failed build replaced."""
-    try:
-        copies = copies_folder(ADDONDATA)
-        for output in _outputs():
-            data = (copies / output.name).read_bytes()
-            if not output.is_file() or output.read_bytes() != data:
-                replace_file(output, data)
-    except Exception:
-        log.exception("profiles → Unable to put back the outputs")
 
 
 def _copies_current(addon_data: Path, stamp: str) -> bool:
