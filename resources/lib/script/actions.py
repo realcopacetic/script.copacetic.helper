@@ -100,6 +100,7 @@ API_SOURCES = {
 }
 SHADERTOY = "visualization.shadertoy"
 WAVEFORM = "visualization.waveform"
+VISUALISER = "musicplayer.visualisation"  # Kodi's setting for it
 WHEN_SETTLED = "helper_when_settled"
 # Set while the rebuild action runs; "reloaded" once Kodi is past its skin reload.
 REBUILDING = "helper_rebuilding"
@@ -3242,20 +3243,17 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
     :param enabled: 'true' to switch on, anything else to switch back.
     :param shader: A Shadertoy shader file to run instead of Waveform.
     """
-    setting = {"setting": "musicplayer.visualisation"}
     current = json_call(
-        "Settings.GetSettingValue", params=setting, parent="waveform_background"
+        "Settings.GetSettingValue",
+        params={"setting": VISUALISER},
+        parent="waveform_background",
     )["result"]["value"]
     if not parse_bool(enabled):
         if current in (WAVEFORM, SHADERTOY):
             saved = infolabel("Skin.String(waveform_restore)")
             # One removed or disabled since can't run, so restore none, as Kodi would.
             restore = saved if condition(f"System.AddonIsEnabled({saved})") else ""
-            json_call(
-                "Settings.SetSettingValue",
-                params=setting | {"value": restore},
-                parent="waveform_background",
-            )
+            set_kodi_setting(VISUALISER, restore)
         kept = infolabel("Skin.String(waveform_look)")
         if kept and condition(f"System.AddonIsEnabled({WAVEFORM})"):
             _waveform_look(
@@ -3296,11 +3294,7 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
     skin_string("waveform_look", ",".join(map(str, kept)))
     _waveform_look(WAVEFORM_LOOK)
     skin_string("waveform_restore", current)
-    json_call(
-        "Settings.SetSettingValue",
-        params=setting | {"value": WAVEFORM},
-        parent="waveform_background",
-    )
+    set_kodi_setting(VISUALISER, WAVEFORM)
 
 
 def _shadertoy_background(shader: str, current: str) -> bool:
@@ -3332,11 +3326,7 @@ def _shadertoy_background(shader: str, current: str) -> bool:
     skin_string("shadertoy_look", json.dumps(kept))
     _shadertoy_look(look)
     skin_string("waveform_restore", current)
-    json_call(
-        "Settings.SetSettingValue",
-        params={"setting": "musicplayer.visualisation", "value": SHADERTOY},
-        parent="waveform_background",
-    )
+    set_kodi_setting(VISUALISER, SHADERTOY)
     return True
 
 
