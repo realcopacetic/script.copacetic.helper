@@ -442,6 +442,16 @@ class ArtworkServe(unittest.TestCase):
         self.assertEqual(self.serve({"background_url": ""})["items"], [])
         self.assertEqual(self.serve({"background_url": ""}, **self.SERVED)["items"], [])
 
+    def test_no_art_clears_a_dialog_items_backdrop_not_a_rails(self):
+        # film info hops to a film with no art: the last film's blur must go
+        bare = {"background_url": ""}
+        with mock.patch.object(handlers.PluginHandlers, "_info_on_top", lambda _: True):
+            out = self.serve(bare | {"target": "item"})
+        self.assertEqual(out["props"]["background_blur_9300"], "")
+        self.assertEqual(out["props"]["background_darken_9300"], "")
+        self.assertTrue(out["items"])
+        self.assertEqual(self.serve(bare)["props"], {})
+
     def test_a_logo_with_no_job_still_lands_its_identity(self):
         # A view drawing no logo asks no crop: art_jobs drops it, the item still lands.
         params = {"background_url": None, "clearlogo_source": SOURCE}
