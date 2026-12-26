@@ -41,7 +41,8 @@ All properties on this page are on the Home window (`10000`).
   never lands on a press, and while the condition in
   `Window(home).Property(slideshow_covered)` is true. Set that once to a condition that
   is true where your skin hides the slideshow, such as `Control.IsVisible(5307)`. The
-  current slide stays published. The first slide and a change of source don't wait.
+  current slide stays published, and once the wait ends it stays 5 seconds more, as
+  after a pause. The first slide and a change of source don't wait.
 - [`load_profile`](../script/actions.md#load_profile) clears every property below
   before it switches profile, and no slide is published until the new profile's
   service starts, so a slide of this profile never shows in the next one. If the
@@ -99,12 +100,18 @@ carries on from there with another slide, an interval later (30 seconds at most)
 The kept slide isn't shown when its blur is gone, or when the skin, the helper or a
 built file has changed since, as a rebuild may be due. If the source has changed, the
 service replaces it as soon as it can. If the source returns nothing, as from a server
-that is still waking up, it stays for a minute after the first fetch, then every
-property is cleared and the file is deleted.
+that is still waking up, it stays: the source is asked again every interval (30 seconds
+at most), and the first fetch that still finds nothing a minute after the first one
+clears every property and deletes the file.
+
+A slide is kept only once the service knows no build is due. It keeps a new one, the
+next slide it publishes over Home, after a build, an update of the skin or the helper,
+a change of source or a [`clear_cache`](../script/actions.md#clear_cache).
 
 ## A picture for the next start
 
-The first slide published each time a skin that opts in becomes active is also saved,
+The first slide published each time a skin that opts in becomes active (not
+[the last session's](#the-last-sessions-slide), shown again) is also saved,
 blurred at the default radius, as
 `special://masterprofile/addon_data/script.copacetic.helper/splash.jpg`. With
 `splash_slide_blur=true` in `slideshow_artwork_params` the slide's own blur is saved
