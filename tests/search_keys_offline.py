@@ -4,7 +4,8 @@ and the edit's set_search_query with Kodi's builtins run on a fake Home, split b
 library/favourites.py's port of Omega's SplitParams: the query rewritten from the key
 log, quotes and backslashes kept; the edit's text encoded, its last text written
 whatever order runs end in; hold's property written
-back to back with the query, only while it equals it and hold_while holds. Run from
+back to back with the query, only while it equals it and hold_while holds; and
+search_speak: speech replaces query and log, a typed key isn't taken for it. Run from
 the helper root: python tests/search_keys_offline.py
 """
 
@@ -38,7 +39,10 @@ class KeysTest(unittest.TestCase):
 
     def setUp(self):
         self.props, self.calls, self.on_write = {}, [], None
-        window = mock.Mock(getProperty=lambda key: self.props.get(key, ""))
+        window = mock.Mock(
+            getProperty=lambda key: self.props.get(key, ""),
+            setProperty=self.props.__setitem__,
+        )
         for target, name, value in (
             (actions, "home", lambda: window),
             (actions.xbmc, "executebuiltin", self.execute),
@@ -233,6 +237,50 @@ class KeysTest(unittest.TestCase):
         self.props.update(search_query="abc", held="")
         self.edit("abcd", hold="held")
         self.assertEqual(self.props["held"], "")
+
+    def speak(self, heard, **kwargs):
+        """Kodi's keyboard returning heard (empty when Back closed it)."""
+        with (
+            mock.patch.object(actions.xbmc, "Keyboard", create=True) as keyboard,
+            mock.patch.object(actions, "_listen"),
+        ):
+            keyboard.return_value.getText.return_value = heard
+            actions.search_speak(**kwargs)
+
+    def test_speak_replaces_the_query_and_the_log(self):
+        self.props.update(search_query="he", search_log="hea←")
+        self.speak("Mr. Fast & Furious: 50% Spider-Man's.")
+        self.assertEqual(
+            self.props["search_query"], "mr. fast furious: 50 spider-man's"
+        )
+        self.assertEqual(
+            self.backspace(self.props["search_log"] + "←"),
+            "mr. fast furious: 50 spider-man'",
+        )
+
+    def test_speak_closed_leaves_the_query(self):
+        self.props.update(search_query="he", search_log="he")
+        self.speak("")
+        self.assertEqual((self.props["search_query"], self.calls), ("he", []))
+
+    def listen(self, *texts):
+        """The builtins _listen runs as the keyboard's edit reads each text in turn."""
+        ran, reads = [], iter(texts)
+        with (
+            mock.patch.object(actions.xbmc, "Monitor") as monitor,
+            mock.patch.object(actions.xbmc, "executebuiltin", ran.append),
+            mock.patch.object(actions, "condition", lambda text: True),
+            mock.patch.object(actions, "infolabel", lambda label: next(reads)),
+        ):
+            monitor.return_value.waitForAbort.return_value = False
+            actions._listen()
+        self.assertIsNone(next(reads, None))
+        return ran
+
+    def test_listen_accepts_speech_not_a_typed_key(self):
+        voice, enter = "Action(VoiceRecognizer)", "Action(Enter)"
+        self.assertEqual(self.listen("", "the matrix"), [voice, enter])
+        self.assertEqual(self.listen("", "t"), [voice])
 
 
 if __name__ == "__main__":

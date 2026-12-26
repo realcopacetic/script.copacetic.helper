@@ -78,6 +78,7 @@ LONG_CALLS = frozenset(
         "play_trailer",
         "player_stream",
         "rails_reset",
+        "search_speak",
         "shuffle",
         "start_mix",
         "trailer_fullscreen",

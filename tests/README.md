@@ -413,7 +413,9 @@ python tests/image_files_offline.py
 # and backslashes kept; the edit's text encoded, empty below min_length, read again
 # after each write so an older run that writes last ends on the edit; hold's
 # property written back to back with the query, only while it equals it and
-# hold_while's condition holds
+# hold_while's condition holds; search_speak's text in the query and the log without
+# the characters a path can't take, Back leaving both, and a first typed key not
+# accepted as speech
 python tests/search_keys_offline.py
 
 # Search's best matches and likely next letters (shared/find.py) and the search_next

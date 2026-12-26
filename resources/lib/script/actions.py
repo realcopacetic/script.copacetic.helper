@@ -9,6 +9,7 @@ by service/serve.py too.
 import json
 import os
 import random
+import re
 import time
 from collections.abc import Callable, Iterable, Iterator
 from datetime import date
@@ -2308,6 +2309,49 @@ def search_next(**kwargs: str) -> None:
     target = kwargs.get("focus" if keys else "fallback")
     if target and (not (test := kwargs.get("if")) or condition(test)):
         xbmc.executebuiltin(f"SetFocus({target}{',0,absolute' if keys else ''})")
+
+
+@action
+def search_speak(**kwargs: str) -> None:
+    """
+    Search by voice (Android): Kodi's keyboard opens listening, and what it hears
+    replaces search_query and search_log. Not heard, it stays open to type in.
+
+    :param heading: The keyboard's heading.
+    :param ring: A served ring to send once it is written (serve.md), with no is.
+    :param prefix: With slots, search_next's, run once the query is written.
+    """
+    from threading import Thread
+
+    keyboard = xbmc.Keyboard("", kwargs.get("heading", ""))
+    Thread(target=_listen, daemon=True).start()
+    keyboard.doModal()
+    # These would end or change the query in a library path.
+    text = re.sub(r'[\s&+%|?#"\\]+', " ", keyboard.getText()).strip(" .").lower()
+    if not text:
+        return
+    home().setProperty("search_log", text)
+    _write_query(text, None, None)
+    _ring_search(kwargs.get("ring"))
+    if "prefix" in kwargs:
+        search_next(prefix=kwargs["prefix"], slots=kwargs["slots"])
+
+
+def _listen() -> None:
+    """
+    Start speech-to-text once Kodi's keyboard is up, and accept what it hears: the text
+    lands whole, where the first typed key is one character, which ends the watch.
+    """
+    monitor, shown = xbmc.Monitor(), "Window.IsActive(virtualkeyboard)"
+    for _ in range(40):
+        if condition(shown) or monitor.waitForAbort(0.05):
+            break
+    xbmc.executebuiltin("Action(VoiceRecognizer)")
+    while condition(shown) and not monitor.waitForAbort(0.1):
+        if text := infolabel("Control.GetLabel(312).index(1)"):
+            if len(text) > 1:
+                xbmc.executebuiltin("Action(Enter)")
+            return
 
 
 def _key(text: str, key: str) -> str:
