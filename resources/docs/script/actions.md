@@ -2281,6 +2281,13 @@ Example from Copacetic, on window load:
 <onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:$VAR[random_genre_slots_movie]|tvshow:$VAR[random_genre_slots_tvshow])</onload>
 ```
 
+While a skin that [opts in](../service/index.md#opting-in) is active, the call is handed
+to the running service, which has the helper loaded already, so the seed and genres are
+written sooner, with the same params. As with
+[rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes), a call that comes
+before the service is ready waits for it, 10 seconds at most. If the service can't take
+it, the call runs as before.
+
 ---
 
 ## save_mix
