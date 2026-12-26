@@ -154,7 +154,7 @@ class Slideshow:
         ``forced``, also within a second of a key, as Kodi reads the slide on its main
         thread, and while the skin's ``slideshow_covered`` condition holds.
         """
-        # One question: each holds up Kodi's frame, and a slide that is due asks every tick.
+        # One question, as each holds up Kodi's frame and a due slide asks every tick.
         waits = [FULL_SCREEN, "!String.IsEmpty(Window(home).Property(slideshow_hold))"]
         if not forced:
             covered = infolabel("Window(home).Property(slideshow_covered)")

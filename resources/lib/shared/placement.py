@@ -67,8 +67,8 @@ def reposition_control(
     window_id: int | None = None,
 ) -> bool:
     """
-    Set any provided geometry the control hasn't already; unset axes are left
-    untouched. Position needs both x and y; a lone axis is ignored.
+    Set the width when given, and the position and height where they differ. Position
+    needs both x and y; a lone axis is ignored.
 
     :param control_id: Target control id on the current window.
     :param x: New left in px, or None to leave unchanged.
