@@ -44,7 +44,11 @@ A trailer session moves through these states, stored in
    the one cancel left, and it stalls Kodi until the add-on's script stops (up to 5
    seconds). A video started that way inherits the request's windowed start, so it is
    taken full screen. It then plays as normal, sets the
-   [player properties](player.md), and the session is cleared.
+   [player properties](player.md), and the session is cleared. Kodi also keeps that
+   windowed start after a flight that never played (its stream failed to open, or it
+   was cancelled as hung, below), so the next video that isn't a trailer the skin
+   requested is taken full screen too. A game is left alone: it opens full screen in
+   its own window.
    When the flight's audio and video are up, `trailer_flight` is cleared and the
    service decides what to do with it:
    - `trailer_state` isn't `pending` (focus left its rail, the window was left, or the
@@ -69,6 +73,9 @@ A trailer session moves through these states, stored in
      poll, never in the same one, a request that waited behind it is handed to Kodi if
      its item still has focus, else it is retired.
    - Requesting the flight's own trailer again restarts its clock, for both ages.
+   - `cancelled`, and the trailer has started and is playing (your skin's cancel came
+     just as it started, after the service had read `pending`): the trailer is paused
+     and becomes `interrupted`.
    - `playing` and stale, or within 2 seconds of its end: the trailer is paused and
      becomes `orphaned`.
    - `fullscreen` and within 2 seconds of its end: the trailer is paused, rewound
@@ -278,7 +285,7 @@ Kodi fixes the Surface renderer.
 |---|---|---|---|
 | `trailer_state` | `playing` | The requested trailer starts and is still wanted | Playback stops, ends or fails; a real video starts, or the user's own media starts during a request; the active skin changes or the service stops |
 | `trailer_state` | `orphaned` | The trailer goes stale or nears its end, or a newer request never started | As above |
-| `trailer_state` | `interrupted` | A cancelled or retired request lands with Home on top | As above |
+| `trailer_state` | `interrupted` | A cancelled or retired request lands with Home on top, or is still `cancelled` once its trailer plays | As above |
 | `trailer_state` | `fullscreen` | A request made with `fullscreen` starts and is still wanted | As above |
 | `trailer_file` | `Player.Filenameandpath` of the trailer | The flight's playback starts | As above |
 | `trailer_return` | `info_current` at the moment the trailer goes full screen | As `fullscreen` | By `trailer_return` |
