@@ -52,6 +52,7 @@ from resources.lib.shared.utilities import (
     SKINXML,
     before_reset_path,
     build_pieces_path,
+    cancel_reset,
     clear_cache as _clear_cache_util,
     clear_label as _clear_label_util,
     clear_playlists,
@@ -3372,12 +3373,32 @@ def _wait_property(name: str, value: str, seconds: float) -> None:
             return
 
 
+def _cancel_rebuild(reset: bool, undo: bool) -> None:
+    """
+    Leave the skin as it was before a rebuild whose build failed: its runtime state,
+    outputs and the skin settings that mirror the state.
+
+    :param reset: The rebuild was a reset.
+    :param undo: The rebuild was an undo.
+    """
+    from resources.lib.builders.runtime import RuntimeStateManager
+    from resources.lib.shared.profiles import put_back_outputs
+
+    if reset:
+        cancel_reset()
+    elif undo:
+        undo_reset()
+    put_back_outputs()
+    if reset or undo:
+        RuntimeStateManager.from_templates().reconcile_skin_mirrors()
+
+
 @action
 def rebuild(**kwargs: str) -> None:
     """
     Rebuild every builder output, reusing no template group, and reload the skin,
-    under a progress bar. One runs at a time; a call meanwhile does nothing. Closes
-    every dialog first: Kodi holds a reload while one is open.
+    under a progress bar; a failed build leaves the skin as it was. One runs at a time.
+    Closes every dialog first: Kodi holds a reload while one is open.
 
     :param reset: 'true' to ask, then start from the skin's defaults.
     :param undo: 'true' to bring back the runtime state the last reset set aside.
@@ -3406,14 +3427,16 @@ def rebuild(**kwargs: str) -> None:
                 # One closed with changes builds and reloads first: let that end.
                 _wait_property("helper_reloading", "", 15)
             log.execute("Dialog.Close(all,true)")
-            # Before the outputs go, so the service doesn't take their loss for a zip's.
-            window_property("helper_reloading", value="rebuild")
             if reset:
                 reset_dev_state()
             elif undo:
                 undo_reset()
             xbmcvfs.delete(build_pieces_path())
-            _rebuild()
+            try:
+                _rebuild()
+            except Exception:
+                _cancel_rebuild(reset, undo)
+                raise
             _reload_skin()
             # Queued behind the reload, so it lands once that is done.
             log.execute(f"SetProperty({REBUILDING},reloaded,home)")

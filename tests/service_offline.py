@@ -87,6 +87,7 @@ _module(
     PROFILES="special://masterprofile/profiles.xml",
     SWITCHING="helper_profile_switching",
     prepare_profiles=Mock(),
+    put_back_outputs=Mock(),
     publish_profiles=Mock(),
     save_outputs=Mock(),
 )
@@ -106,6 +107,7 @@ from resources.lib.shared.utilities import (  # noqa: E402
 )
 
 CACHE, STATE = Path(resolver_cache_path()), Path(runtime_state_path())
+PROFILES = "resources.lib.shared.profiles"
 RAISES = Mock(side_effect=TokenError("unknown token"))
 REAL = monitor.BuildElements
 monitor.ADDON.getLocalizedString = str
@@ -1025,7 +1027,8 @@ class ReloadGate(unittest.TestCase):
 class RebuildAction(unittest.TestCase):
     """
     rebuild() closes every dialog, then rebuilds and always reloads, one at a time; a
-    reset asks first and sets the state aside, which an undo swaps back in.
+    reset asks first and sets the state aside, which an undo swaps back in. A failed
+    build puts the state, the outputs and the skin settings back.
     """
 
     def setUp(self):
@@ -1123,11 +1126,40 @@ class RebuildAction(unittest.TestCase):
             self.assertEqual(STATE.read_text(), state)
             self.assertEqual(self.before.read_text(), before)
 
-    def test_undo_brings_the_state_back_after_a_reset_that_failed(self):
-        with self.assertRaises(OSError):
-            self.run_action(build=OSError("disk full"), reset="true")
-        self.run_action(undo="true")
+    def fails(self, **kwargs) -> tuple[Mock, Mock]:
+        """Run it with a build that seeds, then fails; return its two put-backs."""
+
+        def seed_then_fail():
+            STATE.write_text("defaults")
+            raise OSError("disk full")
+
+        with (
+            patch.object(sys.modules[PROFILES], "put_back_outputs") as outputs,
+            patch.object(RuntimeStateManager, "reconcile_skin_mirrors") as mirrors,
+            self.assertRaises(OSError),
+        ):
+            self.run_action(build=seed_then_fail, **kwargs)
+        return outputs, mirrors
+
+    def test_a_reset_that_fails_leaves_all_as_it_was(self):
+        outputs, mirrors = self.fails(reset="true")
         self.assertEqual(STATE.read_text(), "mine")
+        self.assertFalse(self.before.exists())
+        outputs.assert_called_once_with()
+        mirrors.assert_called_once_with()
+
+    def test_an_undo_that_fails_can_be_run_again(self):
+        self.before.write_text("before")
+        with patch.object(sys.modules[PROFILES], "put_back_outputs"):
+            with self.assertRaises(OSError):
+                self.run_action(build=OSError("disk full"), undo="true")
+        self.assertEqual(STATE.read_text(), "mine")
+        self.assertEqual(self.before.read_text(), "before")
+
+    def test_a_rebuild_that_fails_only_puts_the_outputs_back(self):
+        outputs, mirrors = self.fails()
+        outputs.assert_called_once_with()
+        mirrors.assert_not_called()
 
     def test_undo_with_no_reset_only_says_so(self):
         self.assertEqual(self.run_action(undo="true")[0], [])
