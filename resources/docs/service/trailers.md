@@ -76,8 +76,11 @@ A trailer session moves through these states, stored in
    - `cancelled`, and the trailer has started and is playing (your skin's cancel came
      just as it started, after the service had read `pending`): the trailer is paused
      and becomes `interrupted`.
-   - `playing` and stale, or within 2 seconds of its end: the trailer is paused and
-     becomes `orphaned`.
+   - `playing` and stale: your skin gets 0.2 seconds to pause it itself and set
+     `interrupted`. If `trailer_state` is still `playing` after that, the trailer is
+     paused and becomes `orphaned`.
+   - `playing` and within 2 seconds of its end: the trailer is paused and becomes
+     `orphaned`.
    - `fullscreen` and within 2 seconds of its end: the trailer is paused, rewound
      and stopped.
    - `interrupted` or `orphaned`, and the trailer is still the video that is
