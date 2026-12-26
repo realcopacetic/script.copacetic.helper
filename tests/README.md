@@ -18,7 +18,8 @@ python tests/skin_lint.py ../skin.copacetic2 [--window MyPics.xml ...] [--all] [
 
 # The comment bar: every helper module has a docstring and no comment passes 88 columns
 # (exit 1); a comment block over two lines is a warning. skin_lint's long-comment does
-# the same for 16x9: a comment over two lines or 150 characters (window names exempt)
+# the same for 16x9: a comment over two lines or 150 characters (window names exempt),
+# and for a builder template's note over 300 characters
 python tests/comment_lint.py
 
 # Every-setting reachability: a build per config option value, every window expanded in
