@@ -87,7 +87,6 @@ _module(
     PROFILES="special://masterprofile/profiles.xml",
     SWITCHING="helper_profile_switching",
     prepare_profiles=Mock(),
-    put_back_outputs=Mock(),
     publish_profiles=Mock(),
     save_outputs=Mock(),
 )
@@ -107,7 +106,6 @@ from resources.lib.shared.utilities import (  # noqa: E402
 )
 
 CACHE, STATE = Path(resolver_cache_path()), Path(runtime_state_path())
-PROFILES = "resources.lib.shared.profiles"
 RAISES = Mock(side_effect=TokenError("unknown token"))
 REAL = monitor.BuildElements
 monitor.ADDON.getLocalizedString = str
@@ -1126,40 +1124,32 @@ class RebuildAction(unittest.TestCase):
             self.assertEqual(STATE.read_text(), state)
             self.assertEqual(self.before.read_text(), before)
 
-    def fails(self, **kwargs) -> tuple[Mock, Mock]:
-        """Run it with a build that seeds, then fails; return its two put-backs."""
+    def test_a_rebuild_that_fails_leaves_all_as_it_was(self):
+        first, later, missing = (
+            STAGE / config["write_path"] for config in monitor.BUILDER_CONFIG.values()
+        )
+        first.parent.mkdir(exist_ok=True)
+        for path in (first, later, missing):
+            self.addCleanup(path.unlink, missing_ok=True)
 
-        def seed_then_fail():
-            STATE.write_text("defaults")
+        def half_a_build():
+            for path in (STATE, first, missing):
+                path.write_text("defaults")
             raise OSError("disk full")
 
-        with (
-            patch.object(sys.modules[PROFILES], "put_back_outputs") as outputs,
-            patch.object(RuntimeStateManager, "reconcile_skin_mirrors") as mirrors,
-            self.assertRaises(OSError),
-        ):
-            self.run_action(build=seed_then_fail, **kwargs)
-        return outputs, mirrors
-
-    def test_a_reset_that_fails_leaves_all_as_it_was(self):
-        outputs, mirrors = self.fails(reset="true")
-        self.assertEqual(STATE.read_text(), "mine")
-        self.assertFalse(self.before.exists())
-        outputs.assert_called_once_with()
-        mirrors.assert_called_once_with()
-
-    def test_an_undo_that_fails_can_be_run_again(self):
-        self.before.write_text("before")
-        with patch.object(sys.modules[PROFILES], "put_back_outputs"):
-            with self.assertRaises(OSError):
-                self.run_action(build=OSError("disk full"), undo="true")
-        self.assertEqual(STATE.read_text(), "mine")
-        self.assertEqual(self.before.read_text(), "before")
-
-    def test_a_rebuild_that_fails_only_puts_the_outputs_back(self):
-        outputs, mirrors = self.fails()
-        outputs.assert_called_once_with()
-        mirrors.assert_not_called()
+        for kwargs in ({}, {"reset": "true"}, {"undo": "true"}):
+            for path in (STATE, self.before, first, later):
+                path.write_text(path.name)
+            files = actions._rebuild_files()
+            with (
+                self.subTest(kwargs),
+                patch.object(RuntimeStateManager, "reconcile_skin_mirrors") as mirrors,
+            ):
+                with self.assertRaises(OSError):
+                    self.run_action(build=half_a_build, **kwargs)
+                self.assertEqual(actions._rebuild_files(), files)
+                self.assertIsNone(files[missing])
+                mirrors.assert_called_once_with()
 
     def test_undo_with_no_reset_only_says_so(self):
         self.assertEqual(self.run_action(undo="true")[0], [])

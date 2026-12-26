@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from functools import cache, partial, reduce
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 import xbmc
@@ -52,7 +53,6 @@ from resources.lib.shared.utilities import (
     SKINXML,
     before_reset_path,
     build_pieces_path,
-    cancel_reset,
     clear_cache as _clear_cache_util,
     clear_label as _clear_label_util,
     clear_playlists,
@@ -68,7 +68,9 @@ from resources.lib.shared.utilities import (
     parse_bool,
     play_files,
     reload_skin,
+    replace_file,
     reset_dev_state,
+    runtime_state_path,
     skin_path,
     skin_string,
     skin_uses_builder,
@@ -3373,24 +3375,41 @@ def _wait_property(name: str, value: str, seconds: float) -> None:
             return
 
 
-def _cancel_rebuild(reset: bool, undo: bool) -> None:
+def _rebuild_files() -> dict[Path, tuple[bytes, int] | None]:
     """
-    Leave the skin as it was before a rebuild whose build failed: its runtime state,
-    outputs and the skin settings that mirror the state.
+    What a rebuild can change: the runtime state, the one kept for an undo and each
+    builder output.
 
-    :param reset: The rebuild was a reset.
-    :param undo: The rebuild was an undo.
+    :return: Path → its bytes and modified time in ns, or None for a missing file.
+    """
+    from resources.lib.builders.builder_config import BUILDER_CONFIG
+
+    outputs = (skin_path(config["write_path"]) for config in BUILDER_CONFIG.values())
+    return {
+        path: (path.read_bytes(), path.stat().st_mtime_ns) if path.is_file() else None
+        for path in map(Path, (runtime_state_path(), before_reset_path(), *outputs))
+    }
+
+
+def _cancel_rebuild(before: dict[Path, tuple[bytes, int] | None]) -> None:
+    """
+    Put back what a failed rebuild changed, and the skin settings that mirror the
+    runtime state. Modified times too, or the service would check the outputs.
+
+    :param before: _rebuild_files() from before it.
     """
     from resources.lib.builders.runtime import RuntimeStateManager
-    from resources.lib.shared.profiles import put_back_outputs
 
-    if reset:
-        cancel_reset()
-    elif undo:
-        undo_reset()
-    put_back_outputs()
-    if reset or undo:
-        RuntimeStateManager.from_templates().reconcile_skin_mirrors()
+    for path, now in _rebuild_files().items():
+        if now == before[path]:
+            continue
+        if before[path] is None:
+            path.unlink()
+            continue
+        data, modified = before[path]
+        replace_file(path, data)
+        os.utime(path, ns=(modified, modified))
+    RuntimeStateManager.from_templates().reconcile_skin_mirrors()
 
 
 @action
@@ -3427,6 +3446,7 @@ def rebuild(**kwargs: str) -> None:
                 # One closed with changes builds and reloads first: let that end.
                 _wait_property("helper_reloading", "", 15)
             log.execute("Dialog.Close(all,true)")
+            before = _rebuild_files()
             if reset:
                 reset_dev_state()
             elif undo:
@@ -3435,7 +3455,7 @@ def rebuild(**kwargs: str) -> None:
             try:
                 _rebuild()
             except Exception:
-                _cancel_rebuild(reset, undo)
+                _cancel_rebuild(before)
                 raise
             _reload_skin()
             # Queued behind the reload, so it lands once that is done.

@@ -132,18 +132,6 @@ class Outputs(unittest.TestCase):
         self.assertEqual(profiles.profile_folder("Kids"), self.master / "profiles/kids")
         self.assertIsNone(profiles.profile_folder("Guest"))
 
-    def test_a_failed_builds_outputs_are_put_back(self):
-        for output in self.outputs:
-            output.write_text("mine")
-        with patch.object(profiles, "ADDONDATA", self.master):
-            profiles.save_outputs()
-            self.outputs[0].write_text("half a build")
-            self.outputs[1].unlink()
-            untouched = self.outputs[2].stat()
-            profiles.put_back_outputs()
-        self.assertEqual([o.read_text() for o in self.outputs], ["mine"] * 3)
-        self.assertEqual(self.outputs[2].stat(), untouched)
-
     def test_save_then_restore(self):
         for n, output in enumerate(self.outputs):
             output.write_text(f"kids {n}")

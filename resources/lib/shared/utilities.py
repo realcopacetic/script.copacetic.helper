@@ -129,12 +129,6 @@ def reset_dev_state() -> None:
     log.info("reset_dev_state → runtime_state set aside")
 
 
-def cancel_reset() -> None:
-    """Put back the runtime_state a reset set aside, over what its failed build seeded."""
-    os.replace(before_reset_path(), runtime_state_path())
-    log.info("cancel_reset → build failed, runtime_state put back")
-
-
 def undo_reset() -> None:
     """
     Swap the active skin's runtime_state with the one its last reset set aside, so a
