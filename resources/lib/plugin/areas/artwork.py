@@ -662,12 +662,12 @@ class ArtworkHandlers:
         self, played: str, alive: Callable[[], bool], extra: dict[str, str]
     ) -> list[DirectoryItem]:
         """
-        A call with no art URL: the playing song's art cleared, a dialog's item
-        landed bare.
+        A call with no art URL: the last song's or dialog item's art cleared, and a
+        dialog's item landed bare.
         """
         log.debug(f"{self.__class__.__name__} → artwork: no art URL")
-        # A song with no art (a stream) must not keep the last song's.
-        if self.player and alive():
+        # A song (a stream) or dialog item with no art must not keep the last one's.
+        if (self.player or self.item) and alive():
             clear_label(self.params.get("multiart_fadelabel", ""))
             for _, prop in self._bridge_props():
                 window_property(prop)
