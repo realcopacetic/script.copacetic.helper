@@ -11,6 +11,7 @@ import os
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from datetime import date
 from functools import cache, partial, reduce
 from pathlib import Path
@@ -3408,7 +3409,9 @@ def _cancel_rebuild(before: dict[Path, tuple[bytes, int] | None]) -> None:
             continue
         data, modified = before[path]
         replace_file(path, data)
-        os.utime(path, ns=(modified, modified))
+        # A mount owned by another uid refuses it: the service then builds again.
+        with suppress(OSError):
+            os.utime(path, ns=(modified, modified))
     RuntimeStateManager.from_templates().reconcile_skin_mirrors()
 
 
