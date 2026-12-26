@@ -119,20 +119,20 @@ PLUGIN_HANDLE = ContextVar("plugin_handle", default=None)
 
 def reset_dev_state() -> None:
     """
-    Delete the active skin's builder outputs and resolver cache and set its
-    runtime_state aside for undo_reset, to force a clean rebuild. Imports
-    BUILDER_CONFIG locally (circular import).
+    Set the active skin's runtime_state aside for undo_reset and delete its resolver
+    cache, so the next build starts from the defaults. The builder outputs stay: a
+    build replaces each, and one that fails needs them.
     """
-    from resources.lib.builders.builder_config import BUILDER_CONFIG
-
-    for config in BUILDER_CONFIG.values():
-        write_path = config.get("write_path")
-        if write_path:
-            xbmcvfs.delete(skin_path(write_path))
     with suppress(FileNotFoundError):
         os.replace(runtime_state_path(), before_reset_path())
     xbmcvfs.delete(resolver_cache_path())
-    log.info("reset_dev_state → outputs cleared, runtime_state set aside")
+    log.info("reset_dev_state → runtime_state set aside")
+
+
+def cancel_reset() -> None:
+    """Put back the runtime_state a reset set aside, over what its failed build seeded."""
+    os.replace(before_reset_path(), runtime_state_path())
+    log.info("cancel_reset → build failed, runtime_state put back")
 
 
 def undo_reset() -> None:
