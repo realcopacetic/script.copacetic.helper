@@ -11,8 +11,10 @@ import os
 import random
 import time
 from collections.abc import Callable, Iterable, Iterator
+from contextlib import suppress
 from datetime import date
 from functools import cache, partial, reduce
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 import xbmc
@@ -67,7 +69,9 @@ from resources.lib.shared.utilities import (
     parse_bool,
     play_files,
     reload_skin,
+    replace_file,
     reset_dev_state,
+    runtime_state_path,
     skin_path,
     skin_string,
     skin_uses_builder,
@@ -3372,12 +3376,51 @@ def _wait_property(name: str, value: str, seconds: float) -> None:
             return
 
 
+def _rebuild_files() -> dict[Path, tuple[bytes, int] | None]:
+    """
+    What a rebuild can change: the runtime state, the one kept for an undo and each
+    builder output.
+
+    :return: Path → its bytes and modified time in ns, or None for a missing file.
+    """
+    from resources.lib.builders.builder_config import BUILDER_CONFIG
+
+    outputs = (skin_path(config["write_path"]) for config in BUILDER_CONFIG.values())
+    return {
+        path: (path.read_bytes(), path.stat().st_mtime_ns) if path.is_file() else None
+        for path in map(Path, (runtime_state_path(), before_reset_path(), *outputs))
+    }
+
+
+def _cancel_rebuild(before: dict[Path, tuple[bytes, int] | None]) -> None:
+    """
+    Put back what a failed rebuild changed, and the skin settings that mirror the
+    runtime state. Modified times too, or the service would check the outputs.
+
+    :param before: _rebuild_files() from before it.
+    """
+    from resources.lib.builders.runtime import RuntimeStateManager
+
+    for path, now in _rebuild_files().items():
+        if now == before[path]:
+            continue
+        if before[path] is None:
+            path.unlink()
+            continue
+        data, modified = before[path]
+        replace_file(path, data)
+        # A mount owned by another uid refuses it: the service then builds again.
+        with suppress(OSError):
+            os.utime(path, ns=(modified, modified))
+    RuntimeStateManager.from_templates().reconcile_skin_mirrors()
+
+
 @action
 def rebuild(**kwargs: str) -> None:
     """
     Rebuild every builder output, reusing no template group, and reload the skin,
-    under a progress bar. One runs at a time; a call meanwhile does nothing. Closes
-    every dialog first: Kodi holds a reload while one is open.
+    under a progress bar; a failed build leaves the skin as it was. One runs at a time.
+    Closes every dialog first: Kodi holds a reload while one is open.
 
     :param reset: 'true' to ask, then start from the skin's defaults.
     :param undo: 'true' to bring back the runtime state the last reset set aside.
@@ -3406,14 +3449,17 @@ def rebuild(**kwargs: str) -> None:
                 # One closed with changes builds and reloads first: let that end.
                 _wait_property("helper_reloading", "", 15)
             log.execute("Dialog.Close(all,true)")
-            # Before the outputs go, so the service doesn't take their loss for a zip's.
-            window_property("helper_reloading", value="rebuild")
+            before = _rebuild_files()
             if reset:
                 reset_dev_state()
             elif undo:
                 undo_reset()
             xbmcvfs.delete(build_pieces_path())
-            _rebuild()
+            try:
+                _rebuild()
+            except Exception:
+                _cancel_rebuild(before)
+                raise
             _reload_skin()
             # Queued behind the reload, so it lands once that is done.
             log.execute(f"SetProperty({REBUILDING},reloaded,home)")

@@ -1025,7 +1025,8 @@ class ReloadGate(unittest.TestCase):
 class RebuildAction(unittest.TestCase):
     """
     rebuild() closes every dialog, then rebuilds and always reloads, one at a time; a
-    reset asks first and sets the state aside, which an undo swaps back in.
+    reset asks first and sets the state aside, which an undo swaps back in. A failed
+    build puts the state, the outputs and the skin settings back.
     """
 
     def setUp(self):
@@ -1123,11 +1124,32 @@ class RebuildAction(unittest.TestCase):
             self.assertEqual(STATE.read_text(), state)
             self.assertEqual(self.before.read_text(), before)
 
-    def test_undo_brings_the_state_back_after_a_reset_that_failed(self):
-        with self.assertRaises(OSError):
-            self.run_action(build=OSError("disk full"), reset="true")
-        self.run_action(undo="true")
-        self.assertEqual(STATE.read_text(), "mine")
+    def test_a_rebuild_that_fails_leaves_all_as_it_was(self):
+        first, later, missing = (
+            STAGE / config["write_path"] for config in monitor.BUILDER_CONFIG.values()
+        )
+        first.parent.mkdir(exist_ok=True)
+        for path in (first, later, missing):
+            self.addCleanup(path.unlink, missing_ok=True)
+
+        def half_a_build():
+            for path in (STATE, first, missing):
+                path.write_text("defaults")
+            raise OSError("disk full")
+
+        for kwargs in ({}, {"reset": "true"}, {"undo": "true"}):
+            for path in (STATE, self.before, first, later):
+                path.write_text(path.name)
+            files = actions._rebuild_files()
+            with (
+                self.subTest(kwargs),
+                patch.object(RuntimeStateManager, "reconcile_skin_mirrors") as mirrors,
+            ):
+                with self.assertRaises(OSError):
+                    self.run_action(build=half_a_build, **kwargs)
+                self.assertEqual(actions._rebuild_files(), files)
+                self.assertIsNone(files[missing])
+                mirrors.assert_called_once_with()
 
     def test_undo_with_no_reset_only_says_so(self):
         self.assertEqual(self.run_action(undo="true")[0], [])

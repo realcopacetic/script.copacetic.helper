@@ -113,14 +113,14 @@ If a build fails, no `ReloadSkin()` follows and a notification appears. See [Tro
 
 **Dev mode** (Addon Settings → Developers): rebuild everything each time your skin becomes active (Kodi start, switching to it, or an in-place update), then reload the skin.
 
-**Reset and rebuild** (a button under dev mode, the `rebuild` action with `reset=true`): asks first, then sets the active skin's settings file aside, deletes its resolver cache and all outputs, rebuilds from defaults and reloads the skin. **Undo last reset** (`undo=true`) brings the settings file back; only the last reset's is kept. You need a reset only when the *list of entries* should change: a new `items` or `default_order` on an existing dynamic mapping, or a changed `parent` in metadata. Other metadata and `config_fields` are read live, so a rebuild picks them up. A brand-new dynamic mapping gets its entries on the next start without a reset.
+**Reset and rebuild** (a button under dev mode, the `rebuild` action with `reset=true`): asks first, then sets the active skin's settings file aside, deletes its resolver cache, rebuilds from defaults and reloads the skin. If the build fails, the settings file and outputs go back as they were. **Undo last reset** (`undo=true`) brings the settings file back; only the last reset's is kept. You need a reset only when the *list of entries* should change: a new `items` or `default_order` on an existing dynamic mapping, or a changed `parent` in metadata. Other metadata and `config_fields` are read live, so a rebuild picks them up. A brand-new dynamic mapping gets its entries on the next start without a reset.
 
 **Rebuild from anywhere:**
 
 | Script | Effect |
 |---|---|
 | `RunScript(script.copacetic.helper,action=rebuild)` | Rebuild everything, keep user settings, reload |
-| `RunScript(script.copacetic.helper,action=rebuild,reset=true)` | Ask, set the settings file aside, delete the resolver cache and outputs, rebuild from defaults, reload |
+| `RunScript(script.copacetic.helper,action=rebuild,reset=true)` | Ask, set the settings file aside, delete the resolver cache, rebuild from defaults, reload |
 | `RunScript(script.copacetic.helper,action=rebuild,undo=true)` | Bring back the settings file from before the last reset, rebuild, reload |
 
 ---
