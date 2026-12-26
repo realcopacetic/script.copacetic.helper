@@ -58,7 +58,7 @@ any time without restarting Kodi.
 Kodi starts the service at its own start, at each profile load and after a helper
 update. Its first step, before it has loaded its own code, is to show
 [the last session's slide](slideshow.md#the-last-sessions-slide) and clear
-`helper_started`. Before the service looks at the skin, it clears `scan_version_video` and
+`helper_started` and `helper_rows`. Before the service looks at the skin, it clears `scan_version_video` and
 `scan_version_music` (see [On library scans](#on-library-scans)) and
 `helper_profile_switching` (see [Other profiles](#other-profiles)), empties the images as a
 Clear does the first time after the update that moved the lookup database beside them
@@ -106,7 +106,12 @@ interrupted. First it starts listening for the helper's own plugin calls
      check began, the reload is dropped; if the skin started updating, it waits for
      the next check. For a skin update it first sets `helper_reloading` to `reload`
      (again just before the reload if a long wait let it lapse), so the skin can cover
-     the reload, and clears it if the reload is dropped or postponed. On a start, a
+     the reload, and clears it if the reload is dropped or postponed. Kodi 22 can crash
+     if an infolabel or a boolean condition is read while it loads a skin, so through
+     every reload the helper runs itself (this one and those its
+     [actions](../script/actions.md) run), each part of the helper holds its reads
+     until the skin has loaded (15 seconds at most) and for 2 seconds after. A plugin
+     call or action that reads in that time answers that much later. On a start, a
      switch into the skin or a helper restart, it instead sets `helper_reloading` to
      `rebuild` as soon as the check knows it will build, before anything else (the
      first slide included), and moves it on to `reload` just before the reload, so
@@ -182,6 +187,13 @@ new skin opts in, everything [starts again](#when-a-skin-that-opts-in-becomes-ac
 for it; otherwise the add-ons the helper switched off for
 [clashing](#add-ons-that-clash) are switched back on, and nothing else runs until a
 skin that opts in is active.
+
+When the user switches skin while the service runs, the service first waits, with the
+helper's reads held as during its own reloads (see step 1 above): until the new skin has
+loaded and drawn its first frames, then while Kodi's *Keep this skin?* dialog is open
+(30 seconds at most), then, after a *Yes*, through the load of Home that follows. After
+a *No*, Kodi goes back to the skin it had, and the service carries on as if nothing had
+changed. This wait doesn't happen when Kodi starts.
 
 ### The poll loop
 
@@ -472,6 +484,7 @@ back with the next play, speed dial change or slide.
 | `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_started` | The service has looked at the active skin for the first time, or failed to start; until then the helper's own plugin calls wait for it. Not for skins | `true` | The service starts again | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
+| `helper_reload_quiet`, `helper_reload_loaded` | Just before each `ReloadSkin()` the helper runs, and when the user switches skin. Not for skins | A time until which the helper's reads wait; `true` once the skin has loaded | `helper_reload_loaded` as the next reload starts; `helper_reload_quiet` never, as it is out of date once its time has passed | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_profile_restored` | [`load_profile`](../script/actions.md#load_profile) or [`ready_profile`](../script/actions.md#ready_profile) puts back a profile's own output files, in a skin that opts in | That profile's name. When it names the active profile, that profile started with no rebuild, so a skin can lift a cover at once | Each time either starts to put back a profile's files (so it stays empty when that fails) | [Other profiles](#other-profiles) |
 | `helper_profile_switching` | Set by [`load_profile`](../script/actions.md#load_profile) as it starts a switch, in any skin | `true` | When the service starts (in the new profile, or after a stop); by `load_profile` when the profile didn't change | [Other profiles](#other-profiles) |
