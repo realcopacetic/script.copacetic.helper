@@ -66,6 +66,8 @@ HEARD = 30
 # Seconds a hidden trailer stays loaded, and the user idle, before its stop: a stop
 # soon after a start blocks Kodi's GUI thread, and the next title's request comes first.
 REAP_AFTER = 7
+# Seconds the skin has to pause a trailer it moved off, before the helper does.
+SKIN_PAUSE = 0.2
 # Seconds trailer_reaped outlasts a hidden trailer's stop, for the rails' reload.
 REAP_HOLD = 2
 # The keys _publish set last, for the next start to clear if Kodi's abort left them.
@@ -1021,7 +1023,14 @@ class PlayerMonitor(Player):
                     return
                 log.execute("PlayerControl(Stop)")
             return
-        if state == "playing" and (self._trailer_is_stale() or self._trailer_ending()):
+        if state == "playing" and self._trailer_is_stale():
+            # The skin's own pause may be a frame away: a second would undo it.
+            if self._monitor.waitForAbort(SKIN_PAUSE):
+                return
+            if infolabel("Window(home).Property(trailer_state)") == "playing":
+                self._orphan_trailer()
+            return
+        if state == "playing" and self._trailer_ending():
             self._orphan_trailer()
             return
         if state in ("interrupted", "orphaned") and self._is_trailer_playback():
