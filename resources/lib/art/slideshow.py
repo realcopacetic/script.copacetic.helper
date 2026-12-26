@@ -132,7 +132,7 @@ class Slideshow:
         due = forced or now >= self.next_slide_at
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
         moved = bool(self.shown) and query != self.query
-        paused = due and (self._paused() or not forced and self._unwanted())
+        paused = due and self._paused(forced)
         self.held |= paused
         rest = self.shown and not forced and (moved or self.held)
         if due and not paused and not rest:
@@ -147,23 +147,19 @@ class Slideshow:
             self.held = False
             self.next_slide_at = max(self.next_slide_at, now + self.REST)
 
-    def _paused(self) -> bool:
-        """
-        True while a full-screen window should freeze the slideshow, or while the skin
-        holds it (``Window(home).Property(slideshow_hold)`` set).
-        """
-        return condition(
-            f"{FULL_SCREEN} | !String.IsEmpty(Window(home).Property(slideshow_hold))"
-        )
-
     @staticmethod
-    def _unwanted() -> bool:
+    def _paused(forced: bool) -> bool:
         """
-        True within a second of a key, as Kodi reads the slide on its main thread, or
-        while the skin's ``Window(home).Property(slideshow_covered)`` condition holds.
+        True while a full-screen window or the skin (``slideshow_hold``) freezes it; unless
+        ``forced``, also within a second of a key, as Kodi reads the slide on its main
+        thread, and while the skin's ``slideshow_covered`` condition holds.
         """
-        covered = infolabel("Window(home).Property(slideshow_covered)")
-        return condition(" | ".join(filter(None, ("!System.IdleTime(1)", covered))))
+        # One question: each holds up Kodi's frame, and a slide that is due asks every tick.
+        waits = [FULL_SCREEN, "!String.IsEmpty(Window(home).Property(slideshow_hold))"]
+        if not forced:
+            covered = infolabel("Window(home).Property(slideshow_covered)")
+            waits += filter(None, ("!System.IdleTime(1)", covered and f"[{covered}]"))
+        return condition(" | ".join(waits))
 
     def _advance(self, query: str) -> None:
         """
