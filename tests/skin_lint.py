@@ -49,6 +49,8 @@ GENERATED = "script-copacetic-helper_"
 RUNTIME_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 COMMENT = re.compile(r"(<window[^>]*>)?<!--(.*?)-->", re.S)
 COMMENT_LENGTH = 150  # characters; the bar is one sentence, near 100
+NOTE = re.compile(r'"note":\s*"((?:[^"\\]|\\.)*)"')
+NOTE_LENGTH = 300  # characters; a template's note may need two or three sentences
 SKIN_STRINGS = range(31000, 32000)  # the only skin string ids Piers' $LOCALIZE reads
 UNMIGRATED = ("_addonbrowser", "_pictures")  # pre-built for windows not yet migrated
 # C2's shell includes: a skin whose windows call one is C2, and every window is linted
@@ -1446,11 +1448,11 @@ def check_strings(skin: Path) -> Iterator[Finding]:
 
 def check_comments(skin: Path) -> Iterator[Finding]:
     """
-    Report a comment in ``16x9`` over two lines or ``COMMENT_LENGTH`` characters:
-    a comment says why in one plain sentence. Window-name headers are exempt.
+    Report a comment in ``16x9`` over two lines or ``COMMENT_LENGTH`` characters, bar
+    window-name headers, and a builder template's ``note`` over ``NOTE_LENGTH``.
 
     :param skin: Skin root directory.
-    :return: One finding per long comment, at its first line.
+    :return: One finding per long comment or note, at its first line.
     """
     for path in sorted((skin / "16x9").glob("*.xml")):
         text = path.read_text(encoding="utf-8")
@@ -1462,6 +1464,16 @@ def check_comments(skin: Path) -> Iterator[Finding]:
                 message = f"{len(lines)} lines, {longest} characters at most"
                 yield Finding(
                     "long-comment", f"{path.relative_to(skin)}:{number}", message
+                )
+    for path in sorted((skin / "extras/templates").rglob("*.json")):
+        text = path.read_text(encoding="utf-8")
+        for match in NOTE.finditer(text):
+            if len(match[1]) > NOTE_LENGTH:
+                number = text.count("\n", 0, match.start()) + 1
+                yield Finding(
+                    "long-comment",
+                    f"{path.relative_to(skin)}:{number}",
+                    f"note of {len(match[1])} characters",
                 )
 
 
