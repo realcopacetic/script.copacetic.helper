@@ -1190,10 +1190,8 @@ class Server:
             if request.again and reads.get(list_id) in request.ids[:i]:
                 self._land(window_id, reads[list_id], stale)
             retried = False
-            # A line's wait can be for the late answer itself (a tagline): it gives way.
-            yields = lambda: (
-                list_id in self.lines.values() and self._asked(place, list_id)
-            )
+            # A wait can be for the late answer itself (a tagline, a page's art).
+            yields = lambda: self._asked(place, list_id)
             while (params := self._turn(probe, window_id, stale, yields)) is not None:
                 self.free.clear()
                 if params == WAIT and fetching:
@@ -1325,17 +1323,18 @@ class Server:
             else:
                 self.finished[place] = self.last.get(place)
 
-    def _asked(self, place: tuple[int, str], line_id: int) -> bool:
+    def _asked(self, place: tuple[int, str], list_id: int) -> bool:
         """
-        Whether a late answer asked for lists of an arrival; its line is then asked too.
+        Whether a late answer asked for other lists of an arrival; the one in hand, a
+        line or one whose probe waits, is then asked too.
 
         :param place: Where the arrival is kept (_key).
-        :param line_id: Its line's list.
-        :return: True when the line gives way to them.
+        :param list_id: The list in hand.
+        :return: True when it gives way to them.
         """
         with self.lock:
-            if late := bool(self.asked.get(place, set()) - {line_id}):
-                self.asked[place].add(line_id)
+            if late := bool(self.asked.get(place, set()) - {list_id}):
+                self.asked[place].add(list_id)
         return late
 
     def _fetching(self, place: tuple[int, str], again: Again) -> bool:

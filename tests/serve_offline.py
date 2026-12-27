@@ -58,7 +58,7 @@ once (a plugin call types it inline); only the service's stop ends a line from h
 mark until its lease is no longer its run's (a stopped line hands it back), binds under
 a dialog too, and a repeat serves only a retired line; an again asks the line too,
 after a serve that has passed it, and a late answer while the line waits serves its
-lists before the line, whose probe may wait for that answer; a line skipped while art is fetched lets the lists after
+lists before the line; any list whose probe waits for that answer gives way; a line skipped while art is fetched lets the lists after
 it go; a repeat whose line probe waits is served alone; a claim and a
 hand-back share one lock; live() reads the kept Home. A music OSD rail's settle is
 served in the OSD over the visualisation, its echo bound; the OSD closing (its unload
@@ -3063,6 +3063,31 @@ class TypewriterTest(unittest.TestCase):
         server._ring.assert_called_once_with(
             request._replace(lists=_lists(9000, 9020), again=True)
         )
+
+    def test_a_bar_waiting_for_the_art_still_fetched_gives_way_once_it_lands(self):
+        server = _server()
+        server._ring = Mock()
+        request = SETTLE._replace(lists=_lists(9300, 9010))
+        server.request = request
+        _kept(server, 10025, request)
+        server.probes = {6930: [PARAMS], 6910: [serve.WAIT]}
+        server._handle.side_effect = lambda *a: None  # 9300's art isn't cached yet
+        server._fetching = Mock(return_value=True)
+        kodi, looks = _reads(server), []
+
+        def reads(label: str) -> str:
+            if (value := kodi(label)) == serve.WAIT:
+                looks.append(label)
+                if len(looks) == 2:  # the art lands; the bar waits for its page
+                    server.again(9300)
+            return value
+
+        server.busy = True
+        with patch.object(serve, "infolabel", side_effect=reads):
+            server._serve(request, net=True)
+        self.assertEqual(len(looks), 2)
+        server._idle()
+        server._ring.assert_called_once_with(request._replace(again=True))
 
     def test_a_line_giving_way_while_art_is_fetched_leaves_its_serve_unfinished(self):
         server = _server()
