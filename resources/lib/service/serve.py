@@ -1190,9 +1190,15 @@ class Server:
             if request.again and reads.get(list_id) in request.ids[:i]:
                 self._land(window_id, reads[list_id], stale)
             retried = False
-            while (params := self._turn(probe, window_id, stale)) is not None:
+            # A line's wait can be for the late answer itself (a tagline): it gives way.
+            yields = lambda: (
+                list_id in self.lines.values() and self._asked(place, list_id)
+            )
+            while (params := self._turn(probe, window_id, stale, yields)) is not None:
                 self.free.clear()
-                if not params:
+                if params == WAIT and fetching:
+                    skipped = True
+                if params in ("", WAIT):
                     break
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
                 info = fields.get("info", "")
@@ -1225,11 +1231,9 @@ class Server:
                         break
                     with self.lock:
                         self.lines[window_id] = list_id
-                        # A late answer came while the line
-                        # waited: its lists first, then the line.
-                        if late := bool(self.asked.get(place, set()) - {list_id}):
-                            self.asked[place].add(list_id)
-                    if late:
+                    # A late answer came while the line
+                    # waited: its lists first, then the line.
+                    if self._asked(place, list_id):
                         break
                 item = self._item(request)
                 # A line outlives its serve: only the service's stop ends it here.
@@ -1320,6 +1324,19 @@ class Server:
                 self.finished.pop(place, None)
             else:
                 self.finished[place] = self.last.get(place)
+
+    def _asked(self, place: tuple[int, str], line_id: int) -> bool:
+        """
+        Whether a late answer asked for lists of an arrival; its line is then asked too.
+
+        :param place: Where the arrival is kept (_key).
+        :param line_id: Its line's list.
+        :return: True when the line gives way to them.
+        """
+        with self.lock:
+            if late := bool(self.asked.get(place, set()) - {line_id}):
+                self.asked[place].add(line_id)
+        return late
 
     def _fetching(self, place: tuple[int, str], again: Again) -> bool:
         """
@@ -1466,7 +1483,11 @@ class Server:
             time.sleep(FIT_POLL)
 
     def _turn(
-        self, probe: int, window_id: int, stale: Callable[[], bool]
+        self,
+        probe: int,
+        window_id: int,
+        stale: Callable[[], bool],
+        yields: Callable[[], bool] = lambda: False,
     ) -> str | None:
         """
         A list's probe once its window is on top (under a dialog Python reads the
@@ -1475,7 +1496,9 @@ class Server:
         :param probe: The served list's probe.
         :param window_id: Window the request is for.
         :param stale: Whether the request is over.
-        :return: The probe's text (empty: skip it); None once the request is over.
+        :param yields: Whether a probe that waits gives way to a late answer.
+        :return: The probe's text (empty: skip it; wait: it gave way); None once the
+            request is over.
         """
         # From the first wait read; time under a dialog doesn't count.
         until = None
@@ -1488,6 +1511,8 @@ class Server:
                     continue
                 if params != WAIT:
                     return params
+                if yields():
+                    return WAIT
                 now = time.monotonic()
                 if until is None:
                     log.debug(f"{self.__class__.__name__} → {probe} says wait")
