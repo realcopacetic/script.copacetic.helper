@@ -2955,7 +2955,7 @@ class TypewriterTest(unittest.TestCase):
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
     def _typed(
-        self, texts: list, label: str = "A", max_time: float = 0
+        self, texts: list, label: str = "A", max_time: float = 0, pages: int = 1
     ) -> tuple[list, Mock]:
         """Type label as the box reads texts, then its own; return reads and shows."""
         home = _Home()
@@ -2968,7 +2968,7 @@ class TypewriterTest(unittest.TestCase):
 
         def reads(info: str) -> str:
             if info != "Control.GetLabel(4020)":
-                return "1"  # NumPages
+                return str(pages)  # NumPages
             # Once the scripted reads run out, the box reads what was last sent to it.
             events.append(shown := next(texts, box.setText.call_args.args[0]))
             return shown
@@ -3005,15 +3005,30 @@ class TypewriterTest(unittest.TestCase):
         self.assertEqual(events[: len(late) + 1], [*late, True])
         box.setText.assert_called_with("A")
 
-    def test_a_line_past_max_time_types_evenly_over_it(self) -> None:
-        # 0.7 s is 28 steps: one character each up to 28, then as few extra as it takes.
-        for size, steps in ((27, 27), (28, 28), (31, 28), (60, 28)):
-            _, box = self._typed([""], "x" * size, max_time=0.7)
-            sent = [call.args[0] for call in box.setText.call_args_list[2:]]
-            typed = [text.partition("[")[0] for text in sent]
+    def test_a_label_past_max_time_types_evenly_over_its_lines_time(self) -> None:
+        # 0.7 s is 28 steps; a second line adds half of that, a third a third.
+        for size, lines, steps in (
+            (27, 1, 27), (28, 1, 28), (31, 1, 28), (60, 1, 28),
+            (31, 2, 31), (60, 2, 42), (120, 3, 51), (120, 4, 51),
+        ):  # fmt: skip
+            label = "x" * size
+            _, box = self._typed([], label, max_time=0.7, pages=lines)
+            sent = [call.args[0] for call in box.setText.call_args_list]
+            # Growing the box resends the text it holds: count each text once.
+            typed = [t for t in dict.fromkeys(s.partition("[")[0] for s in sent) if t]
             jumps = {len(b) - len(a) for a, b in zip(["", *typed], typed)}
-            self.assertEqual((len(typed), typed[-1]), (steps, "x" * size))
+            self.assertEqual((len(typed), typed[-1]), (steps, label))
             self.assertLessEqual(max(jumps) - min(jumps), 1)
+
+    def test_a_tagged_label_is_never_sent_whole_to_count_its_lines(self) -> None:
+        _, box = self._typed([], "[B]" + "x" * 60 + "[/B]", max_time=0.7, pages=3)
+        sent = [call.args[0] for call in box.setText.call_args_list]
+        self.assertFalse([text for text in sent if "COLOR" in text])
+        _, box = self._typed([], "x" * 60 + " [Live]", max_time=0.7, pages=3)
+        self.assertIn(
+            "[COLOR 00ffffff]" + "x" * 60 + " [Live][/COLOR]",
+            box.setText.call_args_list[1].args[0],
+        )
 
     def test_a_word_is_sent_whole_so_it_wraps_before_it_types(self) -> None:
         clear = "[COLOR 00ffffff]{}[/COLOR]"
