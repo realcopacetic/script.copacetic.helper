@@ -125,6 +125,9 @@ LEAD = 1.5
 HOLD_POLL = 0.25
 # The most columns a grid has: a longer move is a jump.
 ROW_MAX = 12
+# Seconds an arrival stands before its neighbours are made: a run of presses makes
+# none, as a neighbour's images would be made through the next slide.
+AHEAD_PAUSE = 0.5
 # Seconds an artwork list rests, nothing playing, before the rest of it is prepared.
 REST = 3
 # Bytes the helper's images may fill before a rest makes no more.
@@ -1013,9 +1016,9 @@ class Server:
 
     def _prepare(self) -> None:
         """
-        Make the last artwork list's neighbours' images, then its rest's (_rest), while
-        the worker is free or waits on a probe. A serve, a move or a dialog ends it
-        between images; it goes on once the worker is free.
+        Make the last artwork list's neighbours' images once it has stood AHEAD_PAUSE,
+        then its rest's (_rest), while the worker is free or waits on a probe. A serve,
+        a move or a dialog ends it between images; it goes on once the worker is free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS
@@ -1032,6 +1035,9 @@ class Server:
                 or not request.live()
             )
             busy = lambda: not self.free.is_set() or over()
+            # Newer neighbours were noted in the pause, or the arrival was left.
+            if self.noted.wait(AHEAD_PAUSE) or over():
+                continue
             params = parse_plugin_argv(["", "", query], raw=ART_URLS)
             # Named as a dialog's serve is; a window's reads the active one.
             window = window_id if request.windows else 0

@@ -3732,7 +3732,11 @@ class AheadTest(unittest.TestCase):
         self.server._look_ahead(SETTLE, 10025, self.QUERY, fields)
         return self.server.next.offsets
 
-    def make(self, during: Callable[[], None] = lambda: None) -> list:
+    def make(
+        self,
+        during: Callable[[], None] = lambda: None,
+        paused: Callable[[], None] = lambda: None,
+    ) -> list:
         """Run the thread for one arrival; each call's offsets, and if it was cut."""
         from resources.lib.plugin.handlers import PluginHandlers
 
@@ -3742,7 +3746,9 @@ class AheadTest(unittest.TestCase):
             during()
             made.append((offsets, handlers.superseded()))
 
-        def stop() -> bool:
+        def stop(pause: float | None = None) -> bool:
+            if pause:
+                return bool(paused())
             self.server.stopped = not self.server.noted.is_set()
             self.server.free.set()  # the serve that cut it is done
             return True
@@ -3787,6 +3793,13 @@ class AheadTest(unittest.TestCase):
             self.assertEqual(self.make(), [])
             self.top = 10025
 
+    def test_a_run_of_presses_makes_none(self) -> None:
+        def move() -> None:
+            self.props["artwork_cursor_primary"] = "54/5/13/v2"
+
+        self.look(4)
+        self.assertEqual(self.make(paused=move), [])
+
     def test_a_serve_cuts_it_and_it_goes_on(self) -> None:
         self.look(4)
         cuts = iter((self.server.free.clear,))
@@ -3813,7 +3826,7 @@ class AheadTest(unittest.TestCase):
         self.server._look_ahead(SETTLE, 10025, query, fields)
         self.server.free.set()
         waits = iter((True,))
-        self.server.noted.wait = lambda: next(waits, False)
+        self.server.noted.wait = lambda pause=None: not pause and next(waits, False)
         with (
             patch.object(PluginHandlers, "_prepare_neighbours", return_value="recipe"),
             patch.object(self.server, "_rest") as rest,
