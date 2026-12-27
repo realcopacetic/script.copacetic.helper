@@ -278,10 +278,10 @@ def type_line(
         return _abort("superseded")
 
     size = len(label)
-    stride = (whole and size) or 1
+    ticks = 1 if whole else size
     if max_time > 0:
-        stride = max(stride, math.ceil(size * _TYPE_STEP / max_time))
-    for i in (*range(stride, size, stride), size):
+        ticks = min(ticks, max(1, round(max_time / _TYPE_STEP)))
+    for i in (math.ceil(size * tick / ticks) for tick in range(1, ticks + 1)):
         sub = _typed(label, i)
         control.setText(sub)
 
