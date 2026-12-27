@@ -95,16 +95,17 @@ LISTED = 6
 FAMILY = re.compile(r"(.+?\b(?:awards?|prize)) for ", re.IGNORECASE)
 # More awards than shown, as one family's categories often lead; labels go 50 a request.
 AWARDS = 24
-# The awards a film's or show's band leads with, by how their families' names start.
+# The awards a film's or show's band leads with, best known first, by how their
+# families' names start.
 MAJOR = (
     "Academy Award",
     "Primetime Emmy",
-    "Palme d'Or",
-    "Golden Lion",
-    "Golden Bear",
     "Golden Globe",
     "BAFTA Award",
     "British Academy",
+    "Palme d'Or",
+    "Golden Lion",
+    "Golden Bear",
 )
 ARTIST_BIO = {
     "members": ("P527", LISTED),
