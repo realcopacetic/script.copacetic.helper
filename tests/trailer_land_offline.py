@@ -1,13 +1,13 @@
 """
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
-Home's properties faked: a landing nobody waits for is parked on Home and stopped
-elsewhere, a stale one parked, one the skin is pausing left to it, a parked one
-stopped after REAP_AFTER seconds hidden and idle, one with a newer request behind it
-paused while that starts; only a true trailer_fullscreen goes full screen, any other
-value plays in its viewport, zoomed before it shows; a sleep cancels a pending
-request, and a wake stops the trailer it replays. A start clears what a service
-stopped on Kodi's abort left: the published player keys it recorded, the trailer
-session (its trailer rewound and stopped) and the rest.
+Home's properties faked: a landing nobody waits for is parked on Home, Videos and
+info and stopped elsewhere, a stale one parked, one the skin is pausing left to it, a
+parked one stopped after REAP_AFTER seconds hidden and idle, one with a newer request
+behind it paused while that starts; only a true trailer_fullscreen goes full screen,
+any other value plays in its viewport, zoomed before it shows; a sleep cancels a
+pending request, and a wake stops the trailer it replays. A start clears what a
+service stopped on Kodi's abort left: the published player keys it recorded, the
+trailer session (its trailer rewound and stopped) and the rest.
 Run from the helper root: python tests/trailer_land_offline.py
 """
 
@@ -82,7 +82,9 @@ class LandTest(unittest.TestCase):
         for state in ("", "cancelled", "playing"):
             for window, did, after in (
                 (player.HOME_WINDOW, ["pause"], "interrupted"),
-                (player.HOME_WINDOW + 25, ["PlayerControl(Stop)"], state),
+                (player.VIDEOS_WINDOW, ["pause"], "interrupted"),
+                (player.INFO_DIALOGS[0], ["pause"], "interrupted"),
+                (12005, ["PlayerControl(Stop)"], state),  # full screen
             ):
                 with self.subTest(state=state, window=window):
                     with mock.patch.object(player, "topmost_window_id", lambda: window):
