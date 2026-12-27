@@ -1,7 +1,7 @@
 # Library Listings
 
 These plugin paths fill a container with items from your video library (`random_albums`,
-`rediscover`, `similar_music`, `daily_mixes`, `genre_music`, `random_genre` with a music type, `top_songs`, `search_songs`, `discography`: your music library; `soundtracks`: both). Use them as widgets or in any list. Each item carries the usual
+`rediscover`, `similar_music`, `daily_mixes`, `daily_mix`, `genre_music`, `random_genre` with a music type, `top_songs`, `search_songs`, `discography`: your music library; `soundtracks`: both). Use them as widgets or in any list. Each item carries the usual
 library infolabels and artwork, so your existing layouts work with them.
 
 | `info=` | What it lists |
@@ -312,6 +312,12 @@ when the genre has left the library.
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `id` | genre database id | required | The card's genre, its `ListItem.Property(mix_genreid)` |
+
+For example, a list of the songs on the card focused in container `5000`:
+
+```xml
+<content>plugin://script.copacetic.helper/?info=daily_mix&amp;id=$INFO[Container(5000).ListItem.Property(mix_genreid)]</content>
+```
 
 ## `random_genre`
 
