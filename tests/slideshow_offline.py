@@ -7,8 +7,9 @@ shows, but wait under the other full-screen windows, which show no slide; the sh
 slide rests as a window opens on it or full screen closes, unless one is asked for at
 once; a due slide also waits out the last second's keys and the skin's covered
 condition; the splash saves the slide's own blur only when the skin's params ask and the
-slide was blurred; a slide that comes ready during a profile switch isn't shown; a new
-source with nothing in it clears the slide.
+slide was blurred; an artist's logo is left out only when the skin's params ask; a slide
+that comes ready during a profile switch isn't shown; a new source with nothing in it
+clears the slide.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -238,6 +239,52 @@ class EmptySource(unittest.TestCase):
             self.assertEqual(show.next_slide_at, 130.0)
             show._advance("")
         self.assertEqual(show.next_slide_at, 130.0)
+
+
+class MusicLogos(unittest.TestCase):
+    def _logo(self, item: dict, query: str) -> str | None:
+        """The clearlogo an item's slide is published with."""
+        with patch.object(slideshow, "ImageEditor"):
+            show = slideshow.Slideshow()
+        show.image_processor = lambda jobs, art_opts: {
+            "background": "blur.png",
+            "clearlogo": "logo.png" if "clearlogo" in jobs else None,
+        }
+        return show._process(item, "fanart.jpg", query)["clearlogo"]
+
+    def test_only_music_loses_its_logo_and_only_when_the_skin_asks(self):
+        off = "background_blur=true&music_clearlogo=false"
+        for type, query, logo in (
+            ("artist", off, None),
+            ("album", off, None),
+            ("movie", off, "logo.png"),
+            ("tvshow", off, "logo.png"),
+            ("artist", "background_blur=true", "logo.png"),
+        ):
+            with self.subTest(type=type, query=query):
+                item = {"type": type, "clearlogo": "logo.jpg"}
+                self.assertEqual(self._logo(item, query), logo)
+
+    def test_library_and_path_items_carry_their_type(self):
+        art = {"fanart": "fanart.jpg", "clearlogo": "logo.jpg"}
+        with patch.object(slideshow, "ImageEditor"):
+            show = slideshow.Slideshow()
+        answers = (
+            {"artists": [{"label": "Stars", "art": art}]},
+            {"files": [{"label": "Stars", "file": "a", "type": "artist", "art": art}]},
+        )
+        for fetch, source, answer in zip(
+            (show._fetch_library, show._fetch_custom),
+            (["artists"], "musicdb://artists/"),
+            answers,
+        ):
+            with (
+                self.subTest(source),
+                patch.object(slideshow, "json_call", return_value={"result": answer}),
+            ):
+                show.art = []
+                fetch(source)
+                self.assertEqual(show.art[0]["type"], "artist")
 
 
 class Splash(unittest.TestCase):
