@@ -161,6 +161,14 @@ Each press moves to the next allowed value, wrapping at the end. For short lists
 }
 ```
 
+An optional `ask` puts a yes/no dialog in front of one value: `value`, and the dialog's
+`heading` and `message`. When a press would land on that value, Yes writes it and No
+passes over it to the next one. An `onclick` runs after either.
+
+```json
+"ask": { "value": "glow", "heading": "$LOCALIZE[31022]", "message": "$LOCALIZE[31024]" }
+```
+
 ---
 
 ## The Add control: `item_picker` and `add_action`
