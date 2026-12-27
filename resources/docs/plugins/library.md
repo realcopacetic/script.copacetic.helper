@@ -15,6 +15,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `random_albums` | Music library albums in random order. |
 | `rediscover` | Library songs you haven't played in 90 days that you played five times or more, or liked, in random order. |
 | `daily_mixes` | Today's mixes from your listening: one card per leading genre. |
+| `daily_mix` | The songs of one of those cards, in play order. |
 | `random_genre` | Movies, TV shows, albums or artists from one genre, the genre itself picked at random. |
 | `cast` | A library movie's, TV show's or episode's cast, in billing order. |
 | `actor_credits` | Movies and TV shows with a given actor. |
@@ -285,10 +286,11 @@ order, with `DefaultMusicGenres.png` as the icon.
 so a skin can show its icon by name, `icons/genres/$INFO[ListItem.Property(mix_bucket)].png`,
 without testing the genre. A card whose genres have all left the library (a clean)
 is left out until the next draw, and the next card takes its place.
-`ListItem.Property(mix_genreid)` holds that genre's id. A card's path opens the genre
-(`musicdb://genres/<id>/`). To play the mix instead, give the list a click that runs
-[`start_mix`](../script/actions.md#start_mix) with `type=daily`. Put the day in the
-path, so the list refetches after midnight:
+`ListItem.Property(mix_genreid)` holds that genre's id. A card's path lists its songs
+([`daily_mix`](#daily_mix)), so Kodi's own Play and Queue (the P key, a remote's play
+button, the context menu) take the mix. To play it on a click too, give the list one
+that runs [`start_mix`](../script/actions.md#start_mix) with `type=daily`. Put the day
+in the path, so the list refetches after midnight:
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -298,6 +300,18 @@ path, so the list refetches after midnight:
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=daily_mixes&amp;day=$INFO[System.Date(dd)]</content>
 <onclick>RunScript(script.copacetic.helper,action=start_mix,type=daily,id=$INFO[ListItem.Property(mix_genreid)])</onclick>
 ```
+
+## `daily_mix`
+
+The songs of one [`daily_mixes`](#daily_mixes) card, in the order its click plays them:
+the card's own path. Each carries `ListItem.Property(mix_genres)`, as
+[`start_mix`](../script/actions.md#start_mix)'s do, so the
+[endless queue](../service/player.md#endless-queue) keeps to the mix's genres. Empty
+when the genre has left the library.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | genre database id | required | The card's genre, its `ListItem.Property(mix_genreid)` |
 
 ## `random_genre`
 
