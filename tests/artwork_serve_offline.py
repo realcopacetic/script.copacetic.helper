@@ -905,10 +905,25 @@ class CoverSize(unittest.TestCase):
                 areas_artwork.log, "execute"
             ) as execute:
                 self.publish(art | extra, params)
-                write.assert_called_once_with("glow.glsl", defines)
+                write.assert_called_once_with("glow.glsl", defines, "")
                 self.assertEqual(
                     execute.mock_calls,
                     [mock.call("Action(nextpreset,visualisation)")] * reloads,
+                )
+
+    def test_shader_picture_and_darken(self):
+        player = {"target": "player", "shader": "aurora.glsl"}
+        params = player | {"shader_picture": "background", "background_darken": "true"}
+        for art, darken in (
+            ({"background": "blur.png", "background_darken": "35"}, "0.35"),
+            ({"background": "blur.png"}, "0.00"),
+        ):
+            with self.subTest(art=art), mock.patch(
+                "resources.lib.shared.shader.write_shader", return_value=False
+            ) as write:
+                self.publish(art, params)
+                write.assert_called_once_with(
+                    "aurora.glsl", {"COVER_SMALL": "1.0", "DARKEN": darken}, "blur.png"
                 )
 
     def test_unreadable_shader_keeps_the_art(self):

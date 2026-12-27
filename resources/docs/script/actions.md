@@ -2996,7 +2996,9 @@ Waveform's place. The helper writes a presets file of its own,
 `addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
 skin's shader (`shadertoy.glsl`, beside it) fed the audio. An artwork call's
 [`shader`](../plugins/artwork.md) gives the copy each song's colour, which a change of
-shader keeps (the `shader_defines` property). Shadertoy's *Use own shader* and *Presets
+shader keeps (the `shader_defines` property). One that reads `iChannel1` gets a picture
+there, `shadertoy.png` in the same folder: black until an artwork call's `shader_picture`
+fills it. Shadertoy's *Use own shader* and *Presets
 file* settings are kept in the skin string `shadertoy_look`, then set to off and that
 file. *Use own shader* can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
 default with no `allowempty`), so every start plays preset 0 of the presets file

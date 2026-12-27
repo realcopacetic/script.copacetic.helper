@@ -85,6 +85,40 @@ class WriteShaderTest(unittest.TestCase):
             self.assertTrue(write(str(glow)))
             self.assertEqual(copy.read_text(), tinted)
 
+    def test_a_shader_that_draws_the_songs_picture(self):
+        folder = Path(tempfile.mkdtemp())
+        ink, line, blur = (folder / name for name in ("ink.glsl", "line.glsl", "b.png"))
+        ink.write_text("iChannel1\n")
+        line.write_text("main\n")
+        blur.write_bytes(b"blur")
+        picture, presets = folder / "picture.png", folder / "presets.json"
+        with mock.patch.multiple(
+            shader,
+            SHADER=folder / "copy.glsl",
+            PRESETS=presets,
+            PICTURE=picture,
+            xbmcvfs=mock.Mock(translatePath=str),
+            window_property=mock.Mock(),
+            infolabel=lambda label: "",
+        ):
+            write = shader.write_shader
+            channel = lambda: json.loads(presets.read_text())["presets"][0][3]
+            # A style that draws none leaves the picture alone.
+            self.assertTrue(write(str(line), {}, str(blur)))
+            self.assertFalse(picture.exists())
+            self.assertEqual(channel(), "")
+            # Chosen before any song: black, as a missing file stops every preset.
+            self.assertTrue(write(str(ink)))
+            self.assertEqual(picture.read_bytes(), shader.NO_PICTURE)
+            self.assertEqual(channel(), str(picture))
+            self.assertTrue(write(str(ink), {}, str(blur)))
+            self.assertEqual(picture.read_bytes(), b"blur")
+            self.assertFalse(write(str(ink), {}, str(blur)))
+            self.assertFalse(write(str(ink)))
+            # A song with no art.
+            self.assertTrue(write(str(ink), {}, ""))
+            self.assertEqual(picture.read_bytes(), shader.NO_PICTURE)
+
 
 class ShaderTest(unittest.TestCase):
     unread = None
