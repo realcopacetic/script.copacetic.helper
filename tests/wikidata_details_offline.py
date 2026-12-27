@@ -2044,6 +2044,27 @@ class BandTest(unittest.TestCase):
         )
         self.assertEqual(self.fit(100, **band), {"wikidata_set_in_1": "Rome"})
 
+    def test_major_awards_first(self):
+        # MAJOR's order, then Wikidata's
+        for awards, shown in (
+            (  # Dune (2021)
+                [
+                    "Washington D.C. Area Film Critics Association Award for Best Score",
+                    "Hollywood Music in Media Award for Best Original Score",
+                    "Academy Award for Best Original Score",
+                    "BAFTA Award for Best Sound",
+                    "Golden Globe Award for Best Original Score",
+                ],
+                ["Academy Award", "Golden Globe Award"],
+            ),
+            (  # Breaking Bad
+                ["Satellite Award for Best Actor", "Primetime Emmy Award for Editing"],
+                ["Primetime Emmy Award", "Satellite Award"],
+            ),
+            (["Saturn Award", "Hugo Award"], ["Saturn Award", "Hugo Award"]),
+        ):
+            self.assertEqual(self.chips(awards=awards)["awards"], shown)
+
     def test_awards(self):
         # a film's or show's awards by family, BIO of them, the band's last column
         # and first cut (N260); a chip toward Part of's rule
@@ -2051,7 +2072,6 @@ class BandTest(unittest.TestCase):
             "Academy Award for Best Picture",
             "Academy Award for Best Director",
             "BAFTA Award for Best Film",
-            "Golden Globe Award for Best Motion Picture – Drama",
         ]
         columns = self.chips(collection="Set", awards=awards)
         self.assertEqual(columns["awards"], ["Academy Award", "BAFTA Award"])
