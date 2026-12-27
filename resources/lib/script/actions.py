@@ -30,8 +30,8 @@ from resources.lib.service.trailer import (
     start_flight,
 )
 from resources.lib.shared import logger as log
-from resources.lib.shared.json import write_json
 from resources.lib.shared.paths import folder, shown_by, walkable, without_user
+from resources.lib.shared.shader import PRESETS, write_shader
 from resources.lib.shared.speed_dial import (
     SpeedDial,
     entry as dial_entry,
@@ -46,7 +46,6 @@ from resources.lib.shared.streams import (
 )
 from resources.lib.shared.utilities import (
     ADDON,
-    ADDONDATA,
     DETAILS,
     HOME_WINDOW,
     INFO_DIALOGS,
@@ -3346,8 +3345,8 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
 
 def _shadertoy_background(shader: str, current: str) -> bool:
     """
-    The on half of waveform_background for a skin's shader: Shadertoy plays it as the
-    only preset of a presets file of ours, its own settings kept in shadertoy_look.
+    The on half of waveform_background for a skin's shader: Shadertoy plays our copy as
+    the only preset of a presets file of ours, its own settings kept in shadertoy_look.
 
     :param shader: The shader file, special:// paths included.
     :param current: The visualiser in use, kept to switch back to.
@@ -3355,12 +3354,14 @@ def _shadertoy_background(shader: str, current: str) -> bool:
     """
     if not _ensure_addon(SHADERTOY):
         return False
+    try:
+        write_shader(shader)
+    except OSError:
+        log.exception("waveform_background → shader")
+        return False
     # Not "Use own shader": Kodi drops Shadertoy's lastpresetfile (no allowempty), so
     # every start differs from the presets file and plays its preset 0 (main.cpp).
-    presets = os.path.join(ADDONDATA, "shadertoy.json")
-    path = xbmcvfs.translatePath(shader)
-    name = os.path.splitext(os.path.basename(path))[0]
-    write_json(presets, {"presets": [[name, path, "audio", "", "", ""]]})
+    presets = str(PRESETS)
     shadertoy = xbmcaddon.Addon(SHADERTOY)
     # Already running it (a repeated on): keeping it now would keep the skin's look.
     if current == SHADERTOY and shadertoy.getSettingString("presetfile") == presets:

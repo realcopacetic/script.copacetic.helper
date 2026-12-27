@@ -2993,15 +2993,18 @@ visualiser too, and its settings come back from `shadertoy_look`.
 
 **With a shader** (`enabled=true`, `shader=<path>`): as above with Shadertoy in
 Waveform's place. The helper writes a presets file of its own,
-`addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is the skin's
-shader fed the audio. Shadertoy's *Use own shader* and *Presets file* settings are kept
-in the skin string `shadertoy_look`, then set to off and that file. *Use own shader*
-can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
+`addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
+skin's shader (`shadertoy.glsl`, beside it) fed the audio. An artwork call's
+[`shader`](../plugins/artwork.md) gives the copy each song's colour, which a change of
+shader keeps (the `shader_defines` property). Shadertoy's *Use own shader* and *Presets
+file* settings are kept in the skin string `shadertoy_look`, then set to off and that
+file. *Use own shader* can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
 default with no `allowempty`), so every start plays preset 0 of the presets file
 instead (`src/main.cpp`, Omega and Piers). Shadertoy draws every pixel opaque, so
-the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, Waveform is
-tried as without a shader. Switching on again changes nothing while Shadertoy already
-runs the shader, or while Waveform stands in for it.
+the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, or
+the shader can't be read, Waveform is tried as without a shader. Switching on again only
+swaps the shader while Shadertoy already runs one, and changes nothing while Waveform
+stands in for it.
 
 Each change of visualiser, on or off, is saved by Kodi straight away, as
 [`set_kodi_setting`](#set_kodi_setting) does, so it survives a forced stop.
