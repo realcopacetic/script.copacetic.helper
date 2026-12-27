@@ -1317,7 +1317,7 @@ class Server:
             )
         with self.lock:
             self.ahead = None
-            # Unfinished, so that again serves the skipped line too.
+            # Unfinished, so that again serves the skipped list too.
             if skipped:
                 self.finished.pop(place, None)
             else:
