@@ -364,7 +364,7 @@ during an artwork call's art reads, is waited out and the list read again.
   [art details](../plugins/art_details.md)' look-ups and artist page) is asked the
   same way, only while the window or dialog is open. A serve still running reaches the list itself
   if it hasn't yet; anything else waits until the serve in hand ends, never cutting it,
-  though a line whose probe says `wait` gives way, as it can wait for the answer itself.
+  though a list whose probe says `wait` gives way, as it can wait for the answer itself.
   One that lands while another ring has the list or the window is served by its
   arrival's next ring. The line follows, as its label can change. A served [progress bar](../plugins/progressbar.md)
   of a show or season with `follow_tmdb=true` asks nothing itself, but follows a fetch
