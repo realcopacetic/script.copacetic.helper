@@ -397,9 +397,11 @@ during an artwork call's art reads, is waited out and the list read again.
   them once.
 - **Neighbours.** When an artwork row that names `ahead=<n>` binds, the service makes
   the same images (blur, crop, measures) for the next items, on a thread of its own,
-  while no list is being served. The first is the way focus came, so a steady scroll
-  finds each item cached. A serve, a move or a dialog stops it before the next image.
-  Art Kodi hasn't cached yet is left to the item's own serve.
+  while no list is being served. It starts 60 ms after the bind and leaves 50 ms
+  between items, so Kodi draws the bound item first. The first is the way focus came, so
+  a steady scroll finds each item cached; an item made before, or served last, is
+  skipped (see the made items under Rest). A serve, a move or a dialog stops it before
+  the next image. Art Kodi hasn't cached yet is left to the item's own serve.
 - **Rest.** When that row also names `rest=<n>` and nothing has rung or played for 3 s,
   the service goes on, one item at a time with as long a pause after each: first the
   item each of the window's other artwork lists stands on (lists it served in this
@@ -409,9 +411,10 @@ during an artwork call's art reads, is waited out and the list read again.
   server that doesn't answer in 5 s ends the run, and an item whose fetch failed is
   tried again at the next rest. A ring, playback or a dialog ends it before the next
   image, and 3 s after a playback's stop it starts over. Each list's made items are
-  remembered until the list reads differently (its folder, its count, its first item,
-  or the images asked for) or the cache is cleared, so a later rest costs four reads a
-  list. Nothing is made once the helper's images fill 256 MB.
+  remembered until the list reads differently (its count, its first or last item, or
+  the images asked for) or the cache is cleared, so a later rest costs six reads a
+  list, and a few more for an item with no art, which Kodi may still be reading. Nothing
+  is made once the helper's images fill 256 MB.
 - **Multiart.** When an artwork row that names `slides=<list>:<probe>` binds a family
   (`multiart`, `multiart1` …, two images or more), the service turns it on that list:
   every 5 s it makes the next slide with the params in that probe and binds one item

@@ -3656,9 +3656,13 @@ class RestTest(unittest.TestCase):
         self.assertEqual(self.rest(), [])
         self.labels["Container(3200).CurrentItem"] = "5"
         self.assertEqual(self.rest(), [(3200, 2)])
-        self.labels["Container(3201).ListItemAbsolute(0).Label"] = "New"
+        first = "Container(3201).ListItemAbsolute(0).FolderPath"
+        self.labels[first] = "videodb://tvshows/titles/2/1/"
         self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
-        self.labels["Container(3201).FolderPath"] = "videodb://tvshows/titles/2/"
+        last = "Container(3201).ListItemAbsolute(2).FolderPath"  # sorted another way
+        self.labels[last] = "videodb://tvshows/titles/2/9/"
+        self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
+        self.labels["Container(3201).ListItemAbsolute(0).Label"] = "Another cast"
         self.assertEqual(self.rest(), [(3201, 0), (3201, 1)])
         self.server.refill()  # Clear add-on cache deleted the images
         self.assertEqual(len(self.rest()), 6)
@@ -3717,13 +3721,17 @@ class AheadTest(unittest.TestCase):
             ("home_property", lambda key: self.props.get(key, "")),
             (
                 "infolabel",
-                lambda label: {"Container(3200).CurrentItem": self.at}[label],
+                lambda label: {
+                    "Container(3200).CurrentItem": self.at,
+                    "Container(3200).NumItems": "50",
+                    "Container(3200).ListItemAbsolute(0).FolderPath": self.first,
+                }.get(label, ""),
             ),
         ):
             p = patch.object(serve, name, new)
             p.start()
             self.addCleanup(p.stop)
-        self.server, self.at = _server(), ""
+        self.server, self.at, self.first = _server(), "", "videodb://movies/titles/1"
 
     def look(self, position: int) -> tuple[int, ...]:
         """Note an arrival at a position; the offsets to make."""
@@ -3732,23 +3740,45 @@ class AheadTest(unittest.TestCase):
         self.server._look_ahead(SETTLE, 10025, self.QUERY, fields)
         return self.server.next.offsets
 
-    def make(self, during: Callable[[], None] = lambda: None) -> list:
-        """Run the thread for one arrival; each call's offsets, and if it was cut."""
+    def make(
+        self,
+        during: Callable[[], None] = lambda: None,
+        cold: tuple[int, ...] = (),
+        waiting: Callable[[], None] = lambda: None,
+    ) -> list:
+        """
+        Run the thread for one arrival; each item's offset, and if it was cut.
+
+        :param during: Run as each item is made.
+        :param cold: Offsets whose art Kodi has no copy of.
+        :param waiting: Run in each timed wait.
+        """
+        from resources.lib.plugin.areas.artwork import Recipe
         from resources.lib.plugin.handlers import PluginHandlers
 
-        made = []
+        made, self.waits = [], []
 
-        def prepare(handlers: PluginHandlers, offsets: tuple[int, ...]) -> None:
+        def prepare(
+            handlers: PluginHandlers, recipe: Recipe, offsets: tuple[int, ...]
+        ) -> bool | None:
             during()
-            made.append((offsets, handlers.superseded()))
+            made.append((*offsets, cut := handlers.superseded()))
+            return None if cut else offsets[0] not in cold
 
-        def stop() -> bool:
+        def wait(timeout: float | None = None) -> bool:
+            if timeout:
+                self.waits.append(timeout)
+                waiting()
+                return self.server.noted.is_set()
             self.server.stopped = not self.server.noted.is_set()
             self.server.free.set()  # the serve that cut it is done
             return True
 
-        self.server.noted.wait = stop
-        with patch.object(PluginHandlers, "_prepare_neighbours", prepare):
+        self.server.noted.wait = wait
+        with (
+            patch.object(PluginHandlers, "_recipe", return_value=Recipe({}, {}, [])),
+            patch.object(PluginHandlers, "_prepare_items", prepare),
+        ):
             self.server._prepare()
         return made
 
@@ -3770,9 +3800,38 @@ class AheadTest(unittest.TestCase):
                 server._serve(request)
             self.assertEqual(server.noted.is_set(), noted)
 
-    def test_neighbours_are_made_once(self) -> None:
+    def test_neighbours_start_late_and_leave_gaps(self) -> None:
         self.look(4)
-        self.assertEqual(self.make(), [((1, 2, -1), False)])
+        self.assertEqual(self.make(), [(1, False), (2, False), (-1, False)])
+        gaps = [serve.AHEAD_WAIT, serve.AHEAD_GAP, serve.AHEAD_GAP]
+        self.assertEqual(self.waits, gaps)
+
+    def test_a_newer_arrival_ends_the_wait(self) -> None:
+        self.look(4)
+        self.assertEqual(
+            self.make(waiting=lambda: len(self.waits) == 1 and self.look(5)),
+            [(1, False), (2, False), (-1, False)],
+        )
+        self.assertEqual(self.waits[:2], [serve.AHEAD_WAIT] * 2)
+
+    def test_an_item_made_or_served_is_not_made_again(self) -> None:
+        self.look(4)
+        self.make()
+        self.look(5)
+        self.assertEqual(self.make(), [(2, False)])
+        self.look(4)
+        self.assertEqual(self.make(), [(-2, False)])
+        self.look(4)
+        self.assertEqual(self.make(), [])
+        self.first = "videodb://movies/titles/9"
+        self.look(4)
+        self.assertEqual(len(self.make()), 3)
+
+    def test_an_item_whose_art_kodi_lacks_is_tried_again(self) -> None:
+        self.look(4)
+        self.assertEqual(len(self.make(cold=(2,))), 3)
+        self.look(4)
+        self.assertEqual(self.make(), [(2, False)])
 
     def test_a_move_or_a_dialog_ends_it(self) -> None:
         def move() -> None:
@@ -3783,7 +3842,7 @@ class AheadTest(unittest.TestCase):
 
         for during in (dialog, move):
             self.look(4)
-            self.assertEqual(self.make(during), [((1, 2, -1), True)])
+            self.assertEqual(self.make(during), [(1, True)])
             self.assertEqual(self.make(), [])
             self.top = 10025
 
@@ -3791,7 +3850,7 @@ class AheadTest(unittest.TestCase):
         self.look(4)
         cuts = iter((self.server.free.clear,))
         made = self.make(lambda: next(cuts, bool)())
-        self.assertEqual(made, [((1, 2, -1), True), ((1, 2, -1), False)])
+        self.assertEqual(made, [(1, True), (1, False), (2, False), (-1, False)])
 
     def test_a_stop_of_playback_starts_a_rest_over(self) -> None:
         with patch.object(serve, "Timer") as timer:
@@ -3805,6 +3864,7 @@ class AheadTest(unittest.TestCase):
         timer.assert_called_with(serve.REST, self.server.noted.set)
 
     def test_made_neighbours_are_followed_by_the_rest(self) -> None:
+        from resources.lib.plugin.areas import artwork
         from resources.lib.plugin.handlers import PluginHandlers
 
         self.at = "4"
@@ -3812,16 +3872,19 @@ class AheadTest(unittest.TestCase):
         fields = serve.parse_plugin_argv(["", "", query])
         self.server._look_ahead(SETTLE, 10025, query, fields)
         self.server.free.set()
-        waits = iter((True,))
-        self.server.noted.wait = lambda: next(waits, False)
+        waits, order = iter((True,)), Mock()
+        self.server.noted.wait = lambda timeout=None: next(waits, False)
+        recipe = artwork.Recipe({}, {}, [])
+        self.server.recipes = {}
         with (
-            patch.object(PluginHandlers, "_prepare_neighbours", return_value="recipe"),
-            patch.object(self.server, "_rest") as rest,
-            patch.object(self.server, "_note_recipe") as note,
+            patch.object(PluginHandlers, "_recipe", return_value=recipe),
+            patch.object(self.server, "_neighbours", order.neighbours),
+            patch.object(self.server, "_rest", order.rest),
         ):
             self.server._prepare()
-        self.assertEqual(rest.call_args.args[:2], (10025, 4))
-        self.assertEqual(note.call_args.args[0], (10025, "3200"))
+        self.assertEqual([c[0] for c in order.mock_calls], ["neighbours", "rest"])
+        self.assertEqual(order.rest.call_args.args[:2], (10025, 4))
+        self.assertIn((10025, "3200"), self.server.recipes)
 
     def test_a_stop_ends_both_threads(self) -> None:
         # The worker's last pass clears free after the stop has set it.
@@ -3839,7 +3902,7 @@ class AheadTest(unittest.TestCase):
             self.make(Mock(side_effect=ValueError))
         logged.assert_called_once()
         self.look(5)
-        self.assertEqual(self.make(), [((1, 2, -1), False)])
+        self.assertEqual(self.make()[0], (1, False))
 
 
 class MusicOsdTest(unittest.TestCase):

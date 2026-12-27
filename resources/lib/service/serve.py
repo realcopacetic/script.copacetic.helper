@@ -17,7 +17,7 @@ from contextlib import suppress
 from itertools import chain, count, cycle, islice, takewhile
 from queue import SimpleQueue
 from threading import Event, Lock, RLock, Thread, Timer
-from typing import Callable, Iterator, NamedTuple
+from typing import TYPE_CHECKING, Callable, Iterator, NamedTuple
 
 import xbmc
 from xbmcgui import ListItem, Window, getCurrentWindowDialogId, getCurrentWindowId
@@ -41,6 +41,10 @@ from resources.lib.shared.utilities import (
     to_int,
     topmost_window_id,
 )
+
+if TYPE_CHECKING:
+    from resources.lib.plugin.areas.artwork import Recipe
+    from resources.lib.plugin.handlers import PluginHandlers
 
 VERB = "serve"
 # Script actions a ring runs in the service, skipping the interpreter start.
@@ -125,6 +129,10 @@ LEAD = 1.5
 HOLD_POLL = 0.25
 # The most columns a grid has: a longer move is a jump.
 ROW_MAX = 12
+# Seconds the neighbours' images wait, so Kodi draws what an arrival bound first, and
+# the pause between two of them.
+AHEAD_WAIT = 0.06
+AHEAD_GAP = 0.05
 # Seconds an artwork list rests, nothing playing, before the rest of it is prepared.
 REST = 3
 # Bytes the helper's images may fill before a rest makes no more.
@@ -538,7 +546,7 @@ class Server:
         self.next, self.noted, self.free = None, Event(), Event()
         self.places = {}
         # Each artwork list's last recipe, by window and target, the newest last (read
-        # from the last session's by _prepare); and each list's items made at rest.
+        # from the last session's by _prepare); and each list's items made (_made).
         self.recipes, self.rested, self.unkept = None, {}, False
         self.kept = {}
         self.calls = SimpleQueue()
@@ -1013,9 +1021,9 @@ class Server:
 
     def _prepare(self) -> None:
         """
-        Make the last artwork list's neighbours' images, then its rest's (_rest), while
-        the worker is free or waits on a probe. A serve, a move or a dialog ends it
-        between images; it goes on once the worker is free.
+        Make the last artwork list's neighbours' images, AHEAD_WAIT after its bind, then
+        its rest's (_rest), while the worker is free or waits on a probe. A serve, a move
+        or a dialog ends it between images; it goes on once the worker is free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS
@@ -1024,6 +1032,8 @@ class Server:
             self.noted.clear()
             if self.stopped:
                 return
+            if self.noted.wait(AHEAD_WAIT):
+                continue
             request, window_id, query, offsets, rest = ahead = self.next
             over = lambda: (
                 self.stopped
@@ -1035,18 +1045,22 @@ class Server:
             params = parse_plugin_argv(["", "", query], raw=ART_URLS)
             # Named as a dialog's serve is; a window's reads the active one.
             window = window_id if request.windows else 0
+            place = window_id, params.get("target")
             recipe = None
             try:
-                if not over():
+                if not busy():
                     handler = PluginHandlers(params, busy, window=window)
-                    recipe = handler._prepare_neighbours(offsets)
+                    recipe = handler._recipe()
+                if recipe and rest:
+                    self._note_recipe(place, (query, recipe, window))
+                    recipe = self.recipes[place][1]
+                if recipe:
+                    self._neighbours(handler, place, recipe, offsets)
             except Exception:
                 log.exception(f"{self.__class__.__name__} → neighbours of {request}")
                 continue
             if rest and recipe and self.free.is_set():
                 try:
-                    place = window_id, params.get("target")
-                    self._note_recipe(place, (query, recipe, window))
                     self._rest(window_id, rest, over)
                 except Exception:
                     log.exception(f"{self.__class__.__name__} → rest of {request}")
@@ -1073,6 +1087,65 @@ class Server:
             recipe = recipe._replace(keys=last[1].keys | found)
         self.recipes[place] = query, recipe, window
         self.unkept |= not same or recipe.keys != last[1].keys
+
+    def _made(
+        self,
+        place: tuple[int, str | None],
+        container: str,
+        total: int,
+        recipe: "Recipe",
+    ) -> set[int]:
+        """
+        The positions of a list's items already made; none once it reads differently.
+
+        :param place: The list's window and target.
+        :param container: Its infolabel prefix.
+        :param total: How many items it has.
+        :param recipe: How they are made.
+        """
+        # A list with the same ends holds the same items in the same order. Two shows'
+        # seasons differ by path alone, two films' casts by label.
+        ends = [
+            infolabel(f"{container}.ListItemAbsolute({at}).{field}")
+            for at in (0, total - 1)
+            for field in ("FolderPath", "Label")
+        ]
+        reads = total, ends, recipe.shape(), sorted(recipe.keys.items())
+        if self.rested.get(place, (None,))[0] != reads:
+            self.rested[place] = reads, set()
+        return self.rested[place][1]
+
+    def _neighbours(
+        self,
+        handler: "PluginHandlers",
+        place: tuple[int, str | None],
+        recipe: "Recipe",
+        offsets: tuple[int, ...],
+    ) -> None:
+        """
+        Make a served item's neighbours' images, AHEAD_GAP apart, less those made before.
+
+        :param handler: The list's handlers, superseded once the serve is.
+        :param place: The list's window and target.
+        :param recipe: How the served item was made.
+        :param offsets: The neighbours, as offsets from it, in order.
+        """
+        container = handler.target_container
+        if not (total := to_int(infolabel(f"{container}.NumItems"), 0)):
+            return
+        made, at = self._made(place, container, total, recipe), self.places[place][0]
+        # The item itself was served.
+        made.add(at % total)
+        todo = [spot for n in offsets if (spot := at + n) % total not in made]
+        for turn, spot in enumerate(todo):
+            if turn and self.noted.wait(AHEAD_GAP):
+                return
+            whole = handler._prepare_items(recipe, (spot - at,))
+            if whole is None:
+                return
+            # One whose art Kodi has yet to read or copy is tried again.
+            if whole:
+                made.add(spot % total)
 
     def _rest(self, window_id: int, rest: int, over: Callable[[], bool]) -> None:
         """
@@ -1108,13 +1181,7 @@ class Server:
             if not (total := to_int(infolabel(f"{container}.NumItems"), 0)):
                 continue
             at = to_int(infolabel(f"{container}.CurrentItem"), 0)
-            # A list that reads the same holds the same items: a new one comes first.
-            first = infolabel(f"{container}.ListItemAbsolute(0).Label")
-            folder = infolabel(f"{container}.FolderPath")
-            reads = total, first, folder, recipe.shape(), sorted(recipe.keys.items())
-            if self.rested.get(place, (None,))[0] != reads:
-                self.rested[place] = reads, set()
-            made = self.rested[place][1]
+            made = self._made(place, container, total, recipe)
             # The rested list's own item was served.
             if not other:
                 made.add(at % total)
