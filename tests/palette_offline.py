@@ -111,7 +111,9 @@ class Palette(unittest.TestCase):
         strong = lambda **m: compose.palette(  # noqa: E731
             art | m, None, "blur", 3, 0, CFG
         ).get("palette_strong")
-        self.assertAlmostEqual(luminance(from_hex(strong())), 0.3, places=1)
+        self.assertAlmostEqual(
+            luminance(from_hex(strong())), CFG.strong_luminance, places=2
+        )
         r, g, b = from_hex(strong())
         self.assertGreater(b, max(r, g))
         # neutral art: its biggest colour family, unless that is a speck
