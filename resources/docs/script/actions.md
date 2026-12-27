@@ -2073,7 +2073,10 @@ new mappings, refreshes the resolver cache and reloads the skin. Every template 
 built again: unlike a settings window's rebuild or the service's checks, which reuse
 the template groups that haven't changed, it reuses nothing from the last build. User settings are
 kept unless you ask for a reset. A notification confirms it, or says the build failed,
-with no reload; the next start tries again. It runs one at a time, under a progress
+with no reload. A failed build leaves the skin as it was: the settings file, the one a
+reset set aside and the output files are put back as they were just before the build,
+with their modified times, and the skin settings that mirror the settings file follow.
+It runs one at a time, under a progress
 bar, and a call while one runs does nothing. As Kodi puts a skin reload off until every
 dialog has closed, it first closes them all, settings windows included. The rebuild sets
 [`helper_reloading`](#dynamic_settings_window), so the skin can cover it.
@@ -2083,7 +2086,7 @@ Reset vs rebuild](../builders/09-runtime-state.md#reset-vs-rebuild).
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `reset` | `true` | off | Ask first, then set the settings file aside and delete the output files, so everything is rebuilt from your template defaults. |
+| `reset` | `true` | off | Ask first, then set the settings file aside and delete the resolver cache, so everything is rebuilt from your template defaults. The output files stay until the build replaces them. |
 | `undo` | `true` | off | Swap the settings file with the one the last reset set aside, then rebuild. A second undo swaps them back; with no reset to undo, only a notification says so. |
 
 ```xml
@@ -2405,7 +2408,8 @@ with no second press. The text replaces `Window(home).Property(search_query)` an
 [`search_backspace`](#search_backspace) deletes from it.
 
 It is written in lower case, with `&`, `+`, `%`, `|`, `?`, `#`, `"` and `\` as spaces, as
-they would end or change the query in a library path.
+they would end or change the query in a library path. Spaces in a row become one,
+and a full stop or space at either end is dropped.
 
 If nothing is heard, or the device has no speech service or microphone permission, Kodi
 says so and the keyboard stays open to type in; its own microphone key listens again.
@@ -2989,15 +2993,23 @@ visualiser too, and its settings come back from `shadertoy_look`.
 
 **With a shader** (`enabled=true`, `shader=<path>`): as above with Shadertoy in
 Waveform's place. The helper writes a presets file of its own,
-`addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is the skin's
-shader fed the audio. Shadertoy's *Use own shader* and *Presets file* settings are kept
-in the skin string `shadertoy_look`, then set to off and that file. *Use own shader*
-can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
+`addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
+skin's shader (`shadertoy.glsl`, beside it) fed the audio. An artwork call's
+[`shader`](../plugins/artwork.md) gives the copy each song's colour, which a change of
+shader keeps (the `shader_defines` property). One that reads `iChannel1` gets a picture
+there, `shadertoy.png` in the same folder: black until an artwork call's `shader_picture`
+fills it. Shadertoy's *Use own shader* and *Presets
+file* settings are kept in the skin string `shadertoy_look`, then set to off and that
+file. *Use own shader* can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
 default with no `allowempty`), so every start plays preset 0 of the presets file
 instead (`src/main.cpp`, Omega and Piers). Shadertoy draws every pixel opaque, so
-the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, Waveform is
-tried as without a shader. Switching on again changes nothing while Shadertoy already
-runs the shader, or while Waveform stands in for it.
+the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, or
+the shader can't be read, Waveform is tried as without a shader. Switching on again only
+swaps the shader while Shadertoy already runs one, and changes nothing while Waveform
+stands in for it.
+
+Each change of visualiser, on or off, is saved by Kodi straight away, as
+[`set_kodi_setting`](#set_kodi_setting) does, so it survives a forced stop.
 
 It runs once per switch, nothing is enforced afterwards. A visualiser reads its
 settings when it starts, so a visualisation already on screen keeps its old look

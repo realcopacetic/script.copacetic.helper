@@ -87,7 +87,11 @@ named after it:
 
 An image is only processed when you pass its URL (`clearlogo_url`, `background_url`,
 `icon_url`). With no URL at all, the call returns nothing, not even multiart (with
-`target=item` it returns one empty list item, so you can tell it has run). Processes are off unless
+`target=item` it returns one empty list item, so you can tell it has run). With
+`target=item` or `target=player`, a call with no URL also empties the
+`multiart_fadelabel` and clears the `background_blur`, `background_darken` and
+`icon_darken` [window properties](#window-properties), so an item or song with no art
+doesn't keep the last one's backdrop. Processes are off unless
 you turn them on, and an image with none on is not looked up at all: a clearlogo passed
 with no crop, darken source or palette costs nothing. A call with URLs but no process
 on still returns its item (its identity, no art), unlike one with no URL. The background is prepared first, then
@@ -180,6 +184,8 @@ Replace `<prefix>` with `clearlogo`, `background` or `icon`.
 | `background_blur`, `icon_blur` | `true`, `false` | `false` | Blur the image. |
 | `<prefix>_plain` | `true`, `false` | `false` | When no process makes the art (no blur, no crop), return its source URL as the art (`background`, `icon`, `clearlogo`), so a skin that skips the blur still reads one art. |
 | `icon_shape` | `true`, `false` | `false` | Measure the icon so the skin can choose its frame: its size and whether its corners are opaque. Measured once per image, then read from the cache. |
+| `shader` | a `.glsl` path, `special://` included | — | The Shadertoy shader [`waveform_background`](../script/actions.md#waveform_background) runs, on a `target=player` call with `icon_shape=true`: the helper sets its `#define ACCENT` to the song's `icon_palette_strong` (with `icon_palette=true`; a cover with no colour keeps the shader's own) and `#define COVER_SMALL` to `1.0` or `0.0`, as the `cover_small` property. On a call with `background_darken=true` it also sets `#define DARKEN` to `background_darken` as a fraction (`0.35`). If that or `shader_picture` changes anything while the visualisation window shows, it is reloaded, which stalls Kodi for a tenth of a second or more. A line the shader lacks is left out. |
+| `shader_picture` | `background` or `icon` | — | The art of this call that a `shader` reading `iChannel1` draws there. It must be a PNG, as a blur is (Shadertoy reads no other kind here); black for a song without it. |
 | `background_blur_radius`, `icon_blur_radius` | whole number | `50` | Blur strength. Applied after the image is scaled down (never up) to cover 480×270, in pixels of that 480×270 box: smaller art blurs in proportion, so it looks the same once Kodi zooms it. Or, when `<prefix>_darken_frame` is passed, in pixels of that frame, which the image is scaled to cover and cropped to (centred). |
 | `background_edge_trim`, `icon_edge_trim` | decimal (percent) | `0` | Cut this percentage from each side before blurring. Hides black bars and dark edges. |
 | `background_ratio`, `icon_ratio` | decimal | `3` | Contrast ratio the darken, the element on art and the palette aim for (WCAG: 3 for large text and graphics, 4.5 for body text). |
@@ -281,6 +287,7 @@ All values are on the helper container's list item, as `ListItem.Art(...)`.
 | `<prefix>_palette_logo` | `<prefix>_palette=true`, and the clearlogo has a colour | The clearlogo's hue at the palette's light level. |
 | `<prefix>_palette_logo_secondary` | as `_palette_logo` | A lighter, softer colour of the clearlogo's hue, as `_palette_secondary` is of the image's. |
 | `<prefix>_palette_logo_darken` | as `_palette_logo` | The % black the darken surface needs for `_palette_logo` to read at the ratio. |
+| `<prefix>_palette_strong` | `<prefix>_palette=true`, art with colour | A vivid version of the art's colour (the accent, else the dominant, else its biggest colour family), for light drawn behind a blur, which would wash `_palette_primary` out. |
 | `multiart`, `multiart1`, `multiart2` … | `multiart` is passed, and the family has two images or more | The collected family, numbered without gaps. |
 
 The list item also carries some properties; see

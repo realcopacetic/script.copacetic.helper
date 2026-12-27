@@ -110,6 +110,7 @@ from resources.lib.script import actions  # noqa: E402
 from resources.lib.windows.controls import (  # noqa: E402
     BaseControlHandler,
     ButtonHandler,
+    CycleHandler,
     EditHandler,
     LockedCalls,
     RadioButtonHandler,
@@ -467,6 +468,25 @@ class Unchanged(unittest.TestCase):
             [c.args for c in handler.instance.setSelected.call_args_list],
             [(True,), (False,), (False,)],
         )
+
+    def test_a_cycle_asks_before_one_value(self):
+        for start, answer, asked, written in (
+            ("line", True, 0, "both"),
+            ("both", True, 1, "glow"),
+            ("both", False, 1, "horizon"),
+            ("horizon", True, 0, "line"),
+        ):
+            with self.subTest(start=start, answer=answer):
+                handler = CycleHandler.__new__(CycleHandler)
+                handler.control = {"ask": {"value": "glow"}}
+                handler.parent, handler._set_setting_value = Mock(), Mock()
+                handler._allowed_items = lambda: ["line", "both", "glow", "horizon"]
+                handler._get_setting_value = lambda: start
+                handler._overridden = lambda: False
+                handler._yesno = Mock(return_value=answer)
+                handler._on_interact(300, 7)
+                self.assertEqual(handler._yesno.call_count, asked)
+                handler._set_setting_value.assert_called_once_with(written)
 
     def pressed(self, a_id: int) -> tuple[Mock, RadioButtonHandler]:
         """

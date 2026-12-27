@@ -17,6 +17,7 @@ ART_FIELDS_PALETTE = (
     "palette_logo_secondary",
     "palette_darken",
     "palette_logo_darken",
+    "palette_strong",
 )
 
 ART_FIELDS_INPUT = {
@@ -221,6 +222,9 @@ class ColorConfig:
     palette_luminance: float = 0.45
     # A base below this chroma is neutral: no palette.
     palette_chroma: float = 0.15
+    # The strong colour's luminance and saturation: light drawn behind a blur.
+    strong_luminance: float = 0.25
+    strong_saturation: float = 1.0
     # The secondary is lighter and softer (its luminance, and share of saturation).
     palette_secondary_luminance: float = 0.6
     palette_secondary_saturation: float = 0.5

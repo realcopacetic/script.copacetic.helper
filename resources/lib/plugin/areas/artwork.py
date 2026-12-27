@@ -23,6 +23,7 @@ from resources.lib.shared.text import markdown_label
 from resources.lib.shared.utilities import (
     ADDONDATA,
     clear_label,
+    condition,
     focused_control_id,
     get_infolabels,
     infolabel,
@@ -249,6 +250,38 @@ class ArtworkHandlers:
         size = min(to_int(art.get("icon_width"), 0), to_int(art.get("icon_height"), 0))
         window_property(f"cover_small{suffix}", size < 500)
         window_property(f"cover_file{suffix}", played)
+        if shader := self.params.get("shader"):
+            self._tint_shader(shader, art, size < 500)
+
+    def _tint_shader(self, shader: str, art: dict[str, str], small: bool) -> None:
+        """
+        Give the skin's shader the song's colour, cover size and darken (its ACCENT,
+        COVER_SMALL and DARKEN) and the art shader_picture names, and have a visualiser
+        on screen reload it if they changed.
+
+        :param shader: The skin's shader file.
+        :param art: The serve's art; one with no strong colour keeps the shader's own.
+        :param small: Whether the skin draws the small cover.
+        """
+        from resources.lib.art.color import from_hex
+        from resources.lib.shared.shader import write_shader
+
+        defines = {"COVER_SMALL": f"{small:.1f}"}
+        if color := art.get("icon_palette_strong"):
+            levels = ", ".join(f"{c / 255:.3f}" for c in from_hex(color))
+            defines["ACCENT"] = f"vec3({levels})"
+        if parse_bool(self.params.get("background_darken")):
+            darken = to_int(art.get("background_darken"), 0)
+            defines["DARKEN"] = f"{darken / 100:.2f}"
+        picture = art.get(self.params.get("shader_picture", ""), "")
+        # A shader that can't be read or kept costs the colour, not the art.
+        try:
+            changed = write_shader(shader, defines, picture)
+        except OSError:
+            return log.exception(f"{self.__class__.__name__} → artwork: shader")
+        # To the window itself: a dialog over it would swallow the action.
+        if changed and condition("Window.IsVisible(visualisation)"):
+            log.execute("Action(nextpreset,visualisation)")
 
     @property
     def _scope_prop(self) -> str:

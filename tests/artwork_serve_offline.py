@@ -883,6 +883,56 @@ class CoverSize(unittest.TestCase):
         params = {"target": "player", "prop_key": "musicosd", "icon_shape": "false"}
         self.assertEqual(self.publish({}, params), [])
 
+    def test_shader(self):
+        params = {"target": "player", "shader": "glow.glsl"}
+        art = {"icon_width": "300", "icon_height": "300"}
+        color = {"icon_palette_strong": "ffff0033"}
+        small = {"COVER_SMALL": "1.0"}
+        tinted = small | {"ACCENT": "vec3(1.000, 0.000, 0.200)"}
+        for extra, changed, on_screen, defines, reloads in (
+            (color, True, True, tinted, 1),
+            (color, True, False, tinted, 0),
+            (color, False, True, tinted, 0),
+            ({}, True, True, small, 1),
+        ):
+            with self.subTest(
+                extra=extra, changed=changed, on_screen=on_screen
+            ), mock.patch(
+                "resources.lib.shared.shader.write_shader", return_value=changed
+            ) as write, patch_areas(
+                condition=lambda expr: on_screen
+            ), mock.patch.object(
+                areas_artwork.log, "execute"
+            ) as execute:
+                self.publish(art | extra, params)
+                write.assert_called_once_with("glow.glsl", defines, "")
+                self.assertEqual(
+                    execute.mock_calls,
+                    [mock.call("Action(nextpreset,visualisation)")] * reloads,
+                )
+
+    def test_shader_picture_and_darken(self):
+        player = {"target": "player", "shader": "aurora.glsl"}
+        params = player | {"shader_picture": "background", "background_darken": "true"}
+        for art, darken in (
+            ({"background": "blur.png", "background_darken": "35"}, "0.35"),
+            ({"background": "blur.png"}, "0.00"),
+        ):
+            with self.subTest(art=art), mock.patch(
+                "resources.lib.shared.shader.write_shader", return_value=False
+            ) as write:
+                self.publish(art, params)
+                write.assert_called_once_with(
+                    "aurora.glsl", {"COVER_SMALL": "1.0", "DARKEN": darken}, "blur.png"
+                )
+
+    def test_unreadable_shader_keeps_the_art(self):
+        params = {"target": "player", "shader": "none.glsl"}
+        with mock.patch(
+            "resources.lib.shared.shader.write_shader", side_effect=FileNotFoundError
+        ):
+            self.assertEqual(len(self.publish({}, params)), 2)
+
     def test_not_the_player(self):
         params = {"target": "50", "prop_key": "9300"}
         self.assertEqual(self.publish({}, params), [])

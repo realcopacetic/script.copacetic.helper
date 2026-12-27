@@ -178,6 +178,26 @@ def logo_color(
     return from_hex(next(filter(apart, families), families[0])[0])
 
 
+def strong_color(
+    base: RGB, families: list[list], cfg: policy.ColorConfig
+) -> str | None:
+    """
+    The base's hue, vivid, for light drawn behind a blur, which washes colour out: a
+    neutral base gives way to the biggest colour family of logo_family_floor or more.
+
+    :param base: The art's accent or dominant colour, 0-255.
+    :param families: The measurement's colour families, biggest first.
+    :param cfg: Colour configuration (palette chroma, family floor, strong tone).
+    :return: Hex colour, or None for art with no colour.
+    """
+    if chroma(base) < cfg.palette_chroma:
+        if not families or families[0][1] < cfg.logo_family_floor:
+            return None
+        base = from_hex(families[0][0])
+    vivid = hls_to_rgb((rgb_to_hls(base)[0], 0.5, cfg.strong_saturation))
+    return at_luminance(vivid, cfg.strong_luminance)
+
+
 def palette(
     measure: dict[str, Any],
     logo: dict[str, Any] | None,
@@ -196,7 +216,8 @@ def palette(
     :param ratio: Contrast target.
     :param general: The art's general darken, for a neutral base.
     :param cfg: Colour configuration (palette luminance and chroma).
-    :return: palette_* fields; a neutral base gives the element colour, no secondary.
+    :return: palette_* fields; a neutral base gives the element colour, no secondary,
+        and palette_strong only from a colour family.
     """
     zones = measure["zones"]
     accent, dominant = from_hex(measure["accent"]), from_hex(measure["dominant"])
@@ -213,6 +234,8 @@ def palette(
             "palette_secondary": secondary,
             "palette_darken": darken(zones, [(primary, ratio)], surface),
         }
+    if strong := strong_color(base, measure.get("families", []), cfg):
+        out["palette_strong"] = strong
     rgb = logo and logo_color(logo, (accent, dominant), cfg)
     if rgb and chroma(rgb) >= cfg.palette_chroma:
         primary, secondary = tones(rgb, cfg)
