@@ -448,9 +448,13 @@ class ImageEditor:
                 cached["processed_path"],
             )
 
-        # The band is the serve's slowest step: none for an item scrolled past.
-        if not shared["alive"]():
-            raise _Stopped
+        # The band is the serve's slowest step: none for an item scrolled past, and
+        # one under way stops at its next stage.
+        def check() -> None:
+            if not shared["alive"]():
+                raise _Stopped
+
+        check()
         # Imported here, as only a cache miss needs PIL.
         from resources.lib.art.io import write_image
 
@@ -458,8 +462,9 @@ class ImageEditor:
             attrs["processed_path"]
         )
         text, image = self.processor.darken_engine.band(
-            blur.convert("RGB"), opts, tints
+            blur.convert("RGB"), opts, tints, check
         )
+        check()
         color = text or color
         path = str(Path(spec["folder"]) / ctx.dest_thumb)
         write_image(path, image, "PNG", self.cfg)

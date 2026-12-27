@@ -2767,6 +2767,26 @@ class ImagesTest(unittest.TestCase):
         self.assertIsNone(art)
         run.assert_not_called()
 
+    def test_a_moved_item_stops_its_band_part_way(self):
+        from PIL import Image
+
+        from resources.lib.art.darken import ColorDarken
+
+        calls = []
+
+        def check():
+            calls.append(1)
+            if len(calls) == 2:
+                raise editor._Stopped
+
+        darken = ColorDarken(Mock(cfg=Mock(band_tolerance=0.05)))
+        area = Image.new("RGB", (64, 32), "#808080")
+        with self.assertRaises(editor._Stopped):
+            darken._change(
+                area, [(8, 8, 56, 24)], 4, 0, 4.5, {"ff000000": "ffffffff"}, check
+            )
+        self.assertEqual(len(calls), 2)
+
 
 FAMILY = ("a.jpg", "b.jpg")
 TURN = serve.Turn(SETTLE, 10025, 9300, (9400, 6932), "54/3/12/v", FAMILY)
