@@ -16,7 +16,7 @@ A trailer session moves through these states, stored in
 |---|---|---|
 | *(empty)* | Service | No trailer session. |
 | `pending` | `action=play_trailer` | A trailer was requested and has not started yet. |
-| `cancelled` | Your skin | The user left the window while the request was `pending`. The service stops the trailer as soon as it starts. |
+| `cancelled` | Your skin | The user left the window while the request was `pending`. The service parks or stops the trailer as it starts. |
 | `playing` | Service | The requested trailer is playing and still belongs to the focused item. |
 | `interrupted` | Your skin or service | The user moved away. Your skin sets this, or the service does when an unwanted trailer lands on Home, Videos or info; the service pauses it and later stops it. |
 | `orphaned` | Service | The trailer no longer belongs to the focused item. It is paused and waiting to be stopped. |
