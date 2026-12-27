@@ -87,7 +87,11 @@ named after it:
 
 An image is only processed when you pass its URL (`clearlogo_url`, `background_url`,
 `icon_url`). With no URL at all, the call returns nothing, not even multiart (with
-`target=item` it returns one empty list item, so you can tell it has run). Processes are off unless
+`target=item` it returns one empty list item, so you can tell it has run). With
+`target=item` or `target=player`, a call with no URL also empties the
+`multiart_fadelabel` and clears the `background_blur`, `background_darken` and
+`icon_darken` [window properties](#window-properties), so an item or song with no art
+doesn't keep the last one's backdrop. Processes are off unless
 you turn them on, and an image with none on is not looked up at all: a clearlogo passed
 with no crop, darken source or palette costs nothing. A call with URLs but no process
 on still returns its item (its identity, no art), unlike one with no URL. The background is prepared first, then
