@@ -106,6 +106,20 @@ class Palette(unittest.TestCase):
         logo = serve(GREY, RED, palette_ratio="3")  # neutral art: the logo still leads
         self.assertEqual(logo["palette_darken"], logo["palette_logo_darken"])
 
+    def test_strong(self) -> None:
+        art = {"zones": ZONES, "accent": BLUE, "dominant": GREY}
+        strong = lambda **m: compose.palette(  # noqa: E731
+            art | m, None, "blur", 3, 0, CFG
+        ).get("palette_strong")
+        self.assertAlmostEqual(luminance(from_hex(strong())), 0.3, places=1)
+        r, g, b = from_hex(strong())
+        self.assertGreater(b, max(r, g))
+        # neutral art: its biggest colour family, unless that is a speck
+        self.assertIsNone(strong(accent=GREY))
+        self.assertIsNone(strong(accent=GREY, families=[[RED, 0.04]]))
+        r, g, b = from_hex(strong(accent=GREY, families=[[RED, 0.05]]))
+        self.assertGreater(r, max(g, b))
+
     def test_floor(self) -> None:
         got = serve(BLUE, RED, palette_ratio="3", darken_max="10")
         self.assertEqual(got["darken"], 10)
