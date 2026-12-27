@@ -8,7 +8,7 @@ lift tables an element's step 3 bakes into its blur. Used by processor.py.
 from functools import reduce
 from math import ceil, sqrt
 from operator import mul
-from typing import Any
+from typing import Any, Callable
 
 from PIL import Image, ImageChops, ImageFilter
 
@@ -239,7 +239,11 @@ class ColorDarken:
         return measure
 
     def band(
-        self, blur: Image.Image, opts: ArtOpts, tints: dict[str, str]
+        self,
+        blur: Image.Image,
+        opts: ArtOpts,
+        tints: dict[str, str],
+        check: Callable[[], None],
     ) -> tuple[str | None, Image.Image]:
         """
         The band behind the element, at the frame's size: the blur (step 2) or its
@@ -249,6 +253,7 @@ class ColorDarken:
         :param blur: The band's blur, RGB.
         :param opts: ArtOpts carrying rects, frame, label, ratio, feather and inset.
         :param tints: Tint (hex) per candidate element colour (hex); empty at step 2.
+        :param check: Raises to stop a band no longer wanted; called between stages.
         :return: (chosen element colour, None without tints; the RGBA band).
         """
         frame = opts.darken.frame
@@ -272,7 +277,9 @@ class ColorDarken:
         # The change's fade starts inside the label's end, so it is gentler there.
         if tints:
             inset = round(opts.band_inset / k)
-            text, area = self._change(area, local(bands), m, inset, opts.ratio, tints)
+            text, area = self._change(
+                area, local(bands), m, inset, opts.ratio, tints, check
+            )
         alpha = reduce(
             ImageChops.lighter, (ramp(area.size, b, m) for b in local(bands))
         )
@@ -290,6 +297,7 @@ class ColorDarken:
         inset: int,
         ratio: float,
         tints: dict[str, str],
+        check: Callable[[], None],
     ) -> tuple[str, Image.Image]:
         """
         The candidate whose band changes the boxes least, from their luminance
@@ -302,6 +310,7 @@ class ColorDarken:
         :param inset: How far inside the first box (the label's) the right fade starts.
         :param ratio: Contrast target.
         :param tints: Tint (hex) per candidate element colour (hex).
+        :param check: Raises to stop a band no longer wanted; called between stages.
         :return: (chosen element colour, changed copy of the area).
         """
         hist = [
@@ -313,6 +322,7 @@ class ColorDarken:
             for c, t in tints.items()
         }
         text = min(tables, key=lambda c: sum(map(mul, hist, tables[c][2])))
+        check()
         lifts, table, _ = tables[text]
         label, *others = boxes
         fade = reduce(
@@ -335,6 +345,7 @@ class ColorDarken:
         if lifts:
             lifted = area
             for _ in range(4):
+                check()
                 if not (amount := need(lifted)).getbbox():
                     break
                 lifted = ImageChops.add(lifted, Image.merge("RGB", [amount] * 3))
