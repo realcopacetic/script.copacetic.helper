@@ -40,6 +40,8 @@ from resources.lib.shared.speed_dial import (
 from resources.lib.shared.streams import player_streams, subtitle_status
 from resources.lib.shared.utilities import (
     HOME_WINDOW,
+    INFO_DIALOGS,
+    VIDEOS_WINDOW,
     add_songs,
     condition,
     file_clean_name,
@@ -937,9 +939,9 @@ class PlayerMonitor(Player):
         self._resume_waiting = False
         state = infolabel("Window(home).Property(trailer_state)")
         if state != "pending":
-            # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on
-            # Home, park it for the watchdog; orphaned would read as played to its end.
-            if topmost_window_id() == HOME_WINDOW:
+            # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on Home,
+            # Videos or info, park it for the watchdog (orphaned reads as played out).
+            if topmost_window_id() in (HOME_WINDOW, VIDEOS_WINDOW, *INFO_DIALOGS):
                 self._pause_session()
                 window_property("trailer_state", value="interrupted")
             else:

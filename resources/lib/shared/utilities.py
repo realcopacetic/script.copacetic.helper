@@ -334,6 +334,7 @@ def focused_control_id(window_id: int) -> int:
 # NO_DIALOG (WINDOW_INVALID) when no dialog is open.
 NO_DIALOG = 9999
 HOME_WINDOW = 10000
+VIDEOS_WINDOW = 10025
 YESNO_DIALOG = 10100
 BUSY_DIALOG = 10138
 BUSY_NOCANCEL_DIALOG = 10160
