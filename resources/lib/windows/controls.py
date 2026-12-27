@@ -473,30 +473,33 @@ class BaseControlHandler:
         ):
             return self._on_interact(focused_control_id, a_id)
 
-        from xbmcgui import Dialog
-
-        fmt = self.runtime_manager.format_metadata
-        confirmed = Dialog().yesno(
-            fmt(
-                self.mapping_key,
-                self.source_index,
-                onclick.get("heading", ""),
-                localize=True,
-            ),
-            fmt(
-                self.mapping_key,
-                self.source_index,
-                onclick.get("message", ""),
-                localize=True,
-            ),
-        )
-        if confirmed:
+        if self._yesno(onclick):
             self._on_interact(focused_control_id, a_id)
             self._run_action_list(onclick.get("yes", []))
         else:
             self._run_action_list(onclick.get("no", []))
         # Kodi flips a radiobutton before Python runs: redraw if a confirm is cancelled.
         self.parent._refresh_ui()
+
+    def _yesno(self, question: dict) -> bool:
+        """
+        Ask a yes/no question written in the control's JSON.
+
+        :param question: Its ``heading`` and ``message``.
+        :return: True for yes.
+        """
+        from xbmcgui import Dialog
+
+        texts = (
+            self.runtime_manager.format_metadata(
+                self.mapping_key,
+                self.source_index,
+                question.get(key, ""),
+                localize=True,
+            )
+            for key in ("heading", "message")
+        )
+        return Dialog().yesno(*texts)
 
     def _run_action_list(self, actions: list | None) -> None:
         """
@@ -769,9 +772,9 @@ class ButtonHandler(BaseControlHandler):
 
 class CycleHandler(BaseControlHandler):
     """
-    A button that cycles through allowed values on select.
-    Displays the current value as label2. Each press advances
-    to the next item in the list, wrapping around at the end.
+    A button that cycles through allowed values on select, its label2 the current one.
+    Each press moves to the next, wrapping round at the end; one named by the
+    control's ``ask`` is offered in a yes/no dialog first, and a no passes over it.
     """
 
     _onclick_capable = True
@@ -800,8 +803,11 @@ class CycleHandler(BaseControlHandler):
         except ValueError:
             idx = -1
 
-        next_idx = (idx + 1) % len(values)
-        self._set_setting_value(values[next_idx])
+        following = values[idx + 1 :] + values[: idx + 1]
+        ask = self.control.get("ask", {})
+        if following[0] == ask.get("value") and not self._yesno(ask):
+            following.pop(0)
+        self._set_setting_value(following[0])
         self.parent._refresh_ui()
 
     def update_value(self) -> None:
