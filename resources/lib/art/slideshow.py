@@ -21,6 +21,7 @@ from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
 from resources.lib.shared.profiles import SWITCHING
+from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.utilities import (
     FULL_SCREEN,
     condition,
@@ -340,7 +341,11 @@ class Slideshow:
                 parent="slideshow_fetch",
             )
             self.art.extend(
-                {"title": result.get("label", ""), **result["art"]}
+                {
+                    "title": result.get("label", ""),
+                    "type": art_type.removesuffix("s"),
+                    **result["art"],
+                }
                 for result in query.get("result", {}).get(art_type, [])
                 if result.get("art", {}).get("fanart")
             )
@@ -371,7 +376,12 @@ class Slideshow:
             )
             if fanart := art.get("fanart") or art.get("thumb") or picture:
                 self.art.append(
-                    {"title": result.get("label", ""), **art, "fanart": fanart}
+                    {
+                        "title": result.get("label", ""),
+                        "type": result["type"],
+                        **art,
+                        "fanart": fanart,
+                    }
                 )
 
     def _process(self, item: dict, fanart: str | None, query: str) -> dict | None:
@@ -388,6 +398,8 @@ class Slideshow:
             return None
         clearlogo = item.get("clearlogo")
         params = dict(parse_qsl(query))
+        if item.get("type") in MUSIC_TYPES and params.get("music_clearlogo") == "false":
+            clearlogo = None
         params["background_url"] = fanart
         if "background_blur" not in params:
             params["background_blur"] = "true"
