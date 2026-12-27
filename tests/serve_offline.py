@@ -2954,8 +2954,10 @@ class TypewriterTest(unittest.TestCase):
             line(start_delay=0, alive=took)  # another run took it
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
-    def _typed(self, texts: list) -> tuple[list, Mock]:
-        """Type "A" as the box reads texts, then its own; return reads and shows."""
+    def _typed(
+        self, texts: list, label: str = "A", max_time: float = 0
+    ) -> tuple[list, Mock]:
+        """Type label as the box reads texts, then its own; return reads and shows."""
         home = _Home()
         monitor = Mock(**{"abortRequested.return_value": False})
         monitor.waitForAbort.return_value = False
@@ -2983,11 +2985,12 @@ class TypewriterTest(unittest.TestCase):
             typewriter.type_line(
                 10025,
                 4020,
-                "A",
+                label,
                 Mock(track_h=30, valign="top"),
                 max_lines=None,
                 start_delay=0,
                 alive=lambda: True,
+                max_time=max_time,
             )
         return events, box
 
@@ -3001,6 +3004,16 @@ class TypewriterTest(unittest.TestCase):
         events, box = self._typed(late)
         self.assertEqual(events[: len(late) + 1], [*late, True])
         box.setText.assert_called_with("A")
+
+    def test_a_line_past_max_time_types_evenly_over_it(self) -> None:
+        # 0.7 s is 28 steps: one character each up to 28, then as few extra as it takes.
+        for size, steps in ((27, 27), (28, 28), (31, 28), (60, 28)):
+            _, box = self._typed([""], "x" * size, max_time=0.7)
+            sent = [call.args[0] for call in box.setText.call_args_list[2:]]
+            typed = [text.partition("[")[0] for text in sent]
+            jumps = {len(b) - len(a) for a, b in zip(["", *typed], typed)}
+            self.assertEqual((len(typed), typed[-1]), (steps, "x" * size))
+            self.assertLessEqual(max(jumps) - min(jumps), 1)
 
     def test_a_word_is_sent_whole_so_it_wraps_before_it_types(self) -> None:
         clear = "[COLOR 00ffffff]{}[/COLOR]"
