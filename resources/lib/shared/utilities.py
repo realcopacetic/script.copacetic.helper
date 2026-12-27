@@ -284,12 +284,23 @@ def add_songs(playlist: xbmc.PlayList, songs: list[dict], **properties: str) -> 
     :param properties: ListItem properties for every song.
     """
     for song in songs:
-        # The label is what a playlist container shows; JSON-RPC songs carry one.
-        item = ListItem(song.get("label") or song["file"], offscreen=True)
-        if "songid" in song:
-            item.getMusicInfoTag().setDbId(song["songid"], "song")
-        item.setProperties(properties)
-        playlist.add(song["file"], item)
+        playlist.add(song["file"], song_item(song, **properties))
+
+
+def song_item(song: dict, **properties: str) -> ListItem:
+    """
+    A song as a queue holds it, tagged with its songid if any.
+
+    :param song: Song dict with file, and label and songid for a library song.
+    :param properties: ListItem properties.
+    :return: The item.
+    """
+    # The label is what a playlist container shows; JSON-RPC songs carry one.
+    item = ListItem(song.get("label") or song["file"], offscreen=True)
+    if "songid" in song:
+        item.getMusicInfoTag().setDbId(song["songid"], "song")
+    item.setProperties(properties)
+    return item
 
 
 def condition(condition: str) -> bool:

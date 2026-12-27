@@ -22,6 +22,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from build_offline import HELPER, install_stubs
@@ -46,6 +47,7 @@ from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import player  # noqa: E402
 from resources.lib.shared import mix  # noqa: E402
 
+DAILY_MIX = "plugin://script.copacetic.helper/?info=daily_mix&id="
 SONGS = [
     {
         "songid": n,
@@ -450,12 +452,15 @@ class Card(unittest.TestCase):
 
     def card(self, names: list[str]) -> mock.Mock:
         [(path, _, folder)], li = self.cards(names, ["Stoner", "Desert"])
-        self.assertEqual((path, folder), ("musicdb://genres/10/", True))
+        self.assertEqual((path, folder), (f"{DAILY_MIX}10", True))
+        # What Kodi's own Play asks of a plugin folder.
+        li.getMusicInfoTag.return_value.setTitle.assert_called_with("Stoner mix")
+        self.assertEqual(li.setProperties.call_args.args[0]["IsPlayable"], "true")
         return li
 
     def test_named_by_a_genre_still_in_the_library_with_its_bucket(self):
         [(path, _, _)], li = self.cards(["Kyuss"], ["Cleaned", "Phonk"])
-        self.assertEqual(path, "musicdb://genres/11/")
+        self.assertEqual(path, f"{DAILY_MIX}11")
         props = li.setProperties.call_args.args[0]
         self.assertEqual((props["mix_genreid"], props["mix_bucket"]), ("11", "HipHop"))
 
@@ -815,8 +820,6 @@ class Rail(unittest.TestCase):
         self, gone: tuple[str, ...] = ()
     ) -> tuple[list | None, mock.Mock, mock.Mock]:
         """daily_mixes, limit 2, over four cards; ``gone`` lost their genre."""
-        from types import SimpleNamespace
-
         from resources.lib.plugin import handlers
 
         from areas import patch_areas
@@ -856,6 +859,39 @@ class Rail(unittest.TestCase):
         self.assertEqual(kept_mix.call_count, 3)  # Jazz isn't drawn
         mixes, _, _ = self.rail(("Stoner", "PostRock", "HipHop", "Jazz"))
         self.assertIsNone(mixes)  # all gone: none
+
+
+class CardSongs(unittest.TestCase):
+    def songs(self, id: str) -> list | None:
+        """daily_mix over a library whose one genre is Stoner, id 10."""
+        from resources.lib.plugin import handlers
+
+        from areas import patch_areas
+
+        songs = [{"file": f"/{n}.flac", "songid": n} for n in (3, 1, 2)]
+        self.kept = mock.Mock(return_value={"songs": songs, "genres": ["Stoner"]})
+        call = SimpleNamespace(dbid=id, _require=lambda name: bool(id))
+        with (
+            patch_areas(genre_ids=lambda: {"Stoner": 10}),
+            patch_areas(kept_mix=self.kept),
+            patch_areas(song_item=lambda song, **props: (song["songid"], props)),
+            patch_areas(set_plugincontent=mock.MagicMock()),
+            patch_areas(ADDON=mock.MagicMock()),
+        ):
+            return handlers.PluginHandlers.daily_mix(call)
+
+    def test_the_cards_kept_list_in_play_order(self):
+        genres = {"mix_genres": '["Stoner"]'}
+        self.assertEqual(
+            self.songs("10"),
+            [(f"/{n}.flac", (n, genres), False) for n in (3, 1, 2)],
+        )
+        self.kept.assert_called_once_with(mix.card("Stoner"), stale=True)
+
+    def test_a_genre_gone_or_no_id_lists_nothing(self):
+        for id in ("11", ""):
+            self.assertIsNone(self.songs(id))
+            self.kept.assert_not_called()
 
 
 class Playlist:

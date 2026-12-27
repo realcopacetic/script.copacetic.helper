@@ -22,6 +22,7 @@ from resources.lib.shared.genres import genre_bucket
 from resources.lib.shared.mix import credits
 from resources.lib.shared.utilities import (
     ADDON,
+    ADDON_ID,
     VERSION,
     condition,
     fold,
@@ -144,7 +145,8 @@ def mix_cards(
     """
     Daily mixes as cards, named by their most played genre still in the library:
     "<genre> mix", its bucket, an eyebrow with its count, its artists in play order
-    (MIX_NAMES named, MIX_SLIDES thumbs). Opens the genre; a click plays it, Save saves it.
+    (MIX_NAMES named, MIX_SLIDES thumbs). Opens its songs (info=daily_mix), which Kodi's
+    Play and Queue take; the skin's click plays it, Save saves it.
 
     :param mixes: (card, kept_mix dict) pairs, each with a genre still in the library.
     :param ids: The library's genre ids by name (genre_ids).
@@ -180,14 +182,19 @@ def mix_cards(
         else:
             *first, last = artists
             described = ADDON.getLocalizedString(32840) % (", ".join(first), last)
-        li = ListItem(ADDON.getLocalizedString(32838) % genre, offscreen=True)
+        name = ADDON.getLocalizedString(32838) % genre
+        li = ListItem(name, offscreen=True)
         li.setArt(
             {f"square{n or ''}": url for n, url in enumerate(slides)}
             | {"icon": "DefaultMusicGenres.png"}
         )
-        li.getMusicInfoTag().setGenres([genre])
+        tag = li.getMusicInfoTag()
+        tag.setGenres([genre])
+        # Kodi plays a plugin folder only with both (MUSIC_UTILS::IsItemPlayable).
+        tag.setTitle(name)
         li.setProperties(
             {
+                "IsPlayable": "true",
                 "Artist_Description": described,
                 "eyebrow": ADDON.getLocalizedString(32839) % len(mix["songs"]),
                 # The skin picks its icon by this name.
@@ -197,7 +204,8 @@ def mix_cards(
         )
         run = f"RunScript(script.copacetic.helper,action=save_mix,id={ids[genre]})"
         li.addContextMenuItems([(ADDON.getLocalizedString(32865), run)])
-        cards.append((f"musicdb://genres/{ids[genre]}/", li, True))
+        path = f"plugin://{ADDON_ID}/?info=daily_mix&id={ids[genre]}"
+        cards.append((path, li, True))
     return cards
 
 
