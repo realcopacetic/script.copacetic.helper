@@ -7,6 +7,7 @@ daily mixes, speed dial and PVR broadcasts. Mixed into PluginHandlers.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from datetime import datetime, timezone
@@ -44,7 +45,13 @@ from resources.lib.library.music import (
 from resources.lib.library.pvr import BROADCAST_FIELDS, broadcast_items
 from resources.lib.library.setter import apply_videoinfotag, set_items
 from resources.lib.shared import logger as log
-from resources.lib.shared.mix import genre_ids, kept_mix, leading_cards, played_songs
+from resources.lib.shared.mix import (
+    card,
+    genre_ids,
+    kept_mix,
+    leading_cards,
+    played_songs,
+)
 from resources.lib.shared.speed_dial import SpeedDial
 from resources.lib.shared.utilities import (
     ADDON,
@@ -53,6 +60,7 @@ from resources.lib.shared.utilities import (
     json_call,
     parse_bool,
     set_plugincontent,
+    song_item,
     to_int,
 )
 from resources.lib.plugin.areas.base import SEARCH_LIMIT, _VIDEO_METHODS, _MUSIC_NAMES
@@ -356,6 +364,29 @@ class WidgetHandlers:
             live = ((key, mix) for key, mix in drawn if ids.keys() & mix["genres"])
             mixes = [*islice(live, self.limit)]
         return mix_cards(mixes, ids) if mixes else None
+
+    @log.duration
+    def daily_mix(self) -> list[DirectoryItem] | None:
+        """
+        A daily mix card's songs in play order, the list its click plays: what Kodi's
+        own Play, Queue and Browse read. id= is the card's genre id.
+        """
+        if not self._require("id"):
+            return None
+        # None when the genre left the library since its card loaded.
+        genre = {v: k for k, v in genre_ids().items()}.get(to_int(self.dbid))
+        if not genre:
+            return None
+        set_plugincontent(
+            content="songs", category=ADDON.getLocalizedString(32838) % genre
+        )
+        with cache_only():
+            mix = kept_mix(card(genre), stale=True)
+        genres = json.dumps(mix["genres"])
+        return [
+            (song["file"], song_item(song, mix_genres=genres), False)
+            for song in mix["songs"]
+        ]
 
     @log.duration
     def random_genre(self) -> list[DirectoryItem] | None:

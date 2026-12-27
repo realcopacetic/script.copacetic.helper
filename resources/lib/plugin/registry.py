@@ -78,6 +78,7 @@ AREAS = {
         (),
         (
             "broadcasts",
+            "daily_mix",
             "daily_mixes",
             "in_progress",
             "next_up",

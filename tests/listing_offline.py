@@ -71,6 +71,7 @@ EXCLUDED = {
     "cast",
     "clean_name",
     "creator_credits",
+    "daily_mix",
     "daily_mixes",
     "director_credits",
     "discography",
