@@ -397,8 +397,9 @@ during an artwork call's art reads, is waited out and the list read again.
   them once.
 - **Neighbours.** When an artwork row that names `ahead=<n>` binds, the service makes
   the same images (blur, crop, measures) for the next items, on a thread of its own,
-  while no list is being served. The first is the way focus came, so a steady scroll
-  finds each item cached. A serve, a move or a dialog stops it before the next image.
+  while no list is being served, once the item has stood half a second (`AHEAD_PAUSE`):
+  a run of presses makes none, as they would be made through the next slide. The first
+  is the way focus came. A serve, a move or a dialog stops it before the next image.
   Art Kodi hasn't cached yet is left to the item's own serve.
 - **Rest.** When that row also names `rest=<n>` and nothing has rung or played for 3 s,
   the service goes on, one item at a time with as long a pause after each: first the

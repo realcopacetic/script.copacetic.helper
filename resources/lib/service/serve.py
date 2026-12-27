@@ -1041,11 +1041,9 @@ class Server:
             params = parse_plugin_argv(["", "", query], raw=ART_URLS)
             # Named as a dialog's serve is; a window's reads the active one.
             window = window_id if request.windows else 0
-            recipe = None
             try:
-                if not over():
-                    handler = PluginHandlers(params, busy, window=window)
-                    recipe = handler._prepare_neighbours(offsets)
+                handler = PluginHandlers(params, busy, window=window)
+                recipe = handler._prepare_neighbours(offsets)
             except Exception:
                 log.exception(f"{self.__class__.__name__} → neighbours of {request}")
                 continue
