@@ -1001,10 +1001,9 @@ def tiles(
 
 def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
     """
-    Fetch a row's pictures not in and not refused lately, nearest first, each while the
-    page is open; one a 429 refused is asked again once its hold is waited out. A turn
-    ends as a focused list's cursor, neighbours or screen fill, at a turn's worth
-    (SCREEN until the first screen is done, then two), or as another row goes first.
+    Fetch a row's missing pictures nearest first while the page is open, one refused by
+    a 429 again after its hold. A turn ends after SCREEN pictures (twice that past the
+    first screen), for another row, or as the cursor, its neighbours or screen fill.
 
     :param row: The pictures and their list.
     :param live: Whether an asker's page is still open.
@@ -1014,8 +1013,11 @@ def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
     def wanted() -> bool:
         return live() and ADDON.getSettingBool("wikidata")
 
-    def filled(order: list[str]) -> int:
-        return sum(due.isdisjoint(order[:size]) for size in (1, 3, SCREEN))
+    def news() -> bool:
+        # Read after each picture: the cursor may have moved to one this turn fetched.
+        order = row.nearest()
+        parts = [order[:size] for size in (1, 3, SCREEN)]
+        return any(due.isdisjoint(p) and not new.isdisjoint(p) for p in parts)
 
     landed = sum(bool(commons.kept(image, TILE)) for image in row.images)
     due = {
@@ -1024,9 +1026,9 @@ def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
         if not commons.kept(image, TILE) and not commons.refused(image, TILE)
     }
     shown = due.isdisjoint(row.images[:SCREEN])
-    turn, new, retried = 2 * SCREEN if shown else SCREEN, 0, set()
+    turn, new, retried = 2 * SCREEN if shown else SCREEN, set(), set()
     with while_live(wanted):
-        while due and new < turn:
+        while due and len(new) < turn:
             while wanted() and busy(commons.NEXT_CALL):
                 if Monitor().waitForAbort(1):
                     return None
@@ -1040,14 +1042,13 @@ def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
                 clear = 0 if row.outranked() else clear + 1
             if not wanted():
                 break
-            before = filled(order := row.nearest())
-            image = next(image for image in order if image in due)
+            image = next(image for image in row.nearest() if image in due)
             last = hold(commons.NEXT_CALL)
             commons.fetch(image, TILE)
             if commons.kept(image, TILE):
                 due.discard(image)
-                new += 1
-                if row.focused() and filled(row.nearest()) > before:
+                new.add(image)
+                if row.focused() and news():
                     break
             elif hold(commons.NEXT_CALL) == last:
                 due.discard(image)
@@ -1058,7 +1059,7 @@ def _fetch_tiles(row: Row, live: Callable[[], bool]) -> int | None:
             else:
                 # A hold began (its 429, or another thread's): asked again after it.
                 retried.add(image)
-    return landed + new
+    return landed + len(new)
 
 
 # Commons fetches for served calls, a turn each. One row fetches at a time and the rest

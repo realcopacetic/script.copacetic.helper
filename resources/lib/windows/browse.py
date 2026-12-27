@@ -1517,7 +1517,7 @@ def _custom_path(
 def browse_content(cfg) -> dict[str, str | None] | str | None:
     """
     Entry point for content path browsing, called from onclick_actions. Widget mode
-    returns ``{path, label, icon, target}``, a PVR row its sort; menu mode adds
+    returns ``{path, label, icon, target}``, a PVR or add-on row its sort; menu mode adds
     ``{type, window, action, update, visible}``; ``item_type`` when mapped.
 
     :param cfg: Its onclick options (resources/docs/builders/06-controls.md).
@@ -1597,15 +1597,16 @@ def browse_content(cfg) -> dict[str, str | None] | str | None:
             return built
 
         path, label = result
-        stored = cfg.get("current") or ""
-        if (
-            pvr
-            and not (menu or sort)
-            and stored.lower().startswith("pvr://")
-            and not path.lower().startswith("pvr://")
-        ):
-            # The stored sort came with a PVR row: back to the field's default.
-            sort = {"sortby": None, "sortorder": None}
+        stored, picked = (cfg.get("current") or "").lower(), path.lower()
+        if not (menu or sort):
+            if picked.startswith("plugin://"):
+                # Kodi would re-sort what the add-on ordered (Popular, Trending).
+                sort = {"sortby": "userpreference", "sortorder": "ascending"}
+            elif stored.startswith("plugin://") or (
+                pvr and stored.startswith("pvr://") and not picked.startswith("pvr://")
+            ):
+                # The stored sort came with an add-on or PVR row: back to the default.
+                sort = {"sortby": None, "sortorder": None}
         if cfg.get("db_paths"):
             path = _db_path(path)
         built = _build_result(path, label, mode, origin) | sort

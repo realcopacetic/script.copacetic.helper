@@ -38,8 +38,9 @@ under a new token, and a ring from Python writes its token first; a dialog's rin
 served in the dialog it names, waited for under a menu until one it names is on top, is
 dropped once that dialog closes, and binds its echo; clean_name reads the query it was
 served with, not argv; a favourite with no library item answers the blank item; a
-guard's superseded test comes first; Font.xml is read once per version, and a clamp is
-keyed by the font's file and size; a bind sets each item's path and uses a new Window;
+guard's superseded test comes first; Font.xml is read once per version, and a clamp and a
+darken's measurement are keyed by the font's file and size; a bind sets each item's path
+and uses a new Window;
 SQLite keeps one connection per thread, closed as it ends, and cache_only holds one
 thread only; served
 artwork fetches TMDb's extras aside, noting no miss; a thumb's digest is kept by its
@@ -57,7 +58,7 @@ once (a plugin call types it inline); only the service's stop ends a line from h
 mark until its lease is no longer its run's (a stopped line hands it back), binds under
 a dialog too, and a repeat serves only a retired line; an again asks the line too,
 after a serve that has passed it, and a late answer while the line waits serves its
-lists before the line; a line skipped while art is fetched lets the lists after
+lists before the line, whose probe may wait for that answer; a line skipped while art is fetched lets the lists after
 it go; a repeat whose line probe waits is served alone; a claim and a
 hand-back share one lock; live() reads the kept Home. A music OSD rail's settle is
 served in the OSD over the visualisation, its echo bound; the OSD closing (its unload
@@ -105,12 +106,13 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.apis import cache  # noqa: E402
 from resources.lib.art import editor  # noqa: E402
+from resources.lib.art.opts import ArtOpts  # noqa: E402
 from resources.lib.plugin import handlers, registry  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.plugin.areas import base  # noqa: E402
 from resources.lib.service import serve  # noqa: E402
-from resources.lib.shared import sqlite, text, typewriter  # noqa: E402
+from resources.lib.shared import placement, sqlite, text, typewriter  # noqa: E402
 from resources.lib.shared import logger as log  # noqa: E402
 from resources.lib.shared.hash import file_hash, kept_hash  # noqa: E402
 
@@ -442,6 +444,22 @@ class ServeTest(unittest.TestCase):
         server._handle.assert_not_called()
         self.assertEqual(server._bind.call_args.args[2], [])
         self.assertEqual(serve.WAIT_MAX, 5)  # the net serves a rail that lands later
+
+    def test_a_wait_is_looked_at_quickly_then_slowly(self) -> None:
+        server = _server(*[serve.WAIT] * 3, PARAMS)
+        server.free.clear()
+        waits = []
+        server.rung = Mock(
+            wait=lambda s: waits.append((s, server.free.is_set())) or False
+        )
+        times = iter([10, 10.05, 10.2])
+        with (
+            patch.object(serve, "POLL", 0.1),
+            patch.object(serve.time, "monotonic", lambda: next(times)),
+            patch.object(serve, "infolabel", side_effect=_reads(server)),
+        ):
+            self.assertEqual(server._turn(6900, 10025, lambda: False), PARAMS)
+        self.assertEqual(waits, [(0.02, False), (0.02, False), (0.1, True)])
 
     def test_dialog_waits_and_a_new_ring_drops(self) -> None:
         server = _server()
@@ -2425,6 +2443,48 @@ class GuardTest(unittest.TestCase):
         with patch_areas(getCurrentWindowId=MagicMock(return_value=10025)):
             self.assertIs(ph._guard().superseded, superseded)
 
+    def test_an_info_dialog_is_asked_for_only_under_a_modal(self) -> None:
+        asked = Mock(return_value=True)
+        for modal, opened in ((base.NO_DIALOG, False), (12003, True)):
+            with patch_areas(getCurrentWindowDialogId=lambda: modal, condition=asked):
+                self.assertIs(base._info_open(), opened)
+        asked.assert_called_once_with(base._INFO_OPEN)
+
+
+class PlacementTest(unittest.TestCase):
+    """reposition_control on one control, its probe answered and its height kept."""
+
+    def setUp(self) -> None:
+        self.probe = Mock(return_value=True)
+        self.control = Mock(**{"getHeight.return_value": 90})
+        self.window = Mock(**{"getControl.return_value": self.control})
+        for patcher in (
+            patch.object(placement, "condition", self.probe),
+            patch.object(placement, "topmost_window_id", return_value=10000),
+            patch.object(placement, "Window", return_value=self.window),
+            patch.object(placement, "_FOUND", set()),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_a_control_found_once_is_not_probed_again(self) -> None:
+        self.assertTrue(placement.reposition_control(4043, h=60))
+        self.assertTrue(placement.reposition_control(4043, h=80))
+        self.probe.assert_called_once()
+        self.assertEqual(self.control.setHeight.call_args_list, [((60,),), ((80,),)])
+
+    def test_a_height_it_has_is_not_set(self) -> None:
+        self.assertTrue(placement.reposition_control(4043, h=90))
+        self.control.setHeight.assert_not_called()
+
+    def test_a_control_gone_with_its_layout_is_probed_again(self) -> None:
+        placement.reposition_control(4043, h=60)
+        self.window.getControl.side_effect = RuntimeError
+        self.assertFalse(placement.reposition_control(4043, h=60))
+        self.probe.return_value = False
+        self.assertFalse(placement.reposition_control(4043, h=60))
+        self.assertEqual(self.window.getControl.call_count, 2)  # the last not looked up
+
 
 class FavouriteTest(unittest.TestCase):
     def test_no_library_item_is_a_blank_not_a_stop(self) -> None:
@@ -2490,6 +2550,7 @@ class FontsTest(unittest.TestCase):
             + self.FONT.format("body", "sc.ttf", 30).replace("Default", "Noto Sans SC")
             + "</fonts>"
         )
+        label = {"icon_darken_label": "T", "icon_darken_label_font": "body"}
         with (
             patch.object(text, "skin_path", return_value=str(xml)),
             patch.object(text, "font_file", side_effect=lambda name: name),
@@ -2501,6 +2562,9 @@ class FontsTest(unittest.TestCase):
             ):
                 with patch.object(text, "infolabel", return_value=fontset):
                     self.assertEqual(text.skin_font("body"), (expected, 30))
+                    # The darken's measurement is kept per font, not per font name.
+                    fields = ArtOpts.from_params(label, "icon").match_fields()
+                    self.assertEqual(fields["darken_label_font"], f"{expected}|30")
 
     def test_font_file_looks_where_kodi_does(self) -> None:
         addon = STAGE / "resource.fonts.x"
@@ -2551,7 +2615,7 @@ class FontsTest(unittest.TestCase):
         ):
             cache.return_value.get_entry = hit
             for spec in (("a.ttf", 30), ("b.ttf", 30)):
-                with patch.object(text, "_font_entry", return_value=spec):
+                with patch.object(text, "font_entry", return_value=spec):
                     text.clamp_text(text="T", font="body", max_width=9, max_lines=1)
         self.assertNotEqual(*keys)
         self.assertNotIn("body", keys[0])
@@ -2560,7 +2624,7 @@ class FontsTest(unittest.TestCase):
     def test_a_clamped_line_leaves_room_for_kodis_shaping(self) -> None:
         with (
             patch.object(text, "infolabel", return_value="1920"),
-            patch.object(text, "_font_entry", return_value=("a.ttf", 30)),
+            patch.object(text, "font_entry", return_value=("a.ttf", 30)),
             patch.object(text, "font_file"),
             patch.object(text, "load_font"),
             patch.object(text, "KodiMetric", return_value=Mock(getlength=len)),
@@ -2974,6 +3038,45 @@ class TypewriterTest(unittest.TestCase):
         with patch.object(serve, "infolabel", side_effect=kodi), self._standing():
             server._serve(again)
         self.assertEqual(server._handle.call_count, 2)  # 9000, then the line once
+
+    def test_a_line_waiting_for_the_late_answer_itself_gives_way(self) -> None:
+        server = _server()
+        server._ring = Mock()
+        request = LINE._replace(lists=_lists(9000, 9020, 9301))
+        server.request, server.lines = request, {10000: 9020}  # Home's so far
+        server.probes = {6900: [PARAMS], 6920: [serve.WAIT], 6931: [PARAMS]}
+        kodi, looks = _reads(server), []
+
+        def reads(label: str) -> str:
+            if (value := kodi(label)) == serve.WAIT:
+                looks.append(label)
+                if len(looks) == 2:  # TMDb answers; the probe still waits
+                    server.again(9000)
+            return value
+
+        server.busy = True
+        with patch.object(serve, "infolabel", side_effect=reads):
+            server._serve(request)
+        self.assertEqual(len(looks), 2)
+        self.assertEqual(server._handle.call_count, 2)  # 9000 and 9301, not the line
+        server._idle()
+        server._ring.assert_called_once_with(
+            request._replace(lists=_lists(9000, 9020), again=True)
+        )
+
+    def test_a_line_giving_way_while_art_is_fetched_leaves_its_serve_unfinished(self):
+        server = _server()
+        request = LINE._replace(lists=_lists(9300, 9020))
+        server.request, server.lines = request, {10025: 9020}
+        _kept(server, 10025, request)
+        server.probes = {6930: [PARAMS], 6920: [serve.WAIT]}
+        server._handle.side_effect = lambda *a: None  # 9300's art isn't cached yet
+        server._fetching = Mock(return_value=True)
+        server.asked = {WINDOW: {9000}}
+        with patch.object(serve, "infolabel", side_effect=_reads(server)):
+            server._serve(request, net=True)
+        self.assertEqual(server.asked, {WINDOW: {9000, 9020}})
+        self.assertNotIn(WINDOW, server.finished)
 
     def test_a_late_answer_for_a_list_ahead_leaves_the_line_be(self) -> None:
         server = _server(PARAMS, PARAMS, TYPED)

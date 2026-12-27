@@ -119,20 +119,14 @@ PLUGIN_HANDLE = ContextVar("plugin_handle", default=None)
 
 def reset_dev_state() -> None:
     """
-    Delete the active skin's builder outputs and resolver cache and set its
-    runtime_state aside for undo_reset, to force a clean rebuild. Imports
-    BUILDER_CONFIG locally (circular import).
+    Set the active skin's runtime_state aside for undo_reset and delete its resolver
+    cache, so the next build starts from the defaults. The builder outputs stay: a
+    build replaces each, and one that fails needs them.
     """
-    from resources.lib.builders.builder_config import BUILDER_CONFIG
-
-    for config in BUILDER_CONFIG.values():
-        write_path = config.get("write_path")
-        if write_path:
-            xbmcvfs.delete(skin_path(write_path))
     with suppress(FileNotFoundError):
         os.replace(runtime_state_path(), before_reset_path())
     xbmcvfs.delete(resolver_cache_path())
-    log.info("reset_dev_state → outputs cleared, runtime_state set aside")
+    log.info("reset_dev_state → runtime_state set aside")
 
 
 def undo_reset() -> None:
@@ -340,6 +334,7 @@ def focused_control_id(window_id: int) -> int:
 # NO_DIALOG (WINDOW_INVALID) when no dialog is open.
 NO_DIALOG = 9999
 HOME_WINDOW = 10000
+VIDEOS_WINDOW = 10025
 YESNO_DIALOG = 10100
 BUSY_DIALOG = 10138
 BUSY_NOCANCEL_DIALOG = 10160
@@ -604,7 +599,6 @@ def move_lookups() -> None:
         for folder in [BLURS, CROPS, TEXTS, COMMONS]:
             _empty(folder)
         # Higher than the old count: a new image never takes a path Kodi failed on.
-        create_dir(IMAGES)
         version = _read_count(OLD_LOOKUPS[0]) + 1
         replace_file(CACHE_VERSION_FILE, str(version).encode())
         log.info("Lookups moved beside the images; the images are made again.")
@@ -633,7 +627,6 @@ def clear_cache(**kwargs: str) -> None:
     # After the delete, which would take a new-count image made meanwhile; before the
     # rows go, so an old-count row written later is dropped (write_lookup).
     version = cache_version() + 1
-    create_dir(IMAGES)
     replace_file(CACHE_VERSION_FILE, str(version).encode())
 
     import sqlite3

@@ -54,7 +54,7 @@ class RowsTest(unittest.TestCase):
             (
                 rows,
                 "window_property",
-                lambda key, value: self.home.update({key: value}),
+                lambda key, value="": self.home.update({key: value}),
             ),
             (rows, "hand_back", lambda *row: self.filled.append(row)),
             (rows, "info_handler", lambda p, query: self.handlers[p["info"]]),
@@ -90,11 +90,35 @@ class RowsTest(unittest.TestCase):
         self.assertFalse(self.call(4, "?info=cast"))
         self.assertEqual(self.filled, [])
 
+    def test_a_call_during_a_start_waits_for_the_service(self):
+        self.handlers["next_up"] = lambda: []
+        address = self.home.pop(ask.ROWS_PROPERTY)
+        turns = []
+
+        def wait(secs):
+            turns.append(secs)
+            if len(turns) == 3:
+                self.home[ask.ROWS_PROPERTY] = address
+            return self.ending
+
+        with mock.patch.object(ask, "Monitor") as kodi:
+            kodi().waitForAbort = wait
+            kodi().abortRequested = lambda: False
+            self.assertTrue(self.call(7, "?info=next_up"))
+        self.assertEqual((len(turns), len(self.filled)), (3, 1))
+
+    def test_kodi_stopping_during_a_start_runs_nothing(self):
+        self.home.pop(ask.ROWS_PROPERTY)
+        self.ending = True
+        self.assertTrue(self.call(7, "?info=next_up"))
+        self.assertEqual(self.filled, [])
+
     def test_no_service(self):
         self.server.stop()
         time.sleep(0.1)
         self.assertFalse(self.call(1, "?info=cast"))
         self.home.clear()
+        self.home[ask.STARTED_PROPERTY] = "true"
         self.assertFalse(self.call(1, "?info=cast"))
 
     def test_silent_service(self):

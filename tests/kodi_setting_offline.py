@@ -1,6 +1,6 @@
 """
 Offline checks for set_kodi_setting (script/actions.py), JSON-RPC stubbed: the value,
-text as every param is, is sent as the type the setting holds now.
+text as every param is, is sent as the type the setting holds now, then Kodi saves it.
 Run from the helper root: python tests/kodi_setting_offline.py
 """
 
@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 from build_offline import HELPER, install_stubs
 
@@ -38,6 +38,19 @@ class KodiSetting(unittest.TestCase):
                 params = rpc.call_args.kwargs["params"]
                 self.assertEqual(params, {"setting": ID, "value": sent})
                 self.assertIs(type(params["value"]), type(sent))
+
+    def test_kodi_saves_after_the_write(self):
+        calls = Mock()
+        calls.rpc.return_value = {"result": {"value": True}}
+        with (
+            patch.object(actions, "json_call", calls.rpc),
+            patch.object(actions.log, "execute", calls.execute),
+        ):
+            actions.REGISTRY["set_kodi_setting"](id=ID, value="false")
+        self.assertEqual(calls.mock_calls[-2].args, ("Settings.SetSettingValue",))
+        self.assertEqual(
+            calls.mock_calls[-1], call.execute("Skin.Reset(set_kodi_setting)")
+        )
 
 
 if __name__ == "__main__":

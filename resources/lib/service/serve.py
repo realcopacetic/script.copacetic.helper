@@ -78,6 +78,7 @@ LONG_CALLS = frozenset(
         "play_trailer",
         "player_stream",
         "rails_reset",
+        "search_speak",
         "shuffle",
         "start_mix",
         "trailer_fullscreen",
@@ -128,7 +129,8 @@ ROW_MAX = 12
 REST = 3
 # Bytes the helper's images may fill before a rest makes no more.
 REST_ROOM = 256 << 20
-# A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame.
+# A row fit's bind timeout and poll, in seconds; Kodi binds on its next frame. A probe's
+# first looks are as quick.
 FIT_WAIT, FIT_POLL = 3.0, 0.02
 
 
@@ -218,7 +220,7 @@ class Turn(NamedTuple):
 
 
 class Ahead(NamedTuple):
-    """An artwork list bound for an arrival, whose neighbours' images are still to make."""
+    """An artwork list bound for an arrival, its neighbours' images still to make."""
 
     request: Request
     window_id: int
@@ -548,7 +550,7 @@ class Server:
         Thread(target=self._call, daemon=True).start()
 
     def stop(self) -> None:
-        """Release the threads: a Monitor's listener within a second, the rest at once."""
+        """Release the threads: a Monitor's listener within a second, others at once."""
         from resources.lib.script.actions import close_editors
 
         self.stopped = True
@@ -599,7 +601,7 @@ class Server:
                 self._again()
 
     def rest(self) -> None:
-        """Playback stopped: the last artwork list's rest, put off for it, starts over."""
+        """Playback stopped: the last artwork list's rest, put off, starts over."""
         if (ahead := self.next) and ahead.rest:
             # Kodi goes back to the list's window only after it tells of the stop.
             timer = Timer(REST, self.noted.set)
@@ -735,9 +737,9 @@ class Server:
 
     def _again(self) -> None:
         """
-        With the worker free, ring the first arrival a late answer asked for: the lists
-        asked, all its own if its serve stopped short. Those of a window another ring has
-        since, or that a newer ring names, are owed to its next ring. Under the lock.
+        Under the lock, with the worker free: ring the first arrival a late answer asked
+        for, with the lists asked (all its own if its serve stopped short). Lists another
+        window's or a newer ring has taken are owed to their window's next ring.
         """
         while self.asked:
             place = next(iter(self.asked))
@@ -782,7 +784,7 @@ class Server:
                 self.asked.setdefault(place, set()).update(request.ids[start:])
 
     def _idle(self) -> None:
-        """The worker is free: the net may ring, as may a late answer asked meanwhile."""
+        """The worker is free: the net may ring, or a late answer asked meanwhile."""
         with self.lock:
             self.busy = False
             if not self.rung.is_set():
@@ -1011,9 +1013,9 @@ class Server:
 
     def _prepare(self) -> None:
         """
-        Make the last artwork list's neighbours' images while the worker is free or
-        waits on a probe, then its rest's (_rest). A serve, a move or a dialog ends it
-        between images; what is made stays cached, and it goes on once the worker is free.
+        Make the last artwork list's neighbours' images, then its rest's (_rest), while
+        the worker is free or waits on a probe. A serve, a move or a dialog ends it
+        between images; it goes on once the worker is free.
         """
         while self.noted.wait() and self.free.wait():
             from resources.lib.art.opts import ART_URLS
@@ -1188,9 +1190,15 @@ class Server:
             if request.again and reads.get(list_id) in request.ids[:i]:
                 self._land(window_id, reads[list_id], stale)
             retried = False
-            while (params := self._turn(probe, window_id, stale)) is not None:
+            # A line's wait can be for the late answer itself (a tagline): it gives way.
+            yields = lambda: (
+                list_id in self.lines.values() and self._asked(place, list_id)
+            )
+            while (params := self._turn(probe, window_id, stale, yields)) is not None:
                 self.free.clear()
-                if not params:
+                if params == WAIT and fetching:
+                    skipped = True
+                if params in ("", WAIT):
                     break
                 fields = parse_plugin_argv(["", "", params.removeprefix(PLUGIN)])
                 info = fields.get("info", "")
@@ -1223,11 +1231,9 @@ class Server:
                         break
                     with self.lock:
                         self.lines[window_id] = list_id
-                        # A late answer came while the line
-                        # waited: its lists first, then the line.
-                        if late := bool(self.asked.get(place, set()) - {list_id}):
-                            self.asked[place].add(list_id)
-                    if late:
+                    # A late answer came while the line
+                    # waited: its lists first, then the line.
+                    if self._asked(place, list_id):
                         break
                 item = self._item(request)
                 # A line outlives its serve: only the service's stop ends it here.
@@ -1318,6 +1324,19 @@ class Server:
                 self.finished.pop(place, None)
             else:
                 self.finished[place] = self.last.get(place)
+
+    def _asked(self, place: tuple[int, str], line_id: int) -> bool:
+        """
+        Whether a late answer asked for lists of an arrival; its line is then asked too.
+
+        :param place: Where the arrival is kept (_key).
+        :param line_id: Its line's list.
+        :return: True when the line gives way to them.
+        """
+        with self.lock:
+            if late := bool(self.asked.get(place, set()) - {line_id}):
+                self.asked[place].add(line_id)
+        return late
 
     def _fetching(self, place: tuple[int, str], again: Again) -> bool:
         """
@@ -1464,7 +1483,11 @@ class Server:
             time.sleep(FIT_POLL)
 
     def _turn(
-        self, probe: int, window_id: int, stale: Callable[[], bool]
+        self,
+        probe: int,
+        window_id: int,
+        stale: Callable[[], bool],
+        yields: Callable[[], bool] = lambda: False,
     ) -> str | None:
         """
         A list's probe once its window is on top (under a dialog Python reads the
@@ -1473,11 +1496,14 @@ class Server:
         :param probe: The served list's probe.
         :param window_id: Window the request is for.
         :param stale: Whether the request is over.
-        :return: The probe's text (empty: skip it); None once the request is over.
+        :param yields: Whether a probe that waits gives way to a late answer.
+        :return: The probe's text (empty: skip it; wait: it gave way); None once the
+            request is over.
         """
         # From the first wait read; time under a dialog doesn't count.
         until = None
         while not (self.stopped or stale()):
+            pause = POLL
             if topmost_window_id() == window_id:
                 params = infolabel(f"Control.GetLabel({probe})")
                 if topmost_window_id() != window_id:
@@ -1485,16 +1511,24 @@ class Server:
                     continue
                 if params != WAIT:
                     return params
+                if yields():
+                    return WAIT
+                now = time.monotonic()
                 if until is None:
                     log.debug(f"{self.__class__.__name__} → {probe} says wait")
+                    until = now + WAIT_MAX
+                # The list before may have just answered it, which Kodi's next frame
+                # shows: the first looks are quick, and the worker free after them.
+                if until - now > WAIT_MAX - POLL:
+                    pause = FIT_POLL
+                else:
                     self.free.set()
-                    until = time.monotonic() + WAIT_MAX
-                if time.monotonic() > until:
+                if now > until:
                     log.debug(f"{self.__class__.__name__} → {probe} waited out: none")
                     return NONE
             elif not self._open(window_id):
                 return None
-            if self.rung.wait(POLL):
+            if self.rung.wait(pause):
                 return None
         return None
 

@@ -410,6 +410,15 @@ def check_web(tmp: Path, editor: Any) -> bool:
         ok &= manager.source_path(ctx) is None and not copied
         ok &= manager.prepare(gone, aside) is not None and not asked
         ok &= len(opened) == 2
+        # Its server had answered, yet a first failure is left a minute, a second 15.
+        later = time.time() + cache.DEAD_SERVER_TTL + 1
+        with mock.patch.object(cache.time, "time", lambda: later):
+            ok &= not cache._dead(gone)
+            cache._ANSWERED.add(cache._server(gone))
+            cache._mark_dead(gone)
+        later += cache.DEAD_SERVER_TTL + 1
+        with mock.patch.object(cache.time, "time", lambda: later):
+            ok &= cache._dead(gone)
         told = Event()
         asker = mock.Mock(current=lambda: True, settled="", side_effect=told.set)
         cache.Asides(cache.kodi_copy).ask("https://x/late.png", asker)

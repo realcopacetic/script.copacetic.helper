@@ -344,7 +344,7 @@ class ColorDarken:
 
     def _frame(self, frame: str | None) -> tuple[int, int]:
         """
-        The berth the rects are written against.
+        The size of the space the skin gives the art, which the rects are measured in.
 
         :param frame: Frame size "w,h"; None is the default frame.
         :return: (w, h) in frame px.

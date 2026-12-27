@@ -6,6 +6,7 @@ next to no imports: Kodi starts a new Python for every call.
 """
 
 import sys
+import time
 
 # Not socket, whose own imports cost about what the ask saves.
 import _socket
@@ -14,21 +15,29 @@ from xbmcgui import Window
 
 # Home's property with the service's "port:key", set while it takes asks.
 ROWS_PROPERTY = "helper_rows"
+# Home's property once the service's first pass is over, whether it takes asks or not.
+STARTED_PROPERTY = "helper_started"
 READY, FILLED, REFUSED = b"r", b"f", b"n"
 READY_SECS = 1
 # How often a wait for a slow row looks whether Kodi wants this call to end.
 TURN_SECS = 0.2
 GONE_SECS = 1
+START_SECS = 10
+# Starts a script call's arguments, which a plugin query never does.
+SCRIPT = "script\x1f"
 
 
-def filled() -> bool:
+def filled(*ask: str) -> bool:
     """
     Ask the service to fill this call's row, and wait until it has: a plugin handle
     works from any Python in Kodi, but only while the call it came with runs.
 
     :return: False when the call must run its handler itself.
     """
-    port, _, key = Window(10000).getProperty(ROWS_PROPERTY).partition(":")
+    address = _address()
+    if address is None:
+        return True
+    port, _, key = address.partition(":")
     if not port:
         return False
     door = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
@@ -38,13 +47,32 @@ def filled() -> bool:
         # Asked only once the service answers, so a stuck one can't fill the row later.
         if door.recv(1) != READY:
             return False
-        door.sendall("\n".join((key, *sys.argv[1:3])).encode())
+        door.sendall("\n".join((key, *(ask or sys.argv[1:3]))).encode())
         door.shutdown(_socket.SHUT_WR)
         return _answer(door)
     except OSError:
         return False
     finally:
         door.close()
+
+
+def _address() -> str | None:
+    """
+    Where the service takes asks. Until it has started, wait for it: it is on its way,
+    and a Python of this call's own would only hold it up.
+
+    :return: "port:key", empty when there is no service to wait for; None once Kodi
+        wants the call to end.
+    """
+    home, monitor = Window(10000), Monitor()
+    end = time.monotonic() + START_SECS
+    while not (address := home.getProperty(ROWS_PROPERTY)):
+        if home.getProperty(STARTED_PROPERTY) or time.monotonic() > end:
+            # Read again: the service sets it before it says it has started.
+            return home.getProperty(ROWS_PROPERTY)
+        if monitor.waitForAbort(0.1):
+            return None
+    return address
 
 
 def _answer(door: _socket.socket) -> bool:

@@ -1,9 +1,9 @@
 """
 Offline checks for waveform_background (script/actions.py) with a skin's shader:
 on keeps Shadertoy's own settings and the user's visualiser, then plays the shader
-as the only preset of a presets file of ours; off gives both back; a repeated on
-keeps nothing; no Shadertoy falls back to Waveform, and on again asks nothing. Run
-from the helper root:
+as the only preset of a presets file of ours; off gives both back, Kodi saving each;
+a repeated on keeps nothing; no Shadertoy falls back to Waveform, and on again asks
+nothing. Run from the helper root:
 python tests/waveform_offline.py
 """
 
@@ -79,12 +79,14 @@ class ShaderTest(unittest.TestCase):
             _ensure_addon=lambda addon_id: addon_id in have,
             _waveform_look=looks.append,
             write_json=lambda path, content: written.update({path: content}),
-        ), mock.patch.object(
+        ), mock.patch.object(actions.log, "execute") as execute, mock.patch.object(
             actions.xbmcaddon, "Addon", lambda addon_id: FakeAddon(store)
         ), mock.patch.object(
             actions.xbmcvfs, "translatePath", lambda p: p.replace("special://", "/k/")
         ):
             actions.waveform_background(enabled=enabled, shader=SHADER)
+        saves = [mock.call("Skin.Reset(set_kodi_setting)")] * len(sets)
+        self.assertEqual(execute.mock_calls, saves)
         return sets, looks
 
     def test_on_then_off(self):

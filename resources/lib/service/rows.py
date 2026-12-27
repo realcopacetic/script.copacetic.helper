@@ -12,12 +12,18 @@ from contextlib import suppress
 from threading import Thread
 
 from resources.lib.art.names import ART_URLS
-from resources.lib.plugin.ask import FILLED, READY, REFUSED, ROWS_PROPERTY
+from resources.lib.plugin.ask import (
+    FILLED,
+    READY,
+    REFUSED,
+    ROWS_PROPERTY,
+    SCRIPT,
+)
 from resources.lib.plugin.main import hand_back
 from resources.lib.plugin.registry import AREAS, LOG_TAG, info_handler
 from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
-from resources.lib.shared.parser import parse_plugin_argv
+from resources.lib.shared.parser import parse_params, parse_plugin_argv
 from resources.lib.shared.utilities import PLUGIN_HANDLE, window_property
 
 # The lists of library items. The other areas draw into windows or follow the focus.
@@ -84,6 +90,16 @@ class RowServer:
             ask.sendall(FILLED if done else REFUSED)
 
     @staticmethod
+    def _seed(argv: str) -> bool:
+        """Run a start's roll_seed call here, sparing it a Python of its own."""
+        from resources.lib.script.actions import roll_seed
+
+        params = parse_params(argv.split("\x1f"), mode="script")
+        params.pop("action", None)
+        roll_seed(**params)
+        return True
+
+    @staticmethod
     def _fill(handle: int, query: str) -> bool:
         """
         Run a plugin call's handler and give Kodi its items.
@@ -92,6 +108,8 @@ class RowServer:
         :param query: Its query, as Kodi passed it.
         :return: False for an info not in ROWS, or a handler that failed.
         """
+        if query.startswith(SCRIPT):
+            return RowServer._seed(query.removeprefix(SCRIPT))
         params = parse_plugin_argv(["", "", query], raw=ART_URLS)
         info = (params.get("info") or "").strip().lower()
         if info not in ROWS:

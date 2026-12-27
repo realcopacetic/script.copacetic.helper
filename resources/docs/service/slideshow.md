@@ -15,14 +15,16 @@ All properties on this page are on the Home window (`10000`).
   until it resumes.
 - The first slide is published as soon as the loop starts, including right after the
   user switches to your skin. After that, a new slide is published each time the
-  interval passes.
+  interval passes. When Kodi starts, the last session's slide usually shows even sooner
+  (see [The last session's slide](#the-last-sessions-slide)).
 - Whenever the active skin changes, and when the service stops (by
   [its next start](index.md#when-the-active-skin-changes-or-the-service-stops)), every
   property below is cleared. If the new skin opts in, its first slide follows at once.
 - When the source settings change, the next slide is published at once from the new
   source, unless the slideshow is paused or held; then it waits until it resumes.
-- When `slideshow_artwork_params` changes, the current slide's darken is published
-  again at once (see [Processing options](#processing-options)).
+- When `slideshow_artwork_params` changes, the current slide's darken is worked out and
+  published again on the loop's next pass, up to a second later, not at the next slide
+  (see [Processing options](#processing-options)).
 - The current slide stays for at least 5 seconds after `slideshow_artwork_params`
   changes, or after a pause or hold that a slide came due in, so a window never opens on
   a slide that changes at once.
@@ -35,6 +37,12 @@ All properties on this page are on the Home window (`10000`).
   backdrop is plain). Clear the property to let it run again. As under
   `visualisation`, a change of `slideshow_artwork_params` still republishes the
   current slide while it is held.
+- The next slide on the interval also waits until a second after the last key, so it
+  never lands on a press, and while the condition in
+  `Window(home).Property(slideshow_covered)` is true. Set that once to a condition that
+  is true where your skin hides the slideshow, such as `Control.IsVisible(5307)`. The
+  current slide stays published, and once the wait ends it stays 5 seconds more, as
+  after a pause. The first slide and a change of source don't wait.
 - [`load_profile`](../script/actions.md#load_profile) clears every property below
   before it switches profile, and no slide is published until the new profile's
   service starts, so a slide of this profile never shows in the next one. If the
@@ -50,7 +58,7 @@ have no visible effect.
 | `slideshow_fanart` | Path to the original fanart; a typed wrapper (`image://music@…/`, `image://video_…@…/`) stays wrapped | Replaced by each slide. |
 | `slideshow_blur` | Path to the blurred fanart (PNG); with `background_plain=true` and no blur, the fanart's own path, as `slideshow_fanart` | Replaced by each slide. |
 | `slideshow_darken` | Darken percentage, `0`–`100` | Cleared when the slide has no darken value. Written again, with `slideshow_blur`, when `slideshow_artwork_params` changes. Only set when `slideshow_artwork_params` has `background_darken=true` (see [Processing options](#processing-options)). |
-| `slideshow_clearlogo` | Path to the cropped clearlogo (PNG) | Cleared when the item has no `clearlogo` art. |
+| `slideshow_clearlogo` | Path to the cropped clearlogo (PNG) | Cleared when the item has no `clearlogo` art, or is music and `slideshow_artwork_params` has `music_clearlogo=false`. |
 | `slideshow_title` | The item's label | Cleared when the item has no label. |
 | `slideshow_clearlogo_a`, `slideshow_clearlogo_b` | As `slideshow_clearlogo`, in alternating slots | Each slide writes one slot and leaves the other holding the slide before. |
 | `slideshow_title_a`, `slideshow_title_b` | As `slideshow_title`, in alternating slots | As above. |
@@ -62,7 +70,8 @@ returns nothing, `slideshow_empty` is set, no new slide is published and the las
 stays, unless the source itself just changed (a new source or path, the other schedule
 taking over, or a path set to None): then every other property above is cleared, so the
 old slide doesn't stay on screen. The service's first fetch counts as a change too, so a
-source that answers nothing then shows no slide.
+source that answers nothing then shows no slide, unless it is showing
+[the last session's](#the-last-sessions-slide).
 
 If a slide fails (its fanart can't be opened, or the blur gives nothing), nothing is
 published for it and the service tries another fetched item a second later, one item a
@@ -80,9 +89,29 @@ skin reads can't keep its old value, so the outgoing logo needs its own. Show ea
 slot while `slideshow_slot` names it, and its `Visible` and `Hidden` animations play
 on every slide, with no other trigger (see [Showing the slideshow](#showing-the-slideshow)).
 
+## The last session's slide
+
+The service needs a few seconds after Kodi starts before it can pick a slide (about 3 on
+an Nvidia Shield). So that your window has its background straight away, it keeps the
+first slide it publishes over Home in `slide.json`, in the profile's own `addon_data`
+folder, and publishes it again as its very first step at the next start. The slideshow
+carries on from there with another slide, an interval later (30 seconds at most).
+
+The kept slide isn't shown when its blur is gone, or when the skin, the helper or a
+built file has changed since, as a rebuild may be due. If the source has changed, the
+service replaces it as soon as it can. If the source returns nothing, as from a server
+that is still waking up, it stays: the source is asked again every interval (30 seconds
+at most), and the first fetch that still finds nothing a minute after the first one
+clears every property and deletes the file.
+
+A slide is kept only once the service knows no build is due. It keeps a new one, the
+next slide it publishes over Home, after a build, an update of the skin or the helper,
+a change of source or a [`clear_cache`](../script/actions.md#clear_cache).
+
 ## A picture for the next start
 
-The first slide published each time a skin that opts in becomes active is also saved,
+The first slide published each time a skin that opts in becomes active (not
+[the last session's](#the-last-sessions-slide), shown again) is also saved,
 blurred at the default radius, as
 `special://masterprofile/addon_data/script.copacetic.helper/splash.jpg`. With
 `splash_slide_blur=true` in `slideshow_artwork_params` the slide's own blur is saved
@@ -181,6 +210,7 @@ menu shows and for the slide's clearlogo in its idle mode.
 | `background_darken_surface` | `art` / `blur` | `art` | Which image the darken is measured on: the fanart or its blur. |
 | `background_ratio` | decimal | `3` | Contrast ratio the darken aims for. |
 | `splash_slide_blur` | `true` / `false` | `false` | Save the first slide's own blur as the next start's splash (see [A picture for the next start](#a-picture-for-the-next-start)). |
+| `music_clearlogo` | `true` / `false` | `true` | With `false`, an artist, album or song is published with no clearlogo, so your skin can show its title instead. |
 
 `background_darken_frame`, `background_darken_max`, `background_darken_label`,
 `background_darken_label_font` and `background_darken_label_pitch` work too, as in the

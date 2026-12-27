@@ -18,7 +18,8 @@ python tests/skin_lint.py ../skin.copacetic2 [--window MyPics.xml ...] [--all] [
 
 # The comment bar: every helper module has a docstring and no comment passes 88 columns
 # (exit 1); a comment block over two lines is a warning. skin_lint's long-comment does
-# the same for 16x9: a comment over two lines or 150 characters (window names exempt)
+# the same for 16x9: a comment over two lines or 150 characters (window names exempt),
+# and for a builder template's note over 300 characters
 python tests/comment_lint.py
 
 # Every-setting reachability: a build per config option value, every window expanded in
@@ -193,7 +194,7 @@ python tests/editor_offline.py
 python tests/runtime_field_offline.py
 
 # set_kodi_setting (script/actions.py) with JSON-RPC stubbed: the value sent as the type
-# the setting holds now
+# the setting holds now, then a skin builtin that has Kodi save it
 python tests/kodi_setting_offline.py
 
 # JSON files (shared/json.py write_json): a missing folder (the helper's add-on data on a
@@ -413,7 +414,9 @@ python tests/image_files_offline.py
 # and backslashes kept; the edit's text encoded, empty below min_length, read again
 # after each write so an older run that writes last ends on the edit; hold's
 # property written back to back with the query, only while it equals it and
-# hold_while's condition holds
+# hold_while's condition holds; search_speak's text in the query and the log without
+# the characters a path can't take, Back leaving both, and a first typed key not
+# accepted as speech
 python tests/search_keys_offline.py
 
 # Search's best matches and likely next letters (shared/find.py) and the search_next

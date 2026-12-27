@@ -10,12 +10,18 @@ import random
 import time
 from urllib.parse import parse_qsl, quote
 
+import xbmcvfs
+
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
 from resources.lib.art.splash import save_splash
+from resources.lib.service.kept import KEPT, PROPS, build_marks
+from resources.lib.builders.builder_config import BUILDER_CONFIG
+from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
 from resources.lib.shared.profiles import SWITCHING
+from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.utilities import (
     FULL_SCREEN,
     condition,
@@ -23,24 +29,12 @@ from resources.lib.shared.utilities import (
     infolabel,
     json_call,
     parse_bool,
+    skin_path,
     to_int,
     url_decode_path,
     window_property,
 )
 
-PROPS = (
-    "slideshow_fanart",
-    "slideshow_blur",
-    "slideshow_clearlogo",
-    "slideshow_title",
-    "slideshow_darken",
-    "slideshow_slot",
-    "slideshow_clearlogo_a",
-    "slideshow_title_a",
-    "slideshow_clearlogo_b",
-    "slideshow_title_b",
-    "slideshow_empty",
-)
 # The full-screen windows that show no slide: the visualisation shows its blur.
 UNSEEN = f"[{FULL_SCREEN}] + !Window.IsActive(visualisation)"
 
@@ -68,6 +62,10 @@ class Slideshow:
     REST = 5
     # Seconds: a slower failed slide (a dead share) waits the full interval.
     RETRY_WITHIN = 1
+    # Seconds a kept slide stays for a source with nothing yet, as a server waking up.
+    LATE = 60
+    # Seconds until the slide after it at most, or between looks at such a source.
+    KEPT_WAIT = 30
 
     LIBRARY_MAP = {"movies": "movies", "tvshows": "tvshows", "music": "artists"}
     TYPE_MAP = {
@@ -93,14 +91,14 @@ class Slideshow:
         ".avif",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, kept: dict | None = None) -> None:
         """Initialise processing pipeline and scheduling state."""
         self.image_processor = ImageEditor().image_processor
         self.art = []
         self.seen = set()
         self.profile = None
         self.next_slide_at = 0.0
-        # A slide came due under a full-screen window or the skin's hold.
+        # A slide came due while paused.
         self.held = False
         self.slot = infolabel("Window(home).Property(slideshow_slot)") or "b"
         self.shown = None
@@ -108,20 +106,34 @@ class Slideshow:
         self.query = ""
         # The session's first slide becomes the next splash.
         self.splash_due = True
+        # Slides are kept only once no build is due, whose dots go up before any slide.
+        self.settled = False
+        self.unkept, self.kept_for = None, None
+        self.kept_until = None
+        if kept and tuple(kept["profile"]) == (profile := self._config()):
+            self.profile, self.query = profile, kept["query"]
+            self.shown = kept["item"], kept["fanart"]
+            self.seen.add(kept["item"]["fanart"])
+            wait = min(self._interval(), self.KEPT_WAIT)
+            self.next_slide_at = time.monotonic() + wait
+            self.kept_until = self.next_slide_at + self.LATE
 
     def tick(self) -> None:
         """
         Publish the next slide on interval lapse or profile change, but let the shown
-        one rest first as a window opens on it or full screen closes; when only the
+        one rest first as a window opens on it or a pause ends; when only the
         skin's params change, republish its darken, also under a paused visualisation.
         """
+        if self.settled and self.unkept:
+            unkept, self.unkept = self.unkept, None
+            self._keep(*unkept)
         now = time.monotonic()
         # 0.0 is the service asking for a slide at once.
         forced = not self.next_slide_at or self._config() != self.profile
         due = forced or now >= self.next_slide_at
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
         moved = bool(self.shown) and query != self.query
-        paused = due and self._paused()
+        paused = due and self._paused(forced)
         self.held |= paused
         rest = self.shown and not forced and (moved or self.held)
         if due and not paused and not rest:
@@ -136,14 +148,19 @@ class Slideshow:
             self.held = False
             self.next_slide_at = max(self.next_slide_at, now + self.REST)
 
-    def _paused(self) -> bool:
+    @staticmethod
+    def _paused(forced: bool) -> bool:
         """
-        True while a full-screen window should freeze the slideshow, or while the skin
-        holds it (``Window(home).Property(slideshow_hold)`` set).
+        True while a full-screen window or the skin (``slideshow_hold``) freezes it; unless
+        ``forced``, also within a second of a key, as Kodi reads the slide on its main
+        thread, and while the skin's ``slideshow_covered`` condition holds.
         """
-        return condition(
-            f"{FULL_SCREEN} | !String.IsEmpty(Window(home).Property(slideshow_hold))"
-        )
+        # One question, as each holds up Kodi's frame and a due slide asks every tick.
+        waits = [FULL_SCREEN, "!String.IsEmpty(Window(home).Property(slideshow_hold))"]
+        if not forced:
+            covered = infolabel("Window(home).Property(slideshow_covered)")
+            waits += filter(None, ("!System.IdleTime(1)", covered and f"[{covered}]"))
+        return condition(" | ".join(waits))
 
     def _advance(self, query: str) -> None:
         """
@@ -163,9 +180,12 @@ class Slideshow:
         start = time.monotonic()
         self.next_slide_at = start + interval
         if not self.art:
-            if changed:
+            if changed or self.kept_until and start >= self.kept_until:
                 clear_slides()
-                self.shown = None
+                self.shown = self.kept_until = self.kept_for = None
+                xbmcvfs.delete(KEPT)
+            elif self.kept_until:
+                self.next_slide_at = start + min(interval, self.KEPT_WAIT)
             # Tells the splash it needn't wait.
             window_property("slideshow_empty", value="true")
             return
@@ -179,6 +199,10 @@ class Slideshow:
             if slide:
                 self._publish(slide)
                 self.shown, self.query = (item, fanart), query
+                self.kept_until = None
+                # Another window's darkening would show on Home at the next start.
+                if condition("Window.IsActive(home)"):
+                    self.unkept = item, fanart, query, slide
                 if self.splash_due:
                     self.splash_due = not save_splash(
                         self.image_processor, fanart, self._splash_blur(slide, query)
@@ -187,6 +211,32 @@ class Slideshow:
                 self.next_slide_at = end + interval
             elif self.art:
                 self.next_slide_at = start
+
+    def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
+        """
+        Keep a slide for the next start to show before anything is imported: the first
+        of a session, and again once a build, an install or a new source rules it out.
+        """
+        outputs = [
+            skin_path(config["write_path"]) for config in BUILDER_CONFIG.values()
+        ]
+        try:
+            marks = build_marks(outputs)
+        except OSError:
+            return
+        if (marks, self.profile) == self.kept_for:
+            return
+        record = {
+            "outputs": outputs,
+            "build": marks,
+            "profile": self.profile,
+            "item": item,
+            "fanart": fanart,
+            "query": query,
+            "slide": slide,
+        }
+        write_json(xbmcvfs.translatePath(KEPT), record)
+        self.kept_for = marks, self.profile
 
     def _config(self) -> tuple[str, str]:
         """
@@ -206,7 +256,8 @@ class Slideshow:
 
         :return: "" for profile 1, "2" for profile 2.
         """
-        if not condition("Skin.HasSetting(slideshow2)"):
+        # Read as a label ("True" or empty) as a condition waits for Kodi's next frame.
+        if not infolabel("Skin.HasSetting(slideshow2)"):
             return ""
         hour = time.localtime().tm_hour
         start = self._timer_hour("slideshow_start", 6)
@@ -290,7 +341,11 @@ class Slideshow:
                 parent="slideshow_fetch",
             )
             self.art.extend(
-                {"title": result.get("label", ""), **result["art"]}
+                {
+                    "title": result.get("label", ""),
+                    "type": art_type.removesuffix("s"),
+                    **result["art"],
+                }
                 for result in query.get("result", {}).get(art_type, [])
                 if result.get("art", {}).get("fanart")
             )
@@ -321,7 +376,12 @@ class Slideshow:
             )
             if fanart := art.get("fanart") or art.get("thumb") or picture:
                 self.art.append(
-                    {"title": result.get("label", ""), **art, "fanart": fanart}
+                    {
+                        "title": result.get("label", ""),
+                        "type": result["type"],
+                        **art,
+                        "fanart": fanart,
+                    }
                 )
 
     def _process(self, item: dict, fanart: str | None, query: str) -> dict | None:
@@ -338,6 +398,8 @@ class Slideshow:
             return None
         clearlogo = item.get("clearlogo")
         params = dict(parse_qsl(query))
+        if item.get("type") in MUSIC_TYPES and params.get("music_clearlogo") == "false":
+            clearlogo = None
         params["background_url"] = fanart
         if "background_blur" not in params:
             params["background_blur"] = "true"

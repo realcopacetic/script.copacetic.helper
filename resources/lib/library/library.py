@@ -175,7 +175,8 @@ def random_rows(
         return []
     order = {row[id_key]: i for i, row in enumerate(picked)}
     names = title_filter((row["label"] for row in picked), name_field)
-    rows = fetch([names], properties=properties)
+    # The pool's rules again, or every item sharing a picked title comes back too.
+    rows = fetch([*filters, names], properties=properties)
     return sorted(
         (row for row in rows if row[id_key] in order), key=lambda r: order[r[id_key]]
     )

@@ -503,8 +503,10 @@ again after each turn that landed any; with `focused=false`, past the first twel
 is asked. Rails wait on each other, the one asked first going first; the artist's
 portrait, and a rail without `list=`, go before a rail with it. With `list=`, on every rail, the
 rail whose list has focus goes before the others and fetches the pictures nearest its
-cursor first; a turn then also ends as the cursor's picture lands, its neighbours' or
-its screen's. A plugin call lists those in and asks nothing.
+cursor first; a turn then also ends, so the list is served again, once the cursor's
+picture, its neighbours' or its screen's are all in and one of them landed in this
+turn. That is checked after each picture, so moving the cursor to a picture the turn
+fetched earlier shows it with the next one. A plugin call lists those in and asks nothing.
 [`clear_cache`](../script/actions.md#clear_cache) deletes them all, and the
 service's daily tidy the old ones; either way a picture is fetched again the next
 time a page shows it.

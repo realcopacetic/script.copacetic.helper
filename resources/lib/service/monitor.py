@@ -15,6 +15,7 @@ from typing import Any, Callable
 from xml.etree.ElementTree import ParseError
 
 import xbmc
+import xbmcvfs
 
 from resources.lib.apis import commons
 from resources.lib.apis.tmdb.context import forget_tmdb_id
@@ -28,8 +29,9 @@ from resources.lib.builders.build_elements import (
 )
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.builders.templates import cache_is_current, cache_stamp
-from resources.lib.plugin.ask import ROWS_PROPERTY
+from resources.lib.plugin.ask import ROWS_PROPERTY, STARTED_PROPERTY
 from resources.lib.service import clashes, gui_scale
+from resources.lib.service.kept import KEPT
 from resources.lib.service.player import PlayerMonitor, clear_leftovers
 from resources.lib.service.rows import RowServer
 from resources.lib.service.serve import Server
@@ -138,8 +140,10 @@ class Monitor(xbmc.Monitor):
     check, player monitor and slideshow; leaving it releases them.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, kept: dict | None = None) -> None:
         """Initialise the service state, then run the loop until Kodi exits."""
+        self.kept = kept
+        self.starting = True
         self.idle = False
         # An add-on update restarts the service, and Kodi doesn't announce the display
         # off again to it.
@@ -189,7 +193,8 @@ class Monitor(xbmc.Monitor):
         # A hop rung as the last service stopped: left set, it swallows every Back.
         window_property("info_hop")
         clear_leftovers()
-        clear_slides()
+        if not kept:
+            clear_slides()
         move_lookups()
         # Home's properties go with Kodi's exit, the kept count of Clears doesn't.
         window_property(CACHE_VERSION, str(cache_version() or ""))
@@ -220,6 +225,7 @@ class Monitor(xbmc.Monitor):
                     self._follow(skin, version)
                 elif self.player_monitor and version:
                     self._guard(self._watch_outputs)
+                self._started()
                 if self.player_monitor and not self.idle:
                     self.poller()
                 elif self.player_monitor and self.player_monitor.isPlayingAudio():
@@ -230,6 +236,7 @@ class Monitor(xbmc.Monitor):
                     self.waitForAbort(2)
             except Exception:
                 # Kodi never restarts a service that ends, so one bad pass isn't fatal.
+                self._started()
                 log.exception_once(
                     f"{self.__class__.__name__} → Pass failed", self.failures
                 )
@@ -239,6 +246,14 @@ class Monitor(xbmc.Monitor):
         if self.player_monitor:
             self._deactivate(gui=False)
         log.info(f"{self.__class__.__name__} → Stopped")
+
+    def _started(self) -> None:
+        """After the first pass, rows needn't wait, whether or not the skin opts in."""
+        if self.starting:
+            self.starting = False
+            # No GUI calls on Kodi's abort: it may hold the GUI lock.
+            if not self.abortRequested():
+                window_property(STARTED_PROPERTY, value="true")
 
     def _guard(self, step: Callable, *args: Any) -> None:
         """
@@ -320,11 +335,18 @@ class Monitor(xbmc.Monitor):
         if not (retry and self.slideshow):
             path, version = self.skin
             log.info(f"{self.__class__.__name__} → Active in {path}, version {version}")
-            self.slideshow = Slideshow()
+            kept, self.kept = self.kept, None
+            self.slideshow = Slideshow(kept)
+            try:
+                self.rows = self.rows or RowServer()
+            except OSError:
+                # Tried again after the check.
+                log.exception(f"{self.__class__.__name__} → Rows not open yet")
             self._builder_elements(start=True)
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
-        self.rows = RowServer()
+        if not self.rows:
+            self.rows = RowServer()
         publish_profiles()
         Thread(target=bake_profiles, daemon=True).start()
         window_property(SPEED_DIAL_PROPERTY, value=skin_uses_speed_dial() and "true")
@@ -401,7 +423,6 @@ class Monitor(xbmc.Monitor):
             notify_build_failed()
         finally:
             self.outputs = self.outputs_polled = output_stats()
-            self.others_stale = True
             if self.rebuilding:
                 self.rebuilding = False
                 window_property("helper_reloading")
@@ -450,9 +471,8 @@ class Monitor(xbmc.Monitor):
         polled = output_stats()
         if polled == self.outputs:
             return
-        # A log off from the master leaves this running, while ready_profile puts back
-        # another profile's outputs; a pick restarts it, and its start checks them. A
-        # screensaver can hide that screen, so wait for its end too.
+        # At the login screen, which a screensaver can hide, ready_profile may have put
+        # back another profile's outputs; the start after a pick checks them.
         if self.idle or condition("Window.IsActive(loginscreen)"):
             return
         settled, self.outputs_polled = polled == self.outputs_polled, polled
@@ -480,6 +500,10 @@ class Monitor(xbmc.Monitor):
         try:
             try:
                 build, dev = self._planned_build()
+                self.slideshow.settled = not build
+                if build:
+                    xbmcvfs.delete(KEPT)
+                    self.slideshow.kept_for = None
                 # Before the slide ends the start-up splash, so reload_splash holds it
                 # (60 s cap); not over a film or another's dots.
                 if (
@@ -494,6 +518,7 @@ class Monitor(xbmc.Monitor):
                 if start:
                     self._first_slide()
             written = build and build.run()
+            self.slideshow.settled = not dev
             if not build:
                 # A profile from before copies were kept, or one whose copy is old.
                 save_outputs()
@@ -540,6 +565,8 @@ class Monitor(xbmc.Monitor):
         through a start-up build; one that raises is logged.
         """
         if self.asleep or self.display_off:
+            return
+        if self.slideshow.shown:
             return
         try:
             self.slideshow.tick()
@@ -712,6 +739,8 @@ class Monitor(xbmc.Monitor):
             # Home still names the deleted blur and logo: the next slide now, not later.
             if slideshow := self.slideshow:
                 slideshow.next_slide_at = 0.0
+                # The kept slide names that blur too, so keep the new one.
+                slideshow.kept_for = None
             return
         # In any skin, as the property is public.
         if method in SLEEP_WAKE:
@@ -884,10 +913,8 @@ class Monitor(xbmc.Monitor):
 
     def poller(self) -> None:
         """
-        Polling loop: trailer session watchdog, seek offset expiry, Play next's
-        switch-off, skip segments, endless queue, the game OSD's blur, slideshow (not
-        while asleep or the display is off), the GUI's scale, held speed dial refreshes,
-        clashes on a feature or add-on change, other profiles' outputs, lyrics, a daily
+        Polling loop: whatever no notification or ring announces, from the trailer
+        watchdog to the slideshow (not while asleep or the display is off) and a daily
         cache prune.
         """
         # Wall-clock, so it runs on through suspend.

@@ -297,12 +297,14 @@ class VideoStart(Kodi):
         monitor.getPlayingItem = lambda: SimpleNamespace(getPath=lambda: "/t.mkv")
         monitor.getPlayingFile = lambda: "/film.mkv"
 
+    IDS = {"tmdb": "603"}
+
     def start(self, media_type: str, dbid: int = 12, trailer: str = "") -> list:
         """A video of this type starts (a library one by default): its successor calls."""
         tag = SimpleNamespace(
             getDbId=lambda: dbid,
             getTrailer=lambda: trailer,
-            getUniqueID=lambda kind: {"tmdb": "603"}.get(kind, ""),
+            getUniqueID=lambda kind: self.IDS.get(kind, ""),
             getMediaType=lambda: media_type,
             getTitle=lambda: "",
             getSeason=lambda: 1,
@@ -327,6 +329,23 @@ class VideoStart(Kodi):
     def test_an_add_on_film_is_looked_up_by_its_own_ids(self):
         self.start("movie", dbid=-1)
         self.assertEqual(self.lookup.call_args.kwargs, {"ids": {"tmdb": "603"}})
+
+    def test_an_add_on_episode_is_looked_up_by_its_show_s_ids(self):
+        self.IDS = {"tmdb": "901", "tvshow.tmdb": "2002", "tvshow.imdb": "tt1"}
+        self.assertEqual(self.start("episode", dbid=-1), [])  # Play next as before
+        self.assertEqual(self.lookup.call_args.args[2:], ("tvshow", 0, 1, 2))
+        ids = {"tmdb": "2002", "imdb": "tt1"}
+        self.assertEqual(self.lookup.call_args.kwargs, {"ids": ids})
+
+    def test_an_add_on_episode_s_own_id_is_not_its_show_s(self):
+        self.start("episode", dbid=-1)
+        self.assertEqual(self.lookup.call_args.kwargs, {"ids": {}})
+
+    def test_a_library_episode_is_looked_up_by_the_library_s_show(self):
+        self.IDS = {"tmdb": "901", "tvshow.tmdb": "2002"}
+        self.start("episode")
+        self.assertEqual(self.lookup.call_args.args[2:], ("tvshow", 7, 1, 2))
+        self.assertEqual(self.lookup.call_args.kwargs, {"ids": {}})
 
     def test_kodi_s_play_trailer_is_not_looked_up(self):
         # Its tag is the film's; the item's own path is the trailer.

@@ -55,7 +55,6 @@ class PictureBarTest(unittest.TestCase):
         for target, name, value in (
             (progress, "Window", mock.Mock(return_value=window)),
             (progress, "get_infolabels", read),
-            (progress, "condition", lambda expression: False),
             (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
         ):

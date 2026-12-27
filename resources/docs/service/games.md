@@ -57,12 +57,12 @@ out and only `player_emulator` is set.
 
 ## When the game OSD opens
 
-Each poll (once a second), the service checks `Window.IsActive(gameosd)`. When the game
-OSD opens, it sets `player_game_blur`; when it closes, it clears it, so the next opening
-never shows the last one's picture before its own blur is ready. If no blur can be made
-yet (the game has no picture, or Kodi is still writing it), the property stays empty
-and the service tries again at each poll while the OSD stays open, so the blur arrives
-as soon as a picture can be read.
+Each poll (once a second) while a game plays, the service checks
+`Window.IsActive(gameosd)`. When the game OSD opens, it sets `player_game_blur`; when it
+closes, it clears it, so the next opening never shows the last one's picture before its
+own blur is ready. If no blur can be made yet (the game has no picture, or Kodi is still
+writing it), the property stays empty and the service tries again at each poll while the
+OSD stays open, so the blur arrives as soon as a picture can be read.
 
 | Property | Value |
 |---|---|

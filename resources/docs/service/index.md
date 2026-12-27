@@ -56,7 +56,9 @@ any time without restarting Kodi.
 ### When the service starts
 
 Kodi starts the service at its own start, at each profile load and after a helper
-update. Before the service looks at the skin, it clears `scan_version_video` and
+update. Its first step, before it has loaded its own code, is to show
+[the last session's slide](slideshow.md#the-last-sessions-slide) and clear
+`helper_started` and `helper_rows`. Before the service looks at the skin, it clears `scan_version_video` and
 `scan_version_music` (see [On library scans](#on-library-scans)) and
 `helper_profile_switching` (see [Other profiles](#other-profiles)), empties the images as a
 Clear does the first time after the update that moved the lookup database beside them
@@ -75,7 +77,8 @@ hand their work to the service.
 This happens at start-up and each time the user switches to such a skin. After an
 in-place update (same folder, new version, once Kodi has registered it) only step 1
 runs again: the player monitor and slideshow keep running, so playback isn't
-interrupted. In order:
+interrupted. First it starts listening for the helper's own plugin calls
+(`helper_rows`), so rows fill while the check runs. Then, in order:
 
 1. The build check runs on the skin's own runtime state and resolver cache
    ([one pair per skin](../builders/09-runtime-state.md#life-of-the-file); in
@@ -103,7 +106,12 @@ interrupted. In order:
      check began, the reload is dropped; if the skin started updating, it waits for
      the next check. For a skin update it first sets `helper_reloading` to `reload`
      (again just before the reload if a long wait let it lapse), so the skin can cover
-     the reload, and clears it if the reload is dropped or postponed. On a start, a
+     the reload, and clears it if the reload is dropped or postponed. Kodi 22 can crash
+     if an infolabel or a boolean condition is read while it loads a skin, so through
+     every reload the helper runs itself (this one and those its
+     [actions](../script/actions.md) run), each part of the helper holds its reads
+     until the skin has loaded (15 seconds at most) and for 2 seconds after. A plugin
+     call or action that reads in that time answers that much later. On a start, a
      switch into the skin or a helper restart, it instead sets `helper_reloading` to
      `rebuild` as soon as the check knows it will build, before anything else (the
      first slide included), and moves it on to `reload` just before the reload, so
@@ -141,8 +149,7 @@ interrupted. In order:
    [speed dial](../plugins/speed_dial.md#window-properties) pinned-item properties and,
    if something is already playing, that file's player properties. It starts
    listening for the skin's [served list](serve.md) and
-   [focus](../script/actions.md#through-the-service) rings and for the helper's own
-   plugin calls (`helper_rows`), and serves the load ring
+   [focus](../script/actions.md#through-the-service) rings, and serves the load ring
    left in `serve_load` (or `serve_load_dialog`) once it can hear them. It sets the
    other profiles' `other_profile.N.label` and `other_profile.N.thumb`, then blurs each
    profile's picture for a login screen, in the background (see
@@ -180,6 +187,13 @@ new skin opts in, everything [starts again](#when-a-skin-that-opts-in-becomes-ac
 for it; otherwise the add-ons the helper switched off for
 [clashing](#add-ons-that-clash) are switched back on, and nothing else runs until a
 skin that opts in is active.
+
+When the user switches skin while the service runs, the service first waits, with the
+helper's reads held as during its own reloads (see step 1 above): until the new skin has
+loaded and drawn its first frames, then while Kodi's *Keep this skin?* dialog is open
+(30 seconds at most), then, after a *Yes*, through the load of Home that follows. After
+a *No*, Kodi goes back to the skin it had, and the service carries on as if nothing had
+changed. This wait doesn't happen when Kodi starts.
 
 ### The poll loop
 
@@ -468,9 +482,11 @@ back with the next play, speed dial change or slide.
 | `helper_reloading` | Just before the service reloads the skin after an in-place update; on a start, a switch into the skin or a helper restart, as soon as the check knows it will build (before the first slide), if it's empty. Never while `fullscreenvideo`, `fullscreengame`, `visualisation` or `slideshow` is active | `reload` after an update; `rebuild` through a start's build, then `reload` just before its reload | Your skin clears it once its window is ready after the reload; the service clears it if the reload is dropped or postponed, or a start's build fails or writes nothing | [Script actions](../script/actions.md#dynamic_settings_window) |
 | `helper_building` | Each time the service checks its outputs: on a start, a switch into the skin, a helper restart, a skin update or outputs replaced from outside, from the start of the check (while it plans the build) until the reload after a build has been sent (or no build or reload follows), in any window | `true` | When the check, its build and its reload are done, or any of them fails; so every check clears one left set | [`when_settled`](../script/actions.md#when_settled) |
 | `helper_rows` | A skin that opts in becomes active | The port and key the helper's own plugin calls ask at; not for skins | As `helper_active` | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
+| `helper_started` | The service has looked at the active skin for the first time, or failed to start; until then the helper's own plugin calls wait for it. Not for skins | `true` | The service starts again | [Rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes) |
 | `helper_asleep` | Kodi announces `System.OnSleep` or turns the display off, in any skin | `true` | Kodi announces `System.OnWake` with the display on, or turns the display on while awake | [Asleep](#asleep) |
+| `helper_reload_quiet`, `helper_reload_loaded` | Just before each `ReloadSkin()` the helper runs, and when the user switches skin. Not for skins | A time until which the helper's reads wait; `true` once the skin has loaded | `helper_reload_loaded` as the next reload starts; `helper_reload_quiet` never, as it is out of date once its time has passed | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
 | `helper_settle` | Just before each `ReloadSkin()` the service runs, through `SetProperty` | A number that changes each time | Cleared once the last number has landed, just before the `ReloadSkin()`; left set if the wait gives up after a minute | [What runs when](#when-a-skin-that-opts-in-becomes-active) |
-| `helper_profile_restored` | The profile whose own output files were last put back, by [`load_profile`](../script/actions.md#load_profile) or [`ready_profile`](../script/actions.md#ready_profile). When it is the active profile, it started with no rebuild | profile name | When either looks for a profile's files | [Other profiles](#other-profiles) |
+| `helper_profile_restored` | [`load_profile`](../script/actions.md#load_profile) or [`ready_profile`](../script/actions.md#ready_profile) puts back a profile's own output files, in a skin that opts in | That profile's name. When it names the active profile, that profile started with no rebuild, so a skin can lift a cover at once | Each time either starts to put back a profile's files (so it stays empty when that fails) | [Other profiles](#other-profiles) |
 | `helper_profile_switching` | Set by [`load_profile`](../script/actions.md#load_profile) as it starts a switch, in any skin | `true` | When the service starts (in the new profile, or after a stop); by `load_profile` when the profile didn't change | [Other profiles](#other-profiles) |
 | `other_profile.N.label`, `other_profile.N.thumb` | A skin that opts in becomes active; [`bake_profiles`](../script/actions.md#bake_profiles) | Each other profile's name and picture, N from 1 in Kodi's profile order, the loaded profile left out | Those past the last profile, when they are set again | [Other profiles](#other-profiles) |
 | `helper_clashes_asking` | While [`check_clashes`](../script/actions.md#check_clashes) runs (waiting for Home, then asking), so a second check at the same time does nothing; a check that finds another's value there while it waits stops | A value unique to the running check | When it ends, if it still holds that check's value; also when a skin that opts in becomes active | [Add-ons that clash](#add-ons-that-clash) |
@@ -553,7 +569,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `endless_queue` | Skin setting (bool) | When a library song starts | [Player properties](player.md#endless-queue) |
 | `lyrics` | Skin setting (bool) | When a song starts, and each poll while one plays; when the skin becomes active ([add-ons that clash](#add-ons-that-clash)) | [Lyrics](player.md#lyrics) |
 | `extras/templates/mappings/mappings_emulators.json` | Skin file | When a game starts | [Games](games.md#the-emulators-mapping) |
-| `Window.IsActive(gameosd)` | Boolean condition | Each poll | [Games](games.md#when-the-game-osd-opens) |
+| `Window.IsActive(gameosd)` | Boolean condition | Each poll while a game plays | [Games](games.md#when-the-game-osd-opens) |
 | `game_blur_off` | Window property | When the game OSD opens | [Games](games.md#when-the-game-osd-opens) |
 | `title_identity` | Font in `Font.xml` (the fontset the user has picked, else the first) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
 | `lyrics_list` | Window property, on `visualisation` and `musicosd` | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
@@ -564,6 +580,7 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `slideshow_start`, `slideshow2_start` | Skin string | Each poll, when `slideshow2` is on | [Slideshow](slideshow.md) |
 | `slideshow_interval` | Skin string | After each slide | [Slideshow](slideshow.md) |
 | `slideshow_artwork_params` | Window property | Before each slide | [Slideshow](slideshow.md) |
+| `slideshow_covered` | Window property | When a slide is due | [Slideshow](slideshow.md#when-it-runs) |
 | `slideshow_hold` | Window property | Each poll | [Slideshow](slideshow.md#when-it-runs) |
 | `helper_profile_switching` | Window property | Each poll (slideshow), before each slide is published, and before the output files are read | [Other profiles](#other-profiles) |
 | `Window.IsActive(loginscreen)` | Boolean condition | When the output files have changed, before they are checked | [Outputs changed from outside](#outputs-changed-from-outside) |

@@ -60,7 +60,7 @@ of four things:
 | empty | skips the list (not mounted here) |
 | `info=<handler>&…` | runs that handler with those params, as a plugin path would (a `plugin://script.copacetic.helper/?` prefix is dropped). An unknown handler, or one that raises an error (logged), binds the blank item, as `none` does |
 | `none` | binds one blank item: nothing for this item, but the list answered |
-| `wait` | looks again every 100 ms while the ring is the newest, and holds the lists after it; after 5 s it counts as `none` (the net serves it once the probe says more, see [the net](#the-net)) |
+| `wait` | looks again every 20 ms for the first 100 ms, then every 100 ms, while the ring is the newest, and holds the lists after it; after 5 s it counts as `none` (the net serves it once the probe says more, see [the net](#the-net)) |
 
 Use `wait` for a state that has no event of its own: art Kodi hasn't filled in yet
 (`ListItem.Property(libraryartfilled)`), a rail still loading, a dwell your layout
@@ -363,7 +363,8 @@ during an artwork call's art reads, is waited out and the list read again.
   popularity word when Deezer answers. Wikidata (metadata's `wikidata` details,
   [art details](../plugins/art_details.md)' look-ups and artist page) is asked the
   same way, only while the window or dialog is open. A serve still running reaches the list itself
-  if it hasn't yet; anything else waits until the serve in hand ends, never cutting it.
+  if it hasn't yet; anything else waits until the serve in hand ends, never cutting it,
+  though a line whose probe says `wait` gives way, as it can wait for the answer itself.
   One that lands while another ring has the list or the window is served by its
   arrival's next ring. The line follows, as its label can change. A served [progress bar](../plugins/progressbar.md)
   of a show or season with `follow_tmdb=true` asks nothing itself, but follows a fetch

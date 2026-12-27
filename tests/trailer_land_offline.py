@@ -1,13 +1,13 @@
 """
 Offline checks for a trailer's landing (service/player.py PlayerMonitor._land) with
-Home's properties faked: a landing nobody waits for is parked on Home and stopped
-elsewhere, a stale one parked, a parked one stopped after REAP_AFTER seconds hidden and idle,
-one with a newer request behind it paused while that starts; only a true
-trailer_fullscreen goes full screen, any other value plays in its viewport, zoomed
-before it shows; a sleep cancels a pending request, and a wake stops the trailer it
-replays. A start clears what a service stopped on Kodi's abort left: the published
-player keys it recorded, the trailer session (its trailer rewound and stopped) and
-the rest.
+Home's properties faked: a landing nobody waits for is parked on Home, Videos and
+info and stopped elsewhere, a stale one parked, one the skin is pausing left to it, a
+parked one stopped after REAP_AFTER seconds hidden and idle, one with a newer request
+behind it paused while that starts; only a true trailer_fullscreen goes full screen,
+any other value plays in its viewport, zoomed before it shows; a sleep cancels a
+pending request, and a wake stops the trailer it replays. A start clears what a
+service stopped on Kodi's abort left: the published player keys it recorded, the
+trailer session (its trailer rewound and stopped) and the rest.
 Run from the helper root: python tests/trailer_land_offline.py
 """
 
@@ -82,7 +82,9 @@ class LandTest(unittest.TestCase):
         for state in ("", "cancelled", "playing"):
             for window, did, after in (
                 (player.HOME_WINDOW, ["pause"], "interrupted"),
-                (player.HOME_WINDOW + 25, ["PlayerControl(Stop)"], state),
+                (player.VIDEOS_WINDOW, ["pause"], "interrupted"),
+                (player.INFO_DIALOGS[0], ["pause"], "interrupted"),
+                (12005, ["PlayerControl(Stop)"], state),  # full screen
             ):
                 with self.subTest(state=state, window=window):
                     with mock.patch.object(player, "topmost_window_id", lambda: window):
@@ -133,6 +135,26 @@ class FlightTest(unittest.TestCase):
             self.assertIn("PlayMedia", did[-1])
 
 
+class GoneFlightTest(unittest.TestCase):
+    def test_a_flight_that_never_played_marks_the_next_video(self):
+        monitor = object.__new__(player.PlayerMonitor)
+        monitor._dropped_flight, monitor._landed = False, "heat.mp4"
+        with (
+            mock.patch.object(
+                player,
+                "infolabel",
+                lambda label: "heat.mp4" if label.startswith("Player") else "",
+            ),
+            mock.patch.object(player, "window_property"),
+            mock.patch.object(monitor, "_land") as land,
+        ):
+            monitor._next_request("plugin://trailer")
+            self.assertTrue(monitor._dropped_flight)
+            monitor.onAVStarted()  # the next trailer's own start spends it
+        land.assert_called_once()
+        self.assertFalse(monitor._dropped_flight)
+
+
 class ReapTest(unittest.TestCase):
     """A parked, rewound trailer is unloaded once idle, trailer_reaped set around it."""
 
@@ -181,6 +203,34 @@ class ReapTest(unittest.TestCase):
             props["trailer_flight"] = ""  # landed as playing, then cancelled
             monitor.watch_trailer_session()
         self.assertEqual((props["trailer_state"], paused), ("interrupted", [1]))
+
+    def test_a_stale_trailer_is_left_to_the_skins_pause_first(self):
+        for state, aborted, parked in (
+            ("interrupted", False, []),  # the skin's pause came: a second would undo it
+            ("playing", False, [1]),
+            ("playing", True, []),
+        ):
+            props = {"trailer_state": "playing"}
+            monitor = object.__new__(player.PlayerMonitor)
+            monitor._reaped_at, orphaned = 0.0, []
+            monitor._monitor = mock.Mock(
+                waitForAbort=lambda _: props.update(trailer_state=state) or aborted
+            )
+            with (
+                self.subTest(state=state, aborted=aborted),
+                mock.patch.object(
+                    player,
+                    "infolabel",
+                    lambda label: props.get(label[len(PROPERTY) : -1], ""),
+                ),
+                mock.patch.object(monitor, "_watch_flight", lambda state: None),
+                mock.patch.object(monitor, "_trailer_is_stale", lambda: True),
+                mock.patch.object(
+                    monitor, "_orphan_trailer", lambda: orphaned.append(1)
+                ),
+            ):
+                monitor.watch_trailer_session()
+                self.assertEqual(orphaned, parked)
 
     def test_reap(self):
         props, did = {"trailer_state": "orphaned"}, []

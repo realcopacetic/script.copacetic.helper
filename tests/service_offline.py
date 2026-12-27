@@ -74,7 +74,11 @@ class Editor:
 
 
 _module("resources.lib.windows.dynamiceditor", DynamicEditor=Editor)
-_module("resources.lib.art.slideshow", Slideshow=Mock, clear_slides=Mock())
+_module(
+    "resources.lib.art.slideshow",
+    Slideshow=lambda kept=None: Mock(shown=None),
+    clear_slides=Mock(),
+)
 _module("resources.lib.service.player", PlayerMonitor=Mock, clear_leftovers=Mock())
 _module("resources.lib.service.rows", RowServer=Mock)
 _module("resources.lib.service.serve", Server=Mock)
@@ -210,7 +214,7 @@ class BuildBoundary(unittest.TestCase):
 
     def test_a_first_slide_that_raises_still_lets_the_build_run(self):
         build = built(written=False)
-        slideshow = Mock(**{"tick.side_effect": OSError("share gone")})
+        slideshow = Mock(shown=None, **{"tick.side_effect": OSError("share gone")})
         with patch.object(monitor, "Slideshow", return_value=slideshow):
             self.follow(build)
         build.return_value.run.assert_called_once()
@@ -653,7 +657,7 @@ class StartRebuildDots(unittest.TestCase):
         DIALOG.reset_mock()
         self.addCleanup(window_property, "helper_building")
         self.seen, self.version, self.at_reload = [], "1", []
-        slideshow = Mock(**{"tick.side_effect": lambda: self.note("slide")})
+        slideshow = Mock(shown=None, **{"tick.side_effect": lambda: self.note("slide")})
         for patcher in (
             patch.object(monitor, "Slideshow", return_value=slideshow),
             patch.object(monitor, "skin_uses_builder", lambda: True),
@@ -1021,7 +1025,8 @@ class ReloadGate(unittest.TestCase):
 class RebuildAction(unittest.TestCase):
     """
     rebuild() closes every dialog, then rebuilds and always reloads, one at a time; a
-    reset asks first and sets the state aside, which an undo swaps back in.
+    reset asks first and sets the state aside, which an undo swaps back in. A failed
+    build puts the state, the outputs and the skin settings back.
     """
 
     def setUp(self):
@@ -1119,11 +1124,32 @@ class RebuildAction(unittest.TestCase):
             self.assertEqual(STATE.read_text(), state)
             self.assertEqual(self.before.read_text(), before)
 
-    def test_undo_brings_the_state_back_after_a_reset_that_failed(self):
-        with self.assertRaises(OSError):
-            self.run_action(build=OSError("disk full"), reset="true")
-        self.run_action(undo="true")
-        self.assertEqual(STATE.read_text(), "mine")
+    def test_a_rebuild_that_fails_leaves_all_as_it_was(self):
+        first, later, missing = (
+            STAGE / config["write_path"] for config in monitor.BUILDER_CONFIG.values()
+        )
+        first.parent.mkdir(exist_ok=True)
+        for path in (first, later, missing):
+            self.addCleanup(path.unlink, missing_ok=True)
+
+        def half_a_build():
+            for path in (STATE, first, missing):
+                path.write_text("defaults")
+            raise OSError("disk full")
+
+        for kwargs in ({}, {"reset": "true"}, {"undo": "true"}):
+            for path in (STATE, self.before, first, later):
+                path.write_text(path.name)
+            files = actions._rebuild_files()
+            with (
+                self.subTest(kwargs),
+                patch.object(RuntimeStateManager, "reconcile_skin_mirrors") as mirrors,
+            ):
+                with self.assertRaises(OSError):
+                    self.run_action(build=half_a_build, **kwargs)
+                self.assertEqual(actions._rebuild_files(), files)
+                self.assertIsNone(files[missing])
+                mirrors.assert_called_once_with()
 
     def test_undo_with_no_reset_only_says_so(self):
         self.assertEqual(self.run_action(undo="true")[0], [])
@@ -1397,6 +1423,7 @@ class PlayedVersion(unittest.TestCase):
 class LyricsUnderTheScreensaver(unittest.TestCase):
     def test_only_the_queue_and_lyrics_follow_while_audio_plays(self):
         service = object.__new__(monitor.Monitor)
+        service.kept, service.starting = None, False
         service.idle, service.skin = True, ("skin", "1")
         service.activating = False
         service.player_monitor = Mock(
@@ -1429,6 +1456,7 @@ class LoopRaises(unittest.TestCase):
     def service(self, passes: int) -> monitor.Monitor:
         """A service whose loop runs so many passes, its waits noted in self.waits."""
         service = object.__new__(monitor.Monitor)
+        service.kept, service.starting = None, False
         service.idle, service.skin = False, ("skin", "1")
         service.activating = service.reload_due = False
         service.player_monitor, service.slideshow = Mock(), None
@@ -1545,6 +1573,7 @@ class AbortMakesNoGuiCalls(unittest.TestCase):
 
     def service(self) -> monitor.Monitor:
         service = object.__new__(monitor.Monitor)
+        service.kept, service.starting = None, False
         service.idle, service.skin = False, ("skin", "1")
         service.activating, service.failures = False, set()
         service.player_monitor, service.slideshow = Mock(), Mock()

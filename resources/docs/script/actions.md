@@ -117,6 +117,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`save_mix`](#save_mix) | Saves a daily mix's songs as a music playlist |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
 | [`search_next`](#search_next) | Writes the letters likeliest to follow `search_query` into Home properties, for an on-screen keyboard to offer |
+| [`search_speak`](#search_speak) | Search by voice on Android: opens Kodi's keyboard listening and writes what it hears to `search_query` |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
 | [`set_kodi_setting`](#set_kodi_setting) | Writes one of Kodi's own settings |
@@ -1067,7 +1068,7 @@ The service takes these actions as rings: `art_artist`, `chapter_focus`,
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
 `dynamic_settings_window`, `info`, `info_back`, `info_swap`, `load_profile`,
 `play_album_resume`, `play_item`, `play_items`, `play_trailer`, `player_stream`,
-`rails_reset`, `shuffle`, `start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
+`rails_reset`, `search_speak`, `shuffle`, `start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
 `RunScript`. A settings window opened this way closes if the service stops.
 
 ```
@@ -2281,6 +2282,13 @@ Example from Copacetic, on window load:
 <onload>RunScript(script.copacetic.helper,action=roll_seed,prop=random_seed,genres=movie:$VAR[random_genre_slots_movie]|tvshow:$VAR[random_genre_slots_tvshow])</onload>
 ```
 
+While a skin that [opts in](../service/index.md#opting-in) is active, the call is handed
+to the running service, which has the helper loaded already, so the seed and genres are
+written sooner, with the same params. As with
+[rows](../plugins/plugin_helpers.md#where-a-plugin-calls-time-goes), a call that comes
+before the service is ready waits for it, 10 seconds at most. If the service can't take
+it, the call runs as before.
+
 ---
 
 ## save_mix
@@ -2356,11 +2364,15 @@ Examples from Copacetic:
 ## search_next
 
 For an on-screen keyboard that offers the letters likeliest to come next. It reads
-`Window(home).Property(search_query)` and looks at every library film and show with a
-word that starts as the query ends (accents, punctuation and a leading *The*, *A* or
-*An* don't count), weighing each by its votes. The titles are read once and kept in
-the service for ten minutes, or until a library scan or clean, so send it as a ring
-after every key.
+`Window(home).Property(search_query)` and looks at every library film and show where
+the query starts a word of the title (accents, punctuation and a leading *The*, *A* or
+*An* don't count). Each such title counts towards the character that follows the
+query in it, more for more votes. The titles are read once and kept in the service for
+ten minutes, or until a library scan or clean, so send it as a ring after every key.
+
+The letter just typed comes first whenever it can follow again (`gre` offers `e` first,
+for *Green Book*), so a quick second press of the same key lands on it. The rest follow,
+likeliest first.
 
 Once a whole word is typed, the next key is a space with the letter after it (`toy`
 gives ` s` for *Toy Story*): append the property's value to the query as it is, and
@@ -2380,6 +2392,39 @@ show `.label`.
 ```xml
 <!-- after a letter key's own SetProperty lines -->
 <onclick>NotifyAll(script.copacetic.helper,search_next?prefix=search_next&amp;slots=5&amp;focus=216&amp;if=Control.HasFocus(215))</onclick>
+```
+
+---
+
+## search_speak
+
+For a Speak key beside an on-screen keyboard. Kodi listens only inside its own keyboard
+dialog, so this opens that dialog, starts its speech-to-text and accepts what it hears,
+with no second press. The text replaces `Window(home).Property(search_query)` and
+`Window(home).Property(search_log)`, so the keys carry on from it and
+[`search_backspace`](#search_backspace) deletes from it.
+
+It is written in lower case, with `&`, `+`, `%`, `|`, `?`, `#`, `"` and `\` as spaces, as
+they would end or change the query in a library path.
+
+If nothing is heard, or the device has no speech service or microphone permission, Kodi
+says so and the keyboard stays open to type in; its own microphone key listens again.
+Back leaves the query as it was. A single letter heard needs OK.
+
+Show the key only where `System.Platform.Android` is true. Kodi has no speech-to-text on
+Linux or Windows, and on a Mac or iPhone it sends each word as it is heard, so the first
+would be taken as the whole.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `heading` | text | empty | The keyboard's heading |
+| `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent once the query is written, as [`set_search_query`](#set_search_query)'s |
+| `prefix`, `slots` | as [`search_next`](#search_next)'s | none | The likely next letters are written after the query; focus doesn't move |
+
+It waits on the dialog, so send it as a ring, which the service runs on its own thread.
+
+```xml
+<onclick>NotifyAll(script.copacetic.helper,search_speak?heading=$LOCALIZE[137]&amp;prefix=search_next&amp;slots=5)</onclick>
 ```
 
 ---
@@ -2427,13 +2472,22 @@ on-screen keyboard from buttons.
 
 The edit control is focused while the text is written, which fires its
 `<ontextchange>`. Focus moves when the script runs, a moment after the click, so a
-move the user makes in between is undone. For a search box, the keys can write the
-query property themselves instead (see [`search_backspace`](#search_backspace)).
+move the user makes in between is undone. Sent as a ring through the running service
+([Through the service](#through-the-service)), it runs within a moment instead of after
+the interpreter starts: use that to empty an edit control as its window opens, before
+the user can type into it. For a search box, the keys can write the query property
+themselves instead (see [`search_backspace`](#search_backspace)).
 
 Example from Copacetic, the view menu's clear button, which empties the filter box:
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=set_edit,id=19,return_id=19)</onclick>
+```
+
+The same as a ring, in a window's `<onload>` (an example):
+
+```xml
+<onload>NotifyAll(script.copacetic.helper,set_edit?id=19&amp;mode=clear)</onload>
 ```
 
 ---
@@ -2444,6 +2498,7 @@ Writes one of Kodi's own settings (JSON-RPC `Settings.SetSettingValue`), so a sk
 offer it in a [wizard](#wizard) step or a row of its own settings. The value is read as
 the type the setting holds now: on/off, a whole number, a number or text. It isn't for
 settings that hold a list. Read an on/off one back with `System.GetBool(<id>)`.
+Kodi saves its settings straight after, so the value survives a forced stop.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|

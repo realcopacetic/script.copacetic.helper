@@ -40,6 +40,8 @@ from resources.lib.shared.speed_dial import (
 from resources.lib.shared.streams import player_streams, subtitle_status
 from resources.lib.shared.utilities import (
     HOME_WINDOW,
+    INFO_DIALOGS,
+    VIDEOS_WINDOW,
     add_songs,
     condition,
     file_clean_name,
@@ -66,6 +68,8 @@ HEARD = 30
 # Seconds a hidden trailer stays loaded, and the user idle, before its stop: a stop
 # soon after a start blocks Kodi's GUI thread, and the next title's request comes first.
 REAP_AFTER = 7
+# Seconds the skin has to pause a trailer it moved off, before the helper does.
+SKIN_PAUSE = 0.2
 # Seconds trailer_reaped outlasts a hidden trailer's stop, for the rails' reload.
 REAP_HOLD = 2
 # The keys _publish set last, for the next start to clear if Kodi's abort left them.
@@ -321,6 +325,8 @@ class PlayerMonitor(Player):
         path = infolabel("Player.Filenameandpath")
         if path == self._landed:
             self._landed = None
+            # Opening it spent the "start windowed" a flight that never played left.
+            self._dropped_flight = False
             self._land(path)
             return
         if self._dropped_flight:
@@ -541,7 +547,8 @@ class PlayerMonitor(Player):
         blurred, as player_game_blur (none while the skin sets game_blur_off), trying
         each poll until made; cleared on close, so no opening shows the last scene.
         """
-        is_open = condition("Window.IsActive(gameosd)")
+        # A condition waits for Kodi's next frame, so none is asked with no game.
+        is_open = self.isPlayingGame() and condition("Window.IsActive(gameosd)")
         if is_open == self._game_osd:
             return
         path = infolabel("Player.Filenameandpath")
@@ -618,16 +625,20 @@ class PlayerMonitor(Player):
             if condition(f"Window.IsVisible({window})"):
                 size_identity(window)
         segments.clear()
-        # An add-on's film by its ids; not episodes (often the episode's own), nor Play
-        # trailer: it copies the film's tag, file path too, so both paths are compared.
+        # An add-on's film by its ids, its episode by its show's. Not Play trailer: it
+        # copies the item's tag, file path too, so both paths are compared.
         ids = {}
         trailer = tag.getTrailer()
-        if (
-            library == ("movie", 0)
-            and media_type == "movie"
-            and (not trailer or trailer not in (path, playing))
-        ):
-            ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
+        if library == ("movie", 0) and (not trailer or trailer not in (path, playing)):
+            if media_type == "movie":
+                ids = {k: v for k in theintrodb.IDS if (v := tag.getUniqueID(k))}
+            elif media_type == "episode":
+                library = ("tvshow", 0, tag.getSeason(), tag.getEpisode())
+                ids = {
+                    k: v
+                    for k in theintrodb.IDS
+                    if (v := tag.getUniqueID(f"tvshow.{k}"))
+                }
         self._segments = segments.lookup(
             self._monitor.abortRequested, total, *library, ids=ids
         )
@@ -928,9 +939,9 @@ class PlayerMonitor(Player):
         self._resume_waiting = False
         state = infolabel("Window(home).Property(trailer_state)")
         if state != "pending":
-            # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on
-            # Home, park it for the watchdog; orphaned would read as played to its end.
-            if topmost_window_id() == HOME_WINDOW:
+            # A stop blocks Kodi's GUI thread ~0.4 s as the player shuts down: on Home,
+            # Videos or info, park it for the watchdog (orphaned reads as played out).
+            if topmost_window_id() in (HOME_WINDOW, VIDEOS_WINDOW, *INFO_DIALOGS):
                 self._pause_session()
                 window_property("trailer_state", value="interrupted")
             else:
@@ -945,7 +956,7 @@ class PlayerMonitor(Player):
         elif parse_bool(infolabel("Window(home).Property(trailer_fullscreen)")):
             enter_fullscreen()
         else:
-            # Zoomed before playing reveals it, so the berth never fades in unzoomed.
+            # Zoomed before playing reveals it, so the trailer never fades in unzoomed.
             self.zoom.apply_zoom_if_needed()
             window_property("trailer_state", value="playing")
 
@@ -1014,7 +1025,14 @@ class PlayerMonitor(Player):
                     return
                 log.execute("PlayerControl(Stop)")
             return
-        if state == "playing" and (self._trailer_is_stale() or self._trailer_ending()):
+        if state == "playing" and self._trailer_is_stale():
+            # The skin's own pause may be a frame away: a second would undo it.
+            if self._monitor.waitForAbort(SKIN_PAUSE):
+                return
+            if infolabel("Window(home).Property(trailer_state)") == "playing":
+                self._orphan_trailer()
+            return
+        if state == "playing" and self._trailer_ending():
             self._orphan_trailer()
             return
         if state in ("interrupted", "orphaned") and self._is_trailer_playback():
@@ -1086,6 +1104,8 @@ class PlayerMonitor(Player):
         :param gone: The path of the flight that ended without playing.
         """
         window_property("trailer_flight")
+        # Kodi keeps the flight's "start windowed" for whatever opens next.
+        self._dropped_flight = True
         state = infolabel("Window(home).Property(trailer_state)")
         request = infolabel("Window(home).Property(trailer_request)")
         if state == "pending" and request != gone and not self._trailer_is_stale():

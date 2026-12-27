@@ -5,9 +5,11 @@ full-screen windows (video, game, visualisation, picture slideshow) and the skin
 hold; new darken params redarken the shown slide under a visualisation, whose blur
 shows, but wait under the other full-screen windows, which show no slide; the shown
 slide rests as a window opens on it or full screen closes, unless one is asked for at
-once; the splash saves the slide's own blur only when the skin's params ask and the
-slide was blurred; a slide that comes ready during a profile switch isn't shown; a new
-source with nothing in it clears the slide.
+once; a due slide also waits out the last second's keys and the skin's covered
+condition; the splash saves the slide's own blur only when the skin's params ask and the
+slide was blurred; an artist's logo is left out only when the skin's params ask; a slide
+that comes ready during a profile switch isn't shown; a new source with nothing in it
+clears the slide.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -25,35 +27,41 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.art import slideshow  # noqa: E402
+from resources.lib.service import kept  # noqa: E402
 
 WINDOWS = ("fullscreenvideo", "fullscreengame", "visualisation", "slideshow")
 PARAMS = "Window(home).Property(slideshow_artwork_params)"
 
 
-def evaluate(text: str, active: set, hold: bool) -> bool:
-    """Read a condition of window tests, a hold test, !, +, | and [ ] as Kodi does."""
+def evaluate(text: str, active: set, hold: bool, idle: bool = True) -> bool:
+    """Read a condition of window, hold and idle tests, !, +, | and [ ] as Kodi does."""
     text = re.sub(
         r"Window\.IsActive\((\w+)\)", lambda m: str(m[1] in active), text
     ).replace("!String.IsEmpty(Window(home).Property(slideshow_hold))", str(hold))
+    text = text.replace("System.IdleTime(1)", str(idle))
     text = text.replace("!", " not ").replace("+", " and ").replace("|", " or ")
     return eval(text.replace("[", "(").replace("]", ")"))
 
 
 class Rests(unittest.TestCase):
     def setUp(self):
-        self.active, self.hold = set(), False
+        self.active, self.hold, self.idle = set(), False, True
         self.labels = {PARAMS: "darken=1"}
         with patch.object(slideshow, "ImageEditor"):
             self.show = slideshow.Slideshow()
         self.show._config, self.show.profile = Mock(return_value="global"), "global"
         self.show._advance, self.show._redarken = Mock(), Mock()
         for name, value in (
-            ("condition", lambda text: evaluate(text, self.active, self.hold)),
+            ("condition", self._evaluate),
             ("infolabel", lambda label: self.labels.get(label, "")),
         ):
             patcher = patch.object(slideshow, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+
+    def _evaluate(self, text: str) -> bool:
+        """Read a condition by this test's windows, hold and idle time."""
+        return evaluate(text, self.active, self.hold, self.idle)
 
     def test_a_due_slide_shows_on_the_skin(self):
         self.show.tick()
@@ -111,6 +119,29 @@ class Rests(unittest.TestCase):
             self.show.tick()
         self.show._advance.assert_called_once_with("darken=1")
 
+    def test_a_slide_waits_for_a_pause_in_the_keys_and_while_covered(self):
+        self._shown("darken=1", 100.0)
+        self.labels["Window(home).Property(slideshow_covered)"] = (
+            "Window.IsActive(rows)"
+        )
+        with patch.object(slideshow.time, "monotonic", side_effect=range(100, 300, 10)):
+            self.idle = False
+            self.show.tick()
+            self.idle, self.active = True, {"rows"}
+            self.show.tick()
+            self.show._advance.assert_not_called()
+            self.active = set()
+            self.show.tick()
+            self.show._advance.assert_not_called()  # the shown one rests first
+            self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+
+    def test_a_slide_asked_for_at_once_does_not_wait_for_a_pause(self):
+        self._shown("darken=1", 0.0)
+        self.idle = False
+        self.show.tick()
+        self.show._advance.assert_called_once_with("darken=1")
+
     def test_a_long_interval_is_not_cut_short_by_a_rest(self):
         self._shown("darken=0", 160.0)
         with patch.object(slideshow.time, "monotonic", return_value=100.0):
@@ -158,6 +189,102 @@ class EmptySource(unittest.TestCase):
         self.assertEqual(window.getProperty("slideshow_fanart"), "")
         self.assertEqual(window.getProperty("slideshow_empty"), "true")
         self.assertIsNone(show.shown)
+
+    def test_a_kept_slide_waits_a_minute_for_a_late_source(self):
+        self.addCleanup(slideshow.clear_slides)
+        kept_slide = {
+            "profile": ["custom", "smb://nas/"],
+            "query": "",
+            "item": {"fanart": "old.jpg"},
+            "fanart": "old.jpg",
+        }
+        window = slideshow.home()
+        window.setProperty("slideshow_fanart", "old.jpg")
+        clock = Mock(return_value=100.0)
+        with (
+            patch.object(slideshow, "ImageEditor"),
+            patch.object(slideshow.time, "monotonic", clock),
+            patch.object(slideshow.Slideshow, "_interval", return_value=5),
+            patch.object(slideshow.Slideshow, "_fetch_custom"),
+            patch.object(
+                slideshow.Slideshow, "_config", return_value=("custom", "smb://nas/")
+            ),
+            patch.object(slideshow.xbmcvfs, "delete", create=True) as delete,
+        ):
+            show = slideshow.Slideshow(kept_slide)
+            self.assertIn("old.jpg", show.seen)  # not the next one again
+            for now, fanart in ((105, "old.jpg"), (164, "old.jpg"), (165, "")):
+                with self.subTest(now):
+                    clock.return_value = now
+                    show._advance("")
+                    self.assertEqual(window.getProperty("slideshow_fanart"), fanart)
+        delete.assert_called_once_with(slideshow.KEPT)
+
+    def test_a_long_interval_waits_no_longer_beside_a_kept_slide(self):
+        with (
+            patch.object(slideshow, "ImageEditor"),
+            patch.object(slideshow.time, "monotonic", return_value=100.0),
+            patch.object(slideshow.Slideshow, "_interval", return_value=300),
+            patch.object(slideshow.Slideshow, "_config", return_value=("global", "")),
+            patch.object(slideshow.Slideshow, "_fetch_batch"),
+        ):
+            show = slideshow.Slideshow(
+                {
+                    "profile": ["global", ""],
+                    "query": "",
+                    "item": {"fanart": "a"},
+                    "fanart": "a",
+                }
+            )
+            self.assertEqual(show.next_slide_at, 130.0)
+            show._advance("")
+        self.assertEqual(show.next_slide_at, 130.0)
+
+
+class MusicLogos(unittest.TestCase):
+    def _logo(self, item: dict, query: str) -> str | None:
+        """The clearlogo an item's slide is published with."""
+        with patch.object(slideshow, "ImageEditor"):
+            show = slideshow.Slideshow()
+        show.image_processor = lambda jobs, art_opts: {
+            "background": "blur.png",
+            "clearlogo": "logo.png" if "clearlogo" in jobs else None,
+        }
+        return show._process(item, "fanart.jpg", query)["clearlogo"]
+
+    def test_only_music_loses_its_logo_and_only_when_the_skin_asks(self):
+        off = "background_blur=true&music_clearlogo=false"
+        for type, query, logo in (
+            ("artist", off, None),
+            ("album", off, None),
+            ("movie", off, "logo.png"),
+            ("tvshow", off, "logo.png"),
+            ("artist", "background_blur=true", "logo.png"),
+        ):
+            with self.subTest(type=type, query=query):
+                item = {"type": type, "clearlogo": "logo.jpg"}
+                self.assertEqual(self._logo(item, query), logo)
+
+    def test_library_and_path_items_carry_their_type(self):
+        art = {"fanart": "fanart.jpg", "clearlogo": "logo.jpg"}
+        with patch.object(slideshow, "ImageEditor"):
+            show = slideshow.Slideshow()
+        answers = (
+            {"artists": [{"label": "Stars", "art": art}]},
+            {"files": [{"label": "Stars", "file": "a", "type": "artist", "art": art}]},
+        )
+        for fetch, source, answer in zip(
+            (show._fetch_library, show._fetch_custom),
+            (["artists"], "musicdb://artists/"),
+            answers,
+        ):
+            with (
+                self.subTest(source),
+                patch.object(slideshow, "json_call", return_value={"result": answer}),
+            ):
+                show.art = []
+                fetch(source)
+                self.assertEqual(show.art[0]["type"], "artist")
 
 
 class Splash(unittest.TestCase):
@@ -208,6 +335,56 @@ class Splash(unittest.TestCase):
             self.assertTrue(splash.save_splash(Mock(), "fanart.jpg", "slide.png"))
         place.assert_called_once_with("slide.png", splash.SPLASH_BLUR)
         refresh.assert_called_once_with([splash.SPLASH_BLUR])
+
+
+class Kept(unittest.TestCase):
+    """A slide kept at the end of one session shows at the start of the next."""
+
+    def setUp(self):
+        with patch.object(slideshow, "ImageEditor"):
+            self.show = slideshow.Slideshow()
+        self.show.profile = ("global", "")
+        self.home = Mock()
+        self.blur = STAGE / "blur.jpg"
+        self.blur.touch()
+        installs = tuple(str(STAGE / name) for name in ("skin.xml", "helper.xml"))
+        for path in installs:
+            Path(path).touch()
+        for target, name, value in (
+            (kept, "INSTALLS", installs),
+            (kept, "KEPT", str(STAGE / "slide.json")),
+            (slideshow, "KEPT", str(STAGE / "slide.json")),
+            (slideshow, "BUILDER_CONFIG", {}),
+            (kept, "Window", lambda window_id: self.home),
+            (kept.xbmcvfs, "translatePath", str),
+            (kept.xbmc, "getSkinDir", lambda: "skin"),
+        ):
+            patcher = patch.object(target, name, value, create=True)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        (STAGE / "slide.json").unlink(missing_ok=True)
+        slide = {"fanart": "f", "blur": str(self.blur), "title": "Film"}
+        self.show._keep({"fanart": "f"}, "f", "darken=1", slide)
+
+    def test_it_shows_with_its_blur_and_title(self):
+        self.assertEqual(kept.show_kept()["query"], "darken=1")
+        self.home.setProperty.assert_any_call("slideshow_blur", str(self.blur))
+        self.home.setProperty.assert_any_call("slideshow_title_a", "Film")
+
+    def test_an_install_a_lost_blur_or_a_damaged_file_shows_nothing(self):
+        file = STAGE / "slide.json"
+        text = file.read_text()
+        for name, spoil in (
+            ("damaged", lambda: file.write_text("[5]")),
+            ("install", lambda: (STAGE / "skin.xml").write_text("new")),
+            ("blur", lambda: self.blur.unlink()),
+        ):
+            with self.subTest(name):
+                file.write_text(text)
+                spoil()
+                self.assertIsNone(kept.show_kept())
+                shown = [c.args[0] for c in self.home.setProperty.call_args_list]
+                self.assertEqual(shown, [])
 
 
 if __name__ == "__main__":

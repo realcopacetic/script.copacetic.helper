@@ -179,7 +179,7 @@
 						<allowempty>true</allowempty>
 					</constraints>
 					<control type="button" format="action">
-						<!-- Once a toggle: Kodi would show its saved "false" beside the row. -->
+						<!-- Kodi would show a "false" saved by an older version beside the row. -->
 						<hidevalue>true</hidevalue>
 						<close>true</close>
 						<data>RunScript(script.copacetic.helper,action=rebuild,reset=true)</data>
