@@ -171,6 +171,10 @@ class DynamicEditor(xbmcgui.WindowXMLDialog):
         window_property("editor_label", value=infolabel("System.CurrentWindow"))
         # Read while this is the top dialog: a picker it opens later would be instead.
         self._window_id = str(xbmcgui.getCurrentWindowDialogId())
+        # A press the host took before this window had the keys.
+        if self.host and infolabel("Window(home).Property(host_exit_target)"):
+            self.close()
+            return
         if self.override:
             self.setProperty("override", "true")
             self._mgmt_map["btn_reset"].update(
