@@ -997,6 +997,20 @@ class ReloadGate(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(got, wanted)
 
+    def test_a_host_left_during_the_open_delay_opens_nothing(self):
+        editor = sys.modules["resources.lib.windows.dynamiceditor"]
+        waits = []
+        with (
+            patch.object(editor, "DynamicEditor") as opened,
+            patch.object(actions.xbmc, "sleep", waits.append, create=True),
+            patch.object(actions, "condition", side_effect=lambda _: not waits),
+        ):
+            actions.dynamic_settings_window(
+                mapping="test", host="skinsettings", open_delay="150"
+            )
+        self.assertEqual(waits, [150])
+        opened.assert_not_called()
+
     def test_an_editor_that_fails_to_open_leaves_no_editor_named(self):
         missing = Mock(side_effect=RuntimeError("XML File for Window is missing"))
         with (
