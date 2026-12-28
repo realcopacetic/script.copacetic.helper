@@ -905,6 +905,9 @@ def dynamic_settings_window(**kwargs: str) -> None:
     }
     name = kwargs.get("name", "dynamic_window")
     host = kwargs.get("host")
+    # Kodi draws nothing while it reads the window: a slide on the host ends first.
+    if delay := to_int(kwargs.get("open_delay")):
+        xbmc.sleep(delay)
     # The script can start after its host has closed, e.g. late during a skin build.
     if host and not condition(f"Window.IsActive({host})"):
         log.debug(f"dynamic_settings_window: {host} closed, {name} not opened")

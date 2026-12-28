@@ -902,6 +902,7 @@ editable lists and hosting — is in
 | `override_label` | an infolabel's name, such as `Container.FolderName` | `override`'s value | Names the place in the list: `Kids films • Movies` |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent when the window opens and at each row change, or a change to the selected row, with a new token in its `mark` and the window's own id as `window`, so its served lists follow the row. Copacetic's view settings pass `serve?lists=9370:6937&mark=moved_preview&wait=225`. |
 | `host` | window name | none | The real window this editor stands in for. If it is no longer active when the script runs (closed during a skin build, say), nothing opens. See [Hosting](../builders/09-runtime-state.md#hosting--binding-an-editor-to-a-real-window). |
+| `open_delay` | milliseconds, whole number | `0` | Wait this long before opening, for example until a slide on the host window has ended: Kodi draws nothing while it reads the window's XML, so a slide under way would stop part-way. `host` is checked after the wait. If `host_exit_target` is set by the time the window opens (a press the host took meanwhile), the window closes at once and that window opens, as on any exit. |
 | `host_focus` | control id | the list (100) | Control that gets focus when the window opens, with or without `host`. Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. |
 | `first_focus` | control id, or empty | `host_focus` | Control that gets focus when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. |
 | `optional_buttons` | `reset`, `close` (lower case, comma separated) or `none` | `reset,close` | The optional buttons your window has: Reset (414) and Close (415). Only these are looked up, as Kodi logs an `EXCEPTION: Non-Existent Control` line for each one it can't find. A button left out does nothing when pressed, even if the window has it. Any other name is ignored. |
@@ -2995,7 +2996,8 @@ visualiser too, and its settings come back from `shadertoy_look`.
 Waveform's place. The helper writes a presets file of its own,
 `addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
 skin's shader (`shadertoy.glsl`, beside it) fed the audio. An artwork call's
-[`shader`](../plugins/artwork.md) gives the copy each song's colour, which a change of
+[`shader`](../plugins/artwork.md) gives the copy each song's colour, cover size and
+darken, which a change of
 shader keeps (the `shader_defines` property). One that reads `iChannel1` gets a picture
 there, `shadertoy.png` in the same folder: black until an artwork call's `shader_picture`
 fills it. Shadertoy's *Use own shader* and *Presets

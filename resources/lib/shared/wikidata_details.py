@@ -95,6 +95,18 @@ LISTED = 6
 FAMILY = re.compile(r"(.+?\b(?:awards?|prize)) for ", re.IGNORECASE)
 # More awards than shown, as one family's categories often lead; labels go 50 a request.
 AWARDS = 24
+# The awards a film's or show's band leads with, best known first, by how their
+# families' names start.
+MAJOR = (
+    "Academy Award",
+    "Primetime Emmy",
+    "Golden Globe",
+    "BAFTA Award",
+    "British Academy",
+    "Palme d'Or",
+    "Golden Lion",
+    "Golden Bear",
+)
 ARTIST_BIO = {
     "members": ("P527", LISTED),
     "member_of": ("P463", LISTED),
@@ -182,7 +194,7 @@ def story_chips(
     """
     A film's or show's story band by column, before fitting: places, period (a named
     one, else the finest time), about, universe, filmed_in (none a place it's set in),
-    original_language, awards by family, part_of for a band of one chip at most.
+    original_language, award families (MAJOR's first), part_of for a one-chip band.
 
     :param found: The kept details; {} for none (kept before the band: none of it).
     :param title: The item's title.
@@ -210,7 +222,7 @@ def story_chips(
         "universe": [universe] if universe and not repeats else [],
         "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
         "original_language": [language] if language else [],
-        "awards": award_families(found.get("awards", []))[:BIO],
+        "awards": sorted(award_families(found.get("awards", [])), key=_major)[:BIO],
     }
     one = sum(map(len, columns.values())) < 2
     return columns | {"part_of": [collection] if collection and one else []}
@@ -242,6 +254,12 @@ def award_families(awards: list[str]) -> list[str]:
         name = match[1] if (match := FAMILY.match(award)) else award
         families.setdefault(name.casefold().removesuffix("s"), name)
     return [*families.values()]
+
+
+def _major(family: str) -> int:
+    """An award family's place in MAJOR; after them all for any other."""
+    starts = (n for n, name in enumerate(MAJOR) if family.startswith(name))
+    return next(starts, len(MAJOR))
 
 
 def fit_band(

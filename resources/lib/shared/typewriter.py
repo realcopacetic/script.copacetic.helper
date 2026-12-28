@@ -33,6 +33,8 @@ _TYPE_MAX_LINES = 3
 _REVEAL_STEPS = 8
 # Kodi wraps only at a plain space, so a no-break space (the skin's " • ") is in a word.
 _WORD_REST = re.compile(r"[^ \n]+")
+# Text sent in a clear colour: Kodi wraps it, nobody sees it.
+_CLEAR = "[COLOR 00ffffff]{}[/COLOR]"
 # Control id to the token this process's last run took for it.
 LEASES = {}
 # A claim and a stopped run's hand-back take it one at a time.
@@ -93,7 +95,7 @@ def _typed(label: str, i: int) -> str:
     rest = _WORD_REST.match(label, i)
     # The clear colour's tags would pair with a label's own and show or hide its text.
     if rest and "[" not in label[: rest.end()]:
-        return f"{label[:i]}[COLOR 00ffffff]{rest.group()}[/COLOR]"
+        return label[:i] + _CLEAR.format(rest.group())
     return label[:i]
 
 
@@ -144,8 +146,9 @@ def type_line(
     :param alive: The guard: False aborts the run.
     :param token: The lease claim_line already took; empty claims it here.
     :param whole: Show the label in one step instead of typing it.
-    :param max_time: Seconds the typing may take; a longer line takes more characters
-        a step. 0 for one character a step.
+    :param max_time: Seconds a one-line label may take; its second line adds half as
+        much, its third a third. A longer label takes more characters a step. 0 for
+        one character a step.
     :param fit_font: Font.xml font the label is drawn in: see _fit.
     """
     monitor = Monitor()
@@ -261,15 +264,24 @@ def type_line(
         # Resend: LABEL_SET resets the layout, so it re-wraps at the new height.
         control.setText(text)
 
+    size = len(label)
+    ticks = 1 if whole else size
+    # A label with more to type than max_time goes in whole first, in clear, for Kodi to
+    # count its lines. One with Kodi tags could show, so it counts as one line.
+    long = 0 < max_time < ticks * _TYPE_STEP and plain_text(label) == label
+    unseen = _CLEAR.format(label) if long else ""
+    lines = 1
+
     # setText is a thread message, setVisible is immediate: show the box once it reads
-    # empty, as one main-loop pass can outlast any fixed wait.
-    control.setText("")
+    # unseen, as one main-loop pass can outlast any fixed wait.
+    control.setText(unseen)
     for _ in range(_REVEAL_STEPS):
         if monitor.waitForAbort(_TYPE_STEP):
             return
         if reason := _stopped():
             return _abort(reason)
-        if not infolabel(f"Control.GetLabel({control_id})"):
+        if (pages := _pages(unseen)) is not None:
+            lines = min(max(pages, 1), max_lines or _TYPE_MAX_LINES)
             break
     control.setVisible(True)
     # setVisible waits for a frame: a reset that landed in that wait hid the box
@@ -277,11 +289,10 @@ def type_line(
     if _superseded():
         return _abort("superseded")
 
-    size = len(label)
-    stride = (whole and size) or 1
     if max_time > 0:
-        stride = max(stride, math.ceil(size * _TYPE_STEP / max_time))
-    for i in (*range(stride, size, stride), size):
+        budget = max_time * sum(1 / line for line in range(1, lines + 1))
+        ticks = min(ticks, max(1, round(budget / _TYPE_STEP)))
+    for i in (math.ceil(size * tick / ticks) for tick in range(1, ticks + 1)):
         sub = _typed(label, i)
         control.setText(sub)
 

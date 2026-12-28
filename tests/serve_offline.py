@@ -2767,6 +2767,26 @@ class ImagesTest(unittest.TestCase):
         self.assertIsNone(art)
         run.assert_not_called()
 
+    def test_a_moved_item_stops_its_band_part_way(self):
+        from PIL import Image
+
+        from resources.lib.art.darken import ColorDarken
+
+        calls = []
+
+        def check():
+            calls.append(1)
+            if len(calls) == 2:
+                raise editor._Stopped
+
+        darken = ColorDarken(Mock(cfg=Mock(band_tolerance=0.05)))
+        area = Image.new("RGB", (64, 32), "#808080")
+        with self.assertRaises(editor._Stopped):
+            darken._change(
+                area, [(8, 8, 56, 24)], 4, 0, 4.5, {"ff000000": "ffffffff"}, check
+            )
+        self.assertEqual(len(calls), 2)
+
 
 FAMILY = ("a.jpg", "b.jpg")
 TURN = serve.Turn(SETTLE, 10025, 9300, (9400, 6932), "54/3/12/v", FAMILY)
@@ -2934,8 +2954,10 @@ class TypewriterTest(unittest.TestCase):
             line(start_delay=0, alive=took)  # another run took it
             self.assertEqual(home["typewriter_current_4020"], "t2")
 
-    def _typed(self, texts: list) -> tuple[list, Mock]:
-        """Type "A" as the box reads texts, then its own; return reads and shows."""
+    def _typed(
+        self, texts: list, label: str = "A", max_time: float = 0, pages: int = 1
+    ) -> tuple[list, Mock]:
+        """Type label as the box reads texts, then its own; return reads and shows."""
         home = _Home()
         monitor = Mock(**{"abortRequested.return_value": False})
         monitor.waitForAbort.return_value = False
@@ -2946,7 +2968,7 @@ class TypewriterTest(unittest.TestCase):
 
         def reads(info: str) -> str:
             if info != "Control.GetLabel(4020)":
-                return "1"  # NumPages
+                return str(pages)  # NumPages
             # Once the scripted reads run out, the box reads what was last sent to it.
             events.append(shown := next(texts, box.setText.call_args.args[0]))
             return shown
@@ -2963,11 +2985,12 @@ class TypewriterTest(unittest.TestCase):
             typewriter.type_line(
                 10025,
                 4020,
-                "A",
+                label,
                 Mock(track_h=30, valign="top"),
                 max_lines=None,
                 start_delay=0,
                 alive=lambda: True,
+                max_time=max_time,
             )
         return events, box
 
@@ -2981,6 +3004,31 @@ class TypewriterTest(unittest.TestCase):
         events, box = self._typed(late)
         self.assertEqual(events[: len(late) + 1], [*late, True])
         box.setText.assert_called_with("A")
+
+    def test_a_label_past_max_time_types_evenly_over_its_lines_time(self) -> None:
+        # 0.7 s is 28 steps; a second line adds half of that, a third a third.
+        for size, lines, steps in (
+            (27, 1, 27), (28, 1, 28), (31, 1, 28), (60, 1, 28),
+            (31, 2, 31), (60, 2, 42), (120, 3, 51), (120, 4, 51),
+        ):  # fmt: skip
+            label = "x" * size
+            _, box = self._typed([], label, max_time=0.7, pages=lines)
+            sent = [call.args[0] for call in box.setText.call_args_list]
+            # Growing the box resends the text it holds: count each text once.
+            typed = [t for t in dict.fromkeys(s.partition("[")[0] for s in sent) if t]
+            jumps = {len(b) - len(a) for a, b in zip(["", *typed], typed)}
+            self.assertEqual((len(typed), typed[-1]), (steps, label))
+            self.assertLessEqual(max(jumps) - min(jumps), 1)
+
+    def test_a_tagged_label_is_never_sent_whole_to_count_its_lines(self) -> None:
+        _, box = self._typed([], "[B]" + "x" * 60 + "[/B]", max_time=0.7, pages=3)
+        sent = [call.args[0] for call in box.setText.call_args_list]
+        self.assertFalse([text for text in sent if "COLOR" in text])
+        _, box = self._typed([], "x" * 60 + " [Live]", max_time=0.7, pages=3)
+        self.assertIn(
+            "[COLOR 00ffffff]" + "x" * 60 + " [Live][/COLOR]",
+            box.setText.call_args_list[1].args[0],
+        )
 
     def test_a_word_is_sent_whole_so_it_wraps_before_it_types(self) -> None:
         clear = "[COLOR 00ffffff]{}[/COLOR]"
