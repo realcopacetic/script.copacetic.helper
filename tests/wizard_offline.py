@@ -9,7 +9,8 @@ dialog; labels and focus reach yesnocustom; a select step fills its pick into it
 entries, preselects the current value and backs out like Back; an entry's condition gates it; wait
 polls the plugin's dialogs; a settings window entry that changed something counts
 earlier changes as built; a false when asks nothing; the progress counts a group
-once and a step that turns true; one wizard at a time, one still loading waited for;
+once and a step that turns true; a tag asks its intro and its own steps, counted alone,
+and a full run no intro; one wizard at a time, one still loading waited for;
 the action rebuilds, before the guard clears, after a change unless an editor is open; clash_answer hands the service its answer; input_setting
 writes a trimmed entry and ignores an empty one.
 Run from the helper root: python tests/wizard_offline.py
@@ -305,6 +306,36 @@ class Wizard(unittest.TestCase):
             wizard.run(self.write(steps, progress="{step}/{steps}"))
         self.assertEqual(seen, ["||", "1/2|1|2", "1/2|1|2", "2/2|2|2", "||"])
 
+    def test_a_tag_asks_its_intro_and_steps_and_a_full_run_no_intro(self):
+        steps = [
+            self.step(heading="all"),
+            self.step(heading="a", tag="music"),
+            self.step(heading="b", tag="music", condition="never"),
+            self.step(heading="c", tag="music"),
+            self.step(heading="other", tag="video"),
+        ]
+        intros = {"music": [self.step(heading="intro", counted=False)]}
+        path = self.write(steps, intros=intros, progress="{step}/{steps}")
+        seen = []
+
+        def answer(heading: str, *args, **kwargs) -> int:
+            seen.append(f"{heading} {wizard.home().getProperty(wizard.PROGRESS)}")
+            return 1
+
+        self.dialog.return_value.yesnocustom.side_effect = answer
+        for tag, asked in (
+            ("music", ["intro ", "a 1/2", "c 2/2"]),
+            ("video", ["other 1/1"]),
+            ("", ["all 1/4", "a 2/4", "c 3/4", "other 4/4"]),
+            ("missing", []),
+        ):
+            seen.clear()
+            with self.subTest(tag=tag), patch.object(
+                wizard, "expand_localize", lambda text: text
+            ):
+                wizard.run(path, tag=tag)
+                self.assertEqual(seen, asked)
+
     def test_a_translation_with_a_broken_brace_still_runs(self):
         self.answer(1)
         with patch.object(wizard, "expand_localize", lambda text: text):
@@ -348,6 +379,11 @@ class Actions(unittest.TestCase):
             actions.wizard(file="w.json")
         actions._reload_skin.assert_called_once()
 
+    def test_the_tag_reaches_the_run(self):
+        with patch.object(wizard, "run", return_value=False) as run:
+            actions.wizard(file="w.json", when="c", tag="music")
+        self.assertEqual(run.call_args.args[1:], ("c", "music"))
+
     def test_an_unwritten_build_clears_the_cover_instead(self):
         actions._rebuild.return_value = False
         with patch.object(wizard, "run", return_value=True):
@@ -367,7 +403,7 @@ class Actions(unittest.TestCase):
         with patch.object(
             wizard,
             "run",
-            side_effect=lambda path, when: window.getProperty(WIZARD) == "loading",
+            side_effect=lambda path, when, tag: window.getProperty(WIZARD) == "loading",
         ):
             actions.wizard(file="w.json")
         actions._reload_skin.assert_called_once()

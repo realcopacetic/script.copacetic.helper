@@ -3142,13 +3142,14 @@ def input_setting(id: str, setting: str, heading: str, **kwargs: str) -> None:
 
 
 @action
-def wizard(file: str, when: str = "", **kwargs: str) -> None:
+def wizard(file: str, when: str = "", tag: str = "", **kwargs: str) -> None:
     """
     Run a skin's wizard (script/wizard.py), one at a time, then rebuild and reload if
     it changed the runtime state, unless a settings window beneath does on its close.
 
     :param file: The wizard's JSON file, relative to the skin's folder.
     :param when: A condition read just before the first dialog; false runs nothing.
+    :param tag: Runs only the steps with this tag, after the file's intro for it.
     """
     from resources.lib.script.wizard import PROGRESS, STEP, STEPS, run
     from resources.lib.shared.settle import WIZARD
@@ -3165,7 +3166,7 @@ def wizard(file: str, when: str = "", **kwargs: str) -> None:
     window.setProperty(WIZARD, "loading")
     try:
         # Inside, so a skin's cover stays up until the rebuild's own takes over.
-        if run(skin_path(file), when) and not infolabel(
+        if run(skin_path(file), when, tag) and not infolabel(
             "Window(home).Property(active_editor_name)"
         ):
             if _rebuild():

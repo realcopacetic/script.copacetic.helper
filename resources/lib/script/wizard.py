@@ -49,13 +49,14 @@ PROGRESS, STEP, STEPS = (
 )
 
 
-def run(path: str, when: str = "") -> bool:
+def run(path: str, when: str = "", tag: str = "") -> bool:
     """
     Ask each step whose condition holds, in order, once no reload is under way, and run
     its answer's entries; a dialog closed by Kodi exiting or the helper's reload ends it.
 
     :param path: The wizard's JSON file.
     :param when: A condition read just before the first dialog; false asks nothing.
+    :param tag: Asks only the steps with this tag, after the file's intro for it.
     :return: True when the runtime state changed since the last editor rebuilt it.
     """
     manager, monitor = RuntimeStateManager.from_templates(), xbmc.Monitor()
@@ -67,6 +68,9 @@ def run(path: str, when: str = "") -> bool:
         return False
     home().setProperty(WIZARD, "asking")
     steps, counted = wizard.get("steps", []), []
+    if tag:
+        steps = [step for step in steps if step.get("tag") == tag]
+        steps = wizard.get("intros", {}).get(tag, []) + steps
     for index, step in enumerate(steps):
         # Wait out an entry's reload, or a No asked meanwhile reads as the reload
         # closing the dialog; capped at the skin's reload splash (60 s).
