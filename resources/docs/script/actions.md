@@ -310,7 +310,7 @@ The service runs one walk at a time, on a thread of its own; a folder marked mea
 waits its turn (oldest first), kept in `art_details_walks.json` in the helper's
 profile folder. A walk never bursts: one picture at a time, each request through the
 helper's own queues (one request a second per host, Wikidata's query service, its API
-and Wikipedia, shared with every other look-up, and a 429's hold waited out), and before
+and Wikipedia, shared with every other look-up, an item's details asked back to back, and a 429's hold waited out), and before
 each picture it waits, a second at a time, while any queue is booked more than 3
 seconds ahead. One walk books a slot at a time, so the picture you rest on meanwhile,
 and **Refresh** (which does nothing while a queue is that busy), go next. An artist's

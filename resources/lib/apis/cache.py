@@ -143,7 +143,7 @@ def cached(
     """
     The answer for key, fetched when stale (never under cache_only) and cached per
     answer kind; a failure, or an answer of another shape, keeps a stale answer, or
-    a different one a racing call stored. With a queue, one request a second.
+    a different one a racing call stored. With a queue, one a second but in_series.
 
     :param key: api_cache key, "<source>:<kind>:<id>".
     :param fetch: Returns the shaped payload; raises HttpError.

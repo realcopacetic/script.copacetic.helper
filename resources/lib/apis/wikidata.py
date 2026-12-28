@@ -3,7 +3,8 @@
 """
 Wikidata and Wikipedia, keyless: painters, works and paintings by SPARQL, artist pages
 and rails, items by external id from the wiki's API, and article summaries. Each host
-queues its requests a second apart (a query as long as the last took); a 429 holds it.
+queues its requests a second apart (a query as long as the last took, one item's
+details back to back); a 429 holds it.
 """
 
 import re

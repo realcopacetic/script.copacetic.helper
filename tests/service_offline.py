@@ -2398,28 +2398,44 @@ class BuildOthers(unittest.TestCase):
 class LookLinks(unittest.TestCase):
     """The story links are looked over once Kodi is quiet, for a skin that opens them."""
 
-    def look(self, service, now, quiet=True, names=True):
+    def setUp(self):
+        self.service = Mock(
+            links_due=0.0, opens_links=None, asleep=False, display_off=False
+        )
+
+    def look(self, now, quiet=True, names=True, due=False):
         """One pass at a time of day; returns the look and the skin's read."""
         with (
             patch.object(monitor, "condition", return_value=quiet),
             patch.object(monitor, "skin_names", return_value=names) as read,
-            patch("resources.lib.shared.story_links.look_ahead") as ahead,
+            patch(
+                "resources.lib.shared.story_links.look_ahead", return_value=due
+            ) as ahead,
         ):
-            monitor.Monitor._look_links(service, now)
+            monitor.Monitor._look_links(self.service, now)
         return ahead.call_count, read.call_count
 
     def test_waits_for_quiet_then_a_minute_apart(self):
-        service = Mock(links_due=0.0, opens_links=None)
-        self.assertEqual(self.look(service, 100, quiet=False), (0, 0))
-        self.assertEqual(self.look(service, 105), (0, 0))
-        self.assertEqual(self.look(service, 110), (1, 1))
-        self.assertEqual(self.look(service, 169), (0, 0))
-        self.assertEqual(self.look(service, 170), (1, 0))
+        self.assertEqual(self.look(100, quiet=False), (0, 0))
+        self.assertEqual(self.look(159), (0, 0))
+        self.assertEqual(self.look(160), (1, 1))
+        self.assertEqual(self.look(220), (1, 0))
+
+    def test_a_look_waits_an_hour_for_the_next(self):
+        self.assertEqual(self.look(100, due=True), (1, 1))
+        self.assertEqual(self.look(3699), (0, 0))
+        self.assertEqual(self.look(3700), (1, 0))
+
+    def test_not_asleep_nor_with_the_display_off(self):
+        for name in ("asleep", "display_off"):
+            setattr(self.service, name, True)
+            self.assertEqual(self.look(100), (0, 0))
+            setattr(self.service, name, False)
+            self.service.links_due = 0.0
 
     def test_not_for_a_skin_that_opens_none(self):
-        service = Mock(links_due=0.0, opens_links=None)
-        self.assertEqual(self.look(service, 100, names=False), (0, 1))
-        self.assertEqual(self.look(service, 200, names=False), (0, 0))
+        self.assertEqual(self.look(100, names=False), (0, 1))
+        self.assertEqual(self.look(200, names=False), (0, 0))
 
 
 if __name__ == "__main__":
