@@ -20,6 +20,7 @@ from resources.lib.apis.cache import (
     busy_unanswered,
     cache_only,
     hold,
+    in_series,
     page_open,
     while_live,
 )
@@ -702,7 +703,7 @@ def details(key: tuple[str, ...], live: Callable[[], bool]) -> dict[str, Any] | 
     if fresh:
         return found
     try:
-        with while_live(live):
+        with while_live(live), in_series():
             found = LOOK_UPS[key[0]](partial(answer, live), *key[1:])
     except Unanswered:
         return None

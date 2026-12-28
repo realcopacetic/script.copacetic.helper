@@ -236,7 +236,11 @@ Each pass it:
 10. after a build check, once Kodi has been idle for 30 seconds with no video playing
     (asked every 10 seconds), builds in the background the
     [other profiles' copies](#other-profiles) of the output files that an update left
-    out of date.
+    out of date;
+11. likewise once Kodi is idle, for a skin whose files name `story_paths=true`, reads
+    which library films and shows share a place, subject or award from Wikidata if the
+    library has changed or a day has passed (`story_paths` in
+    [metadata](../plugins/metadata.md)), so the first page to show them needn't wait.
 
 When the screensaver starts, the loop pauses; when it stops, the loop resumes. While
 paused, only the endless queue and lyrics carry on, while a song plays (a dim

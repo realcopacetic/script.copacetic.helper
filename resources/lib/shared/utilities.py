@@ -821,6 +821,22 @@ def skin_uses_builder() -> bool:
     return any(validate_path(f"{templates / sub}/") for sub in TEMPLATE_SUBFOLDERS)
 
 
+def skin_names(text: str) -> bool:
+    """
+    Whether the active skin's builder templates or XML hold a text: how a feature the
+    skin opts in to by a path tells it does. Templates first, as they are fewer.
+
+    :param text: What to look for, e.g. a path's param.
+    :return: Whether any of its JSON or XML files does.
+    """
+    return any(
+        text.encode() in file.read_bytes()
+        for folder in (TEMPLATES, SKINXML)
+        for file in Path(skin_path(folder)).rglob("*")
+        if file.suffix in (".json", ".xml")
+    )
+
+
 def url_decode_path(path: str) -> str:
     """
     The path Kodi caches and opens an image by: a plain image:// wrapper unwraps to

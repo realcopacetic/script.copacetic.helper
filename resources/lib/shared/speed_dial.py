@@ -13,15 +13,13 @@ from pathlib import Path
 from resources.lib.shared.json import read_json, write_json
 from resources.lib.shared.utilities import (
     ADDONDATA,
-    SKINXML,
-    TEMPLATES,
     album_songs,
     condition,
     infolabel,
     json_call,
     library_details,
     lone_song,
-    skin_path,
+    skin_names,
     window_property,
 )
 
@@ -183,12 +181,7 @@ def skin_uses_speed_dial() -> bool:
 
     :return: Whether any of its JSON or XML files does.
     """
-    return any(
-        b"info=speed_dial" in file.read_bytes()
-        for folder in (TEMPLATES, SKINXML)
-        for file in Path(skin_path(folder)).rglob("*")
-        if file.suffix in (".json", ".xml")
-    )
+    return skin_names("info=speed_dial")
 
 
 def queue_source(songid: int) -> dict:

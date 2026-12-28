@@ -3,17 +3,18 @@
 """
 Which library films and shows share a place, subject, universe or award, by Wikidata's
 ids, kept for the whole library so a story band's chip can list them. Called by
-plugin/areas (metadata's story_paths, credits' story_titles) and service/monitor.py.
+plugin/areas (metadata's story_paths, credits' story_titles) and service/monitor.py,
+which looks ahead while Kodi is idle.
 """
 
 import time
 from collections import defaultdict
 from itertools import islice
-from typing import Any, Callable, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator, NamedTuple
 from urllib.parse import quote, urlencode
 
 from resources.lib.apis import wikidata
-from resources.lib.apis.cache import DAY, TTL_DOWN, Asides
+from resources.lib.apis.cache import DAY, TTL_DOWN, Asker, Asides
 from resources.lib.library.library import fetch_raw
 from resources.lib.shared.sqlite import ApiCacheHandler, StoryLinksHandler
 from resources.lib.shared.utilities import ADDON_ID
@@ -55,29 +56,24 @@ def checked() -> bool:
 
 
 def _ask(
-    media: str, batch: dict[str, tuple[str, str]], live: Callable[[], bool]
+    prop: str, asked: dict[str, str], live: Callable[[], bool]
 ) -> dict[str, set[tuple[str, str]]]:
     """
-    Titles' links, by TMDb id, then by IMDb id for those it finds none for; raises
-    Unanswered.
+    Titles' links by one of their ids; raises Unanswered.
 
-    :param media: movie or tvshow.
-    :param batch: Each title's TMDb and IMDb ids, by the id the links keep.
-    :param live: Tested before each request; False stops the look-up.
-    :return: Each title's (kind, value) pairs, empty for none.
+    :param prop: The ids' property.
+    :param asked: The id the links keep of each title, by the id to ask by.
+    :param live: Tested before the request; False stops the look-up.
+    :return: The (kind, value) pairs of each title it finds any for.
     """
-    cache, found = ApiCacheHandler(), {uid: set() for uid in batch}
-    for n, prop in enumerate((TMDB[media], "P345")):
-        asked = {ids[n]: uid for uid, ids in batch.items() if ids[n] and not found[uid]}
-        if not asked:
-            continue
-        for value, pairs in answer(live, wikidata.story, prop, [*asked]).items():
-            found[asked[value]] = {
-                (kind, _award(name) if kind == "award" else name)
-                for kind, name in pairs
-            }
-        # The links keep it from here.
-        cache.drop(wikidata.story_key(prop, [*asked]))
+    found = {
+        asked[value]: {
+            (kind, _award(name) if kind == "award" else name) for kind, name in pairs
+        }
+        for value, pairs in answer(live, wikidata.story, prop, [*asked]).items()
+    }
+    # The links keep it from here.
+    ApiCacheHandler().drop(wikidata.story_key(prop, [*asked]))
     return found
 
 
@@ -86,13 +82,14 @@ def _award(name: str) -> str:
     return family_key(award_families([name])[0])
 
 
-def sync(live: Callable[[], bool]) -> bool | None:
+def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
     """
     Match the links to the library: titles added since, or last asked over a month
-    ago, are asked about in batches, each kept as it lands; those gone are dropped.
+    ago, are asked about in batches, each kept as it lands: films by TMDb id, shows,
+    then by IMDb id those with no answer; those gone are dropped.
 
     :param live: Tested before each request; False stops it, to go on next time.
-    :return: True for any change; None for none, or stopped before one.
+    :param landed: Called after each change to the links.
     """
     cache, links = ApiCacheHandler(), StoryLinksHandler()
     kept = (cache.get(TITLES) or (None,))[0] or {}
@@ -102,7 +99,7 @@ def sync(live: Callable[[], bool]) -> bool | None:
         cache.put(TITLES, kept, wikidata.TTL_HIT)
     # The service drops it if the library changes meanwhile: then it stays unchecked.
     cache.put(CHECKED, None, 0)
-    changed, stale = False, time.time() - wikidata.TTL_HIT
+    due, stale = {}, time.time() - wikidata.TTL_HIT
     for media, method in METHODS.items():
         rows = fetch_raw(
             method, media, [], None, "story_links", properties=["title", "uniqueid"]
@@ -112,7 +109,7 @@ def sync(live: Callable[[], bool]) -> bool | None:
             continue
         # The cache was cleared meanwhile, here or below: the next look starts again.
         if not cache.get(TITLES):
-            return True
+            return
         rows = [(row, ids) for row in rows if any(ids := _ids(row))]
         titles = {tmdb or imdb: (tmdb, imdb) for _, (tmdb, imdb) in rows}
         old = kept.get(media, {}).get("asked", {})
@@ -126,25 +123,33 @@ def sync(live: Callable[[], bool]) -> bool | None:
         }
         for batch in _batches(old.keys() - titles.keys()):
             links.put(media, dict.fromkeys(batch, ()))
-            changed = True
+            landed()
         # Kept before any refusal, or each look would find the same ones gone.
         cache.put(TITLES, kept, wikidata.TTL_HIT)
-        for batch in _batches(u for u in titles if asked.get(u, 0) < stale):
-            try:
-                found = _ask(media, {uid: titles[uid] for uid in batch}, live)
-            except Unanswered:
-                if cache.get(CHECKED):
-                    cache.put(CHECKED, None, TTL_DOWN)
-                return changed or None
-            if not cache.get(TITLES):
-                return True
-            links.put(media, found)
-            asked |= dict.fromkeys(batch, int(time.time()))
-            cache.put(TITLES, kept, wikidata.TTL_HIT)
-            changed = True
+        due[media] = {u: titles[u] for u in titles if asked.get(u, 0) < stale}
+    # IMDb's last: few titles need it, and its answers can take the longest.
+    for n, props in enumerate((TMDB, dict.fromkeys(METHODS, "P345"))):
+        for media, left in due.items():
+            for batch in _batches([uid for uid, ids in left.items() if ids[n]]):
+                try:
+                    found = _ask(props[media], {left[u][n]: u for u in batch}, live)
+                except Unanswered:
+                    if cache.get(CHECKED):
+                        cache.put(CHECKED, None, TTL_DOWN)
+                    return
+                if not cache.get(TITLES):
+                    return
+                # The rest have an IMDb id still to try.
+                done = [u for u in batch if u in found or n or not left[u][1]]
+                links.put(media, {uid: found.get(uid, ()) for uid in done})
+                for uid in done:
+                    del left[uid]
+                    kept[media]["asked"][uid] = int(time.time())
+                cache.put(TITLES, kept, wikidata.TTL_HIT)
+                landed()
     if cache.get(CHECKED):
-        cache.put(CHECKED, True, DAY)
-    return changed or None
+        # Nothing at all: more likely out of reach than emptied.
+        cache.put(CHECKED, True, DAY if due else TTL_DOWN)
 
 
 def _batches(uids: Iterable[str]) -> Iterator[list[str]]:
@@ -154,8 +159,72 @@ def _batches(uids: Iterable[str]) -> Iterator[list[str]]:
         yield batch
 
 
-# One look over the library at a time, on past the page that asked for it.
-ASIDES = Asides(lambda key, live: sync(wanted))
+# One look over the library at a time, on past the page that asked for it; each batch
+# is told as it lands, so its end is no news.
+ASIDES = Asides(lambda key, live: _look())
+# The last page to ask: its details key and details, and the paths it was served.
+_page = {}
+
+
+def ask(
+    key: tuple[str, ...],
+    found: dict[str, Any],
+    served: dict[str, dict[str, str]],
+    again: Asker,
+) -> None:
+    """
+    Look over the library aside for a page, served again whenever its paths change.
+
+    :param key: Its item's details key (wikidata_details.kept).
+    :param found: Its kept details.
+    :param served: Its paths now.
+    :param again: The served call's re-serve.
+    """
+    _page["last"] = key, found, served
+    ASIDES.ask("library", again)
+
+
+def _look() -> None:
+    """A look over the library, and the page once more, as it may have just asked."""
+    sync(wanted, _landed)
+    _landed()
+
+
+def _landed() -> None:
+    """Links landed or went: serve the page again if they change its paths."""
+    if last := _page.get("last"):
+        key, found, served = last
+        if paths(key, found) != served:
+            ASIDES.tell("library")
+
+
+class Ahead(NamedTuple):
+    """The service's asker of a look over the library with no page open to serve."""
+
+    settled: str = ""
+
+    def __call__(self) -> None:
+        """Nothing: a page that shows links asks for itself."""
+
+    def current(self) -> bool:
+        """Always wanted."""
+        return True
+
+    def open(self) -> bool:
+        """No page: a 429's hold isn't waited out again."""
+        return False
+
+    def settle(self) -> None:
+        """Nothing: it never masks a wait."""
+
+    def unsettle(self) -> None:
+        """Nothing: it never masks a wait."""
+
+
+def look_ahead() -> None:
+    """Look over the library aside, if it's due, before a page needs the links."""
+    if wanted() and not checked():
+        ASIDES.ask("library", Ahead())
 
 
 def paths(key: tuple[str, ...], found: dict[str, Any]) -> dict[str, dict[str, str]]:

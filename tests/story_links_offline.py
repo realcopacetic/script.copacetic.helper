@@ -15,6 +15,7 @@ python tests/story_links_offline.py
 import re
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -42,7 +43,7 @@ vars(sys.modules["xbmcplugin"]).update(
 sys.modules["xbmcvfs"].mkdirs = lambda path: Path(path).mkdir(exist_ok=True) or 1
 sys.path.insert(0, str(HELPER))
 
-from resources.lib.apis import wikidata  # noqa: E402
+from resources.lib.apis import cache, wikidata  # noqa: E402
 from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 
@@ -138,6 +139,11 @@ class LinksCase(unittest.TestCase):
             for kind, value in STORY.get((prop, i), [])
         ]
 
+    def sync(self, live=ALIVE):
+        """A look over the library; the changes it told of are counted in landed."""
+        self.landed = mock.Mock()
+        links.sync(live, self.landed)
+
     def shared(self, key=DUNE, found=FOUND):
         """Each kind's labels with a listing."""
         return {kind: [*named] for kind, named in links.paths(key, found).items()}
@@ -146,14 +152,14 @@ class LinksCase(unittest.TestCase):
 class SyncTest(LinksCase):
     def test_the_first_look(self):
         self.assertFalse(links.checked())
-        self.assertTrue(links.sync(ALIVE))
+        self.sync()
         self.assertTrue(links.checked())
         self.assertEqual(
             self.asked,
             [
                 ("P4947", ["438631", "841", "1", "2"]),
-                ("P345", ["tt5"]),  # with no TMDb id
                 ("P4983", ["10"]),
+                ("P345", ["tt5"]),  # with no TMDb id
             ],
         )
         # the answers live in the links alone
@@ -174,13 +180,14 @@ class SyncTest(LinksCase):
         )
 
     def test_a_change_asks_only_whats_new(self):
-        links.sync(ALIVE)
+        self.sync()
         self.asked.clear()
-        self.assertIsNone(links.sync(ALIVE))  # no news: nothing served again
+        self.sync()
+        self.landed.assert_not_called()
         self.library["movie"][2:4] = [film(7, "Arrival", "3")]  # two gone, one new
         ApiCacheHandler().drop(links.CHECKED)  # the service, on the library's change
         self.assertFalse(links.checked())
-        self.assertTrue(links.sync(ALIVE))
+        self.sync()
         self.assertEqual(self.asked, [("P4947", ["3"])])
         self.assertEqual(
             StoryLinksHandler().titles("award", "academy award"), {("movie", "438631")}
@@ -188,33 +195,54 @@ class SyncTest(LinksCase):
         # a month on, all are asked again
         self.asked.clear()
         with mock.patch.object(wikidata, "TTL_HIT", -1):
-            self.assertTrue(links.sync(ALIVE))
+            self.sync()
         self.assertEqual(self.asked[0], ("P4947", ["438631", "841", "3"]))
 
     def test_unanswered_goes_on_next_time(self):
         with mock.patch.object(wikidata, "STORY_IDS", 2):
-            self.assertIsNone(links.sync(lambda: False))  # the setting is off
+            self.sync(lambda: False)  # the setting is off
             self.refuse = HttpError(None)
-            self.assertIsNone(links.sync(ALIVE))
+            self.sync()
             self.assertTrue(links.checked())  # no new look for 5 minutes
             self.assertEqual(self.asked, [])
             self.refuse = None
             ApiCacheHandler().clear("wikidata:story:%")  # past the failure's 5 minutes
             alive = iter((True, False))
-            self.assertTrue(links.sync(lambda: next(alive)))  # one batch in
+            self.sync(lambda: next(alive))  # one batch in
             self.assertEqual(self.asked, [("P4947", ["438631", "841"])])
-            self.assertTrue(links.sync(ALIVE))
+            self.sync()
             self.assertTrue(links.checked())
             self.assertEqual(self.asked[1], ("P4947", ["1", "2"]))
 
+    def test_a_failed_imdb_look_holds_up_no_others(self):
+        def slow(query):
+            if "P345" in query:
+                raise HttpError(None)
+            return self.sparql(query)
+
+        with mock.patch.object(wikidata, "sparql", slow):
+            self.sync()
+        self.assertEqual(self.landed.call_count, 2)
+        self.assertEqual(
+            links.titles("set", ARRAKIS),
+            {"movie": {1: "Dune", 2: "Dune"}, "tvshow": {1: "Dune"}},
+        )
+        # past the failure's 5 minutes, only what it held is asked again
+        ApiCacheHandler().clear("wikidata:story:%")
+        self.asked.clear()
+        self.sync()
+        self.assertEqual(self.asked, [("P345", ["tt5"])])
+
     def test_one_gone_while_refused_is_news_once(self):
-        links.sync(ALIVE)
+        self.sync()
         self.library["movie"][2:4] = [film(7, "Arrival", "3")]
         ApiCacheHandler().drop(links.CHECKED)
         self.refuse = HttpError(None)
-        self.assertTrue(links.sync(ALIVE))
+        self.sync()
         self.assertTrue(links.checked())
-        self.assertIsNone(links.sync(ALIVE))
+        self.landed.assert_called_once()
+        self.sync()
+        self.landed.assert_not_called()
 
     def test_cleared_meanwhile_starts_again(self):
         def clearing(query):
@@ -227,13 +255,13 @@ class SyncTest(LinksCase):
             mock.patch.object(wikidata, "STORY_IDS", 2),
             mock.patch.object(wikidata, "sparql", clearing),
         ):
-            links.sync(ALIVE)
+            self.sync()
             self.assertFalse(links.checked())
-        links.sync(ALIVE)
+        self.sync()
         self.assertEqual(links.titles("set", ARRAKIS)["movie"], {1: "Dune", 2: "Dune"})
 
     def test_cleared_during_the_library_read_starts_again(self):
-        links.sync(ALIVE)
+        self.sync()
 
         def clearing(method, media, *args, **kwargs):
             if media == "tvshow":
@@ -242,8 +270,8 @@ class SyncTest(LinksCase):
             return self.library[media]
 
         with mock.patch.object(links, "fetch_raw", clearing):
-            links.sync(ALIVE)
-        links.sync(ALIVE)
+            self.sync()
+        self.sync()
         self.assertEqual(links.titles("set", ARRAKIS)["movie"], {1: "Dune", 2: "Dune"})
 
     def test_a_change_meanwhile_stays_unchecked(self):
@@ -252,29 +280,31 @@ class SyncTest(LinksCase):
             return self.sparql(query)
 
         with mock.patch.object(wikidata, "sparql", changing):
-            self.assertTrue(links.sync(ALIVE))
+            self.sync()
         self.assertFalse(links.checked())
 
     def test_a_library_out_of_reach_keeps_the_links(self):
-        links.sync(ALIVE)
+        self.sync()
         self.library = {"movie": [], "tvshow": []}
-        self.assertIsNone(links.sync(ALIVE))
+        self.sync()
+        hold = ApiCacheHandler()._get_one("key = ?", (links.CHECKED,))["expires_at"]
+        self.assertLess(hold, time.time() + 301)  # not a day
         self.assertEqual(
             self.shared(), {"set": ["Arrakis"], "award": ["Academy Award"]}
         )
 
     def test_cleared_answers_start_again(self):
-        links.sync(ALIVE)
+        self.sync()
         ApiCacheHandler().clear("wikidata:%")  # Clear Wikidata's answers
         self.library["movie"].pop(2)
-        links.sync(ALIVE)
+        self.sync()
         self.assertEqual(links.titles("award", "academy award")["movie"], {1: "Dune"})
 
 
 class PathsTest(LinksCase):
     def test_a_chip_leads_somewhere_else(self):
         self.assertEqual(self.shared(), {})  # no look yet
-        links.sync(ALIVE)
+        self.sync()
         # Budapest is Dune's alone: Evita, in Hungary, isn't in Budapest
         self.assertEqual(
             self.shared(), {"set": ["Arrakis"], "award": ["Academy Award"]}
@@ -288,14 +318,14 @@ class PathsTest(LinksCase):
             "movie": [film(1, "Dune", "438631"), film(9, "Dune 4K", "438631")],
             "tvshow": [],
         }
-        links.sync(ALIVE)
+        self.sync()
         self.assertEqual(self.shared(), {})
         self.assertEqual(
             links.titles("set", ARRAKIS)["movie"], {1: "Dune", 9: "Dune 4K"}
         )
 
     def test_a_path_reads_back(self):
-        links.sync(ALIVE)
+        self.sync()
         found = {"awards": ["R&B Award"], "links": {"set": {"Tom & Co, (a)": ARRAKIS}}}
         path = links.paths(DUNE, found)["set"]["Tom & Co, (a)"]
         self.assertNotRegex(path, r"[,() ]")  # safe in a skin's builtin
@@ -333,7 +363,7 @@ class StoryTest(LinksCase):
         self.addCleanup(STORY[("P4947", "2")].pop)
         STORY[("P4947", "438631")].append(("about", "Q6"))
         self.addCleanup(STORY[("P4947", "438631")].pop)
-        links.sync(ALIVE)
+        self.sync()
         plain = self.band()
         self.assertFalse([key for key in plain if "path" in key or "links" in key])
         self.assertEqual(plain["wikidata_about_1"], "prophecy")
@@ -354,7 +384,7 @@ class StoryTest(LinksCase):
         )
 
     def test_a_place_that_is_a_subject_too_opens_the_place(self):
-        links.sync(ALIVE)
+        self.sync()
         StoryLinksHandler().put("movie", {"841": [("set", ARRAKIS), ("about", "Q5")]})
         StoryLinksHandler().put("movie", {"1": [("about", "Q5")]})
         found = FOUND | {
@@ -388,13 +418,46 @@ class StoryTest(LinksCase):
             self.assertEqual(found, seen, (key, width))
         self.assertFalse(wikidata_details.first_in_view(band, set(), len, 99, *sizes))
 
+    def test_a_page_is_served_as_its_links_land(self):
+        served = []
+
+        def again():
+            band = self.band(asker, story_paths="true")
+            served.append((len(self.asked), [k for k in band if k.endswith("_path")]))
+
+        asker = mock.Mock(side_effect=again)
+        with (
+            mock.patch.object(wikidata, "STORY_IDS", 1),
+            mock.patch.object(cache, "Thread"),  # the test runs the queue
+        ):
+            self.band(asker, story_paths="true")
+            links.ASIDES._drain()
+        place, award = "wikidata_set_in_1_path", "wikidata_awards_1_path"
+        # The second Dune gives the place, Evita the award; the rest change nothing.
+        self.assertEqual(served, [(2, [place]), (3, [place, award])])
+        self.assertTrue(links.checked())
+
+    def test_ahead_looks_only_when_due(self):
+        with (
+            mock.patch.object(cache, "Thread"),
+            mock.patch.object(links, "wanted", return_value=False) as wanted,
+        ):
+            links.look_ahead()
+            self.assertFalse(links.ASIDES.queue)
+            wanted.return_value = True
+            links.look_ahead()
+            links.ASIDES._drain()
+            self.assertTrue(links.checked())
+            links.look_ahead()
+            self.assertFalse(links.ASIDES.queue)
+
     def test_the_library_is_looked_at_aside(self):
         with mock.patch.object(links.ASIDES, "ask") as ask:
             self.band(story_paths="true")  # a plugin call
             ask.assert_not_called()
             self.band("again", story_paths="true")
             ask.assert_called_once_with("library", "again")
-            links.sync(ALIVE)
+            self.sync()
             self.band("again", story_paths="true")
             self.assertEqual(ask.call_count, 1)  # up to date
 
@@ -426,7 +489,7 @@ class TitlesTest(LinksCase):
         return rows, first.kwargs
 
     def test_listings(self):
-        links.sync(ALIVE)
+        self.sync()
         films = {"content": "movies", "category": "X"}
         # a mix by what most of it is
         self.assertEqual(

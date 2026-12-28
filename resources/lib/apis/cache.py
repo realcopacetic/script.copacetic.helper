@@ -34,6 +34,7 @@ _offline = ContextVar("cache_only", default=False)
 _live = ContextVar("while_live", default=lambda: True)
 _unanswered = ContextVar("busy_unanswered", default=None)
 _page = ContextVar("page_open", default=lambda: False)
+_series = ContextVar("in_series", default=False)
 _sending = ContextVar("sending", default=lambda: None)
 
 
@@ -68,6 +69,14 @@ def while_live(live: Callable[[], bool]) -> AbstractContextManager[Callable]:
     :param live: The look-up's live test.
     """
     return _scoped(_live, live)
+
+
+def in_series() -> AbstractContextManager[bool]:
+    """
+    While held, a queue is free again once a request of it is answered, not a second
+    after it began: for one look-up's few requests, never two at a time.
+    """
+    return _scoped(_series, True)
 
 
 def page_open() -> bool:
@@ -195,6 +204,11 @@ def cached(
         cache.put(key, payload, wait)
         return payload
     cache.put(key, payload, ttl[0] if payload else ttl[1])
+    if queue and _series.get():
+        with _slots:
+            # Unless another call has taken the next slot, or a 429 holds it.
+            if home().getProperty(queue) == f"{slot + 1}":
+                home().setProperty(queue, f"{time.time()}")
     return payload
 
 
@@ -358,6 +372,17 @@ class Asides:
             return asker in self.telling or any(
                 asker in askers for askers, _ in self.asked.values()
             )
+
+    def tell(self, key: Hashable) -> None:
+        """
+        Part of a running key's answer landed: its askers serve what there is.
+
+        :param key: What its fetch, the caller, is on.
+        """
+        with self.lock:
+            askers = [*self.asked[key][0]]
+        for asker in askers:
+            asker()
 
     def _drain(self) -> None:
         """A worker: fetch queued keys in turn; it ends, in one hold, with the queue."""
