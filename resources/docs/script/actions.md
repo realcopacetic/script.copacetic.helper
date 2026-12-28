@@ -3110,6 +3110,7 @@ rebuilds as it closes.
 |---|---|---|---|
 | `file` | path | required | The wizard's JSON file, relative to the skin's folder |
 | `when` | condition | none | Read once loaded, just before the first dialog: false asks nothing, e.g. Home left meanwhile |
+| `tag` | text | none | Asks only the steps with this `tag`, after the file's `intros` for it. None asks every step |
 
 The file holds a `steps` list, and optionally `progress`: text with `{step}` and
 `{steps}` (`$LOCALIZE[id]` is expanded), published before each step as
@@ -3117,7 +3118,14 @@ The file holds a `steps` list, and optionally `progress`: text with `{step}` and
 alone in `helper_wizard_step` and `helper_wizard_steps` (for a track, say), for the
 skin's dialog to show. It is set once the last dialog has closed, so the label never changes
 on screen. The total counts the steps asked so far and those still to come whose
-condition holds now, so it can grow when a step's condition turns true. Each step:
+condition holds now, so it can grow when a step's condition turns true.
+With a `tag`, only that run's steps count.
+
+The file can also hold `intros`: an object of tag to a list of steps, asked first in
+that tag's run and never in the full one, e.g. a welcome of its own. Copacetic asks
+its set-up wizard's `music` steps again once music first appears in the library.
+
+Each step:
 
 | Key | What it does |
 |---|---|
@@ -3128,6 +3136,7 @@ condition holds now, so it can grow when a step's condition turns true. Each ste
 | `on_no`, `on_yes`, `on_custom`, `on_back` | Entries run in order for that answer |
 | `end` | Answers that end the wizard once their entries have run, e.g. `["no", "back"]` |
 | `group` | Steps with the same group share one number in `progress`, e.g. an add-on's install, switch-on and sign-in |
+| `tag` | A name for a part of the wizard: `tag=` runs only the steps that carry it. A full run asks them too |
 | `counted` | `false` leaves the step out of `progress` (the property is cleared for it), e.g. a welcome |
 | `options` | Makes the step a select dialog, under `heading`: an object of value to label, listed in order. Picking one answers `select` |
 | `current` | With `options`: an infolabel read as the step comes up; the option with that value is focused, else the first |
@@ -3172,4 +3181,5 @@ leaves them to the wizard's own rebuild.
 
 ```xml
 <onclick>RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json)</onclick>
+<onclick>RunScript(script.copacetic.helper,action=wizard,file=extras/wizards/setup.json,tag=music)</onclick>
 ```
