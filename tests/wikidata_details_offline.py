@@ -125,7 +125,7 @@ CREATED = {
     "Q921": item("Q921", "Jane Doe"),
     "Q922": item("Q922", "John Roe"),
 }
-# An album with three awards, BIO of them asked
+# An album with three awards, BIO of them shown
 AWARDED = {
     "Q940": item("Q940", "Album", P436=["rg-940"], P166=["Q941", "Q942", "Q943"]),
     "Q941": item("Q941", "Grammy Award"),
@@ -541,7 +541,7 @@ class DetailsTest(WikidataCase):
         self.assertEqual(
             found["awards"], ["Grammy Award", "Mercury Prize", "Polaris Prize"]
         )
-        self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")  # AWARDS asked
+        self.assertEqual(self.asked[-1], "labels Q941|Q942|Q943")
 
     def test_kept_before_the_new_values(self):
         # details kept by an older helper (no P915, two awards) are read as stale,
@@ -566,7 +566,7 @@ class DetailsTest(WikidataCase):
         self.assertEqual(wd.kept(("movie", "999", "")), (None, False))
 
     def test_film_awards(self):
-        # a film's or show's (N260), AWARDS in the story's labels request
+        # a film's or show's (N260), in the story's labels request
         self.entities |= AWARDED | {
             "Q934": item("Q934", "Awarded", P4947=["934"], P166=["Q941", "Q942"]),
         }
@@ -610,7 +610,7 @@ class DetailsTest(WikidataCase):
         )
 
     def test_awards_past_one_familys_categories(self):
-        # AWARDS labelled, so a second family behind six of one is reached (review)
+        # more labelled than shown, so a second family behind six of one is reached
         grammys = [f"Q95{n}" for n in range(7)]
         self.entities |= {
             "Q935": item("Q935", "Album", P436=["rg-935"], P166=[*grammys, "Q942"]),
@@ -620,6 +620,35 @@ class DetailsTest(WikidataCase):
         found = wd.details(("album", "rg-935"), ALIVE)
         self.assertEqual(
             wd.award_families(found["awards"]), ["Grammy Award", "Mercury Prize"]
+        )
+
+    def test_awards_fill_one_labels_request(self):
+        # each award once, as many as the request has room for: never a second one
+        won = [f"Q96{n:02}" for n in range(60)]
+        self.entities |= {
+            "Q937": item(
+                "Q937", "Show", P4983=["937"], P840=["Q84"], P166=won[:1] * 30 + won
+            ),
+            "Q938": item("Q938", "Album", P436=["rg-938"], P166=won),
+            "Q939": item("Q939", "Band", P434=["m-939"], P740=["Q84"], P166=won),
+            **{q: item(q, f"Award {q}") for q in won},
+            won[40]: item(won[40], "Golden Globe Award for Best Drama Series"),
+        }
+        for key, others in (
+            (("tvshow", "937", ""), ["Q84"]),
+            (("album", "rg-938"), []),
+            (("artist", "m-939"), ["Q84"]),
+        ):
+            # forgotten, so each look-up asks for every label
+            ApiCacheHandler().clear("wikidata:labels:%")
+            self.asked.clear()
+            found = wd.details(key, ALIVE)
+            labels = [ask for ask in self.asked if ask.startswith("labels ")]
+            room = won[: 50 - len(others)]
+            self.assertEqual(labels, [f"labels {'|'.join(others + room)}"])
+            self.assertEqual(len(found["awards"]), len(room))
+        self.assertEqual(
+            wd.leading_awards(found["awards"], wd.MAJOR)[0], "Golden Globe Award"
         )
 
     def test_unanswered_keeps_nothing(self):
@@ -1448,8 +1477,8 @@ class ServeTest(WikidataCase):
         }
 
     def test_the_biography_look_up(self):
-        # no request of its own: the members and the first AWARDS awards ride the
-        # labels request, so their families have room to merge
+        # no request of its own: the members and the awards ride the labels request,
+        # so the awards' families have room to merge
         self.daft_punk_bio()
         found = wd.details(("artist", DAFT_PUNK), ALIVE)
         awards = "Q1027880|Q1542147|Q904528|Q3334536|Q926"
@@ -2235,6 +2264,27 @@ class BandTest(unittest.TestCase):
         fitted = wd.bio_band("song", found, chip, 1200, (60, 15), {})
         self.assertEqual(fitted.keys(), {"wikidata_lyricist_1", "wikidata_producer_1"})
         self.assertEqual(len(wd.bio_band("song", found, chip, 1247, (60, 15), {})), 3)
+
+    def test_music_awards_major_first(self):
+        # the Grammys, then a film's major ones, then Wikidata's order; details kept
+        # by an older helper too, as the order is made on each serve
+        chip = lambda name: 10 * len(name) + 24
+        awards = [
+            "Echo Music Prize",
+            "Polar Music Prize",
+            "Academy Award for Best Original Song",
+            "Grammy Award for Album of the Year",
+            "Grammy Award for Best New Artist",
+        ]
+        for awarded, shown in (
+            (awards, ["Grammy Award", "Academy Award"]),
+            (awards[:3], ["Academy Award", "Echo Music Prize"]),
+            (awards[:2], ["Echo Music Prize", "Polar Music Prize"]),
+        ):
+            for kind in ("artist", "album"):
+                found = {"awards": awarded}
+                band = wd.bio_band(kind, found, chip, 1480, (60, 15), {})
+                self.assertEqual([*band.values()], shown)
 
     def test_joined(self):
         self.assertEqual(wd.joined([]), "")

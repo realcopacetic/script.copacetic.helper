@@ -94,8 +94,6 @@ DROPS = (
 BIO = 2
 LISTED = 6
 FAMILY = re.compile(r"(.+?\b(?:awards?|prize)) for ", re.IGNORECASE)
-# More awards than shown, as one family's categories often lead; labels go 50 a request.
-AWARDS = 24
 # The awards a film's or show's band leads with, best known first, by how their
 # families' names start.
 MAJOR = (
@@ -108,10 +106,11 @@ MAJOR = (
     "Golden Lion",
     "Golden Bear",
 )
+# An artist's or album's, the Grammys first.
+MUSIC_MAJOR = ("Grammy Award", *MAJOR)
 ARTIST_BIO = {
     "members": ("P527", LISTED),
     "member_of": ("P463", LISTED),
-    "awards": ("P166", AWARDS),
     "influences": ("P737", BIO),
 }
 # Each kind's band: its columns as the skin draws them, then its overflow cuts in turn.
@@ -229,7 +228,7 @@ def story_chips(
         "universe": [universe] if universe and not repeats else [],
         "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
         "original_language": [language] if language else [],
-        "awards": sorted(award_families(found.get("awards", [])), key=_major)[:BIO],
+        "awards": leading_awards(found.get("awards", []), MAJOR)[:BIO],
     }
     one = sum(map(len, columns.values())) < 2
     return columns | {"part_of": [collection] if collection and one else []}
@@ -268,10 +267,20 @@ def family_key(family: str) -> str:
     return family.casefold().removesuffix("s")
 
 
-def _major(family: str) -> int:
-    """An award family's place in MAJOR; after them all for any other."""
-    starts = (n for n, name in enumerate(MAJOR) if family.startswith(name))
-    return next(starts, len(MAJOR))
+def leading_awards(awards: list[str], major: tuple[str, ...]) -> list[str]:
+    """
+    Awards by family, the major ones first, the others in Wikidata's order.
+
+    :param awards: The awards' labels.
+    :param major: How the major families' names start, best known first.
+    :return: Their families' names.
+    """
+
+    def place(family: str) -> int:
+        starts = (n for n, name in enumerate(major) if family.startswith(name))
+        return next(starts, len(major))
+
+    return sorted(award_families(awards), key=place)
 
 
 def fit_band(
@@ -379,7 +388,7 @@ def bio_band(
 ) -> dict[str, str]:
     """
     A Biography or About tab's band (BIOS' kind), fitted as the story band is: BIO
-    chips a column at most, awards by family; scroll cuts none.
+    chips a column at most, awards by family (MUSIC_MAJOR's first); scroll cuts none.
 
     :param kind: artist, painter, painting, album or song.
     :param found: The details: each column's labels by its key; none for none.
@@ -391,7 +400,7 @@ def bio_band(
     :return: The band's wikidata_{column}_{n} and _caption_wide properties.
     """
     keys, drops = BIOS[kind]
-    found = found | {"awards": award_families(found.get("awards", []))}
+    found = found | {"awards": leading_awards(found.get("awards", []), MUSIC_MAJOR)}
     columns = {key: found.get(key, [])[:BIO] for key in keys}
     return fit_band(columns, chip, width, gaps, captions, () if scroll else drops, dict)
 
@@ -467,6 +476,15 @@ def _once(*groups: list[str]) -> list[str]:
     return [*dict.fromkeys(qid for group in groups for qid in group)]
 
 
+def _awards(claims: dict[str, list], others: list[str]) -> list[str]:
+    """
+    An item's awards to label, each once (a show can win one every year): as many as
+    fill the last request its other labels need, so they never add one.
+    """
+    room = wikidata.BATCH - len(set(others)) % wikidata.BATCH
+    return _once(claims.get("P166", []))[:room]
+
+
 def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     """
     A film's or show's details: composers (names and MusicBrainz ids), creators, its
@@ -482,7 +500,6 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
     composers, sources = claims.get("P86", []), claims.get("P144", [])
     places, filmed = (claims.get(p, [])[:PLACES] for p in ("P840", "P915"))
     periods, subjects = (claims.get(p, [])[:LOOKED] for p in ("P2408", "P921"))
-    awards = claims.get("P166", [])[:AWARDS]
     universes = (claims.get("P1434") or claims.get("P8345", []))[:1]
     creators = claims.get("P170", []) if kind == "tvshow" else []
     albums = _once(claims.get("P406", []), ask(wikidata.having, "P9899", qid))
@@ -496,8 +513,10 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         None,
     )
     authors = source["claims"].get("P50", []) if source else []
-    story = [*universes, *places, *periods, *subjects, *filmed, *awards]
-    names = ask(wikidata.labels, [*authors, *creators, *story])
+    story = [*universes, *places, *periods, *subjects, *filmed]
+    others = [*authors, *creators, *story]
+    awards = _awards(claims, others)
+    names = ask(wikidata.labels, [*others, *awards])
     return {
         "music_by": [*filter(None, (linked[q]["label"] for q in composers))],
         "created_by": _labelled(names, creators),
@@ -536,7 +555,7 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
     """
     An artist's details: its labels and instruments (NAMES named, an instrument
     capitalised), where it formed or was born, its Biography line's and band's labels
-    (ARTIST_BIO), and its influences' MusicBrainz ids by label.
+    (ARTIST_BIO, awards), and its influences' MusicBrainz ids by label.
     """
     if not (found := _item(ask, "P434", mbid)):
         return {}
@@ -547,15 +566,14 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
     bio = {
         key: claims.get(prop, [])[:asked] for key, (prop, asked) in ARTIST_BIO.items()
     }
-    names = ask(
-        wikidata.labels,
-        [
-            *signed[:NAMES],
-            *filter(None, [place]),
-            *played[:NAMES],
-            *(qid for qids in bio.values() for qid in qids),
-        ],
-    )
+    others = [
+        *signed[:NAMES],
+        *filter(None, [place]),
+        *played[:NAMES],
+        *(qid for qids in bio.values() for qid in qids),
+    ]
+    awards = _awards(claims, others)
+    names = ask(wikidata.labels, [*others, *awards])
     # An unlabelled label is left out of the names, so it counts in more.
     shown = [*filter(None, map(names.get, signed[:NAMES]))]
     influences = ask(wikidata.items, bio["influences"])
@@ -567,6 +585,7 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
         "instruments": instruments,
         "instruments_more": len(played) - len(instruments),
         **{key: _labelled(names, qids) for key, qids in bio.items()},
+        "awards": _labelled(names, awards),
         # story_info matches library artists by these.
         "influence_mbids": {
             names[q]: mbids[0]
@@ -584,13 +603,13 @@ def _artist(ask: Callable, mbid: str) -> dict[str, Any]:
 def _album(ask: Callable, group: str) -> dict[str, Any]:
     """
     An album's details by its release group: its producers, its awards (its About
-    band's, AWARDS), and the films and shows it was made for (its P9899, and items
-    whose P406 names it) as [type, id kind, id].
+    band's), and the films and shows it was made for (its P9899, and items whose P406
+    names it) as [type, id kind, id].
     """
     if not (found := _item(ask, "P436", group)):
         return {}
     qid, claims = found
-    producers, awards = claims.get("P162", []), claims.get("P166", [])[:AWARDS]
+    producers, awards = claims.get("P162", []), _awards(claims, [])
     films = _once(claims.get("P9899", []), ask(wikidata.having, "P406", qid))
     linked = ask(wikidata.items, [*producers, *films])
     return {
