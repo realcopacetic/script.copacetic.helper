@@ -29,6 +29,9 @@ from resources.lib.shared.utilities import (
     to_int,
 )
 
+# Titles story_titles asks for in one call.
+TITLES_ASKED = 500
+
 
 class CreditHandlers:
     """
@@ -206,6 +209,58 @@ class CreditHandlers:
         Build a container of movies and TV shows in genre ``self.label``.
         """
         pass
+
+    @log.duration
+    def story_titles(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of the library films and TV shows that share a place, subject,
+        universe or award (kind=, value=), as metadata's story_paths names them.
+
+        :return: List of directory items for Kodi, or None if empty.
+        """
+        from xbmcplugin import (
+            SORT_METHOD_DATEADDED,
+            SORT_METHOD_TITLE_IGNORE_THE,
+            SORT_METHOD_VIDEO_RATING,
+            SORT_METHOD_VIDEO_YEAR,
+        )
+
+        from resources.lib.shared import story_links
+
+        if not self._require("kind", "value"):
+            return
+        found = story_links.titles(self.params["kind"], self.params["value"])
+        sort = {"method": "title", "ignorearticle": True}
+        items, counts = [], {}
+        for kind, titles in found.items():
+            # JSON-RPC has no id filter, so match by title, then by id; in lots, as
+            # SQLite takes no more than 1,000 ORs.
+            names = sorted({*titles.values()})
+            rows = [
+                row
+                for start in range(0, len(names), TITLES_ASKED)
+                for row in fetch_raw(
+                    story_links.METHODS[kind],
+                    kind,
+                    [title_filter(names[start : start + TITLES_ASKED])],
+                    sort,
+                    "story_titles",
+                )
+                if row[f"{kind}id"] in titles
+            ]
+            items += build_items(rows, kind, apply_videoinfotag)
+            counts[f"{kind}s"] = len(rows)
+        # A mix is laid out as what most of it is, as a library list would be.
+        content = max(counts, key=counts.get, default="movies")
+        set_plugincontent(content=content, category=self.label)
+        for method in (
+            SORT_METHOD_TITLE_IGNORE_THE,
+            SORT_METHOD_VIDEO_YEAR,
+            SORT_METHOD_VIDEO_RATING,
+            SORT_METHOD_DATEADDED,
+        ):
+            set_plugincontent(sort_method=method)
+        return items or None
 
     @role_endpoint(
         field="studio",
