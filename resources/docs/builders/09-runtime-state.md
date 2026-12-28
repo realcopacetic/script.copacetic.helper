@@ -80,6 +80,7 @@ RunScript(script.copacetic.helper,action=dynamic_settings_window,name=widgetsett
 | `controls_from` | Comma-separated mapping names | — | Also load these mappings' controls — see below |
 | `item` | A mapping item name | — | List only that item's entries — see below |
 | `host` | A window name | — | Bind the session to a real window — see [Hosting](#hosting--binding-an-editor-to-a-real-window) |
+| `open_delay` | Milliseconds, a whole number | `0` | Wait this long before opening, for example until a slide on the host window has ended: Kodi draws nothing while it reads the window's XML. With `host`, a `host_exit_target` set meanwhile is followed as the window opens (see [the exit verdict](#hosting--binding-an-editor-to-a-real-window)) |
 | `host_focus` | A control id | — | Where focus lands when the window opens, with or without `host`; Back on it closes the window. It must be visible and able to take focus when the window opens, as the first action is handled as pressed on it. Without it, focus goes to the list. |
 | `first_focus` | A control id, or empty | `host_focus` | Where focus lands when the window opens, in place of `host_focus`, which still takes Back. Empty (an empty `$INFO`) means `host_focus`. The same rules apply: visible and able to take focus at once. |
 | `optional_buttons` | `reset`, `close` (comma-separated) or `none` | `reset,close` | The optional buttons your window has, Reset (414) and Close (415); only these are looked up — see [What your window XML must contain](#what-your-window-xml-must-contain) |
