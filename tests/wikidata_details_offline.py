@@ -2716,7 +2716,7 @@ class RefreshTest(WikidataCase):
         self.library["album"] = {"musicbrainzreleasegroupid": "rg-940"}
         self.assertEqual(
             library.api_rows("album", 3),
-            ([], ["wikidata:details:2:album:rg-940", "wikidata:having:P436=rg-940"]),
+            ([], ["wikidata:details:3:album:rg-940", "wikidata:having:P436=rg-940"]),
         )
 
     def test_exact_keys(self):

@@ -9,7 +9,7 @@ Called by plugin/areas (metadata, music), shared/art_details.py and script/libra
 import re
 from contextlib import suppress
 from functools import partial
-from typing import Any, Callable
+from typing import Any, Callable, Collection
 
 from xbmc import Monitor
 
@@ -56,8 +56,8 @@ WRITTEN = {
     "Q8274": "manga",
 }
 # Cache kind, raised when a look-up gains a value; OLDER kinds read as stale.
-DETAILS = "details:2"
-OLDER = ("details",)
+DETAILS = "details:3"
+OLDER = ("details:2", "details")
 NAMES = 2
 # More periods and subjects labelled than shown, as some are filtered out.
 LOOKED = 6
@@ -189,7 +189,12 @@ def properties(
 
 
 def story_chips(
-    found: dict[str, Any], title: str, year: int, collection: str, language: str = ""
+    found: dict[str, Any],
+    title: str,
+    year: int,
+    collection: str,
+    language: str = "",
+    first: Collection[str] = (),
 ) -> dict[str, list[str]]:
     """
     A film's or show's story band by column, before fitting: places, period (a named
@@ -201,6 +206,7 @@ def story_chips(
     :param year: Its year; 0 for none.
     :param collection: A film's set; "" for none.
     :param language: Its original language's name; "" for none.
+    :param first: Subjects that lead About's, so its cut to SUBJECTS keeps them.
     :return: Each column's chips.
     """
     periods = [p for p in found.get("periods", []) if not _near(p, year)]
@@ -218,7 +224,7 @@ def story_chips(
     columns = {
         "places": places,
         "period": [period] if period else [],
-        "about": about[:SUBJECTS],
+        "about": sorted(about, key=lambda s: s not in first)[:SUBJECTS],
         "universe": [universe] if universe and not repeats else [],
         "filmed_in": [p for p in found.get("filmed_in", []) if p not in places],
         "original_language": [language] if language else [],
@@ -252,8 +258,13 @@ def award_families(awards: list[str]) -> list[str]:
     families = {}
     for award in awards:
         name = match[1] if (match := FAMILY.match(award)) else award
-        families.setdefault(name.casefold().removesuffix("s"), name)
+        families.setdefault(family_key(name), name)
     return [*families.values()]
+
+
+def family_key(family: str) -> str:
+    """An award family's name as matched: no case, nor the plural of Academy Awards."""
+    return family.casefold().removesuffix("s")
 
 
 def _major(family: str) -> int:
@@ -466,6 +477,16 @@ def _video(kind: str, ask: Callable, tmdb: str, imdb: str) -> dict[str, Any]:
         "universe": next(iter(_labelled(names, universes)), ""),
         "filmed_in": _labelled(names, filmed),
         "awards": _labelled(names, awards),
+        # story_links finds the library's other titles by these.
+        "links": {
+            kind: {names[q]: q for q in qids if names[q]}
+            for kind, qids in (
+                ("set", places),
+                ("about", [*subjects, *periods]),
+                ("universe", universes),
+                ("filmed", filmed),
+            )
+        },
         "soundtracks": [
             group for q in albums for group in linked[q]["claims"].get("P436", [])
         ],

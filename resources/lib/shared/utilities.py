@@ -645,11 +645,17 @@ def clear_cache(**kwargs: str) -> None:
     from resources.lib.shared.sqlite import (
         ApiCacheHandler,
         ArtworkCacheHandler,
+        StoryLinksHandler,
         TruncateCacheHandler,
         damaged,
     )
 
-    handlers = ArtworkCacheHandler(), ApiCacheHandler(), TruncateCacheHandler()
+    handlers = (
+        ArtworkCacheHandler(),
+        ApiCacheHandler(),
+        StoryLinksHandler(),
+        TruncateCacheHandler(),
+    )
     try:
         for handler in handlers:
             handler.clear_all()

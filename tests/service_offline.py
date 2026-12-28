@@ -1330,11 +1330,12 @@ class PlayedVersion(unittest.TestCase):
                 service.onNotification("xbmc", f"AudioLibrary.{end}", "null")
             self.assertEqual(service._video_update.call_count, 2)
         # each end, inactive too, drops the genre ids genre_paths caches; music's, the
-        # artists' places too, and its clean's the kept mixes
+        # artists' places too, and its clean's the kept mixes; video's, the story links'
+        # check
         genres, places = "library:genres:%", "library:artist-places"
         self.assertEqual(
             cache.return_value.clear.call_args_list,
-            [call(genres)] * 3
+            [call(genres, "wikidata:linked")] * 3
             + [call(genres, places), call(genres, places, "library:mix:%")],
         )
         with patch.object(monitor, "ApiCacheHandler") as cache:
@@ -1378,7 +1379,11 @@ class PlayedVersion(unittest.TestCase):
                 service.onNotification("xbmc", "VideoLibrary.OnUpdate", update)
         self.assertEqual(
             cache.return_value.drop.call_args_list,
-            [call("library:genres:movie"), call("library:genres:tvshow")],
+            [
+                call("library:genres:movie"),
+                call("wikidata:linked"),
+                call("library:genres:tvshow"),
+            ],
         )
         cache.return_value.clear.assert_not_called()  # a scan's end drops them all
         service.player_monitor, service._video_update = Mock(), Mock()

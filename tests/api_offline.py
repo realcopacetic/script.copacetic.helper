@@ -2423,7 +2423,7 @@ class DeezerTest(Base):
         # none kept: its Wikidata details' key and the first search's
         self.assertEqual(
             keys,
-            [f"wikidata:details:2:artist:{QOTSA}", f"wikidata:having:P434={QOTSA}"],
+            [f"wikidata:details:3:artist:{QOTSA}", f"wikidata:having:P434={QOTSA}"],
         )
         self.assertEqual(self.cache.expire(*patterns), 3)
         self.net.answers = [URLError("offline"), URLError("offline")]
@@ -4324,7 +4324,7 @@ class TheIntroDbTest(Base):
         # the show's Wikidata details, none kept: their key, the first search's
         self.assertEqual(
             keys,
-            ["wikidata:details:2:tvshow:1396:tt0903747", "wikidata:having:P4983=1396"],
+            ["wikidata:details:3:tvshow:1396:tt0903747", "wikidata:having:P4983=1396"],
         )
         self.assertEqual(self.cache.expire(*patterns), 1)
         details["uniqueid"] = {"tmdb": "299534", "imdb": "tt4154796"}
@@ -4337,7 +4337,7 @@ class TheIntroDbTest(Base):
                     "theintrodb:movie:imdb:tt4154796:%",
                 ],
                 [
-                    "wikidata:details:2:movie:299534:tt4154796",
+                    "wikidata:details:3:movie:299534:tt4154796",
                     "wikidata:having:P4947=299534",
                 ],
             ),

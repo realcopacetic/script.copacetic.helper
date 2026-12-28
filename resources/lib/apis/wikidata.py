@@ -66,6 +66,22 @@ _DATES = ("born", "died")
 # The calendar model of a date entered as Julian.
 JULIAN = "Q1985786"
 
+# Ids a story query takes: a URL of about 4 KB, answered in 1 to 6 seconds.
+STORY_IDS = 300
+# Each film's or show's story values, a row per value; places with those that hold them.
+_STORY = """SELECT DISTINCT ?id ?kind ?value WHERE {
+  VALUES ?id { %(ids)s }
+  ?item wdt:%(prop)s ?id .
+  { ?item wdt:P840/wdt:P131* ?value BIND("set" AS ?kind) }
+  UNION { ?item wdt:P840/wdt:P17 ?value BIND("set" AS ?kind) }
+  UNION { ?item wdt:P915/wdt:P131* ?value BIND("filmed" AS ?kind) }
+  UNION { ?item wdt:P915/wdt:P17 ?value BIND("filmed" AS ?kind) }
+  UNION { ?item wdt:P921|wdt:P2408 ?value BIND("about" AS ?kind) }
+  UNION { ?item wdt:P1434|wdt:P8345 ?value BIND("universe" AS ?kind) }
+  UNION { ?item wdt:P166/rdfs:label ?value FILTER(LANG(?value) IN ("en", "mul"))
+    BIND("award" AS ?kind) }
+}"""
+
 # The first painter a search finds; srlimit doesn't cap the answer, the ordinal does.
 _SEARCH = """SELECT ?artist ?artistLabel WHERE {
   SERVICE wikibase:mwapi {
@@ -462,6 +478,34 @@ def rail(kind: str, qid: str) -> list[list] | None:
 
     key = f"wikidata:{RAIL_KINDS[kind]}:{qid}"
     return cached(key, fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
+
+
+def story(prop: str, ids: list[str]) -> dict[str, list[list[str]]] | None:
+    """
+    What films or shows are set in, about, filmed in and part of, and their awards,
+    in one query: a place with every place that holds it, so Budapest is in Hungary.
+
+    :param prop: The ids' property, e.g. P4947 (a film's TMDb id).
+    :param ids: Up to STORY_IDS of them.
+    :return: Each id's [kind, value] pairs (set, filmed, about, universe: a Q-id;
+        award: its label), an id with none left out; None when unknown.
+    """
+
+    def fetch() -> dict[str, list[list[str]]]:
+        found = {}
+        quoted = " ".join(f'"{_literal(value)}"' for value in ids)
+        for row in sparql(_STORY % {"prop": prop, "ids": quoted}):
+            kind, value = row["kind"]["value"], row["value"]["value"]
+            if kind == "award" or (value := _qid(value)):
+                found.setdefault(row["id"]["value"], []).append([kind, value])
+        return found
+
+    return cached(story_key(prop, ids), fetch, (TTL_HIT, TTL_EMPTY), NEXT_CALL)
+
+
+def story_key(prop: str, ids: list[str]) -> str:
+    """The api_cache key story keeps its answer under, for a caller done with it."""
+    return f"wikidata:story:{prop}:{','.join(ids)}"
 
 
 def kept(kind: str, key: str) -> tuple[Any, bool]:

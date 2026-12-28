@@ -447,8 +447,10 @@ class MetadataHandlers:
         :param chip: A chip's width.
         :param width: The band's width.
         :param language: Its original language; "" for none.
-        :return: The band's wikidata_{column}_{n} and {column}_caption_wide properties.
+        :return: The band's wikidata_{column}_{n} and {column}_caption_wide properties;
+            with story_paths, each {n}_path and wikidata_band_links.
         """
+        from resources.lib.shared import story_links
         from resources.lib.shared import wikidata_details as wd
 
         if self.dbtype in SHOW_PARTS:
@@ -457,9 +459,23 @@ class MetadataHandlers:
             year = to_int(infolabel(f"{self.target_item}.Year"))
         film = self.dbtype == "movie"
         collection = infolabel(f"{self.target_item}.Set") if film else ""
-        columns = wd.story_chips(found, title, year, collection, language)
+        paths = {}
+        if parse_bool(self.params.get("story_paths")):
+            paths = story_links.paths(self._wikidata_key, found)
+            if self.again and not story_links.checked():
+                story_links.ASIDES.ask("library", self.again)
+        first = paths.get("about", {})
+        columns = wd.story_chips(found, title, year, collection, language, first)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
-        return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
+        band = wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
+        opened = {
+            f"{key}_path": path
+            for key, name in band.items()
+            if (chip := BAND_CHIP.fullmatch(key))
+            for kind in story_links.KINDS.get(chip[1], ())
+            if (path := paths.get(kind, {}).get(name))
+        }
+        return band | opened | ({"wikidata_band_links": "true"} if opened else {})
 
     @staticmethod
     def _language(tmdb_item: dict[str, Any] | None) -> str:
