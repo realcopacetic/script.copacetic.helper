@@ -1134,7 +1134,7 @@ msgstr "Fissa in Accesso rapido"
 #: /resources/lib/library/music.py
 msgctxt "#32825"
 msgid "Unpin"
-msgstr "Rimuovi"
+msgstr "Togli da Accesso rapido"
 
 #. The name of a row of items, shown as its heading: keep it short. A grid of pinned artists,
 #. albums, songs and playlists.
