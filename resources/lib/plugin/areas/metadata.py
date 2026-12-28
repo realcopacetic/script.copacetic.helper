@@ -459,9 +459,11 @@ class MetadataHandlers:
         collection = infolabel(f"{self.target_item}.Set") if film else ""
         paths = {}
         if parse_bool(self.params.get("story_paths")):
+            # Before the paths, or links landing in between go unnoticed.
+            due = self.again and not story_links.checked()
             paths = story_links.paths(self._wikidata_key, found)
-            if self.again and not story_links.checked():
-                story_links.ASIDES.ask("library", self.again)
+            if due:
+                story_links.ask(self._wikidata_key, found, paths, self.again)
         first = paths.get("about", {})
         columns = wd.story_chips(found, title, year, collection, language, first)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS

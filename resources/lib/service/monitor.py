@@ -69,6 +69,7 @@ from resources.lib.shared.utilities import (
     notify_build_failed,
     reload_skin,
     settle_switch,
+    skin_names,
     skin_path,
     skin_uses_builder,
     skin_version,
@@ -100,6 +101,8 @@ ACTIVATE_RETRY_SECS = 30
 # When the other profiles' outputs may be built, and how often that is asked.
 QUIET = "System.IdleTime(30) + !Player.HasVideo"
 QUIET_POLL_SECS = 10
+# Between looks at whether the story links match the library.
+LINKS_SECS = 60
 # Kodi refreshes list providers on play, resume
 # and stop, not on queue edits or shuffles.
 PLAYLIST_EDITS = {"Playlist.OnAdd", "Playlist.OnRemove", "Playlist.OnClear"}
@@ -167,6 +170,10 @@ class Monitor(xbmc.Monitor):
         self.others_stale = False
         self.others_poll = 0.0
         self.others_build = None
+        # The next look at whether the story links need one, and whether the skin's
+        # chips open them (story_paths); None for not yet read.
+        self.links_due = 0.0
+        self.opens_links = None
         self.player_monitor = None
         self.slideshow = None
         self.server = None
@@ -343,6 +350,7 @@ class Monitor(xbmc.Monitor):
                 # Tried again after the check.
                 log.exception(f"{self.__class__.__name__} → Rows not open yet")
             self._builder_elements(start=True)
+        self.opens_links = None
         self.player_monitor = PlayerMonitor(song_closed=self._song_closed)
         self.server = Server()
         if not self.rows:
@@ -455,6 +463,26 @@ class Monitor(xbmc.Monitor):
             daemon=True,
         )
         self.others_build.start()
+
+    def _look_links(self, now: float) -> None:
+        """
+        Once Kodi is quiet, bring the story links up to date with the library, for a
+        skin whose chips open them, so the first page to show some needn't wait.
+
+        :param now: Wall-clock seconds.
+        """
+        if self.opens_links is False or now < self.links_due:
+            return
+        self.links_due = now + QUIET_POLL_SECS
+        if not condition(QUIET):
+            return
+        if self.opens_links is None:
+            self.opens_links = skin_names("story_paths=true")
+        if self.opens_links:
+            from resources.lib.shared.story_links import look_ahead
+
+            look_ahead()
+            self.links_due = now + LINKS_SECS
 
     def _watch_outputs(self) -> None:
         """
@@ -959,6 +987,7 @@ class Monitor(xbmc.Monitor):
         self._guard(self._watch_gui_scale)
         self._guard(release_refresh)
         self._guard(self._build_others, now)
+        self._guard(self._look_links, now)
         # A minute apart: its conditions each pause Kodi's frame.
         if now >= self.clash_due:
             self.clash_due = now + 60

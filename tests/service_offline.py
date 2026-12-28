@@ -2060,6 +2060,7 @@ class ClashesFollowTheFeatures(unittest.TestCase):
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due = float("inf")
         self.service.others_stale = False
+        self.service.opens_links = False
         self.service.others_build = None
         self.service.asleep = self.service.display_off = False
         self.service.waitForAbort, self.service.gui_state = Mock(), None
@@ -2144,6 +2145,7 @@ class DailyPrune(unittest.TestCase):
         self.service.player_monitor, self.service.slideshow = Mock(), Mock()
         self.service.prune_due, self.service.failures = 0.0, set()
         self.service.others_stale = False
+        self.service.opens_links = False
         self.service.others_build = None
         self.service.clash_features = monitor.clashes.features()
         self.service.clash_due = float("inf")
@@ -2222,6 +2224,7 @@ class SlideshowRestsAsleep(unittest.TestCase):
         service.player_monitor, service.slideshow = Mock(), Mock()
         service.prune_due = float("inf")
         service.others_stale = False
+        service.opens_links = False
         service.others_build = None
         service.clash_features = monitor.clashes.features()
         service.clash_due = float("inf")
@@ -2390,6 +2393,33 @@ class BuildOthers(unittest.TestCase):
         self.service.player_monitor = Mock()
         self.service.abortRequested.return_value = True
         self.assertTrue(stopped())
+
+
+class LookLinks(unittest.TestCase):
+    """The story links are looked over once Kodi is quiet, for a skin that opens them."""
+
+    def look(self, service, now, quiet=True, names=True):
+        """One pass at a time of day; returns the look and the skin's read."""
+        with (
+            patch.object(monitor, "condition", return_value=quiet),
+            patch.object(monitor, "skin_names", return_value=names) as read,
+            patch("resources.lib.shared.story_links.look_ahead") as ahead,
+        ):
+            monitor.Monitor._look_links(service, now)
+        return ahead.call_count, read.call_count
+
+    def test_waits_for_quiet_then_a_minute_apart(self):
+        service = Mock(links_due=0.0, opens_links=None)
+        self.assertEqual(self.look(service, 100, quiet=False), (0, 0))
+        self.assertEqual(self.look(service, 105), (0, 0))
+        self.assertEqual(self.look(service, 110), (1, 1))
+        self.assertEqual(self.look(service, 169), (0, 0))
+        self.assertEqual(self.look(service, 170), (1, 0))
+
+    def test_not_for_a_skin_that_opens_none(self):
+        service = Mock(links_due=0.0, opens_links=None)
+        self.assertEqual(self.look(service, 100, names=False), (0, 1))
+        self.assertEqual(self.look(service, 200, names=False), (0, 0))
 
 
 if __name__ == "__main__":

@@ -646,6 +646,28 @@ class DetailsTest(WikidataCase):
                 wd.answer(ALIVE, wikidata.items, ["Q1", "Q2", "Q3"])
         self.assertEqual(len(calls), 1)
 
+    def test_a_look_ups_requests_follow_one_another(self):
+        # the queue is free once one is answered, unless another call took its slot
+        home, queue = cache.home(), "test.wikidata_next"
+        self.addCleanup(home.clearProperty, queue)
+        home.clearProperty(queue)
+        with mock.patch.object(wikidata, "API_NEXT", queue):
+            wikidata.having("P4947", "1")
+            self.assertGreater(float(home.getProperty(queue)), time.time() + 0.5)
+            home.clearProperty(queue)
+            with cache.in_series():
+                wikidata.having("P4947", "2")
+                self.assertLessEqual(float(home.getProperty(queue)), time.time())
+                send, taken = wikidata.http.get_json, f"{time.time() + 9}"
+
+                def meanwhile(*args, **kwargs):
+                    home.setProperty(queue, taken)
+                    return send(*args, **kwargs)
+
+                with mock.patch.object(wikidata.http, "get_json", meanwhile):
+                    wikidata.having("P4947", "3")
+            self.assertEqual(home.getProperty(queue), taken)
+
     def test_a_hold_during_the_wait_sends_nothing(self):
         # a call waiting its slot finds a 429 held the queue meanwhile: no request
         home, queue = cache.home(), "test.wikidata_next"
