@@ -13,7 +13,7 @@ from typing import Any, Callable, Iterable, Iterator
 from urllib.parse import quote, urlencode
 
 from resources.lib.apis import wikidata
-from resources.lib.apis.cache import DAY, Asides
+from resources.lib.apis.cache import DAY, TTL_DOWN, Asides
 from resources.lib.library.library import fetch_raw
 from resources.lib.shared.sqlite import ApiCacheHandler, StoryLinksHandler
 from resources.lib.shared.utilities import ADDON_ID
@@ -26,20 +26,20 @@ from resources.lib.shared.wikidata_details import (
     wanted,
 )
 
-# api_cache row: fresh while the links match the library. The service drops it when
-# the library changes; a day ends it too, for another device sharing the library.
+# api_cache row: fresh while the links match the library (the service drops it on a
+# change), for a day as another device can share it; TTL_DOWN after a refusal.
 CHECKED = "wikidata:linked"
 # api_cache row: each media's library titles, {dbid: [id, title]}, and when each id was
 # last asked about.
 TITLES = "wikidata:linked:titles"
 METHODS = {"movie": "VideoLibrary.GetMovies", "tvshow": "VideoLibrary.GetTVShows"}
-# The kinds of link a story band column's chips are: Set in's last can be a period.
+# The kind of link a story band column's chips are; the period in Set in is a subject.
 KINDS = {
-    "set_in": ("set", "about"),
-    "about": ("about",),
-    "universe": ("universe",),
-    "filmed_in": ("filmed",),
-    "awards": ("award",),
+    "set_in": "set",
+    "about": "about",
+    "universe": "universe",
+    "filmed_in": "filmed",
+    "awards": "award",
 }
 
 
@@ -99,6 +99,7 @@ def sync(live: Callable[[], bool]) -> bool | None:
     if not kept:
         # The first look, or the answers were cleared.
         links.clear_all()
+        cache.put(TITLES, kept, wikidata.TTL_HIT)
     # The service drops it if the library changes meanwhile: then it stays unchecked.
     cache.put(CHECKED, None, 0)
     changed, stale = False, time.time() - wikidata.TTL_HIT
@@ -109,6 +110,9 @@ def sync(live: Callable[[], bool]) -> bool | None:
         # A library out of reach reads as empty too, so keep what there is.
         if not rows:
             continue
+        # The cache was cleared meanwhile, here or below: the next look starts again.
+        if not cache.get(TITLES):
+            return True
         rows = [(row, ids) for row in rows if any(ids := _ids(row))]
         titles = {tmdb or imdb: (tmdb, imdb) for _, (tmdb, imdb) in rows}
         old = kept.get(media, {}).get("asked", {})
@@ -123,16 +127,21 @@ def sync(live: Callable[[], bool]) -> bool | None:
         for batch in _batches(old.keys() - titles.keys()):
             links.put(media, dict.fromkeys(batch, ()))
             changed = True
+        # Kept before any refusal, or each look would find the same ones gone.
+        cache.put(TITLES, kept, wikidata.TTL_HIT)
         for batch in _batches(u for u in titles if asked.get(u, 0) < stale):
             try:
                 found = _ask(media, {uid: titles[uid] for uid in batch}, live)
             except Unanswered:
+                if cache.get(CHECKED):
+                    cache.put(CHECKED, None, TTL_DOWN)
                 return changed or None
+            if not cache.get(TITLES):
+                return True
             links.put(media, found)
             asked |= dict.fromkeys(batch, int(time.time()))
             cache.put(TITLES, kept, wikidata.TTL_HIT)
             changed = True
-    cache.put(TITLES, kept, wikidata.TTL_HIT)
     if cache.get(CHECKED):
         cache.put(CHECKED, True, DAY)
     return changed or None

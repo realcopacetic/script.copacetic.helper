@@ -48,6 +48,7 @@ from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
 from resources.lib.shared import story_links as links  # noqa: E402
+from resources.lib.shared import wikidata_details  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import (  # noqa: E402
     ApiCacheHandler,
@@ -195,17 +196,55 @@ class SyncTest(LinksCase):
             self.assertIsNone(links.sync(lambda: False))  # the setting is off
             self.refuse = HttpError(None)
             self.assertIsNone(links.sync(ALIVE))
-            self.assertFalse(links.checked())
+            self.assertTrue(links.checked())  # no new look for 5 minutes
             self.assertEqual(self.asked, [])
             self.refuse = None
             ApiCacheHandler().clear("wikidata:story:%")  # past the failure's 5 minutes
             alive = iter((True, False))
             self.assertTrue(links.sync(lambda: next(alive)))  # one batch in
-            self.assertFalse(links.checked())
             self.assertEqual(self.asked, [("P4947", ["438631", "841"])])
             self.assertTrue(links.sync(ALIVE))
             self.assertTrue(links.checked())
             self.assertEqual(self.asked[1], ("P4947", ["1", "2"]))
+
+    def test_one_gone_while_refused_is_news_once(self):
+        links.sync(ALIVE)
+        self.library["movie"][2:4] = [film(7, "Arrival", "3")]
+        ApiCacheHandler().drop(links.CHECKED)
+        self.refuse = HttpError(None)
+        self.assertTrue(links.sync(ALIVE))
+        self.assertTrue(links.checked())
+        self.assertIsNone(links.sync(ALIVE))
+
+    def test_cleared_meanwhile_starts_again(self):
+        def clearing(query):
+            if len(self.asked) == 1:
+                ApiCacheHandler().clear_all()
+                StoryLinksHandler().clear_all()
+            return self.sparql(query)
+
+        with (
+            mock.patch.object(wikidata, "STORY_IDS", 2),
+            mock.patch.object(wikidata, "sparql", clearing),
+        ):
+            links.sync(ALIVE)
+            self.assertFalse(links.checked())
+        links.sync(ALIVE)
+        self.assertEqual(links.titles("set", ARRAKIS)["movie"], {1: "Dune", 2: "Dune"})
+
+    def test_cleared_during_the_library_read_starts_again(self):
+        links.sync(ALIVE)
+
+        def clearing(method, media, *args, **kwargs):
+            if media == "tvshow":
+                ApiCacheHandler().clear_all()
+                StoryLinksHandler().clear_all()
+            return self.library[media]
+
+        with mock.patch.object(links, "fetch_raw", clearing):
+            links.sync(ALIVE)
+        links.sync(ALIVE)
+        self.assertEqual(links.titles("set", ARRAKIS)["movie"], {1: "Dune", 2: "Dune"})
 
     def test_a_change_meanwhile_stays_unchecked(self):
         def changing(query):
@@ -313,6 +352,41 @@ class StoryTest(LinksCase):
             [band[f"wikidata_about_{n}"] for n in (1, 2, 3)],
             ["exile", "prophecy", "family"],
         )
+
+    def test_a_place_that_is_a_subject_too_opens_the_place(self):
+        links.sync(ALIVE)
+        StoryLinksHandler().put("movie", {"841": [("set", ARRAKIS), ("about", "Q5")]})
+        StoryLinksHandler().put("movie", {"1": [("about", "Q5")]})
+        found = FOUND | {
+            "links": {"set": {"Arrakis": ARRAKIS}, "about": {"Arrakis": "Q5"}}
+        }
+        with mock.patch.dict(FOUND, found):
+            band = self.band(story_paths="true")
+        self.assertIn("kind=set", band["wikidata_set_in_1_path"])
+        # shared as a subject alone, the place leads nowhere
+        StoryLinksHandler().clear_all()
+        StoryLinksHandler().put("movie", {"1": [("about", "Q5")]})
+        with mock.patch.dict(FOUND, found):
+            self.assertNotIn("wikidata_set_in_1_path", self.band(story_paths="true"))
+        # but a period there is a subject
+        with mock.patch.dict(FOUND, found | {"places": [], "periods": ["Arrakis"]}):
+            band = self.band(story_paths="true")
+        self.assertIn("kind=about", band["wikidata_set_in_1_path"])
+
+    def test_a_first_link_out_of_view_isnt_the_way_in(self):
+        band = {"wikidata_set_in_1": "aaaa", "wikidata_set_in_2": "bbbb"}
+        band |= {"wikidata_awards_1": "cccc", "wikidata_band_overflow": "true"}
+        sizes = (5, 1), {"set_in": 12, "awards": 1}
+        for key, width, seen in (
+            ("wikidata_set_in_1", 4, True),
+            ("wikidata_set_in_2", 8, False),  # 5 to 9
+            ("wikidata_set_in_2", 9, True),
+            ("wikidata_awards_1", 20, False),  # 17 to 21, past the caption
+            ("wikidata_awards_1", 21, True),
+        ):
+            found = wikidata_details.first_in_view(band, {key}, len, width, *sizes)
+            self.assertEqual(found, seen, (key, width))
+        self.assertFalse(wikidata_details.first_in_view(band, set(), len, 99, *sizes))
 
     def test_the_library_is_looked_at_aside(self):
         with mock.patch.object(links.ASIDES, "ask") as ask:

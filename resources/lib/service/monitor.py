@@ -795,6 +795,13 @@ class Monitor(xbmc.Monitor):
 
                     ApiCacheHandler().drop(CHECKED)
             return
+        if method == "VideoLibrary.OnRemove":
+            # A chip may have led to it alone.
+            if json.loads(data)["type"] in ("movie", "tvshow"):
+                from resources.lib.shared.story_links import CHECKED
+
+                ApiCacheHandler().drop(CHECKED)
+            return
         if method in LIBRARY_ENDS:
             # Scan, clean and watched-toggle updates
             # carry transaction: catch up once it ends.

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import math
 import random
-import re
 from functools import cached_property
 from typing import Any, Callable
 
@@ -54,7 +53,6 @@ from resources.lib.shared.utilities import (
 )
 from resources.lib.plugin.areas.base import SEARCH_LIMIT
 
-BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
 SHOW_PARTS = ("season", "episode")
 STORIES = ("movie", "tvshow", *SHOW_PARTS)
 
@@ -467,15 +465,17 @@ class MetadataHandlers:
         first = paths.get("about", {})
         columns = wd.story_chips(found, title, year, collection, language, first)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
-        band = wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
+        sizes = chip, width, *self._band(wd.COLUMNS)
+        band = wd.fit_band(columns, *sizes, drops)
         opened = {
             f"{key}_path": path
             for key, name in band.items()
-            if (chip := BAND_CHIP.fullmatch(key))
-            for kind in story_links.KINDS.get(chip[1], ())
-            if (path := paths.get(kind, {}).get(name))
+            if (chip := wd.BAND_CHIP.fullmatch(key))
+            for kind in ["about" if name in columns["period"] else chip[1]]
+            if (path := paths.get(story_links.KINDS.get(kind), {}).get(name))
         }
-        return band | opened | ({"wikidata_band_links": "true"} if opened else {})
+        seen = wd.first_in_view(band, {key[:-5] for key in opened}, *sizes)
+        return band | opened | ({"wikidata_band_links": "true"} if seen else {})
 
     @staticmethod
     def _language(tmdb_item: dict[str, Any] | None) -> str:
@@ -562,7 +562,7 @@ class MetadataHandlers:
         named = {
             key: name
             for key, name in properties.items()
-            if (chip := BAND_CHIP.fullmatch(key)) and chip[1] in wd.ARTISTS
+            if (chip := wd.BAND_CHIP.fullmatch(key)) and chip[1] in wd.ARTISTS
         }
         found = {}
         if named:
