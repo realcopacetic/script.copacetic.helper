@@ -6,6 +6,18 @@ All code contained in this project is licensed under GPL 3.0.
 ---
 Kodi 21 (Omega) or later. On Windows, Kodi 22 (Piers) or later: Kodi 21 for Windows ships Python 3.8 and Pillow 6.2, older than the helper needs.
 
+### Install
+---
+The skins that use the helper need it installed first. These steps are for Kodi 22.
+
+1. In *Settings > System > Add-ons*, turn on *Unknown sources*.
+2. In *Settings > File manager*, choose *Add source* and enter `https://realcopacetic.github.io`.
+3. In *Settings > Add-ons*, choose *Install from zip file*, open the source you added and pick `realcopacetic.github.io-1.2.zip`.
+4. Choose *Install from repository > realcopacetic Repository > Video add-ons > Copacetic Helper* and install it.
+5. For a skin that uses it, go back to the same repository and choose *Look and feel > Skin*, then *Copacetic 2* or *Copacetic*.
+
+Updates then arrive from the same repository.
+
 ### Documentation
 ---
 Guides for skinners who want to use the helper in their own skin:
