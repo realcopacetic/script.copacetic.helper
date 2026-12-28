@@ -17,7 +17,7 @@ L = xbmc.getLocalizedString
 DIALOG = xbmcgui.Dialog()
 ADDON = xbmcaddon.Addon("script.copacetic.helper")
 ICON = ADDON.getAddonInfo("icon")
-FANART = os.path.join(ADDON.getAddonInfo("path"), "resources", "fanart.jpg")
+FANART = os.path.join(ADDON.getAddonInfo("path"), "resources", "fanart.avif")
 LONG_TEXT = " ".join(["Long text scrolls by itself after a pause."] * 40)
 # A case returns it to end the menu.
 END = object()
