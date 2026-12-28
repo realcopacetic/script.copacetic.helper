@@ -1338,6 +1338,12 @@ class PlayedVersion(unittest.TestCase):
             [call(genres, "wikidata:linked")] * 3
             + [call(genres, places), call(genres, places, "library:mix:%")],
         )
+        # one title removed drops the check alone
+        with patch.object(monitor, "ApiCacheHandler") as cache:
+            for kind in ("movie", "episode"):
+                data = json.dumps({"type": kind, "id": 5})
+                service.onNotification("xbmc", "VideoLibrary.OnRemove", data)
+        cache.return_value.drop.assert_called_once_with("wikidata:linked")
         with patch.object(monitor, "ApiCacheHandler") as cache:
             cache.return_value.clear.side_effect = sqlite3.OperationalError("locked")
             with self.assertRaises(sqlite3.OperationalError):

@@ -329,6 +329,44 @@ def fit_band(
     )
 
 
+# A band property that is a chip, by its column.
+BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
+
+
+def first_in_view(
+    band: dict[str, str],
+    keys: Collection[str],
+    chip: Callable[[str], float],
+    width: float,
+    gaps: tuple[float, float],
+    captions: dict[str, float],
+) -> bool:
+    """
+    Whether the first of some chips shows whole before the band scrolls.
+
+    :param band: The fitted band (fit_band's).
+    :param keys: The chips, as wikidata_{column}_{n}; none for False.
+    :param chip: A chip's width.
+    :param width: The band's width.
+    :param gaps: The gap between two columns, and between two chips of a column.
+    :param captions: Each drawn column's caption width, by its key.
+    """
+    gap, chip_gap = gaps
+    left = end = 0
+    column = ""
+    for key, name in band.items():
+        if not (part := BAND_CHIP.fullmatch(key)):
+            continue
+        if part[1] != column:
+            left = end + gap if column else 0
+            column, end = part[1], left + captions.get(part[1], 0)
+        right = left + chip(name)
+        if key in keys:
+            return right <= width
+        left, end = right + chip_gap, max(end, right)
+    return False
+
+
 def bio_band(
     kind: str,
     found: dict[str, Any],
