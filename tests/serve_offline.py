@@ -245,8 +245,9 @@ class ServeTest(unittest.TestCase):
         server._idle()
 
     def test_a_ring_parses_its_fields(self) -> None:
-        heard = []
-        listener = serve._Listener(heard.append, heard.append)
+        server, heard = _server(), []
+        server._ring, server.calls = heard.append, Mock(put=heard.append)
+        listener = serve._Listener(server._hear)
         sender = "script.copacetic.helper"
         rang = (
             f"serve?lists=9010:6910.9300:6930&mark=artwork_cursor_primary&is={CURSOR}",
@@ -281,7 +282,8 @@ class ServeTest(unittest.TestCase):
         from resources.lib.script import actions
 
         server, rings = _server(), Mock()
-        listener = serve._Listener(rings, server.calls.put)
+        server._ring = rings
+        listener = serve._Listener(server._hear)
         sender = "script.copacetic.helper"
         left = (
             "focus?target=3299&select_container=3299&select_property=runtime_id"
@@ -328,7 +330,7 @@ class ServeTest(unittest.TestCase):
         from resources.lib.script import actions
 
         server = _server()
-        listener = serve._Listener(Mock(), server.calls.put)
+        listener = serve._Listener(server._hear)
         sender = "script.copacetic.helper"
         listener.onNotification(sender, "Other.container_reset?id=3220&item=5", "null")
         listener.onNotification(sender, "Other.container_reset?id=3200", "null")
@@ -362,8 +364,9 @@ class ServeTest(unittest.TestCase):
         from resources.lib.script import actions
 
         self.assertLessEqual(serve.CALLS | serve.LONG_CALLS, set(actions.REGISTRY))
-        heard = []
-        listener = serve._Listener(Mock(), heard.append)
+        server, heard = _server(), []
+        server.calls = Mock(put=heard.append)
+        listener = serve._Listener(server._hear)
         for ring in (
             "size_identity?fit=600%2C90&id=4045&window=seekbar",
             "set_search_query?hold_while=Control.IsVisible(6008)&id=4200"
