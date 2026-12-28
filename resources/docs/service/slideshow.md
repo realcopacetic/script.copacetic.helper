@@ -23,8 +23,9 @@ All properties on this page are on the Home window (`10000`).
 - When the source settings change, the next slide is published at once from the new
   source, unless the slideshow is paused or held; then it waits until it resumes.
 - When `slideshow_artwork_params` changes, the current slide's darken is worked out and
-  published again on the loop's next pass, up to a second later, not at the next slide
-  (see [Processing options](#processing-options)).
+  published again on the loop's next pass, up to a second later, not at the next slide,
+  or about a tenth of a second after your skin rings `slideshow_params` (see
+  [Processing options](#processing-options)).
 - The current slide stays for at least 5 seconds after `slideshow_artwork_params`
   changes, or after a pause or hold that a slide came due in, so a window never opens on
   a slide that changes at once.
@@ -191,10 +192,16 @@ Your skin chooses how the fanart is processed by setting the window property
 parameters, the same ones the [artwork plugin](../plugins/artwork.md) takes. It is read
 before each slide, so you can change it at any time.
 
-The service also checks it every second. When it has changed, the current slide's
-`slideshow_darken` and `slideshow_blur` are worked out again by the new params and
-written on their own, without waiting for the interval (the blur is usually the same
-cached file). The fanart, clearlogo, title and `slideshow_slot` stay as they are, so a
+The service also checks it every second, and when your skin rings it (put the ring
+after the action that sets the property):
+
+```xml
+<onload>NotifyAll(script.copacetic.helper,slideshow_params)</onload>
+```
+
+When it has changed, the current slide's `slideshow_darken` and `slideshow_blur` are
+worked out again by the new params and written on their own, without waiting for the
+interval (the blur is usually the same cached file). The fanart, clearlogo, title and `slideshow_slot` stay as they are, so a
 slot's animations don't play. Copacetic uses this to measure for its menu while the
 menu shows and for the slide's clearlogo in its idle mode.
 
