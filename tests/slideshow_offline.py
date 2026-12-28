@@ -105,6 +105,16 @@ class Rests(unittest.TestCase):
             self.show.tick()
         self.show._advance.assert_called_once_with("darken=1")
 
+    def test_a_ring_beside_the_polls_tick_redarkens_once(self):
+        self._shown("darken=0", float("inf"))
+        self.show._redarken = Mock(
+            side_effect=lambda query: setattr(self.show, "query", query)
+        )
+        self.show.tick()  # the ring's
+        self.show.tick()  # the poll's
+        self.show._redarken.assert_called_once_with("darken=1")
+        self.show._advance.assert_not_called()
+
     def test_a_slide_overdue_under_full_screen_rests_once_it_closes(self):
         self._shown("darken=1", 100.0)
         self.active = {"visualisation"}

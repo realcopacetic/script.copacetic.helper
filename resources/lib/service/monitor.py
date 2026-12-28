@@ -124,6 +124,8 @@ ASLEEP_PROPERTY = "helper_asleep"
 # Set on Home from System.OnSleep to System.OnWake alone, so a restarted service
 # tells a sleep from the display being off.
 SLEEP_PROPERTY = "copacetic.asleep"
+# The skin's ring once it has set slideshow_artwork_params.
+SLIDESHOW_PARAMS = "slideshow_params"
 
 
 def _play_count(songid: int) -> int | None:
@@ -730,8 +732,8 @@ class Monitor(xbmc.Monitor):
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
         Kodi event hook, on the service's thread: scripts' clashes writes, artist steps,
-        folder walks, sleep and wake, a stop, a video update's TMDb id, a refresh's or
-        library end's cached ids; active: queue edits, Stop rewatch, Clear, library news.
+        folder walks, sleep and wake, a stop, a video update's TMDb id, cached ids;
+        active: slideshow params, queue edits, Stop rewatch, Clear, library news.
 
         :param sender: Announcement sender.
         :param method: Announcement name, e.g. "Playlist.OnAdd".
@@ -771,6 +773,11 @@ class Monitor(xbmc.Monitor):
                 slideshow.next_slide_at = 0.0
                 # The kept slide names that blur too, so keep the new one.
                 slideshow.kept_for = None
+            return
+        if mine and method == f"Other.{SLIDESHOW_PARAMS}":
+            # As in the loop: not under the screensaver.
+            if self.player_monitor and not self.idle:
+                self._tick_slideshow()
             return
         # In any skin, as the property is public.
         if method in SLEEP_WAKE:
@@ -958,6 +965,14 @@ class Monitor(xbmc.Monitor):
         log.debug_logging.cache_clear()
         guimeter.install()
 
+    def _tick_slideshow(self) -> None:
+        """Move the slideshow on, unless a profile switch, sleep or a dark display."""
+        if home().getProperty(SWITCHING):
+            # load_profile cleared the slides: a cancelled switch gets one at once.
+            self.slideshow.next_slide_at = 0.0
+        elif not (self.asleep or self.display_off):
+            self._guard(self.slideshow.tick)
+
     def poller(self) -> None:
         """
         Polling loop: whatever no notification or ring announces, from the trailer
@@ -984,11 +999,7 @@ class Monitor(xbmc.Monitor):
             self.player_monitor.watch_game_osd,
         ):
             self._guard(step)
-        if home().getProperty(SWITCHING):
-            # load_profile cleared the slides: a cancelled switch gets one at once.
-            self.slideshow.next_slide_at = 0.0
-        elif not (self.asleep or self.display_off):
-            self._guard(self.slideshow.tick)
+        self._tick_slideshow()
         self._guard(self._watch_gui_scale)
         self._guard(release_refresh)
         self._guard(self._build_others, now)

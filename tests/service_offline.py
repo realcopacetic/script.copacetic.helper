@@ -2283,6 +2283,23 @@ class SlideshowRestsAsleep(unittest.TestCase):
         self.service.onNotification("xbmc", "System.OnWake", "null")
         self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
 
+    def test_the_skins_ring_ticks_it_at_once_unless_it_rests(self):
+        ring = f"Other.{monitor.SLIDESHOW_PARAMS}"
+        service, tick = self.service, self.service.slideshow.tick
+        service.idle = False
+        service.onNotification("someone.else", ring, "null")
+        tick.assert_not_called()
+        service.onNotification(monitor.log.ADDON_ID, ring, "null")
+        tick.assert_called_once_with()
+        for rest in ("idle", "asleep", "display_off"):
+            with self.subTest(rest):
+                setattr(service, rest, True)
+                service.onNotification(monitor.log.ADDON_ID, ring, "null")
+                setattr(service, rest, False)
+        service.player_monitor = service.slideshow = None  # the skin left
+        service.onNotification(monitor.log.ADDON_ID, ring, "null")
+        tick.assert_called_once_with()
+
     def test_a_wake_alone_changes_nothing(self):
         self.service.onNotification("xbmc", "System.OnWake", "null")
         self.assertEqual((self.ticks(), self.asleep_property()), (1, ""))
