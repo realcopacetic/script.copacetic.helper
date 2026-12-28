@@ -241,6 +241,8 @@ Each pass it:
     which library films and shows share a place, subject or award from Wikidata if the
     library has changed or a day has passed (`story_paths` in
     [metadata](../plugins/metadata.md)), so the first page to show them needn't wait.
+    Asked once a minute, not while the device sleeps or the display is off; after a
+    refusal, again in an hour.
 
 When the screensaver starts, the loop pauses; when it stops, the loop resumes. While
 paused, only the endless queue and lyrics carry on, while a song plays (a dim

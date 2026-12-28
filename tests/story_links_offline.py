@@ -437,19 +437,24 @@ class StoryTest(LinksCase):
         self.assertEqual(served, [(2, [place]), (3, [place, award])])
         self.assertTrue(links.checked())
 
+    def test_the_last_batch_serves_a_page_once(self):
+        asker = mock.Mock()  # a serve queued, not run at once
+        with mock.patch.object(cache, "Thread"):
+            self.band(asker, story_paths="true")
+            links.ASIDES._drain()
+        asker.assert_called_once_with()
+
     def test_ahead_looks_only_when_due(self):
         with (
             mock.patch.object(cache, "Thread"),
             mock.patch.object(links, "wanted", return_value=False) as wanted,
         ):
-            links.look_ahead()
-            self.assertFalse(links.ASIDES.queue)
+            self.assertFalse(links.look_ahead())
             wanted.return_value = True
-            links.look_ahead()
+            self.assertTrue(links.look_ahead())
             links.ASIDES._drain()
             self.assertTrue(links.checked())
-            links.look_ahead()
-            self.assertFalse(links.ASIDES.queue)
+            self.assertFalse(links.look_ahead())
 
     def test_the_library_is_looked_at_aside(self):
         with mock.patch.object(links.ASIDES, "ask") as ask:

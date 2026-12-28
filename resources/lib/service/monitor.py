@@ -101,8 +101,9 @@ ACTIVATE_RETRY_SECS = 30
 # When the other profiles' outputs may be built, and how often that is asked.
 QUIET = "System.IdleTime(30) + !Player.HasVideo"
 QUIET_POLL_SECS = 10
-# Between looks at whether the story links match the library.
-LINKS_SECS = 60
+# Between tests of whether the story links are due a look, and from one look to the
+# next (a page asks sooner after a refusal, a library change brings it forward).
+LINKS_SECS, LINKS_AGAIN_SECS = 60, 3600
 # Kodi refreshes list providers on play, resume
 # and stop, not on queue edits or shuffles.
 PLAYLIST_EDITS = {"Playlist.OnAdd", "Playlist.OnRemove", "Playlist.OnClear"}
@@ -466,23 +467,24 @@ class Monitor(xbmc.Monitor):
 
     def _look_links(self, now: float) -> None:
         """
-        Once Kodi is quiet, bring the story links up to date with the library, for a
-        skin whose chips open them, so the first page to show some needn't wait.
+        Once Kodi is quiet but awake, bring the story links up to date with the
+        library, for a skin whose chips open them, so the first page needn't wait.
 
         :param now: Wall-clock seconds.
         """
         if self.opens_links is False or now < self.links_due:
             return
-        self.links_due = now + QUIET_POLL_SECS
-        if not condition(QUIET):
+        self.links_due = now + LINKS_SECS
+        # Asleep, the library may be out of reach.
+        if self.asleep or self.display_off or not condition(QUIET):
             return
         if self.opens_links is None:
             self.opens_links = skin_names("story_paths=true")
         if self.opens_links:
             from resources.lib.shared.story_links import look_ahead
 
-            look_ahead()
-            self.links_due = now + LINKS_SECS
+            if look_ahead():
+                self.links_due = now + LINKS_AGAIN_SECS
 
     def _watch_outputs(self) -> None:
         """
@@ -822,6 +824,7 @@ class Monitor(xbmc.Monitor):
                     from resources.lib.shared.story_links import CHECKED
 
                     ApiCacheHandler().drop(CHECKED)
+                    self.links_due = 0.0
             return
         if method == "VideoLibrary.OnRemove":
             # A chip may have led to it alone.
@@ -829,6 +832,7 @@ class Monitor(xbmc.Monitor):
                 from resources.lib.shared.story_links import CHECKED
 
                 ApiCacheHandler().drop(CHECKED)
+                self.links_due = 0.0
             return
         if method in LIBRARY_ENDS:
             # Scan, clean and watched-toggle updates
@@ -847,6 +851,7 @@ class Monitor(xbmc.Monitor):
 
                 forget()
                 patterns.append(CHECKED)
+                self.links_due = 0.0
             if library == "AudioLibrary":
                 from resources.lib.library.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES

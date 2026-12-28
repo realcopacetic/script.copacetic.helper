@@ -180,8 +180,9 @@ def ask(
     :param served: Its paths now.
     :param again: The served call's re-serve.
     """
-    _page["last"] = key, found, served
     ASIDES.ask("library", again)
+    # Once it has joined, so links that land first still tell it at the look's end.
+    _page["last"] = key, found, served
 
 
 def _look() -> None:
@@ -194,7 +195,8 @@ def _landed() -> None:
     """Links landed or went: serve the page again if they change its paths."""
     if last := _page.get("last"):
         key, found, served = last
-        if paths(key, found) != served:
+        if (now := paths(key, found)) != served:
+            _page["last"] = key, found, now
             ASIDES.tell("library")
 
 
@@ -221,10 +223,15 @@ class Ahead(NamedTuple):
         """Nothing: it never masks a wait."""
 
 
-def look_ahead() -> None:
-    """Look over the library aside, if it's due, before a page needs the links."""
-    if wanted() and not checked():
+def look_ahead() -> bool:
+    """
+    Look over the library aside, if it's due, before a page needs the links.
+
+    :return: Whether it was due.
+    """
+    if due := wanted() and not checked():
         ASIDES.ask("library", Ahead())
+    return due
 
 
 def paths(key: tuple[str, ...], found: dict[str, Any]) -> dict[str, dict[str, str]]:
