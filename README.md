@@ -1,5 +1,8 @@
 # Copacetic Helper [![License](https://img.shields.io/badge/License-GPLv3-blue)](https://github.com/realcopacetic/script.copacetic.helper/blob/main/LICENSE.txt)
 
+> [!IMPORTANT]
+> **Install the helper from the [realcopacetic Repository](https://github.com/realcopacetic/realcopacetic.github.io), not from a zip of this page.** A zip downloaded here won't update itself, and Kodi's own repository only has older versions. The [install steps](#install) take you through it.
+
 All code contained in this project is licensed under GPL 3.0.
 
 ### Requirements
