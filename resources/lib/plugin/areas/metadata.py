@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import math
 import random
-import re
 from functools import cached_property
 from typing import Any, Callable
 
@@ -54,7 +53,6 @@ from resources.lib.shared.utilities import (
 )
 from resources.lib.plugin.areas.base import SEARCH_LIMIT
 
-BAND_CHIP = re.compile(r"wikidata_(\w+?)_\d+")
 SHOW_PARTS = ("season", "episode")
 STORIES = ("movie", "tvshow", *SHOW_PARTS)
 
@@ -447,8 +445,10 @@ class MetadataHandlers:
         :param chip: A chip's width.
         :param width: The band's width.
         :param language: Its original language; "" for none.
-        :return: The band's wikidata_{column}_{n} and {column}_caption_wide properties.
+        :return: The band's wikidata_{column}_{n} and {column}_caption_wide properties;
+            with story_paths, each {n}_path and wikidata_band_links.
         """
+        from resources.lib.shared import story_links
         from resources.lib.shared import wikidata_details as wd
 
         if self.dbtype in SHOW_PARTS:
@@ -457,9 +457,25 @@ class MetadataHandlers:
             year = to_int(infolabel(f"{self.target_item}.Year"))
         film = self.dbtype == "movie"
         collection = infolabel(f"{self.target_item}.Set") if film else ""
-        columns = wd.story_chips(found, title, year, collection, language)
+        paths = {}
+        if parse_bool(self.params.get("story_paths")):
+            paths = story_links.paths(self._wikidata_key, found)
+            if self.again and not story_links.checked():
+                story_links.ASIDES.ask("library", self.again)
+        first = paths.get("about", {})
+        columns = wd.story_chips(found, title, year, collection, language, first)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
-        return wd.fit_band(columns, chip, width, *self._band(wd.COLUMNS), drops)
+        sizes = chip, width, *self._band(wd.COLUMNS)
+        band = wd.fit_band(columns, *sizes, drops)
+        opened = {
+            f"{key}_path": path
+            for key, name in band.items()
+            if (chip := wd.BAND_CHIP.fullmatch(key))
+            for kind in ["about" if name in columns["period"] else chip[1]]
+            if (path := paths.get(story_links.KINDS.get(kind), {}).get(name))
+        }
+        seen = wd.first_in_view(band, {key[:-5] for key in opened}, *sizes)
+        return band | opened | ({"wikidata_band_links": "true"} if seen else {})
 
     @staticmethod
     def _language(tmdb_item: dict[str, Any] | None) -> str:
@@ -546,7 +562,7 @@ class MetadataHandlers:
         named = {
             key: name
             for key, name in properties.items()
-            if (chip := BAND_CHIP.fullmatch(key)) and chip[1] in wd.ARTISTS
+            if (chip := wd.BAND_CHIP.fullmatch(key)) and chip[1] in wd.ARTISTS
         }
         found = {}
         if named:

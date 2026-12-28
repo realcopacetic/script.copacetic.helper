@@ -599,3 +599,80 @@ class ApiCacheHandler(SQLiteHandler):
         :param grace: Seconds an expired row is kept to serve when a refresh fails.
         """
         self._delete_where("expires_at < ?", (int(time.time()) - grace,))
+
+
+class StoryLinksHandler(SQLiteHandler):
+    """
+    What the library's films and shows are set in, about, filmed in, part of and won,
+    a row per value, keyed value first to find the others that share one.
+    """
+
+    TABLE_NAME = "story_links"
+
+    def _initialize_database(self) -> None:
+        """Create the links table."""
+        with self._conn as conn:
+            conn.execute(f"""
+                CREATE TABLE IF NOT EXISTS {self.TABLE_NAME} (
+                    kind TEXT NOT NULL,
+                    value TEXT NOT NULL,
+                    media TEXT NOT NULL,
+                    uid TEXT NOT NULL,
+                    PRIMARY KEY (kind, value, media, uid)
+                ) WITHOUT ROWID
+                """)
+
+    def put(self, media: str, found: Mapping[str, Collection[tuple[str, str]]]) -> None:
+        """
+        Replace titles' links.
+
+        :param media: movie or tvshow.
+        :param found: Each title's (kind, value) pairs by its id; empty to drop them.
+        """
+        with self._conn as conn:
+            marks = ", ".join("?" * len(found))
+            conn.execute(
+                f"DELETE FROM {self.TABLE_NAME} WHERE media = ? AND uid IN ({marks})",
+                (media, *found),
+            )
+            conn.executemany(
+                f"INSERT OR IGNORE INTO {self.TABLE_NAME} VALUES (?, ?, ?, ?)",
+                [(*pair, media, uid) for uid, pairs in found.items() for pair in pairs],
+            )
+
+    def shared(
+        self, media: str, uid: str, pairs: Collection[tuple[str, str]]
+    ) -> set[tuple[str, str]]:
+        """
+        Which values another title has too.
+
+        :param media: The title's type, movie or tvshow.
+        :param uid: Its id.
+        :param pairs: Its (kind, value) pairs.
+        :return: Those of them another title shares.
+        """
+        if not pairs:
+            return set()
+        rows = self._conn.rows(
+            f"""
+            WITH chips(kind, value) AS (VALUES {", ".join(["(?, ?)"] * len(pairs))})
+            SELECT kind, value FROM chips WHERE EXISTS (
+                SELECT 1 FROM {self.TABLE_NAME} AS other
+                WHERE other.kind = chips.kind AND other.value = chips.value
+                AND NOT (other.media = ? AND other.uid = ?)
+            )
+            """,
+            (*(part for pair in pairs for part in pair), media, uid),
+        )
+        return {(row["kind"], row["value"]) for row in rows}
+
+    def titles(self, kind: str, value: str) -> set[tuple[str, str]]:
+        """
+        The titles that share a value.
+
+        :param kind: set, about, filmed, universe or award.
+        :param value: Its Q-id, or an award family's key.
+        :return: Their (media, id) pairs.
+        """
+        rows = self._get_many("kind = ? AND value = ?", (kind, value))
+        return {(row["media"], row["uid"]) for row in rows}

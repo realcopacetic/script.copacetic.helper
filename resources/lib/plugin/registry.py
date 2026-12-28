@@ -36,6 +36,7 @@ AREAS = {
             "creator_credits",
             "director_credits",
             "genre_credits",
+            "story_titles",
             "studio_credits",
             "writer_credits",
         ),

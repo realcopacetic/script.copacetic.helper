@@ -789,6 +789,18 @@ class Monitor(xbmc.Monitor):
             kind = GENRE_LIBRARIES.get(item.get("type"))
             if data.get("added") and "transaction" not in data and kind:
                 ApiCacheHandler().drop(f"{GENRE_IDS}:{kind}")
+                # A film or show may be new: its story links are asked for next time.
+                if item["type"] in ("movie", "tvshow"):
+                    from resources.lib.shared.story_links import CHECKED
+
+                    ApiCacheHandler().drop(CHECKED)
+            return
+        if method == "VideoLibrary.OnRemove":
+            # A chip may have led to it alone.
+            if json.loads(data)["type"] in ("movie", "tvshow"):
+                from resources.lib.shared.story_links import CHECKED
+
+                ApiCacheHandler().drop(CHECKED)
             return
         if method in LIBRARY_ENDS:
             # Scan, clean and watched-toggle updates
@@ -803,8 +815,10 @@ class Monitor(xbmc.Monitor):
             patterns = [f"{GENRE_IDS}:%"]
             if library == "VideoLibrary":
                 from resources.lib.shared.find import forget
+                from resources.lib.shared.story_links import CHECKED
 
                 forget()
+                patterns.append(CHECKED)
             if library == "AudioLibrary":
                 from resources.lib.library.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES

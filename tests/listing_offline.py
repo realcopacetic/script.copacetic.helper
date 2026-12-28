@@ -94,6 +94,7 @@ EXCLUDED = {
     "shuffled",
     "similar_music",
     "soundtracks",
+    "story_titles",
     "studio_credits",
     "text",
     "top_songs",

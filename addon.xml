@@ -112,18 +112,18 @@
     <platform>all</platform>
     <license>GPL-3.0-or-later</license>
     <assets>
-      <icon>resources/icon.png</icon>
-      <fanart>resources/fanart.jpg</fanart>
-      <screenshot>resources/Backstage,_so_you_can_sit_back.jpg</screenshot>
-      <screenshot>resources/Sing_along,_line_by_line.jpg</screenshot>
-      <screenshot>resources/A_fresh_mix_every_day,_made_from_what_you_play.jpg</screenshot>
-      <screenshot>resources/Try_the_trailer_before_you_commit.jpg</screenshot>
-      <screenshot>resources/Go_on_then,_one_more_episode.jpg</screenshot>
-      <screenshot>resources/Every_film_brings_its_own_colours.jpg</screenshot>
-      <screenshot>resources/Something_for_every_mood.jpg</screenshot>
-      <screenshot>resources/Two_free_keys,_a_lot_more_to_explore.jpg</screenshot>
-      <screenshot>resources/Something_beautiful_while_you_decide.jpg</screenshot>
-      <screenshot>resources/The_album_ends,_the_music_carries_on.jpg</screenshot>
+      <icon>resources/icon.avif</icon>
+      <fanart>resources/fanart.avif</fanart>
+      <screenshot>resources/Backstage,_so_you_can_sit_back.avif</screenshot>
+      <screenshot>resources/Sing_along,_line_by_line.avif</screenshot>
+      <screenshot>resources/A_fresh_mix_every_day,_made_from_what_you_play.avif</screenshot>
+      <screenshot>resources/Try_the_trailer_before_you_commit.avif</screenshot>
+      <screenshot>resources/Go_on_then,_one_more_episode.avif</screenshot>
+      <screenshot>resources/Every_film_brings_its_own_colours.avif</screenshot>
+      <screenshot>resources/Something_for_every_mood.avif</screenshot>
+      <screenshot>resources/Two_free_keys,_a_lot_more_to_explore.avif</screenshot>
+      <screenshot>resources/Something_beautiful_while_you_decide.avif</screenshot>
+      <screenshot>resources/The_album_ends,_the_music_carries_on.avif</screenshot>
     </assets>
     <summary lang="en_GB">Every real good time needs a little help.</summary>
     <description lang="en_GB">Stay on the sofa. Copacetic Helper works behind the scenes of the Copacetic 2 skin: trailers play as you browse, one press skips the intro, lyrics keep time with the song, and there's a fresh mix of your music every day.[CR]TMDB and ListenBrainz need your own free token in its settings; Deezer, TheIntroDB, LRCLIB and Wikidata need none, and each can be turned off.[CR]This product uses the TMDB API but is not endorsed or certified by TMDB (https://www.themoviedb.org).</description>

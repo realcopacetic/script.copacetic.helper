@@ -3,6 +3,7 @@
 * text eol=lf
 *.png binary
 *.jpg binary
+*.avif binary
 *.ttf binary
 
 # Custom for Visual Studio
