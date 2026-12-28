@@ -406,29 +406,6 @@ def _refit(window_id: int, list_id: int) -> None:
         Thread(target=_fit, args=(fit, (list_id, land)), daemon=True).start()
 
 
-def _hear(
-    ring: Callable[[Request], None],
-    call: Callable[[tuple[str, dict[str, str]]], None],
-    sender: str,
-    method: str,
-) -> None:
-    """
-    Record a ring from the skin, however it was heard.
-
-    :param ring: Takes a serve ring's request.
-    :param call: Takes an action ring's verb and params.
-    :param sender: Announcement sender.
-    :param method: Other.serve?<fields>, Other.serve bare, or Other.<call>?<params>.
-    """
-    verb, _, query = method.removeprefix("Other.").partition("?")
-    if sender != log.ADDON_ID:
-        return
-    if verb == VERB:
-        ring(Request.parse(query))
-    elif verb in CALLS | LONG_CALLS:
-        call((verb, parse_plugin_argv(["", "", query])))
-
-
 class _Stranger(OSError):
     """The socket is not this Kodi's: it never rang the word, or isn't a Kodi's."""
 
@@ -490,23 +467,19 @@ def _wired(wire: socket.socket) -> Iterator[tuple[str, str]]:
 class _Listener(xbmc.Monitor):
     """Hears the skin's rings; only records them (it can run inside a serve's wait)."""
 
-    def __init__(
-        self,
-        ring: Callable[[Request], None],
-        call: Callable[[tuple[str, dict[str, str]]], None],
-    ) -> None:
+    def __init__(self, hear: Callable[[str, str], None]) -> None:
         super().__init__()
-        self.ring, self.call = ring, call
+        self.hear = hear
 
     def onNotification(self, sender: str, method: str, data: str) -> None:
         """
         Kodi event hook: a ring from the skin.
 
         :param sender: Announcement sender.
-        :param method: Other.serve?<fields>, Other.serve bare, or Other.<call>?<params>.
+        :param method: As _hear takes it.
         :param data: Unused.
         """
-        _hear(self.ring, self.call, sender, method)
+        self.hear(sender, method)
 
 
 class Server:
@@ -809,12 +782,27 @@ class Server:
             self.quiet.clear()
             self.rung.set()
 
+    def _hear(self, sender: str, method: str) -> None:
+        """
+        Record a ring from the skin, however it was heard.
+
+        :param sender: Announcement sender.
+        :param method: Other.serve?<fields>, Other.serve bare, or Other.<call>?<params>.
+        """
+        verb, _, query = method.removeprefix("Other.").partition("?")
+        if sender != log.ADDON_ID:
+            return
+        if verb == VERB:
+            self._ring(Request.parse(query))
+        elif verb in CALLS | LONG_CALLS:
+            self.calls.put((verb, parse_plugin_argv(["", "", query])))
+
     def _listen(self) -> None:
         """
         Hears rings on Kodi's socket while it answers, else through a Monitor (made
         here: Kodi calls one back on the thread that created it).
         """
-        listener = _Listener(self._ring, self.calls.put)
+        listener = _Listener(self._hear)
         # Once it hears, so a load after this rings it.
         self._load()
         # What it has heard so far, before a socket takes over from it.
@@ -833,7 +821,7 @@ class Server:
                             )
                         listener = None
                         try:
-                            _hear(self._ring, self.calls.put, *heard)
+                            self._hear(*heard)
                         except Exception:
                             log.exception(f"{self.__class__.__name__} → ring {heard}")
             except _Stranger:
@@ -849,7 +837,7 @@ class Server:
                 return
             if not listener:
                 log.debug(f"{self.__class__.__name__} → socket closed, a Monitor hears")
-                listener = _Listener(self._ring, self.calls.put)
+                listener = _Listener(self._hear)
             for _ in range(WIRE_RETRY) if tries else count():
                 if self.stopped or listener.waitForAbort(1):
                     return
