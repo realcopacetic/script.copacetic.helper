@@ -241,6 +241,41 @@ def creator_shows(person_id: str) -> list[dict[str, Any]]:
     return cached(f"tmdb:creator:{person_id}", fetch, (TTL_HIT, TTL_MISSING)) or []
 
 
+def recommended(kind: str, ids: Mapping[str, str]) -> list[list]:
+    """
+    The first page of TMDb's recommendations for a movie or TV show, in its order;
+    cached as an item is, empty with TMDb off or no id it takes.
+
+    :param kind: "movie" or "tvshow".
+    :param ids: Its ids by source; TMDb takes a movie's IMDb id too.
+    :return: [TMDb id, name, original name, year] per title; an unknown year is "".
+    """
+    path, name, date = (
+        ("movie", "title", "release_date")
+        if kind == "movie"
+        else ("tv", "name", "first_air_date")
+    )
+    uid = ids.get("tmdb") or (kind == "movie" and ids.get("imdb"))
+    if not (uid and (client := get_tmdb_client())):
+        return []
+
+    def fetch() -> list[list]:
+        titles = client.get_json(f"/{path}/{uid}/recommendations")["results"]
+        return [
+            [
+                row["id"],
+                row[name],
+                row[f"original_{name}"],
+                (row.get(date) or "")[:4],
+            ]
+            for row in titles
+        ]
+
+    # The names are in the client's language.
+    key = f"tmdb:recommended:{path}:{uid}:{client.language}"
+    return cached(key, fetch, (TTL_HIT, TTL_MISSING)) or []
+
+
 def _compared(item: dict[str, Any], art: bool) -> dict[str, Any]:
     """
     An item as an aside's answer is compared: an art-less ask's without its art, which

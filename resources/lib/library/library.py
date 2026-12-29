@@ -11,6 +11,7 @@ import random
 from collections import Counter
 from functools import partial, wraps
 from hashlib import blake2b
+from math import log1p
 from operator import itemgetter
 from typing import Any, Callable, Iterable
 
@@ -21,6 +22,8 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import ADDON, json_call, set_plugincontent
 
 DirectoryItem = tuple[str, Any, bool]
+# IMDb's names for TMDb's genres, as NFO files and other scrapers give them.
+GENRE_ALIASES = {"Sci-Fi": "Science Fiction"}
 
 
 def title_filter(titles: Iterable[str], field: str = "title") -> dict[str, Any]:
@@ -144,6 +147,33 @@ def seeded_genres(sizes: Counter, least: int, seed: str, media_type: str) -> lis
     return seeded_sort(
         (genre for genre, size in sizes.items() if size >= least), seed, media_type
     )
+
+
+def closest_by_genre(
+    genres: Iterable[str], rows: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """
+    A library's rows that share a genre with a title, the closest first: by the share of
+    their genres in common, one few titles hold counting most, then by rating.
+
+    :param genres: The title's genres.
+    :param rows: The library's rows, with genre and rating.
+    :return: The rows in order.
+    """
+    named = lambda names: {GENRE_ALIASES.get(name, name) for name in names}
+    held = [named(row["genre"]) for row in rows]
+    sizes = Counter(genre for names in held for genre in names)
+    genres = named(genres) & sizes.keys()
+
+    def weight(names: set[str]) -> float:
+        return sum(log1p(len(rows) / sizes[name]) for name in names)
+
+    scored = [
+        (weight(genres & names) / weight(genres | names), row["rating"], n)
+        for n, (names, row) in enumerate(zip(held, rows))
+        if genres & names
+    ]
+    return [rows[n] for *_, n in sorted(scored, reverse=True)]
 
 
 def random_rows(

@@ -7,6 +7,7 @@ genre, studio and writer credits lists. Mixed into PluginHandlers.
 
 from __future__ import annotations
 
+from functools import partial
 from heapq import merge
 from itertools import islice
 
@@ -14,6 +15,7 @@ from resources.lib.library.json_map import JSON_PROPERTIES
 from resources.lib.library.library import (
     DirectoryItem,
     build_items,
+    closest_by_genre,
     enrich_with_tvshow,
     fetch_raw,
     role_endpoint,
@@ -24,6 +26,7 @@ from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
     ADDON,
     library_details,
+    parse_bool,
     plugin_path,
     set_plugincontent,
     to_int,
@@ -31,6 +34,7 @@ from resources.lib.shared.utilities import (
 
 # Titles story_titles asks for in one call.
 TITLES_ASKED = 500
+METHODS = {"movie": "VideoLibrary.GetMovies", "tvshow": "VideoLibrary.GetTVShows"}
 
 
 class CreditHandlers:
@@ -209,6 +213,77 @@ class CreditHandlers:
         Build a container of movies and TV shows in genre ``self.label``.
         """
         pass
+
+    @log.duration
+    def similar_titles(self) -> list[DirectoryItem] | None:
+        """
+        Build a container of library movies or TV shows (type=) like title id=
+        (tvshowid= for an episode's show): TMDb's recommendations, then the closest by
+        genre; family_apart=true keeps children's titles and the rest apart (audience.py).
+
+        :return: List of directory items for Kodi, or None if empty.
+        """
+        from resources.lib.apis.tmdb.transform import recommended
+        from resources.lib.shared.audience import same_audience
+
+        if not (self._require("type") and (method := METHODS.get(self.dbtype))):
+            return
+        dbid = to_int(self.params.get("tvshowid") or self.dbid, 0)
+        # An add-on's title has no id: its genres and TMDb id are in the path.
+        title = {
+            "genre": [name for name in self.label.split(" / ") if name],
+            "mpaa": "",
+            "uniqueid": {"tmdb": self.params.get("tmdb_id")},
+        }
+        if dbid:
+            fields = [*title]
+            title |= library_details(self.dbtype, dbid, fields, "similar_titles") or {}
+        key = f"{self.dbtype}id"
+        fetch = partial(
+            fetch_raw, method, self.dbtype, sort=None, parent="similar_titles"
+        )
+        rows = fetch([], properties=["genre", "mpaa", "rating"])
+        kept = rows
+        if parse_bool(self.params.get("family_apart")):
+            kept = same_audience(title, rows)
+        # By name with no id only: a remake shares the name.
+        labels = {
+            row[key]: row["label"]
+            for row in kept
+            if (row[key] != dbid if dbid else row["label"] != self.exclude_value)
+        }
+        picks = []
+        if titles := recommended(self.dbtype, title["uniqueid"]):
+            place = {}
+            for n, (uid, *named, year) in enumerate(titles):
+                place |= {uid: n} | {(name, year): n for name in named}
+            names = [name for _, *named, _ in titles for name in named]
+            # JSON-RPC has no uniqueid filter, so match by name, then by id, or by name
+            # and year with no TMDb id.
+            rule = {"or": [title_filter(names), title_filter(names, "originaltitle")]}
+            owned = {
+                row[key]: place[own]
+                for row in fetch([rule], properties=["uniqueid", "year"])
+                if (
+                    own := to_int(row.get("uniqueid", {}).get("tmdb"), 0)
+                    or (row["label"], str(row["year"]))
+                )
+                in place
+            }
+            picks = sorted(owned, key=owned.get)
+        picks += [row[key] for row in closest_by_genre(title["genre"], rows)]
+        # A dict keeps the order, each title once.
+        picks = [*dict.fromkeys(pick for pick in picks if pick in labels)][: self.limit]
+        if not picks:
+            return
+        rows = fetch([title_filter(labels[pick] for pick in picks)])
+        found = {row[key]: row for row in rows}
+        set_plugincontent(content=f"{self.dbtype}s")
+        return build_items(
+            [found[pick] for pick in picks if pick in found],
+            self.dbtype,
+            apply_videoinfotag,
+        )
 
     @log.duration
     def story_titles(self) -> list[DirectoryItem] | None:
