@@ -46,6 +46,7 @@ AREAS = {
         (),
         (
             "clean_name",
+            "clean_names",
             "epg_time_left",
             "folder_trail",
             "reposition",

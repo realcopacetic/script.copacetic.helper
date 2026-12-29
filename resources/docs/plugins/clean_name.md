@@ -48,5 +48,33 @@ A stack of episode parts whose name Kodi cuts at a year (`Show.2005.S01E07.part1
 gives the show and the code, but no `clean_title`: the parts' titles end in their
 part number.
 
+## Every name of a list
+
+`info=clean_names` names every item of a list on screen, for rows drawn outside it. It
+only works as a [served list](../service/serve.md), into a `fixedlist` of its own:
+
+```xml
+<label>info=clean_names&amp;cursor_of=50&amp;folder=$INFO[Container.FolderPath]&amp;count=$INFO[Container.NumAllItems]</label>
+```
+
+`cursor_of` is the id of the list it goes with. Each item's label is that item's title,
+else its clean name, else its label, and `path` its path. They are in the list's order,
+with a `..` row's (or a blank) last, as Kodi counts that row as place 0.
+
+A list served with `cursor_of` stays bound while its probe's text does, so put what
+changes the listing in the probe (its folder, count and sort). Each ring moves it to the
+named list's place; to keep up between rings, move it from the row's own focus button:
+
+```xml
+<onfocus>Control.Move(9070,$INFO[Container(9070).CurrentItem,-])</onfocus>
+<onfocus>Control.Move(9070,$INFO[Container(50).CurrentItem])</onfocus>
+```
+
+Those land one frame after the listing's own move.
+
+Kodi keeps every label it has been asked for until it restarts, three an item here, and
+each one slows later window loads a little. So leave the probe empty for a very long list
+(Copacetic 2 stops at 300).
+
 The playing file gets the same names as `player_clean_*` properties, from the service
 (see [Player properties](../service/player.md#identity-and-clean-names)).

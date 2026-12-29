@@ -904,6 +904,24 @@ class ServeTest(unittest.TestCase):
             self._run(server, SETTLE)  # stale() reads True, then False
         self.assertEqual(server.failed, {})
 
+    def test_a_whole_lists_names_bind_though_focus_moved_on(self) -> None:
+        for names, binds in (("info=clean_names&cursor_of=50", 1), ("info=x", 0)):
+            server = _server()
+            server.probes = [names]
+
+            def handle(params, superseded, again, cursors, window):
+                self.props[SETTLE.mark] = "m2"
+                return [("plugin://x/1", Mock(), False)]
+
+            server._handle = handle
+            with (
+                patch.dict(self.props),
+                patch.object(serve.Server, "_follow"),
+                patch.object(serve, "infolabel", lambda key: names),
+            ):
+                self._run(server, SETTLE)
+            self.assertEqual(server._bind.call_count, binds)
+
     def test_a_finished_again_leaves_the_next_one_its_own_list(self) -> None:
         server = _server()
         arrival = SETTLE._replace(lists=_lists(9000, 9010))
@@ -2551,6 +2569,54 @@ class CleanNameTest(unittest.TestCase):
                 "near_name_2": "1x03 • Title",
             },
         )
+
+    def test_clean_names_in_the_lists_order_parent_last(self) -> None:
+        rows = [
+            ("/tv/", "", ".."),
+            ("/tv/a.S01E01.mkv", "", "a.S01E01.mkv"),
+            ("/tv/\udce9.mkv", "", "é.mkv"),
+            ("/tv/b.mkv", "Library Title", "b.mkv"),
+        ]
+
+        def read(text: str) -> str:
+            if text.endswith("Items"):
+                return "4" if "All" in text else "3"
+            return "".join(f"{value}\t" for row in rows for value in row)
+
+        with (
+            patch_areas(infolabel=read),
+            patch_areas(
+                file_clean_name=lambda path: {"title": "A"} if "/a." in path else {}
+            ),
+            patch_areas(set_items=MagicMock(side_effect=lambda items: items)),
+        ):
+            items = handlers.PluginHandlers({"cursor_of": "50"}).clean_names()
+            rows.pop()  # the listing changed under the read
+            self.assertIsNone(
+                handlers.PluginHandlers({"cursor_of": "50"}).clean_names()
+            )
+        self.assertEqual(
+            [(item["label"], item["properties"]["path"]) for item in items],
+            [
+                ("A", "/tv/a.S01E01.mkv"),
+                ("é.mkv", "/tv/.mkv"),
+                ("Library Title", "/tv/b.mkv"),
+                ("..", "/tv/"),
+            ],
+        )
+
+    def test_a_list_with_a_cursor_goes_to_its_lists_place(self) -> None:
+        reads = {"Container(50).CurrentItem": "0", "Container(9070).NumAllItems": "4"}
+        with (
+            patch.object(serve, "infolabel", lambda key: reads.get(key, "4")),
+            patch.object(serve, "Window") as window,
+        ):
+            select = window.return_value.getControl.return_value.selectItem
+            serve.Server._follow(10025, 9070, "50")
+            select.assert_not_called()  # already last, a ".." row's place
+            reads["Container(50).CurrentItem"] = "2"
+            serve.Server._follow(10025, 9070, "50")
+            select.assert_called_once_with(1)
 
     def test_the_service_hands_its_query_on(self) -> None:
         with patch("resources.lib.plugin.registry.info_handler") as dispatch:

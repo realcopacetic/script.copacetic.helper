@@ -32,6 +32,7 @@ from resources.lib.shared.utilities import (
     file_clean_name,
     file_label,
     get_infolabels,
+    infolabel,
     joined_name,
     json_call,
     parse_bool,
@@ -43,6 +44,8 @@ from resources.lib.shared.utilities import (
 
 _SEPARATORS = re.compile(r"[/\\]")
 _MULTIPATH = "multipath://"
+# Paths a clean_names read takes at once, and what parts them.
+_READ, _BREAK = 100, "\t"
 
 
 class LabelHandlers:
@@ -94,6 +97,44 @@ class LabelHandlers:
             if name := joined_name(file_clean_name(path)):
                 properties |= {f"near_path_{n}": path, f"near_name_{n}": name}
         return properties
+
+    @log.duration
+    def clean_names(self) -> list[DirectoryItem] | None:
+        """
+        Every item of the list cursor_of names, in its order, by its title, clean name
+        or label, with its path. Last, one for a ".." row, which Kodi counts as 0.
+
+        :return: The items; None once the listing has changed under the read.
+        """
+        if not self._require("cursor_of"):
+            return
+        source = f"Container({self.params['cursor_of']})"
+        total = to_int(infolabel(f"{source}.NumAllItems"))
+        parent = total - to_int(infolabel(f"{source}.NumItems"))
+        # Many in one read, as each waits for Kodi's frame.
+        texts = []
+        for start in range(0, total, _READ):
+            reads = range(start, min(start + _READ, total))
+            texts += infolabel(
+                "".join(
+                    f"$INFO[{source}.ListItemAbsolute({n}).{key}]{_BREAK}"
+                    for n in reads
+                    for key in ("FileNameAndPath", "Title", "Label")
+                )
+            ).split(_BREAK)[: 3 * len(reads)]
+        if len(texts) != 3 * total:
+            return
+        items = [
+            {
+                "file": plugin_path("clean_names"),
+                "label": title or joined_name(file_clean_name(path)) or label,
+                # Kodi can't take back a path that isn't UTF-8 (read as surrogates).
+                "properties": {"path": path.encode(errors="ignore").decode()},
+            }
+            for path, title, label in zip(texts[::3], texts[1::3], texts[2::3])
+        ]
+        above = items[:parent] or [{"file": plugin_path("clean_names"), "label": ""}]
+        return set_items(items[parent:] + above)
 
     @log.duration
     def folder_trail(self) -> list[DirectoryItem] | None:
