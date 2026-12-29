@@ -31,6 +31,8 @@ from resources.lib.shared.typewriter import claim_line, reset_line, type_line
 from resources.lib.shared.utilities import (
     file_clean_name,
     file_label,
+    get_infolabels,
+    joined_name,
     json_call,
     parse_bool,
     plugin_path,
@@ -52,24 +54,46 @@ class LabelHandlers:
     def clean_name(self) -> list[DirectoryItem] | None:
         """
         A file's readable name by Kodi's clean-up: a film's title and year, or an
-        episode's show, 1x07 code and title, as clean_* properties.
+        episode's show, 1x07 code and title, as clean_* properties; near's items' too,
+        so a skin has a title as focus lands on one.
 
         :return: One item echoing the label param, so a skin can match it to its item.
         """
-        if not self._require("path"):
+        # A ".." can have no path, but the files near it have theirs.
+        if not (self.params.get("near") or self._require("path")):
             return
         # Kodi passes params raw: decoding again splits a name at an encoded "?" or "#".
-        path = parse_plugin_argv(["", "", self.query], raw={"path"})["path"]
-        names = file_clean_name(path)
+        raw = parse_plugin_argv(["", "", self.query], raw={"label", "path"})
+        names = file_clean_name(raw.get("path", ""))
         return set_items(
             [
                 {
                     "file": plugin_path("clean_name"),
-                    "label": self.params.get("label", ""),
-                    "properties": {f"clean_{k}": v for k, v in names.items()},
+                    "label": raw.get("label", ""),
+                    "properties": {f"clean_{k}": v for k, v in names.items()}
+                    | {"clean_name": joined_name(names)}
+                    | self._near_names(),
                 }
             ]
         )
+
+    def _near_names(self) -> dict[str, str]:
+        """
+        The clean names of the files at near's offsets from the focused item, numbered in
+        its order as near_name_N, each with its near_path_N; a library item has neither.
+        """
+        properties = {}
+        for n, offset in enumerate(
+            filter(None, self.params.get("near", "").split(",")), 1
+        ):
+            item = get_infolabels(f"ListItem({offset})", ("DBID", "FileNameAndPath"))
+            path = item["FileNameAndPath"]
+            # Kodi can't take back a path that isn't UTF-8 (read with lone surrogates).
+            if item["DBID"] or path != path.encode(errors="ignore").decode():
+                continue
+            if name := joined_name(file_clean_name(path)):
+                properties |= {f"near_path_{n}": path, f"near_name_{n}": name}
+        return properties
 
     @log.duration
     def folder_trail(self) -> list[DirectoryItem] | None:

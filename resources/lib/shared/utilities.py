@@ -1176,6 +1176,17 @@ def _clean_title(name: str) -> tuple[str, str]:
     return title.encode("utf-8", "replace").decode(), year
 
 
+def _capitals(name: str) -> str:
+    """
+    A name written wholly in small letters with each word's first letter raised; one
+    with any capital is left as written.
+
+    :param name: A film's, show's or episode's cleaned name.
+    :return: The name.
+    """
+    return string.capwords(name) if name.islower() else name
+
+
 def clean_name(path: str) -> dict[str, str]:
     """
     A file's readable name by Kodi's own clean-up (the user's cleanstrings too): a
@@ -1187,7 +1198,7 @@ def clean_name(path: str) -> dict[str, str]:
     stem = os.path.splitext(os.path.basename(path))[0]
     if not (match := _EPISODE_CODE.search(stem)):
         title, year = _clean_title(path)
-        return {k: v for k, v in (("title", title), ("year", year)) if v}
+        return {k: v for k, v in (("title", _capitals(title)), ("year", year)) if v}
     season, episode = map(int, filter(None, match.groups()))
     before, after = stem[: match.start()], stem[match.start() :]
     # A bare name as the "path" needs an extension, or its last word reads as one;
@@ -1198,9 +1209,9 @@ def clean_name(path: str) -> dict[str, str]:
     return {
         k: v
         for k, v in (
-            ("tvshowtitle", show),
+            ("tvshowtitle", _capitals(show)),
             ("episode", f"{season}x{episode:02d}"),
-            ("title", title),
+            ("title", _capitals(title)),
         )
         if v
     }
@@ -1278,12 +1289,27 @@ def file_clean_name(path: str, title: str | None = None) -> dict[str, str]:
         first = path[8:].split(" , ", 1)[0].replace(",,", ",")
         if "episode" in (names := file_clean_name(first)):
             return {k: v for k, v in names.items() if k != "title"}
-        return {k: v for k, v in (("title", name), ("year", year)) if v}
+        return {k: v for k, v in (("title", _capitals(name)), ("year", year)) if v}
     raw, decoded, name = _file_names(path)
     forms = {path, raw, decoded, *(os.path.splitext(n)[0] for n in (raw, decoded))}
     if title is not None and not (title and title in forms):
         return {}
     return clean_name(name)
+
+
+def joined_name(names: dict[str, str]) -> str:
+    """
+    clean_name's values as one line: an episode's code and title, or its show and code
+    without a title; else a film's title.
+
+    :param names: clean_name's values.
+    :return: The line; empty for no values.
+    """
+    if "episode" in names:
+        keys = ("episode", "title") if "title" in names else ("tvshowtitle", "episode")
+    else:
+        keys = ("title",)
+    return " • ".join(names[key] for key in keys if key in names)
 
 
 def song_version(title: str) -> tuple[str, str]:

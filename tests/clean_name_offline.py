@@ -95,6 +95,14 @@ class CleanNameTest(unittest.TestCase):
             with self.subTest(file):
                 self.assertEqual(self.name(file), expected)
 
+    def test_small_letters_raised(self):  # only a name with no capital of its own
+        self.assertEqual(
+            self.name("stath.lets.flats.s03e01.1080p.web.h264-javlar.mkv"),
+            {"tvshowtitle": "Stath Lets Flats", "episode": "3x01"},
+        )
+        self.assertEqual(self.name("up.2009.mkv"), {"title": "Up", "year": "2009"})
+        self.assertEqual(self.name("eXistenZ.mkv"), {"title": "eXistenZ"})
+
     def test_titled_by_its_file(self):  # file_clean_name: VideoPlayer.Title's forms
         film = {"title": "Batman Begins", "year": "2005"}
         local = "/media/Batman.Begins.2005.mkv"

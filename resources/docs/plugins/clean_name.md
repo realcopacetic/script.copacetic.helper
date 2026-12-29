@@ -22,8 +22,9 @@ nothing.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `path` | a file's path | required | The file to name |
+| `path` | a file's path | required without `near` | The file to name |
 | `label` | any text | empty | Echoed as the item's label, so you can check it still matches the focused item |
+| `near` | offsets from the focused item, as `-1,1` | none | Names those files too, so their titles are ready as focus moves to them |
 
 It returns one item, with these properties (each only when found):
 
@@ -33,6 +34,11 @@ It returns one item, with these properties (each only when found):
 | `clean_year` | A film's year |
 | `clean_tvshowtitle` | For a file named like an episode (`S01E07` or `1x07`): the show |
 | `clean_episode` | The episode's code, as `1x07` |
+| `clean_name` | One line for a title: `1x07 • Title`, `Show • 1x07` without an episode title, else the film's title |
+| `near_path_N`, `near_name_N` | The path and `clean_name` of the file at `near`'s Nth offset; neither for a library item |
+
+A name written wholly in small letters has each word's first letter raised
+(`stath.lets.flats` gives `Stath Lets Flats`); one with any capital is left as written.
 
 A byte in the name that isn't valid UTF-8 becomes `?`. Kodi decodes a literal escape
 in a local or network file's name to a raw byte, so `Am%E9lie.2001.mkv` gives

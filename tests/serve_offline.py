@@ -2492,7 +2492,7 @@ class FavouriteTest(unittest.TestCase):
 
 class CleanNameTest(unittest.TestCase):
     def test_it_reads_its_query_not_argv(self) -> None:
-        query = "info=clean_name&path=/media/Who%20Am%20I%3F.mkv&label=A"
+        query = "info=clean_name&path=/media/Who%20Am%20I%3F.mkv&label=Who%20Am"
         clean = MagicMock(return_value={"title": "T"})
         with (
             patch.object(sys, "argv", [""]),  # a service's (engine law)
@@ -2502,7 +2502,55 @@ class CleanNameTest(unittest.TestCase):
             params = serve.parse_plugin_argv(["", "", query])
             items = handlers.PluginHandlers(params, query=query).clean_name()
             clean.assert_called_once_with("/media/Who%20Am%20I%3F.mkv")
-        self.assertEqual(items[0]["properties"], {"clean_title": "T"})
+        self.assertEqual(
+            items[0]["properties"], {"clean_title": "T", "clean_name": "T"}
+        )
+        self.assertEqual(items[0].get("label"), "Who%20Am")  # as the skin's own label
+
+    def test_near_items_named_by_their_paths(self) -> None:
+        near = {
+            "ListItem(-1).FileNameAndPath": "/tv/Show.S01E01.mkv",
+            "ListItem(1).FileNameAndPath": "/tv/Show.S01E03.Title.mkv",
+            "ListItem(2).FileNameAndPath": "/tv/Film.mkv",
+            "ListItem(2).DBID": "7",  # a library item keeps its own title
+        }
+        names = {
+            "/tv/Show.S01E01.mkv": {"tvshowtitle": "Show", "episode": "1x01"},
+            "/tv/Show.S01E02.mkv": {"tvshowtitle": "Show", "episode": "1x02"},
+            "/tv/Show.S01E03.Title.mkv": {
+                "tvshowtitle": "Show",
+                "episode": "1x03",
+                "title": "Title",
+            },
+        }
+        query = "info=clean_name&near=-1,1,2&path=/tv/Show.S01E02.mkv&label=A"
+        with (
+            patch_areas(file_clean_name=names.__getitem__),
+            patch_areas(set_items=MagicMock(side_effect=lambda items: items)),
+            patch_areas(
+                get_infolabels=lambda target, keys: {
+                    key: near.get(f"{target}.{key}", "") for key in keys
+                }
+            ),
+        ):
+            params = serve.parse_plugin_argv(["", "", query])
+            items = handlers.PluginHandlers(params, query=query).clean_name()
+            query = "info=clean_name&near=-1,1,2&path=&label=.."  # a ".." row
+            params = serve.parse_plugin_argv(["", "", query])
+            names[""] = {}
+            parent = handlers.PluginHandlers(params, query=query).clean_name()
+        self.assertEqual(parent[0]["properties"]["near_name_2"], "1x03 • Title")
+        properties = items[0]["properties"]
+        self.assertEqual(properties["clean_name"], "Show • 1x02")
+        self.assertEqual(
+            {k: v for k, v in properties.items() if k.startswith("near_")},
+            {
+                "near_path_1": "/tv/Show.S01E01.mkv",
+                "near_name_1": "Show • 1x01",
+                "near_path_2": "/tv/Show.S01E03.Title.mkv",
+                "near_name_2": "1x03 • Title",
+            },
+        )
 
     def test_the_service_hands_its_query_on(self) -> None:
         with patch("resources.lib.plugin.registry.info_handler") as dispatch:
