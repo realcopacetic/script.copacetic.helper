@@ -21,17 +21,6 @@ from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
-vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patches it
-    Player=object,
-    InfoTagVideo=None,
-    Monitor=None,
-    getLocalizedString=None,
-    VideoStreamDetail=None,
-    AudioStreamDetail=None,
-    SubtitleStreamDetail=None,
-    getCacheThumbName=None,
-)
-sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.service import player, trailer  # noqa: E402

@@ -25,14 +25,7 @@ from build_offline import HELPER, install_stubs
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
 Monitor = type("Monitor", (), {"waitForAbort": lambda self, seconds=0: False})
-vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patches it
-    Monitor=Monitor,
-    getCacheThumbName=None,
-    getLocalizedString=None,
-    AudioStreamDetail=None,
-    SubtitleStreamDetail=None,
-    VideoStreamDetail=None,
-)
+sys.modules["xbmc"].Monitor = Monitor
 vars(sys.modules["xbmcplugin"]).update(
     SORT_METHOD_LASTPLAYED=0,
     SORT_METHOD_TITLE_IGNORE_THE=10,

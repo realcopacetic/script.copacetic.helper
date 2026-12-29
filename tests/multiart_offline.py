@@ -18,7 +18,6 @@ from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
-sys.modules["xbmc"].Monitor = None  # imported by multiart; SeedMultiart patches it
 sys.path.insert(0, str(HELPER))
 
 from areas import label_reads  # noqa: E402

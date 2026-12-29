@@ -54,16 +54,10 @@ class Monitor:
         return False
 
 
-vars(sys.modules["xbmc"]).update(  # imported names; a test that calls one patches it
+vars(sys.modules["xbmc"]).update(
     Monitor=Monitor,
     getSupportedMedia=lambda media: ".png|.jpg|.jpeg|.gif|.tif|.cbz|.zip|.rss|.webp",
-    getCacheThumbName=None,
-    getLocalizedString=None,
-    AudioStreamDetail=None,
-    SubtitleStreamDetail=None,
-    VideoStreamDetail=None,
 )
-sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.modules["xbmcvfs"].mkdirs = lambda path: Path(path).mkdir(exist_ok=True) or 1
 
 
