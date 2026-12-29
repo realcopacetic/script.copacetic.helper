@@ -479,6 +479,7 @@ items](#the-items); the container's content is `movies` or `tvshows`.
 | `id` | a library id | — | The title's `DBID`. |
 | `tvshowid` | a library id | — | The title's id in place of `id`, when not empty: an episode's or season's show (`TvShowDBID`). |
 | `tmdb_id`, `label` | a TMDB id; genres joined by ` / ` | — | The title's TMDB id and genres, used where the library has none, such as for an add-on's item. |
+| `exclude_value` | a title | — | The title's own name, left out of the list where the library has no id for it. |
 | `family_apart` | `true`, `false` | `false` | With `true`, children's titles and the rest are kept apart, TMDB's recommendations too: see below. |
 | `limit` | whole number | all | Most items. |
 

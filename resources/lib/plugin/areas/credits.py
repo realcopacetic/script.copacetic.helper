@@ -246,7 +246,12 @@ class CreditHandlers:
         kept = rows
         if parse_bool(self.params.get("family_apart")):
             kept = same_audience(title, rows)
-        labels = {row[key]: row["label"] for row in kept if row[key] != dbid}
+        # By name with no id only: a remake shares the name.
+        labels = {
+            row[key]: row["label"]
+            for row in kept
+            if (row[key] != dbid if dbid else row["label"] != self.exclude_value)
+        }
         picks = []
         if titles := recommended(self.dbtype, title["uniqueid"]):
             place = {}

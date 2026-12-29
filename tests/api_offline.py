@@ -1904,6 +1904,9 @@ class SimilarTitlesTest(Base):
         self.settings = {}
         titles = self.similar(id="", label="Horror / Comedy")
         self.assertEqual(titles, [2, 1, 4, 5, 7, 9, 6, 11])
+        titles.remove(1)
+        own = {"label": "Horror / Comedy", "exclude_value": "Abigail"}
+        self.assertEqual(self.similar(id="", **own), titles)
         self.assertIsNone(self.similar(id="", label=""))
 
     def test_an_episode_by_its_show(self):
@@ -1924,6 +1927,7 @@ class AudienceTest(unittest.TestCase):
             "Rated PG-13": 13,
             "Rated15": 15,
             "Rated R": 17,
+            "PT:M/6": 6,
             "FSK-16": 16,
             "TV-Y7-FV": 7,
             "TV-MA": 17,

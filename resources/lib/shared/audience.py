@@ -36,7 +36,7 @@ def rated_age(mpaa: str) -> int | None:
     :param mpaa: The rating as the library holds it.
     :return: The age; None for no rating, or one not known.
     """
-    for part in re.split(r"[\s:/]+", mpaa.upper()):
+    for part in re.split(r"[\s:]+", mpaa.upper()):
         if number := re.search(r"\d+", part):
             return int(number[0])
         if part in AGES:
