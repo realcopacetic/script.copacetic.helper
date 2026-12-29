@@ -3011,10 +3011,11 @@ file* settings are kept in the skin string `shadertoy_look`, then set to off and
 file. *Use own shader* can't be used: Kodi drops Shadertoy's hidden `lastpresetfile` setting (an empty
 default with no `allowempty`), so every start plays preset 0 of the presets file
 instead (`src/main.cpp`, Omega and Piers). Shadertoy draws every pixel opaque, so
-the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, or
+the skin covers it as it would Waveform's lines. If Shadertoy can't be switched on, is
+older than 22.1.2 (those can turn parts of the skin dark red or black), or
 the shader can't be read, Waveform is tried as without a shader. Switching on again only
 swaps the shader while Shadertoy already runs one, and changes nothing while Waveform
-stands in for it.
+stands in for it: once Shadertoy is updated, switch off and on.
 
 Each change of visualiser, on or off, is saved by Kodi straight away, as
 [`set_kodi_setting`](#set_kodi_setting) does, so it survives a forced stop.
