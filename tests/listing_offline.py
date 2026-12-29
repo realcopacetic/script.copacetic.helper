@@ -84,6 +84,7 @@ EXCLUDED = {
     "seasons",
     "shuffled",
     "similar_music",
+    "similar_titles",
     "soundtracks",
     "story_titles",
     "studio_credits",

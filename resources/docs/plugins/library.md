@@ -25,6 +25,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `studio_credits` | Movies and TV shows from a given studio or network. |
 | `artist_credits` | Music videos by a given artist. |
 | `creator_credits` | The other TV shows a TV show's creators created (TMDB) or wrote for, and the films they wrote. |
+| `similar_titles` | Library movies or TV shows like a given one: TMDB's recommendations, then the closest by genre. |
 | `story_titles` | Movies and TV shows that share a place, subject, universe or award with the one a story band's chip is on. |
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
 | `similar_music` | Library artists, albums or songs by an artist's similar artists (Deezer, ListenBrainz), then in its genres. |
@@ -461,6 +462,50 @@ this path existed has no creator ids until it is fetched again, within 7 days, o
 add-on cache*: until then only the written titles show). Each creator's credits are
 cached for 7 days (none as *Creator* for a day), a failed request for 5 minutes. Once
 cached, a refetch costs the three JSON-RPC calls and no request.
+
+## `similar_titles`
+
+The library's movies or TV shows most like one title. TMDB's recommendations for it that
+are in the library come first, in TMDB's order (its first page, about 20 titles). Then
+the titles closest to it by genre: all its genres are compared, not one, and a genre few
+titles hold counts for more, so a horror comedy brings up horror comedies, then horror.
+The better rated comes first among equals. A title sharing no genre is left out, and so
+is the title itself. Items are as in [The
+items](#the-items); the container's content is `movies` or `tvshows`.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `type` | `movie`, `tvshow` | required | What the title is, and what to list. |
+| `id` | a library id | — | The title's `DBID`. |
+| `tvshowid` | a library id | — | The title's id in place of `id`, when not empty: an episode's or season's show (`TvShowDBID`). |
+| `tmdb_id`, `label` | a TMDB id; genres joined by ` / ` | — | The title's TMDB id and genres, used where the library has none, such as for an add-on's item. |
+| `family_apart` | `true`, `false` | `false` | With `true`, children's titles and the rest are kept apart, TMDB's recommendations too: see below. |
+| `limit` | whole number | all | Most items. |
+
+```xml
+<content sortby="userpreference">plugin://script.copacetic.helper/?info=similar_titles&amp;type=movie&amp;id=$INFO[ListItem.DBID]&amp;family_apart=true&amp;limit=25</content>
+```
+
+`family_apart=true` goes by genre and age rating together, as either can be missing:
+
+- A children's title is one with the genre *Family* or *Kids* (in the languages TMDB's
+  scrapers name them), or an *Animation* with a rating, that isn't *Horror* and isn't
+  rated 12 or over. Its list has no *Horror* and only titles rated under 12, or unrated
+  *Family* and *Kids* ones; a PG title's list has *Family* and *Kids* titles rated 12 to
+  14 too.
+- Any other title's list leaves out children's *Family* and *Kids* titles, and nothing
+  else, whatever the ratings.
+
+A rating is read from its first part that names an age (`UK:12A`, `Rated PG-13`, `U`,
+`TV-MA`, `FSK-16`); one it can't read counts as none.
+
+The recommendations need the TMDB token (see [TMDB
+lookups](metadata.md#tmdb-lookups)); without it the list is the genre match alone. They
+are cached for 7 days (none for a day, a failed request for 5 minutes) and found in the
+library as [`creator_credits`](#creator_credits) finds shows: by name, kept only if the
+TMDB id matches, or the year for a title with no TMDB id. A movie with no TMDB id is
+asked for by its IMDb id. Costs up to four JSON-RPC calls: the title, every title's
+genres and ratings, the recommendations' names, and the listed titles' details.
 
 ## `story_titles`
 

@@ -5,7 +5,8 @@ apis/deezer.py (artist match, TTLs, Deezer's error answers, its chart),
 apis/theintrodb.py (the ids tried in turn, best segment, TTLs, clearing),
 apis/lrclib.py (the search fallback's nearest hit, payload shapes, TTLs, clearing),
 the blended ranking of top_songs and discography, music info's popularity words
-(popularity_label), the TMDb client and cache (apis/tmdb) and creator_credits,
+(popularity_label), the TMDb client and cache (apis/tmdb), creator_credits and
+similar_titles,
 metadata's tagline_quotes (shared/text.py single_quotes) and a show's TMDb tagline
 property (Omega's library keeps none), a season's plot by Kodi version (kodi_major),
 its random_pick=genre with
@@ -85,7 +86,7 @@ from resources.lib.library.music import (  # noqa: E402
 from resources.lib.library.setter import apply_musicinfotag  # noqa: E402
 from resources.lib.library import library as video_library  # noqa: E402
 from resources.lib.library import music as library_music  # noqa: E402
-from resources.lib.shared import metadata, progress, utilities  # noqa: E402
+from resources.lib.shared import audience, metadata, progress, utilities  # noqa: E402
 from resources.lib.script import actions, library  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
@@ -1763,6 +1764,201 @@ class CreatorCreditsTest(Base):
         self.settings = {}
         self.assertIsNone(self.handler.creator_credits())
         self.assertEqual((self.net.requests, self.calls), ([], []))
+
+
+class SimilarTitlesTest(Base):
+    """similar_titles: TMDb's recommendations owned, then the closest by genre."""
+
+    FILMS = [  # id, title, original title, ids, year, genres, rating, age rating
+        (1, "Abigail", "", "1111873", 2024, ["Horror", "Comedy"], 6.7, "18"),
+        (2, "Shaun of the Dead", "", "747", 2004, ["Horror", "Comedy"], 7.5, "15"),
+        (3, "Sing", "", "335797", 2016, ["Family", "Comedy"], 7.1, "U"),
+        (4, "The Shining", "", "694", 1980, ["Horror"], 8.2, "18"),
+        (5, "Halloween", "", "948", 1978, ["Horror"], 7.6, "18"),
+        (6, "Airplane!", "", "813", 1980, ["Comedy"], 7.3, "PG"),
+        (7, "Wedding Nightmare", "Ready or Not", "567609", 2019, ["Horror"], 6.9, ""),
+        (8, "Moon", "", "17431", 2009, ["Sci-Fi", "Drama"], 7.6, "15"),
+        (9, "Halloween", "", "", 2007, ["Horror"], 5.8, "18"),
+        (10, "Casper", "", "8839", 1995, ["Family", "Comedy"], 6.2, "Rated PG"),
+        (11, "Superbad", "", "8363", 2007, ["Comedy"], 7.2, "15"),
+        (12, "Dune", "", "438631", 2021, ["Science Fiction"], 8.0, "12A"),
+        (13, "Barry Lyndon", "", "3175", 1975, ["Drama"], 7.8, "PG"),
+        (14, "Paddington", "", "116149", 2014, ["Family", "Comedy"], 7.0, "PG"),
+    ]
+
+    def setUp(self):
+        super().setUp()
+        self.settings = {"tmdb_access_token": "v3key"}
+        self.calls = []
+
+        def rpc(request):
+            request = json.loads(request)
+            method, params = request["method"], request["params"]
+            self.calls.append((method, params))
+            rows = [
+                {
+                    "movieid": dbid,
+                    "tvshowid": dbid,
+                    "label": title,
+                    "title": title,
+                    "originaltitle": original or title,
+                    "genre": genres,
+                    "rating": rating,
+                    "mpaa": mpaa,
+                    "year": year,
+                    "uniqueid": {"tmdb": uid} if uid else {"imdb": f"tt{dbid}"},
+                }
+                for dbid, title, original, uid, year, genres, rating, mpaa in self.FILMS
+            ]
+            kind = "movie" if "Movie" in method else "tvshow"
+            if method.endswith("Details"):
+                row = next(r for r in rows if r["movieid"] == params[f"{kind}id"])
+                row = {name: row[name] for name in params["properties"]}
+                return json.dumps({"result": {f"{kind}details": row}})
+            for rule in params.get("filter", {}).get("and", []):
+                rules = rule.get("or", [rule])
+                rows = [
+                    row
+                    for row in rows
+                    if any(row[each["field"]] in each["value"] for each in rules)
+                ]
+            return json.dumps({"result": {f"{kind}s": rows}})
+
+        patch(
+            self,
+            (sys.modules["xbmc"], "executeJSONRPC", rpc),
+            *area_patches("set_plugincontent", lambda **kwargs: None),
+            *area_patches(
+                "build_items",
+                lambda rows, kind, *a: [row[f"{kind}id"] for row in rows],
+            ),
+        )
+        self.net.answers = [
+            json.dumps(
+                {
+                    "results": [
+                        {
+                            "id": uid,
+                            "title": title,
+                            "original_title": title,
+                            "release_date": date,
+                        }
+                        for uid, title, date in (
+                            (567609, "Ready or Not", "2019-08-21"),
+                            (99, "Not owned", None),
+                            (335797, "Sing", "2016-11-23"),
+                            (2082, "Halloween", "2007-08-31"),
+                        )
+                    ]
+                }
+            ).encode()
+        ]
+
+    def similar(self, **params):
+        params = {
+            "info": "similar_titles",
+            "type": "movie",
+            "id": "1",
+            "family_apart": "true",
+        } | params
+        return handlers.PluginHandlers(params).similar_titles()
+
+    def test_recommendations_owned_then_the_closest(self):
+        # Ready or Not by its original title, the 2007 Halloween, with no TMDb id, by its
+        # year; then the one with both genres, a genre each by rating; not itself, nor a
+        # title sharing none, nor a children's one
+        titles = self.similar()
+        self.assertEqual(titles, [7, 9, 2, 4, 5, 6, 11])
+        url = self.net.requests[0].full_url
+        path = "https://api.themoviedb.org/3/movie/1111873/recommendations?"
+        self.assertTrue(url.startswith(path))
+        self.assertEqual(self.similar(limit="3"), titles[:3])
+        self.assertEqual(len(self.net.requests), 1)  # cached
+        self.assertEqual(len(self.calls), 8)
+
+    def test_a_childrens_title_lists_what_suits_children(self):
+        self.settings = {}
+        # Airplane! is rated PG; Superbad, a comedy too, 15
+        self.assertEqual(self.similar(id="3"), [14, 10, 6])
+        self.assertIn(11, self.similar(id="3", family_apart="false"))
+        self.assertIn(3, self.similar(family_apart="false"))
+
+    def test_no_token_asks_nothing(self):
+        self.settings = {}
+        self.assertEqual(self.similar(), [2, 4, 5, 7, 9, 6, 11])
+        self.assertEqual(self.net.requests, [])
+
+    def test_a_failed_request_leaves_the_genre_match(self):
+        self.net.answers = [URLError("down")]
+        self.assertEqual(self.similar(), [2, 4, 5, 7, 9, 6, 11])
+
+    def test_a_movie_is_asked_by_its_imdb_id(self):
+        self.similar(id="9")
+        self.assertIn("/movie/tt9/recommendations", self.net.requests[0].full_url)
+
+    def test_two_names_of_one_genre(self):
+        self.settings = {}
+        self.assertEqual(self.similar(id="8"), [12, 13])
+
+    def test_a_title_not_in_the_library(self):
+        self.settings = {}
+        titles = self.similar(id="", label="Horror / Comedy")
+        self.assertEqual(titles, [2, 1, 4, 5, 7, 9, 6, 11])
+        self.assertIsNone(self.similar(id="", label=""))
+
+    def test_an_episode_by_its_show(self):
+        self.settings = {}
+        titles = self.similar(id="8", tvshowid="1", type="tvshow", limit="2")
+        self.assertEqual(titles, [2, 4])
+        self.assertIsNone(self.similar(type="musicvideo"))
+
+
+class AudienceTest(unittest.TestCase):
+    """shared/audience.py: age ratings read, and which titles go together."""
+
+    def test_rated_age(self):
+        for mpaa, age in {
+            "U": 0,
+            "UK:PG": 8,
+            "12A": 12,
+            "Rated PG-13": 13,
+            "Rated15": 15,
+            "Rated R": 17,
+            "FSK-16": 16,
+            "TV-Y7-FV": 7,
+            "TV-MA": 17,
+            "15 / Btl": 15,
+            "Not Rated": None,
+            "": None,
+        }.items():
+            self.assertEqual(audience.rated_age(mpaa), age, mpaa)
+
+    def test_same_audience(self):
+        titles = {
+            name: {"genre": genres, "mpaa": mpaa}
+            for name, genres, mpaa in (
+                ("cartoon", ["Animation", "Action"], "PG"),
+                ("family", ["Family"], ""),
+                ("older family", ["Family"], "12A"),
+                ("family horror", ["Family", "Horror"], "PG"),
+                ("adult cartoon", ["Animation", "Comedy"], "18"),
+                ("classic", ["Drama"], "U"),
+                ("unrated", ["Drama"], ""),
+            )
+        }
+        kept = lambda name: [
+            other
+            for other, row in titles.items()
+            if row in audience.same_audience(titles[name], [*titles.values()])
+        ]
+        childrens = ["cartoon", "family", "older family", "classic"]
+        self.assertEqual(kept("cartoon"), childrens)
+        # Unrated or U: none rated 12
+        childrens.remove("older family")
+        self.assertEqual(kept("family"), childrens)
+        rest = [name for name in titles if name != "family"]
+        for name in ("older family", "family horror", "adult cartoon", "classic"):
+            self.assertEqual(kept(name), rest)
 
 
 class DiscographyTest(Base):
