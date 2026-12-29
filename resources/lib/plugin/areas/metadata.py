@@ -457,13 +457,7 @@ class MetadataHandlers:
             year = to_int(infolabel(f"{self.target_item}.Year"))
         film = self.dbtype == "movie"
         collection = infolabel(f"{self.target_item}.Set") if film else ""
-        paths = {}
-        if parse_bool(self.params.get("story_paths")):
-            # Before the paths, or links landing in between go unnoticed.
-            due = self.again and not story_links.checked()
-            paths = story_links.paths(self._wikidata_key, found)
-            if due:
-                story_links.ask(self._wikidata_key, found, paths, self.again)
+        paths = self._story_paths(found)
         first = paths.get("about", {})
         columns = wd.story_chips(found, title, year, collection, language, first)
         drops = () if parse_bool(self.params.get("story_scroll")) else wd.DROPS
@@ -476,8 +470,43 @@ class MetadataHandlers:
             for kind in ["about" if name in columns["period"] else chip[1]]
             if (path := paths.get(story_links.KINDS.get(kind), {}).get(name))
         }
-        seen = wd.first_in_view(band, {key[:-5] for key in opened}, *sizes)
-        return band | opened | ({"wikidata_band_links": "true"} if seen else {})
+        return band | self._opened(band, opened, sizes)
+
+    def _story_paths(self, found: dict[str, Any]) -> dict[str, dict[str, str]]:
+        """
+        With story_paths, the lists the item's chips open (story_links.paths), the
+        library looked over aside for a served call if that's due.
+
+        :param found: The kept details; {} for none.
+        :return: By kind of link, each value's path by its label; {} without it.
+        """
+        from resources.lib.shared import story_links
+
+        if not parse_bool(self.params.get("story_paths")):
+            return {}
+        # Before the paths, or links landing in between go unnoticed.
+        due = self.again and not story_links.checked()
+        paths = story_links.paths(self._wikidata_key, found)
+        if due:
+            story_links.ask(self._wikidata_key, found, paths, self.again)
+        return paths
+
+    @staticmethod
+    def _opened(
+        band: dict[str, str], opened: dict[str, str], sizes: tuple
+    ) -> dict[str, str]:
+        """
+        A band's {chip}_path properties, and wikidata_band_links while the first shows.
+
+        :param band: The fitted band.
+        :param opened: The paths, by property.
+        :param sizes: The band's chip, width, gaps and captions (first_in_view's).
+        :return: The properties.
+        """
+        from resources.lib.shared.wikidata_details import first_in_view
+
+        seen = first_in_view(band, {key[:-5] for key in opened}, *sizes)
+        return opened | ({"wikidata_band_links": "true"} if seen else {})
 
     @staticmethod
     def _language(tmdb_item: dict[str, Any] | None) -> str:
@@ -497,7 +526,8 @@ class MetadataHandlers:
         """
         With story_bio, a Biography tab's line, wikidata_{line} (its names cut to one
         line as Based on is), and a Biography or About tab's band
-        (wikidata_details.bio_band) fitted as the story band is, in its params.
+        (wikidata_details.bio_band) fitted as the story band is, in its params; with
+        story_paths, an artist's awards' paths.
 
         :param kind: artist, painter, painting, album or song (wikidata_details.BIOS).
         :param found: The details: the line's and each column's labels by key.
@@ -505,6 +535,7 @@ class MetadataHandlers:
         :return: The properties; none without story_bio.
         """
         from resources.lib.shared import wikidata_details as wd
+        from resources.lib.shared.story_links import ARTIST_AWARD
 
         if not parse_bool(self.params.get("story_bio")):
             return {}
@@ -513,9 +544,14 @@ class MetadataHandlers:
         if (width := to_float(self.params.get("story_width"))) and (
             chip := self._chip_width("story_chip_")
         ):
-            gaps, captions = self._band(wd.BIOS[kind][0])
+            sizes = chip, width, *self._band(wd.BIOS[kind][0])
             scroll = parse_bool(self.params.get("story_scroll"))
-            properties |= wd.bio_band(kind, found, chip, width, gaps, captions, scroll)
+            band = wd.bio_band(kind, found, *sizes, scroll)
+            properties |= band
+            if kind == "artist" and self._wikidata_key:
+                paths = self._story_paths(found).get(ARTIST_AWARD, {})
+                opened = {f"{k}_path": paths[v] for k, v in band.items() if v in paths}
+                properties |= self._opened(band, opened, sizes)
         return properties
 
     def _about(self) -> dict[str, list[str]]:

@@ -214,7 +214,8 @@ class CreditHandlers:
     def story_titles(self) -> list[DirectoryItem] | None:
         """
         Build a container of the library films and TV shows that share a place, subject,
-        universe or award (kind=, value=), as metadata's story_paths names them.
+        universe or award (kind=, value=), as metadata's story_paths names them; or of
+        the artists that share an award (kind=artist_award).
 
         :return: List of directory items for Kodi, or None if empty.
         """
@@ -230,6 +231,8 @@ class CreditHandlers:
         if not self._require("kind", "value"):
             return
         found = story_links.titles(self.params["kind"], self.params["value"])
+        if self.params["kind"] == story_links.ARTIST_AWARD:
+            return self._story_artists(found.get("artist", {}))
         sort = {"method": "title", "ignorearticle": True}
         items, counts = [], {}
         for kind, titles in found.items():
@@ -260,6 +263,29 @@ class CreditHandlers:
             SORT_METHOD_DATEADDED,
         ):
             set_plugincontent(sort_method=method)
+        return items or None
+
+    def _story_artists(self, artists: dict[int, str]) -> list[DirectoryItem] | None:
+        """story_titles' library artists, by id and name; None for none."""
+        from xbmcplugin import SORT_METHOD_LABEL_IGNORE_THE
+
+        from resources.lib.library.music import library_item, library_rows
+
+        names = sorted({*artists.values()})
+        items = [
+            library_item(row, "artist")
+            for start in range(0, len(names), TITLES_ASKED)
+            for row in library_rows(
+                "artist",
+                title_filter(names[start : start + TITLES_ASKED], "artist"),
+                {"method": "artist", "ignorearticle": True},
+                None,
+                "story_titles",
+            )
+            if row["artistid"] in artists
+        ]
+        set_plugincontent(content="artists", category=self.label)
+        set_plugincontent(sort_method=SORT_METHOD_LABEL_IGNORE_THE)
         return items or None
 
     @role_endpoint(

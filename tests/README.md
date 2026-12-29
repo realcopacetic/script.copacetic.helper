@@ -390,7 +390,8 @@ python tests/wikidata_details_offline.py
 # The story band's links (shared/story_links.py, metadata's story_paths, story_titles):
 # titles asked in batches by TMDb id, then IMDb; places by those that hold them, awards
 # by family; a path only for a value another title shares; a library change asking only
-# what's new, an unanswered batch asked again; the listing matched by library id
+# what's new, an unanswered batch asked again; the listing matched by library id;
+# artists' awards by MusicBrainz id, shared among artists alone
 python tests/story_links_offline.py
 
 # Text images (art/text.py, shared/text.py gui_scale): the scale from the GUI

@@ -99,6 +99,7 @@ from resources.lib.script import actions  # noqa: E402
 from resources.lib.service import monitor, trailer  # noqa: E402
 from resources.lib.shared import art_details, utilities  # noqa: E402
 from resources.lib.shared.parser import parse_params  # noqa: E402
+from resources.lib.shared.story_links import CHECKED  # noqa: E402
 from resources.lib.shared.utilities import (  # noqa: E402
     resolver_cache_path,
     runtime_state_path,
@@ -1328,20 +1329,23 @@ class PlayedVersion(unittest.TestCase):
                 service.onNotification("xbmc", f"AudioLibrary.{end}", "null")
             self.assertEqual(service._video_update.call_count, 2)
         # each end, inactive too, drops the genre ids genre_paths caches; music's, the
-        # artists' places too, and its clean's the kept mixes; video's, the story links'
+        # artists' places too, and its clean's the kept mixes; both, the story links'
         # check
         genres, places = "library:genres:%", "library:artist-places"
         self.assertEqual(
             cache.return_value.clear.call_args_list,
-            [call(genres, "wikidata:linked")] * 3
-            + [call(genres, places), call(genres, places, "library:mix:%")],
+            [call(genres, CHECKED)] * 3
+            + [
+                call(genres, CHECKED, places),
+                call(genres, CHECKED, places, "library:mix:%"),
+            ],
         )
         # one title removed drops the check alone
         with patch.object(monitor, "ApiCacheHandler") as cache:
             for kind in ("movie", "episode"):
                 data = json.dumps({"type": kind, "id": 5})
                 service.onNotification("xbmc", "VideoLibrary.OnRemove", data)
-        cache.return_value.drop.assert_called_once_with("wikidata:linked")
+        cache.return_value.drop.assert_called_once_with(CHECKED)
         with patch.object(monitor, "ApiCacheHandler") as cache:
             cache.return_value.clear.side_effect = sqlite3.OperationalError("locked")
             with self.assertRaises(sqlite3.OperationalError):
@@ -1385,7 +1389,7 @@ class PlayedVersion(unittest.TestCase):
             cache.return_value.drop.call_args_list,
             [
                 call("library:genres:movie"),
-                call("wikidata:linked"),
+                call(CHECKED),
                 call("library:genres:tvshow"),
             ],
         )

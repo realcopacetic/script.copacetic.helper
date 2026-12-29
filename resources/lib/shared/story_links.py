@@ -1,9 +1,9 @@
 # author: realcopacetic
 
 """
-Which library films and shows share a place, subject, universe or award, by Wikidata's
-ids, kept for the whole library so a story band's chip can list them. Called by
-plugin/areas (metadata's story_paths, credits' story_titles) and service/monitor.py,
+Which library films and shows share a place, subject, universe or award, and which
+artists an award, by Wikidata's ids, kept for the whole library so a band's chip can
+list them. Called by plugin/areas (metadata's story_paths, credits' story_titles) and service/monitor.py,
 which looks ahead while Kodi is idle.
 """
 
@@ -27,13 +27,25 @@ from resources.lib.shared.wikidata_details import (
     wanted,
 )
 
-# api_cache row: fresh while the links match the library (the service drops it on a
-# change), for a day as another device can share it; TTL_DOWN after a refusal.
-CHECKED = "wikidata:linked"
+# Fresh while the links match the library, a day at most as another device can share it
+# (TTL_DOWN after a refusal). Raise the version when a look covers more.
+CHECKED = "wikidata:linked:2"
 # api_cache row: each media's library titles, {dbid: [id, title]}, and when each id was
 # last asked about.
 TITLES = "wikidata:linked:titles"
-METHODS = {"movie": "VideoLibrary.GetMovies", "tvshow": "VideoLibrary.GetTVShows"}
+METHODS = {
+    "movie": "VideoLibrary.GetMovies",
+    "tvshow": "VideoLibrary.GetTVShows",
+    "artist": "AudioLibrary.GetArtists",
+}
+FIELDS = dict.fromkeys(METHODS, ["title", "uniqueid"]) | {
+    "artist": ["musicbrainzartistid"]
+}
+# The queries in turn: which of a title's two ids, and its property. IMDb's go after
+# TMDb's, as few titles need them and their answers can take the longest.
+ASKS = ((0, TMDB), (1, dict.fromkeys(TMDB, "P345")), (0, {"artist": "P434"}))
+# An artist's awards are a kind of their own: its list holds artists, a film's none.
+ARTIST_AWARD = "artist_award"
 # The kind of link a story band column's chips are; the period in Set in is a subject.
 KINDS = {
     "set_in": "set",
@@ -45,7 +57,9 @@ KINDS = {
 
 
 def _ids(row: dict[str, Any]) -> tuple[str, str]:
-    """A library row's TMDb and IMDb ids, "" for none."""
+    """A film's or show's TMDb and IMDb ids, an artist's MusicBrainz one, "" for none."""
+    if mbids := row.get("musicbrainzartistid"):
+        return mbids[0], ""
     uniqueid = row.get("uniqueid", {})
     return uniqueid.get("tmdb", ""), uniqueid.get("imdb", "")
 
@@ -66,9 +80,11 @@ def _ask(
     :param live: Tested before the request; False stops the look-up.
     :return: The (kind, value) pairs of each title it finds any for.
     """
+    award = ARTIST_AWARD if prop == "P434" else "award"
     found = {
         asked[value]: {
-            (kind, _award(name) if kind == "award" else name) for kind, name in pairs
+            (award, _award(name)) if kind == "award" else (kind, name)
+            for kind, name in pairs
         }
         for value, pairs in answer(live, wikidata.story, prop, [*asked]).items()
     }
@@ -85,8 +101,8 @@ def _award(name: str) -> str:
 def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
     """
     Match the links to the library: titles added since, or last asked over a month
-    ago, are asked about in batches, each kept as it lands: films by TMDb id, shows,
-    then by IMDb id those with no answer; those gone are dropped.
+    ago, are asked about in batches (ASKS), each kept as it lands, by IMDb id only
+    those with no answer yet; those gone are dropped. An artist counts as a title.
 
     :param live: Tested before each request; False stops it, to go on next time.
     :param landed: Called after each change to the links.
@@ -102,7 +118,7 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
     due, stale = {}, time.time() - wikidata.TTL_HIT
     for media, method in METHODS.items():
         rows = fetch_raw(
-            method, media, [], None, "story_links", properties=["title", "uniqueid"]
+            method, media, [], None, "story_links", properties=FIELDS[media]
         )
         # A library out of reach reads as empty too, so keep what there is.
         if not rows:
@@ -116,7 +132,10 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
         asked = {uid: when for uid, when in old.items() if uid in titles}
         kept[media] = {
             "titles": {
-                str(row[f"{media}id"]): [tmdb or imdb, row["title"]]
+                str(row[f"{media}id"]): [
+                    tmdb or imdb,
+                    row.get("title", row.get("artist")),
+                ]
                 for row, (tmdb, imdb) in rows
             },
             "asked": asked,
@@ -127,12 +146,12 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
         # Kept before any refusal, or each look would find the same ones gone.
         cache.put(TITLES, kept, wikidata.TTL_HIT)
         due[media] = {u: titles[u] for u in titles if asked.get(u, 0) < stale}
-    # IMDb's last: few titles need it, and its answers can take the longest.
-    for n, props in enumerate((TMDB, dict.fromkeys(METHODS, "P345"))):
-        for media, left in due.items():
-            for batch in _batches([uid for uid, ids in left.items() if ids[n]]):
+    for n, props in ASKS:
+        for media, prop in props.items():
+            left = due.get(media, {})
+            for batch in _batches([uid for uid, ids in left.items() if ids[n]], prop):
                 try:
-                    found = _ask(props[media], {left[u][n]: u for u in batch}, live)
+                    found = _ask(prop, {left[u][n]: u for u in batch}, live)
                 except Unanswered:
                     if cache.get(CHECKED):
                         cache.put(CHECKED, None, TTL_DOWN)
@@ -152,10 +171,12 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
         cache.put(CHECKED, True, DAY if due else TTL_DOWN)
 
 
-def _batches(uids: Iterable[str]) -> Iterator[list[str]]:
-    """Ids in lots a query takes (STORY_IDS)."""
-    uids = iter(uids)
-    while batch := [*islice(uids, wikidata.STORY_IDS)]:
+def _batches(uids: Iterable[str], prop: str = "") -> Iterator[list[str]]:
+    """Ids in lots a query by a property takes."""
+    uids, size = iter(uids), wikidata.STORY_IDS
+    if prop == "P434":
+        size = wikidata.ARTIST_IDS
+    while batch := [*islice(uids, size)]:
         yield batch
 
 
@@ -242,14 +263,14 @@ def paths(key: tuple[str, ...], found: dict[str, Any]) -> dict[str, dict[str, st
     :param found: Its kept details.
     :return: By kind (KINDS), each value's story_titles path by its label.
     """
-    media, tmdb, imdb = key
+    media, *ids = key
     named = found.get("links", {}) | {
-        "award": {
+        ARTIST_AWARD if media == "artist" else "award": {
             name: family_key(name) for name in award_families(found.get("awards", []))
         }
     }
     pairs = {(kind, v) for kind, values in named.items() for v in values.values()}
-    shared = StoryLinksHandler().shared(media, tmdb or imdb, pairs)
+    shared = StoryLinksHandler().shared(media, next(filter(None, ids)), pairs)
     opened = defaultdict(dict)
     for kind, values in named.items():
         for label, value in values.items():
@@ -264,9 +285,9 @@ def titles(kind: str, value: str) -> dict[str, dict[int, str]]:
     """
     The library's titles that share a value.
 
-    :param kind: set, about, filmed, universe or award.
+    :param kind: set, about, filmed, universe, award or artist_award.
     :param value: Its Q-id, or an award family's key.
-    :return: By media (movie, tvshow), each title by its library id.
+    :return: By media (movie, tvshow, artist), each title by its library id.
     """
     kept = (ApiCacheHandler().get(TITLES) or (None,))[0] or {}
     shared = StoryLinksHandler().titles(kind, value)
