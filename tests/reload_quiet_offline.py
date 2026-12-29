@@ -46,9 +46,7 @@ class QuietTest(unittest.TestCase):
             (utilities.xbmc, "getCondVisibility", lambda condition: True),
             (utilities, "_quiet_checked", 0.0),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
 
     def reload(self, loads_after: float | None) -> list:
         """reload_skin with a load that ends after so long (None: never); its builtins."""

@@ -76,22 +76,20 @@ class LibraryOpenTest(unittest.TestCase):
                 ),
             ),
         ):
-            patcher = mock.patch.object(actions, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(actions, name, value))
         topmost = iter(dialogs)
-        patcher = mock.patch.object(
-            actions.xbmcgui, "getCurrentWindowDialogId", lambda: next(topmost)
+        self.enterContext(
+            mock.patch.object(
+                actions.xbmcgui, "getCurrentWindowDialogId", lambda: next(topmost)
+            )
         )
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        patcher = mock.patch.object(
-            actions.log,
-            "execute",
-            lambda builtin, wait=False: self.run.append((builtin, wait)),
+        self.enterContext(
+            mock.patch.object(
+                actions.log,
+                "execute",
+                lambda builtin, wait=False: self.run.append((builtin, wait)),
+            )
         )
-        patcher.start()
-        self.addCleanup(patcher.stop)
         actions.library_open(dbtype, "7", **kwargs)
         return self.run
 

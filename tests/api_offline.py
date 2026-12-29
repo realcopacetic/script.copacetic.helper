@@ -160,9 +160,7 @@ def http_error(code, headers=None, body=b""):
 def patch(test, *patches):
     """Set each (target, name, value) until test ends, creating absent names."""
     for target, name, value in patches:
-        patcher = mock.patch.object(target, name, value, create=True)
-        patcher.start()
-        test.addCleanup(patcher.stop)
+        test.enterContext(mock.patch.object(target, name, value, create=True))
 
 
 def item_labels(label):

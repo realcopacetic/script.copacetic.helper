@@ -79,9 +79,7 @@ class SetRuntimeField(unittest.TestCase):
             (actions, "condition", self.read),
             (actions, "infolabel", self.infolabel),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
         self.manager.initialize_runtime_state()
         self.posted.clear()
 

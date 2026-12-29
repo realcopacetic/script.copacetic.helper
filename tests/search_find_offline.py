@@ -56,9 +56,9 @@ def library(method, **kwargs):
 class FindTest(unittest.TestCase):
     def setUp(self):
         find.forget()
-        patcher = mock.patch.object(find, "json_call", side_effect=library)
-        self.calls = patcher.start()
-        self.addCleanup(patcher.stop)
+        self.calls = self.enterContext(
+            mock.patch.object(find, "json_call", side_effect=library)
+        )
 
     def best(self, query, limit=10):
         return [title.title for title in find.best(query, limit)]

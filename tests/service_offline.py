@@ -462,8 +462,7 @@ class ServiceReload(unittest.TestCase):
             ),
             patch.object(monitor, "infolabel", home_label),
         ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patcher)
 
     def reloading(self):
         return sys.modules["xbmcgui"].Window().getProperty("helper_reloading")
@@ -667,8 +666,7 @@ class StartRebuildDots(unittest.TestCase):
             patch.object(monitor, "infolabel", home_label),
             patch.object(monitor.xbmc, "executebuiltin", self.builtin),
         ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patcher)
         self.fresh()
 
     def fresh(self):
@@ -2069,12 +2067,8 @@ class ClashesFollowTheFeatures(unittest.TestCase):
             (monitor.clashes, "apply", Mock(return_value=["script.cu.lrclyrics"])),
             (monitor, "release_refresh", Mock()),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        patcher = patch.object(monitor.log, "execute")
-        self.execute = patcher.start()
-        self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
+        self.execute = self.enterContext(patch.object(monitor.log, "execute"))
         self.service._check_clashes()  # on entering the skin
 
     def poll(self):
@@ -2157,9 +2151,7 @@ class DailyPrune(unittest.TestCase):
             (monitor, "ApiCacheHandler", self.parts.api),
             (monitor, "commons", self.parts.commons),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
 
     def test_once_a_day(self):
         with patch.object(monitor.time, "time", return_value=1000.0):
@@ -2211,9 +2203,7 @@ class SlideshowRestsAsleep(unittest.TestCase):
         self.service.asleep = self.service.display_off = False
         self.polls(self.service)
         for target, name in ((monitor, "release_refresh"), (monitor.log, "info")):
-            patcher = patch.object(target, name)
-            setattr(self, name, patcher.start())
-            self.addCleanup(patcher.stop)
+            setattr(self, name, self.enterContext(patch.object(target, name)))
         window_property(monitor.ASLEEP_PROPERTY)
         window_property(monitor.SLEEP_PROPERTY)
         self.addCleanup(window_property, monitor.SLEEP_PROPERTY)

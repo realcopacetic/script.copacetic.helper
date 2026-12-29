@@ -210,9 +210,7 @@ class WikidataCase(unittest.TestCase):
             ),
             (wikidata, "API_NEXT", ""),  # no queue: a test asks faster than 1 a second
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
 
     def answer(self, url, params=None, headers=None, timeout=5, body=None):
         self.assertEqual(url, wikidata.API)  # by the wiki's API: never a query
@@ -1130,9 +1128,7 @@ class ServeTest(WikidataCase):
             ),
             (sys.modules["xbmc"], "executeJSONRPC", self.rpc),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
         queue = wd.ASIDES
         self.addCleanup(queue.asked.clear)
         self.addCleanup(queue.queue.clear)
@@ -1798,9 +1794,7 @@ class ServeTest(WikidataCase):
             *area_patches("set_items", lambda items, **kwargs: items),
             (metadata, "infolabel", lambda path: ""),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
         handler = object.__new__(handlers.PluginHandlers)
         handler.params = {"enrich_with_tmdb": "true", "wikidata": "true"}
         handler.item, handler.dbid, handler.dialog = False, "7", False
@@ -1828,9 +1822,7 @@ class ServeTest(WikidataCase):
             *area_patches("skin_metric", lambda name: TenWide if name else None),
             *area_patches("convertLanguage", lambda code, form: {"ko": "Korean"}[code]),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
         handler = object.__new__(handlers.PluginHandlers)
         handler.params = {
             "wikidata": "true",
@@ -2304,9 +2296,7 @@ class HeadingTest(unittest.TestCase):
             (sys.modules["xbmc"], "executeJSONRPC", lambda request: "{}"),
             *area_patches("skin_metric", lambda name: TenWide),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def served(self, dbtype, **params):
         handler = object.__new__(handlers.PluginHandlers)
@@ -2450,9 +2440,7 @@ class CompilationTest(unittest.TestCase):
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (metadata, "get_infolabels", label_reads(lambda path: "")),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def fetch(self, **opts):
         handler = metadata.DataHandler("ListItem", "album", "7")
@@ -2595,9 +2583,7 @@ class SoundtracksTest(WikidataCase):
                 ],
             ),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def rpc(self, request):
         request = json.loads(request)
@@ -2724,9 +2710,7 @@ class RefreshTest(WikidataCase):
             kind = next(iter(params)).removesuffix("id")
             return {"result": {f"{kind}details": self.library[kind] | {"art": {}}}}
 
-        patcher = mock.patch.object(library, "json_call", json_call)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(library, "json_call", json_call))
 
     @staticmethod
     def rows():

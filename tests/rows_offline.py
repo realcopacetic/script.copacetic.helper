@@ -50,9 +50,7 @@ class RowsTest(unittest.TestCase):
             (rows, "hand_back", lambda *row: self.filled.append(row)),
             (rows, "info_handler", lambda p, query: self.handlers[p["info"]]),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
         self.server = rows.RowServer()
         self.addCleanup(lambda: self.server.stop())
 

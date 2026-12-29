@@ -155,9 +155,7 @@ class Kodi(unittest.TestCase):
             (lyrics.Fetch, "is_alive", lambda fetch: fetch.song in lyrics._fetches),
             (player, "condition", lambda key: key in self.conditions),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
         self.addCleanup(lyrics._fetches.clear)
 
     def prop(self, key, value=""):
@@ -479,9 +477,7 @@ class StepTest(Kodi):
             self.list(target, 10, 1)
         self.lyrics = lyrics.Lyrics([[1000 * s, f"line {s}"] for s in range(2, 12)])
         self.clock = 100.0
-        patcher = patch.object(lyrics.time, "monotonic", lambda: self.clock)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(patch.object(lyrics.time, "monotonic", lambda: self.clock))
 
     def list(self, target, count, current):
         """A list's NumItems and CurrentItem; empty with no items, as Kodi reads."""
@@ -594,13 +590,13 @@ class PollerHookTest(Kodi):
         self.labels["MusicPlayer.Lyrics"] = LRC
         self.monitor._monitor = self  # its abortRequested
         lookup = lyrics.lookup
-        patcher = patch.object(
-            lyrics,
-            "lookup",
-            lambda aborted: self.lookups.append(aborted) or lookup(aborted),
+        self.enterContext(
+            patch.object(
+                lyrics,
+                "lookup",
+                lambda aborted: self.lookups.append(aborted) or lookup(aborted),
+            )
         )
-        patcher.start()
-        self.addCleanup(patcher.stop)
 
     def test_setting_on_mid_song_looks_up_once(self):
         self.assertEqual(self.monitor.watch_lyrics(), 1)  # setting off

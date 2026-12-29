@@ -60,9 +60,7 @@ class Faked(unittest.TestCase):
                     lambda key, value="": self.props.update({key: value}),
                 ),
             ):
-                patcher = mock.patch.object(module, name, value)
-                patcher.start()
-                self.addCleanup(patcher.stop)
+                self.enterContext(mock.patch.object(module, name, value))
 
 
 class VideoIdTest(unittest.TestCase):
@@ -137,9 +135,7 @@ class MeasureTest(Faked):
             ("ApiCacheHandler", lambda: ApiCacheHandler(db_path=db)),
             ("_fetch", fetch),
         ):
-            patcher = mock.patch.object(matte, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(matte, name, value))
 
     def test_measured_once_then_kept(self):
         self.props["trailer_request"] = JOKER

@@ -38,9 +38,7 @@ class KeysTest(unittest.TestCase):
             (actions, "home", lambda: window),
             (actions.xbmc, "executebuiltin", self.execute),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def execute(self, action, wait=False):
         """Run SetProperty(key,value,home) as Kodi would split it."""

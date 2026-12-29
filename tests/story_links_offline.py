@@ -106,9 +106,7 @@ class LinksCase(unittest.TestCase):
             (wikidata, "NEXT_CALL", ""),
             (links, "fetch_raw", self.fetch),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
 
     def fetch(self, method, media, *args, **kwargs):
         self.assertEqual(method, links.METHODS[media])

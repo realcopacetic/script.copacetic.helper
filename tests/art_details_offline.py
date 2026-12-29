@@ -262,9 +262,7 @@ class ArtDetailsTest(unittest.TestCase):
             (wikidata, "WIKIPEDIA_NEXT", ""),
             (art.xbmcvfs, "exists", self.exists),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
 
     def picture(self, url, timeout=30):
         """http.get_bytes for Commons: a JPEG's bytes, or the failure the test set."""
@@ -711,9 +709,9 @@ class ArtDetailsTest(unittest.TestCase):
 
     def test_stopped_during_the_queue_wait_asks_nothing(self):
         on = [True]
-        queue = mock.patch.object(wikidata, "NEXT_CALL", "copacetic.wikidata_next")
-        queue.start()
-        self.addCleanup(queue.stop)
+        self.enterContext(
+            mock.patch.object(wikidata, "NEXT_CALL", "copacetic.wikidata_next")
+        )
         HOME.setProperty(wikidata.NEXT_CALL, f"{time.time() + 1}")  # a slot ahead
 
         def off(monitor, seconds):
@@ -728,9 +726,9 @@ class ArtDetailsTest(unittest.TestCase):
     def test_stopped_during_the_last_wait_keeps_no_verdict(self):
         # the last call's stale row (no works listed) comes back: no miss is kept
         on, cache_ = [True], ApiCacheHandler()
-        queue = mock.patch.object(wikidata, "NEXT_CALL", "copacetic.wikidata_next")
-        queue.start()
-        self.addCleanup(queue.stop)
+        self.enterContext(
+            mock.patch.object(wikidata, "NEXT_CALL", "copacetic.wikidata_next")
+        )
         painter = {"qid": "Q44054", "label": ""}  # found, fresh
         cache_.put("wikidata:artist:franzmarc", painter, cache.DAY)
         cache_.put("wikidata:works:Q44054", [], -10)
@@ -838,9 +836,7 @@ class ArtDetailsTest(unittest.TestCase):
     def walking(self):
         """The service's walker thread run inline, as the walk starts it."""
         thread = lambda target, daemon: SimpleNamespace(start=target)  # noqa: E731
-        patcher = mock.patch.object(art, "Thread", thread)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(art, "Thread", thread))
         art.WALKS.unlink(missing_ok=True)
         art._tried.clear()
 
@@ -1068,9 +1064,7 @@ class ArtDetailsTest(unittest.TestCase):
         """The aside workers not started; the test drains them by hand."""
         started = []
         thread = lambda target, daemon: mock.Mock(start=lambda: started.append(target))
-        patcher = mock.patch.object(cache, "Thread", thread)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(cache, "Thread", thread))
         for queue in (art.ASIDES, art.PAGES, art.TILES):
             self.addCleanup(queue.asked.clear)
             self.addCleanup(queue.queue.clear)
@@ -1892,9 +1886,7 @@ class ArtDetailsTest(unittest.TestCase):
             ("condition", lambda test: has_focus(test[len("Control.HasFocus(") : -1])),
             ("infolabel", lambda label: str(at)),
         ):
-            patcher = mock.patch.object(art, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(art, name, value))
 
     def test_a_focused_rail_fetches_about_its_cursor(self):
         # the cursor's picture alone ends the first turn, its neighbours the next, so
@@ -2000,9 +1992,7 @@ class ArtDetailsTest(unittest.TestCase):
         # Wikidata's queue stays free, and the refused picture (here the turn's only
         # one, as a portrait is) is asked again once the hold is waited out
         queue, first, waits = "copacetic.commons_next", self.IMAGES[0], []
-        patch_queue = mock.patch.object(commons, "NEXT_CALL", queue)
-        patch_queue.start()
-        self.addCleanup(patch_queue.stop)
+        self.enterContext(mock.patch.object(commons, "NEXT_CALL", queue))
         self.refuse_picture[commons.url(first, art.TILE)] = HttpError(429, 60)
 
         def wait(monitor, seconds=0):

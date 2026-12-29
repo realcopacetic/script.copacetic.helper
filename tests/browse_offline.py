@@ -962,8 +962,7 @@ class LibraryNodes(Browser):
             patch.object(browse.xbmcvfs, "exists", lambda path: path in self.dirs),
             patch.object(browse.xbmcvfs, "translatePath", self.translate),
         ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patcher)
 
     def translate(self, path):
         """The kids profile's Database folder, or the master's when it shares it."""

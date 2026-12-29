@@ -72,9 +72,7 @@ class LibraryTest(unittest.TestCase):
                 label_reads(lambda path: "7" if path.endswith(".DBID") else ""),
             ),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
 
 class AlbumResumeTest(LibraryTest):
@@ -177,9 +175,7 @@ class AlbumResumeTest(LibraryTest):
                 "window_property", lambda name, value: published.update({name: value})
             ),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
         handler = object.__new__(handlers.PluginHandlers)
         handler.params = {"target_id": "4010"}
         handler.target_item = "Container(50).ListItem"
@@ -236,9 +232,7 @@ class PlayAlbumResumeTest(LibraryTest):
             (actions, "mark_source", mock.Mock()),
             (actions.log, "execute", self.closed.append),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def play(self, *songs, **params):
         self.songs = list(songs)

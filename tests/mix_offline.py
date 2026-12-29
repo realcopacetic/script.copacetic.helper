@@ -115,9 +115,7 @@ def artists(songs: list[dict]) -> Counter:
 
 class Mix(unittest.TestCase):
     def setUp(self):
-        patcher = mock.patch.object(mix, "json_call", library)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(mix, "json_call", library))
 
     def test_a_random_draw_leaves_id_order(self):
         # the fake answers in song id order, as Kodi does once artist is asked for
@@ -301,8 +299,7 @@ class Daily(unittest.TestCase):
             mock.patch.object(music, "similar_to", self.similar),
         )
         for patch in patches:
-            patch.start()
-            self.addCleanup(patch.stop)
+            self.enterContext(patch)
 
     def test_cards_by_weight_the_last_played_first(self):
         cards = [key for key, _ in mix.leading_cards(PLAYED)]
@@ -760,9 +757,7 @@ class Save(unittest.TestCase):
             (mix, "kept_mix", self.kept),
             (actions, "ADDON", mock.Mock()),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
         actions.ADDON.getLocalizedString = {32838: "%s mix"}.get
 
     def kept(self, key: str, stale: bool) -> dict:
@@ -1053,9 +1048,7 @@ class EndlessQueue(unittest.TestCase):
 class Heard(unittest.TestCase):
     def setUp(self):
         self.now = 1000.0
-        patcher = mock.patch.object(player.time, "monotonic", lambda: self.now)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(player.time, "monotonic", lambda: self.now))
         self.monitor = object.__new__(player.PlayerMonitor)
         self.monitor._heard = deque(maxlen=player.SEEDS)
         self.monitor._listening = None

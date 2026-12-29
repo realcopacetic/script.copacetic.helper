@@ -51,9 +51,7 @@ class RailsResetTest(unittest.TestCase):
             (actions.xbmcgui, "Window", lambda window_id: window),
             (actions.xbmc, "Monitor", lambda: monitor),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def wait(self, seconds):
         self.poll += 1

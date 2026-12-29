@@ -1990,8 +1990,7 @@ class WireTest(unittest.TestCase):
             patch.object(serve, "WIRE_WAIT", 0.2),
             patch.object(serve, "_Listener", self.monitors),
         ):
-            p.start()
-            self.addCleanup(p.stop)
+            self.enterContext(p)
 
     @staticmethod
     def _announce(message: str, sender: str = "script.copacetic.helper") -> bytes:
@@ -2147,9 +2146,7 @@ class FitTest(unittest.TestCase):
             (text, "skin_font", lambda name: None if name == "gone" else (name, 1)),
             (text, "_row_metric", lambda spec, w, h: spec and metric),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
 
     def bind(
         self,
@@ -2459,8 +2456,7 @@ class PlacementTest(unittest.TestCase):
             patch.object(placement, "Window", return_value=self.window),
             patch.object(placement, "_FOUND", set()),
         ):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patcher)
 
     def test_a_control_found_once_is_not_probed_again(self) -> None:
         self.assertTrue(placement.reposition_control(4043, h=60))
@@ -3284,8 +3280,7 @@ class RotateTest(unittest.TestCase):
             patch.object(serve, "DWELL", 0),
         ]
         for p in self.patches:
-            p.start()
-            self.addCleanup(p.stop)
+            self.enterContext(p)
 
     def _serve(self, server: serve.Server, request: serve.Request) -> None:
         server.request = request
@@ -3678,9 +3673,7 @@ class RestTest(unittest.TestCase):
             (serve, "get_total_size", lambda path: self.size),
             (PluginHandlers, "_prepare_items", prepare),
         ):
-            p = patch.object(target, name, new)
-            p.start()
-            self.addCleanup(p.stop)
+            self.enterContext(patch.object(target, name, new))
 
     def rest(self) -> list:
         """One rest in window 10025; the items made, as (list, offset)."""
@@ -3907,8 +3900,7 @@ class MusicOsdTest(unittest.TestCase):
             patch.object(serve, "POLL", 0),
         ]
         for p in self.patches:
-            p.start()
-            self.addCleanup(p.stop)
+            self.enterContext(p)
 
     def close(self, *args) -> list:
         """The OSD closes: its unload clears the cursor; the visualisation is on top."""

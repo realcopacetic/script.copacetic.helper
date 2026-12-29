@@ -56,9 +56,7 @@ class WhenSettled(unittest.TestCase):
             (actions, "condition", self.condition),
             (actions.log, "execute", self.ran.append),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
         self.home = actions.home()
         self.home.clearProperty(actions.WHEN_SETTLED)
 

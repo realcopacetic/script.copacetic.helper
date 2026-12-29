@@ -59,9 +59,7 @@ class LandTest(unittest.TestCase):
             (monitor, "_trailer_is_stale", lambda: stale),
             (monitor, "_pause_session", lambda: did.append("pause")),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
         monitor._land(path)
         self.assertEqual(self.props["trailer_flight"], "")  # the flight is over
         self.assertFalse(monitor._resume_waiting)
@@ -315,9 +313,7 @@ class SleepWakeTest(unittest.TestCase):
             ),
             (player.log, "execute", self.did.append),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def stop(self, trailer="", state="orphaned"):
         """The sleep's stop, with this trailer stamped as the session's file."""
@@ -397,9 +393,7 @@ class LeftoversTest(unittest.TestCase):
             (player.lyrics, "window_property", prop),
             (player, "clear_properties", lambda: self.did.append("speed dial")),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def publish(self, props):
         """A monitor's _publish of props over what it last published."""

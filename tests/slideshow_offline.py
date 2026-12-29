@@ -55,9 +55,7 @@ class Rests(unittest.TestCase):
             ("condition", self._evaluate),
             ("infolabel", lambda label: self.labels.get(label, "")),
         ):
-            patcher = patch.object(slideshow, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(slideshow, name, value))
 
     def _evaluate(self, text: str) -> bool:
         """Read a condition by this test's windows, hold and idle time."""
@@ -369,9 +367,7 @@ class Kept(unittest.TestCase):
             (kept.xbmcvfs, "translatePath", str),
             (kept.xbmc, "getSkinDir", lambda: "skin"),
         ):
-            patcher = patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value, create=True))
         (STAGE / "slide.json").unlink(missing_ok=True)
         slide = {"fanart": "f", "blur": str(self.blur), "title": "Film"}
         self.show._keep({"fanart": "f"}, "f", "darken=1", slide)

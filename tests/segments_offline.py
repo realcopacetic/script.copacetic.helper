@@ -43,9 +43,7 @@ class SegmentsTest(unittest.TestCase):
             (segments, "infolabel", lambda key: self.labels.get(key, "")),
             (segments, "window_property", self.prop),
         ):
-            patcher = patch.object(segments, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(segments, name, value))
 
     def prop(self, key, value=""):
         if value:
@@ -212,9 +210,7 @@ class Lookup(unittest.TestCase):
             (segments.theintrodb, "segments", self.ask),
             (segments, "library_details", lambda *a: {"uniqueid": {"tmdb": "9"}}),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
         self.asked, self.answering = [], Event()
 
     def ask(self, ids, duration_ms, season, episode):
