@@ -8,6 +8,7 @@ Made by service/monitor.py.
 
 import json
 import random
+import re
 import time
 from collections import deque
 from contextlib import suppress
@@ -31,6 +32,7 @@ from resources.lib.service.trailer import (
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.mix import SEEDS, genre_rule, lead_id, mix_songs
+from resources.lib.shared.progress import album_song_started
 from resources.lib.shared.speed_dial import (
     SpeedDial,
     clear_properties,
@@ -253,7 +255,9 @@ class PlayerMonitor(Player):
         # The endless queue's growth due, dropped by a start or stop: its lookup, the
         # queue's key and song ids, the seeds, the playing song's album id.
         self._growth = None
-        self._album_queue = (None, False)
+        self._album_queue = (None, set())
+        # The first path and album id of a queue that started as one album's songs.
+        self._album_started = None
         # Songs heard, latest last; the song playing, seconds played before its last
         # resume, and when it resumed (None while paused).
         self._heard = deque(maxlen=SEEDS)
@@ -773,6 +777,8 @@ class PlayerMonitor(Player):
             self._lyrics = None
             lyrics.clear()
         self._record_speed_dial(songid)
+        if songid > 0 and self._from_album(item.get("albumid", 0)):
+            album_song_started(songid)
         if songid > 0 and item and condition(ENDLESS_QUEUE):
             self._extend_queue(item | {"songid": songid})
 
@@ -786,6 +792,20 @@ class PlayerMonitor(Player):
         """
         if albumid <= 0:
             return ""
+        # Not musicdb://albums/<id>/: a two-disc album
+        # lists its discs, which a rail can't open.
+        songs = self._album_songs(albumid)
+        return (
+            "" if self._queue_ids() == songs else f"musicdb://songs/?albumid={albumid}"
+        )
+
+    def _album_songs(self, albumid: int) -> set[int]:
+        """
+        An album's song ids, read once per queue and album.
+
+        :param albumid: Library album id.
+        :return: Its songs' library ids.
+        """
         queue = _queue_key(PlayList(PLAYLIST_MUSIC))
         if (key := (queue, albumid)) != self._album_queue[0]:
             album = json_call(
@@ -796,10 +816,37 @@ class PlayerMonitor(Player):
                 parent="now_playing_album",
             )
             songs = {s["songid"] for s in album.get("result", {}).get("songs", [])}
-            self._album_queue = (key, self._queue_ids() == songs)
-        # Not musicdb://albums/<id>/: a two-disc album
-        # lists its discs, which a rail can't open.
-        return "" if self._album_queue[1] else f"musicdb://songs/?albumid={albumid}"
+            self._album_queue = (key, songs)
+        return self._album_queue[1]
+
+    def _from_album(self, albumid: int) -> bool:
+        """
+        Whether the playing song was started from its album: in a queue that began as
+        that album's songs alone (whatever was added since), or alone from its page.
+
+        :param albumid: The song's library album id; 0 or less if none.
+        :return: False in a mix, a playlist or the endless queue's own songs.
+        """
+        playlist = PlayList(PLAYLIST_MUSIC)
+        position = playlist.getposition()
+        if position <= 0:
+            self._album_started = None
+        if albumid <= 0:
+            return False
+        # -1 for a song played with no queue; an earlier queue may still be listed.
+        if position < 0 or playlist.size() == 1:
+            return condition("Window.IsActive(music)") and bool(
+                re.search(
+                    rf"/{albumid}/(\d+/)?(\?|$)|[?&]albumid={albumid}(&|$)",
+                    infolabel("Container.FolderPath"),
+                )
+            )
+        started = (playlist[0].getPath(), albumid)
+        if self._queue_ids() <= self._album_songs(albumid):
+            self._album_started = started
+        return self._album_started == started and not infolabel(
+            "MusicPlayer.Property(added_from)"
+        )
 
     def _queue_ids(self) -> set[int | None]:
         """

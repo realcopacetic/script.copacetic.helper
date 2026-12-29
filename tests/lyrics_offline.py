@@ -626,6 +626,7 @@ class PollerHookTest(Kodi):
         monitor = self.monitor
         monitor.getMusicInfoTag = lambda: tag
         monitor._publish = monitor._record_speed_dial = monitor._album_path = str
+        monitor._from_album = lambda albumid: False
         done = SimpleNamespace(is_alive=lambda: False, found=["Low"])
         song = {"songid": 9, "artist": ["Low"]}
 

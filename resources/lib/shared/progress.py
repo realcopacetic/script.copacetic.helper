@@ -27,6 +27,7 @@ from resources.lib.shared.geometry import (
     compute_rect,
 )
 from resources.lib.shared import logger as log
+from resources.lib.shared.json import read_json, write_json
 from resources.lib.shared.placement import move, resize
 from resources.lib.shared.utilities import (
     ADDON,
@@ -54,6 +55,34 @@ def hours_minutes(minutes: int) -> str:
     return f"{hours}{h} {mins}{m}" if mins else f"{hours}{h}"
 
 
+# When each song was last started from its album, on this device: Kodi's own last
+# played can't tell an album's play from a mix's.
+ALBUM_STARTS = Path(ADDONDATA, "album_starts.json")
+ALBUM_STARTS_DAYS = 90
+
+
+def _days_ago(days: int) -> str:
+    """
+    A time days before now, as JSON-RPC writes lastplayed, so string order is time's.
+
+    :param days: How many days back; 0 for now.
+    :return: "YYYY-MM-DD HH:MM:SS".
+    """
+    return f"{datetime.now() - timedelta(days=days):%Y-%m-%d %H:%M:%S}"
+
+
+def album_song_started(songid: int) -> None:
+    """
+    Note a song started from its album, for album_progress; drops notes over
+    ALBUM_STARTS_DAYS old.
+
+    :param songid: The song's library id.
+    """
+    since = _days_ago(ALBUM_STARTS_DAYS)
+    starts = {k: v for k, v in read_json(ALBUM_STARTS, {}).items() if v >= since}
+    write_json(ALBUM_STARTS, starts | {str(songid): _days_ago(0)}, indent=None)
+
+
 class AlbumProgress(NamedTuple):
     """
     An album's seconds heard lately, its length, its state, its resume point and that
@@ -77,8 +106,7 @@ def album_resume(order: list[dict], heard: list[dict]) -> tuple[int, dict[str, s
     :param heard: The songs heard lately, some but not all, as album counts them.
     :return: Its index, album_next_track and album_next_title (+ album_next_disc).
     """
-    # Songs marked played together share a last played, so the latest track wins.
-    after = order.index(max(heard, key=itemgetter("lastplayed", "disc", "track"))) + 1
+    after = order.index(max(heard, key=itemgetter("started"))) + 1
     if after == len(order):
         after = next(i for i, s in enumerate(order) if s not in heard)
     if not (song := order[after])["track"]:
@@ -92,8 +120,9 @@ def album_resume(order: list[dict], heard: list[dict]) -> tuple[int, dict[str, s
 
 def album_progress(album_id: int, days: int, *fields: str) -> AlbumProgress:
     """
-    An album's seconds heard in the last days, its length, "played" or "unplayed"
-    (every song or none ever played) unless part-heard, its resume point.
+    An album's seconds heard from the album itself (album_song_started) in the last
+    days, its length, "played" or "unplayed" (every song or none ever played) unless
+    part-heard, its resume point.
 
     :param album_id: The album's library id.
     :param days: How far back a song's last play counts.
@@ -119,15 +148,19 @@ def album_progress(album_id: int, days: int, *fields: str) -> AlbumProgress:
     if not (songs := response.get("result", {}).get("songs")):
         # An error answer has no state, so both menu items show.
         return AlbumProgress(0, 0, "", {}, 0, [])
-    since = f"{datetime.now() - timedelta(days=days):%Y-%m-%d %H:%M:%S}"
+    since, starts = _days_ago(days), read_json(ALBUM_STARTS, {})
+    for song in songs:
+        song["started"] = starts.get(str(song["songid"]), "")
     songs.sort(key=itemgetter("disc", "track"))
     # An unplayed song keeps its last played (CMusicDatabase::UpdateSong), so the
     # play count gates it; JSON-RPC's date strings sort as times.
     played = [s for s in songs if s["playcount"]]
-    recent = [s for s in played if s["lastplayed"] >= since]
+    recent = [s for s in played if s["lastplayed"] >= s["started"] >= since]
     heard = sum(s["duration"] for s in recent)
     total = sum(s["duration"] for s in songs)
-    if 0 < heard < total:
+    # Every song played lately, however it was, is heard through (Mark as played).
+    through = all(s["playcount"] and s["lastplayed"] >= since for s in songs)
+    if 0 < heard < total and not through:
         position, resume = album_resume(songs, recent)
         return AlbumProgress(heard, total, "", resume, position, songs)
     if not played:
