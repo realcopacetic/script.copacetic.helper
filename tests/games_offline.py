@@ -29,15 +29,8 @@ SKIN = Path(sys.argv.pop(1)) if len(sys.argv) > 1 else None
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
 LABELS, CONDITIONS = {}, set()
-vars(sys.modules["xbmc"]).update(  # imported names; never called here
-    Player=object,
-    InfoTagVideo=None,
-    Monitor=None,
-    getCacheThumbName=None,
+vars(sys.modules["xbmc"]).update(
     getLocalizedString=str,  # a string is its id
-    VideoStreamDetail=None,
-    AudioStreamDetail=None,
-    SubtitleStreamDetail=None,
     getInfoLabel=lambda label: LABELS.get(label, ""),
     getCondVisibility=lambda condition: condition in CONDITIONS,
 )

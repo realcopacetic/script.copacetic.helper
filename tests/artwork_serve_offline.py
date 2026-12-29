@@ -33,15 +33,6 @@ from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
-vars(sys.modules["xbmc"]).update(  # imported names; nothing here calls them
-    Monitor=None,
-    getCacheThumbName=None,
-    getLocalizedString=None,
-    AudioStreamDetail=None,
-    SubtitleStreamDetail=None,
-    VideoStreamDetail=None,
-)
-sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.art import cache, editor, multiart  # noqa: E402

@@ -18,7 +18,6 @@ from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
-sys.modules["xbmc"].Monitor = None  # imported by apis/cache; never called here
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.service import segments  # noqa: E402

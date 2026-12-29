@@ -29,17 +29,6 @@ from build_offline import HELPER, install_stubs
 
 STAGE = Path(tempfile.mkdtemp())
 install_stubs(HELPER, STAGE, STAGE, verbose=False)
-vars(sys.modules["xbmc"]).update(
-    Player=object,
-    InfoTagVideo=None,
-    Monitor=None,
-    getLocalizedString=None,
-    VideoStreamDetail=None,
-    AudioStreamDetail=None,
-    SubtitleStreamDetail=None,
-    getCacheThumbName=None,
-)
-sys.modules["xbmcplugin"].SORT_METHOD_LASTPLAYED = 0  # handlers imports it
 sys.path.insert(0, str(HELPER))
 
 from resources.lib.library import music  # noqa: E402
