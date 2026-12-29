@@ -1671,11 +1671,17 @@ def info_back(**kwargs: str) -> None:
     """
     current = infolabel("Window(home).Property(info_current)")
     trail = infolabel("Window(home).Property(info_trail)").split("|")
+    page = ""
     for i, key in enumerate(trail):
-        if key != current and (item := _info_item(key)):
+        if key.startswith("@"):
+            page = key[1:]
+        elif key != current and (item := _info_item(key)):
             window_property("info_trail", "|".join(trail[i + 1 :]))
+            window_property("info_page", page)
             _show_info(item, key)
             return
+        else:
+            page = ""
     window_property("info_hop")
     _show_info(None)
 

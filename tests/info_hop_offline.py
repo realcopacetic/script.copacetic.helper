@@ -109,6 +109,17 @@ class InfoHopTest(unittest.TestCase):
         got = self.hop(info, opens=True, newer_hop=True, info_hop="forward")
         self.assertEqual(got, "forward")
 
+    def test_back_hands_the_items_page_to_the_skin(self):
+        trail = "@plot|movie:8|@plot|movie:9"
+        self.hop(actions.info_back, opens=True, info_trail=trail)
+        self.assertEqual(self.props["info_current"], "movie:8")
+        self.assertEqual(self.props["info_page"], "plot")
+        self.assertEqual(self.props["info_trail"], "@plot|movie:9")
+
+    def test_back_skips_an_item_and_its_page(self):
+        self.hop(actions.info_back, opens=True, info_trail=f"@plot|{MOVIE}|movie:8")
+        self.assertEqual(self.props["info_page"], "")
+
     def test_no_stamp_declined_forward_hop_ends_the_hop(self):
         info = lambda: actions.info("movie", "8")
         got = self.hop(info, opens=False, stamp=False, info_hop="forward")

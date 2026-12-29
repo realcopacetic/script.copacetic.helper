@@ -443,7 +443,7 @@ python tests/rails_reset_offline.py
 # a declined hop clears info_hop, a declined reopen of the same item too (by the
 # info_stamp the onload sets anew); an open a newer hop closed keeps that hop's
 # info_hop, two opens in one call (refresh, then full screen) too; with no stamp, judged
-# by info_current
+# by info_current. info_back hands an item's page (@plot|movie:8) back as info_page
 python tests/info_hop_offline.py
 
 # library_open (script/actions.py): its path, read back as Kodi reads it, matches a
