@@ -2,8 +2,8 @@
 Offline checks for waveform_background (script/actions.py) with a skin's shader:
 on keeps Shadertoy's own settings and the user's visualiser, then plays a copy of it
 as the only preset of a presets file of ours; off gives both back, Kodi saving each;
-a repeated on keeps nothing; no Shadertoy falls back to Waveform, and on again asks
-nothing. Run from the helper root:
+a repeated on keeps nothing; no Shadertoy, or one too old, falls back to Waveform, and
+on again asks nothing. Run from the helper root:
 python tests/waveform_offline.py
 """
 
@@ -31,8 +31,11 @@ USERS = {"ownshader": True, "presetfile": "/mine.json"}
 class FakeAddon:
     """An add-on's settings, read and written by type."""
 
-    def __init__(self, store):
-        self.store = store
+    def __init__(self, store, version):
+        self.store, self.version = store, version
+
+    def getAddonInfo(self, key):
+        return self.version
 
     def getSettingBool(self, key):
         return self.store[key]
@@ -121,7 +124,7 @@ class WriteShaderTest(unittest.TestCase):
 
 
 class ShaderTest(unittest.TestCase):
-    unread = None
+    unread, version = None, "22.1.2"
 
     def run_action(
         self, enabled, visualiser, strings, store, have=(actions.SHADERTOY,)
@@ -148,7 +151,7 @@ class ShaderTest(unittest.TestCase):
             _waveform_look=looks.append,
             write_shader=self.write,
         ), mock.patch.object(actions.log, "execute") as execute, mock.patch.object(
-            actions.xbmcaddon, "Addon", lambda addon_id: FakeAddon(store)
+            actions.xbmcaddon, "Addon", lambda addon_id: FakeAddon(store, self.version)
         ):
             actions.waveform_background(enabled=enabled, shader=SHADER)
         saves = [mock.call("Skin.Reset(set_kodi_setting)")] * len(sets)
@@ -189,6 +192,34 @@ class ShaderTest(unittest.TestCase):
             "true", "", {}, {}, have=(actions.SHADERTOY, actions.WAVEFORM)
         )
         self.assertEqual(sets, [actions.WAVEFORM])
+
+    def test_an_old_shadertoy_falls_back_to_waveform(self):
+        both = (actions.SHADERTOY, actions.WAVEFORM)
+        for self.version, visualiser in (
+            ("21.0.2", actions.WAVEFORM),
+            ("22.1.1", actions.WAVEFORM),
+            ("22.1.1.2", actions.WAVEFORM),
+            ("22.1.2", actions.SHADERTOY),
+            ("22.1.2.1", actions.SHADERTOY),
+            ("22.1.10", actions.SHADERTOY),
+            ("23.0.0", actions.SHADERTOY),
+        ):
+            with self.subTest(self.version):
+                strings, store = {}, dict(USERS)
+                sets, _ = self.run_action("true", "x", strings, store, have=both)
+                self.assertEqual(sets, [visualiser])
+                self.assertEqual(strings["waveform_restore"], "x")
+                if visualiser == actions.WAVEFORM:
+                    self.assertEqual(store, USERS)
+                    self.assertNotIn("shadertoy_look", strings)
+
+    def test_an_old_shadertoy_already_running_ours_stays(self):
+        self.version = "22.1.1"
+        strings = {"waveform_restore": "visualization.goom", "shadertoy_look": "{}"}
+        store = {"ownshader": False, "presetfile": PRESETS}
+        sets, looks = self.run_action("true", actions.SHADERTOY, strings, store)
+        self.assertEqual((sets, looks), ([], []))
+        self.assertEqual(strings["waveform_restore"], "visualization.goom")
 
     def test_repeated_on_after_fallback_asks_nothing(self):
         strings = {"waveform_restore": "visualization.goom", "waveform_look": "1"}

@@ -103,6 +103,9 @@ API_SOURCES = {
     "wikidata": ("Wikidata", 32049),
 }
 SHADERTOY = "visualization.shadertoy"
+# Older ones delete one of Kodi's own textures when they start (visualization.shadertoy
+# issue 139), which turns parts of the skin dark red or black.
+SHADERTOY_FIXED = (22, 1, 2)
 WAVEFORM = "visualization.waveform"
 VISUALISER = "musicplayer.visualisation"  # Kodi's setting for it
 WHEN_SETTLED = "helper_when_settled"
@@ -3323,7 +3326,7 @@ def waveform_background(enabled: str, shader: str = "", **kwargs: str) -> None:
     # Already on, Waveform standing in for a declined Shadertoy: ask nothing again.
     if current == WAVEFORM and infolabel("Skin.String(waveform_look)"):
         return
-    # Shadertoy refused or declined: Waveform still draws the background.
+    # Shadertoy refused, declined or too old: Waveform still draws the background.
     if shader and _shadertoy_background(shader, current):
         return
     if not _ensure_addon(WAVEFORM):
@@ -3354,7 +3357,7 @@ def _shadertoy_background(shader: str, current: str) -> bool:
 
     :param shader: The shader file, special:// paths included.
     :param current: The visualiser in use, kept to switch back to.
-    :return: False if Shadertoy couldn't be switched on.
+    :return: False if Shadertoy is too old or couldn't be switched on.
     """
     if not _ensure_addon(SHADERTOY):
         return False
@@ -3370,6 +3373,10 @@ def _shadertoy_background(shader: str, current: str) -> bool:
     # Already running it (a repeated on): keeping it now would keep the skin's look.
     if current == SHADERTOY and shadertoy.getSettingString("presetfile") == presets:
         return True
+    version = shadertoy.getAddonInfo("version")
+    if tuple(map(int, re.findall(r"\d+", version))) < SHADERTOY_FIXED:
+        log.info(f"waveform_background → Shadertoy {version} is too old: Waveform")
+        return False
     look = {"ownshader": False, "presetfile": presets}
     kept = {
         "ownshader": shadertoy.getSettingBool("ownshader"),
