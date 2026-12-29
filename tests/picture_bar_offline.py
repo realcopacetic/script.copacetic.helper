@@ -49,9 +49,7 @@ class PictureBarTest(unittest.TestCase):
             (progress.ProgressBarManager, "update", lambda self, percent, **kw: None),
             *area_patches("set_items", lambda items, **kwargs: items),
         ):
-            patcher = mock.patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value))
 
     def fill(self, resolution, span=3840):
         self.labels["PictureResolution"] = resolution

@@ -107,17 +107,13 @@ class Outputs(unittest.TestCase):
             ("_outputs", lambda: self.outputs),
             ("skin_id", lambda folder: "skin.test"),
         ):
-            patcher = patch.object(profiles, target, side_effect=value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        patcher = patch.object(profiles.xbmcvfs, "translatePath", side_effect=translate)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        patcher = patch(
-            "resources.lib.builders.templates.cache_stamp", return_value="stamp"
+            self.enterContext(patch.object(profiles, target, side_effect=value))
+        self.enterContext(
+            patch.object(profiles.xbmcvfs, "translatePath", side_effect=translate)
         )
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(
+            patch("resources.lib.builders.templates.cache_stamp", return_value="stamp")
+        )
 
     def kids_copies(self, stamp: str = "stamp") -> Path:
         """Kids's copies folder, its resolver cache stamped as given."""

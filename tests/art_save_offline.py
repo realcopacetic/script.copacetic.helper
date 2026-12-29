@@ -120,9 +120,7 @@ class ArtSaveTest(unittest.TestCase):
             (base.ENTITIES, DIDO, ("Dido Building Carthage", (TURNER,))),
             (base.ENTITIES, TURNER, ("J. M. W. Turner", ())),
         ):
-            patcher = mock.patch.dict(target, {name: value})
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.dict(target, {name: value}))
         for target, name, value in (
             (art.http, "get_bytes", self.get_bytes),
             (art.xbmcvfs, "File", File),
@@ -133,9 +131,7 @@ class ArtSaveTest(unittest.TestCase):
             (actions.ADDON, "getSettingString", self.settings.get),
             (actions.ADDON, "setSettingString", self.settings.__setitem__),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
         # The page is open: its rail and artist are kept, as the serve keeps them
         base.wikidata.artist(TURNER)
         base.wikidata.rail("gallery", TURNER)
@@ -750,9 +746,7 @@ class ArtSaveTest(unittest.TestCase):
             "Slideshow.Path": f"{picture.parent}/",
             "Slideshow.Filename": picture.name,
         }
-        patcher = mock.patch.object(actions, "infolabel", labels.get)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(actions, "infolabel", labels.get))
 
     def test_beside_the_picture_opened_from(self):
         # one folder of every painter's pictures: the work saves beside the picture
@@ -1005,9 +999,7 @@ class GetBytesTest(unittest.TestCase):
             self.requests.append(request)
             return self.answers.pop(0)
 
-        patcher = mock.patch.object(urllib.request, "urlopen", urlopen)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(urllib.request, "urlopen", urlopen))
 
     def test_user_agent_and_limit(self):
         self.answers = [Response(JPEG, len(JPEG)), Response(JPEG)]

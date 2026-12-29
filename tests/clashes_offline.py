@@ -67,9 +67,7 @@ class Clashes(unittest.TestCase):
             # RunScript, run at once
             (monitor.log, "execute", lambda builtin: clashes.check()),
         ):
-            patcher = patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value, create=True))
         clashes.ADDON.getLocalizedString = str
         self.service = object.__new__(monitor.Monitor)
         self.service.player_monitor = Mock()  # the skin active
@@ -79,9 +77,7 @@ class Clashes(unittest.TestCase):
         self.service.opens_links = False
         self.service.clash_due, self.service.gui_state = 0.0, None
         self.service.asleep = self.service.display_off = False
-        patcher = patch.object(monitor, "release_refresh", Mock())
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(patch.object(monitor, "release_refresh", Mock()))
 
     def condition(self, text: str) -> bool:
         """Each `|` alternative true when listed, add-ons by self.enabled/installed."""
@@ -293,11 +289,11 @@ class Clashes(unittest.TestCase):
         self.dialog.return_value.yesnocustom.return_value = answer
         manager = Mock()
         manager.mirror_owner.return_value = owner
-        patcher = patch.object(
-            runtime.RuntimeStateManager, "from_templates", return_value=manager
+        self.enterContext(
+            patch.object(
+                runtime.RuntimeStateManager, "from_templates", return_value=manager
+            )
         )
-        patcher.start()
-        self.addCleanup(patcher.stop)
         self.enter()
         return manager
 

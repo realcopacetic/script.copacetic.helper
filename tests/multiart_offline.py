@@ -193,17 +193,17 @@ class SeedMultiart(unittest.TestCase):
                 self.props.pop(key, None)
 
         window = mock.Mock(getControl=Control)
-        patches = mock.patch.multiple(
-            multiart,
-            Monitor=Monitor,
-            Window=lambda window_id: window,
-            getCurrentWindowId=lambda: self.current,
-            infolabel=infolabel,
-            topmost_window_id=lambda: self.top,
-            window_property=window_property,
+        self.enterContext(
+            mock.patch.multiple(
+                multiart,
+                Monitor=Monitor,
+                Window=lambda window_id: window,
+                getCurrentWindowId=lambda: self.current,
+                infolabel=infolabel,
+                topmost_window_id=lambda: self.top,
+                window_property=window_property,
+            )
         )
-        patches.start()
-        self.addCleanup(patches.stop)
 
     def seed(self, window_id=12006, dialog=False, fadelabel_id="3400", alive=None):
         """seed_multiart's art for a two-image family of item 1, first visit."""

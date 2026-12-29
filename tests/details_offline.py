@@ -112,9 +112,7 @@ class DetailsTest(unittest.TestCase):
             (details.xbmcvfs, "Stat", stat),
             (details.xbmcvfs, "rename", lambda old, new: os.rename(old, new) or True),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def write(self, content, folder=None, mtime=1000):
         """Write the folder's details.json, its time set."""
@@ -718,9 +716,9 @@ class StarterTest(unittest.TestCase):
         dialog = SimpleNamespace(
             notification=lambda heading, message: self.toasts.append((heading, message))
         )
-        patcher = mock.patch.object(base.actions.xbmcgui, "Dialog", lambda: dialog)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(
+            mock.patch.object(base.actions.xbmcgui, "Dialog", lambda: dialog)
+        )
 
     def pictures(self, *names, matched=()):
         """Files in the test's folder; those matched looked up, as a walk keeps them."""

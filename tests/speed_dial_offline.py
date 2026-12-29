@@ -68,9 +68,7 @@ class SpeedDialSinglesTest(unittest.TestCase):
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (speed_dial, "ADDONDATA", str(folder)),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def stored(self) -> dict:
         return json.loads(self.file.read_text())

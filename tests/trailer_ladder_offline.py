@@ -73,9 +73,7 @@ class ControllerTest(unittest.TestCase):
                 lambda method, params, parent: self.modes.append(params["viewmode"]),
             ),
         ):
-            patcher = mock.patch.object(trailer, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(trailer, name, value))
 
     def test_ladder_publishes_steps_and_a_normal_view(self):
         self.zoom(trailer_zoom="ladder")

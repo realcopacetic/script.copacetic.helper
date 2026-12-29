@@ -138,9 +138,7 @@ class GenrePathsTest(unittest.TestCase):
             genres = self.GENRES.get(request["method"])
             return json.dumps({"result": {"genres": genres} if genres else {}})
 
-        patcher = mock.patch.object(sys.modules["xbmc"], "executeJSONRPC", rpc)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(mock.patch.object(sys.modules["xbmc"], "executeJSONRPC", rpc))
 
     def test_by_library(self):
         names = ["Science Fiction", "drama", "Western"]  # "is" ignores case: so do ids
@@ -223,9 +221,7 @@ class GenrePathsTest(unittest.TestCase):
             (metadata, "infolabel", label),
             (metadata, "get_infolabels", label_reads(label)),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
         handler = object.__new__(handlers.PluginHandlers)
         handler.item, handler.dbid, handler.dialog = False, "7", False
         handler.dbtype, handler.target_item, handler.again = "movie", "ListItem", None
@@ -296,9 +292,7 @@ class DataHandlerChipsTest(unittest.TestCase):
             (metadata, "get_infolabels", label_reads(label)),
             (metadata, "infolabel", label),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
 
     def songs_calls(self):
         return [c for c in self.calls if c["method"] == "AudioLibrary.GetSongs"]

@@ -74,9 +74,7 @@ class Wizard(unittest.TestCase):
             (wizard.RuntimeStateManager, "from_templates", self.manager),
             (wizard, "ENTRIES", {"custom": self.run_entry}),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
 
     def run_entry(self, entry: dict) -> None:
         self.ran.append(entry)
@@ -370,9 +368,7 @@ class Actions(unittest.TestCase):
             (actions, "_reload_skin", Mock()),
             (actions, "window_property", Mock()),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
 
     def test_a_change_rebuilds_and_reloads(self):
         with patch.object(wizard, "run", return_value=True):

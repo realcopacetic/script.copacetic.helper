@@ -66,9 +66,7 @@ class InfoHopTest(unittest.TestCase):
             (actions, "_info_item", lambda key: key if "movie" in key else None),
             (actions.xbmcgui, "Dialog", lambda: mock.Mock(info=info)),
         ):
-            patcher = mock.patch.object(target, name, value, create=True)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(mock.patch.object(target, name, value, create=True))
         action()
         return self.props.get("info_hop", "")
 

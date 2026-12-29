@@ -82,9 +82,7 @@ class Overrides(unittest.TestCase):
             (runtime, "infolabel", lambda text: self.skin.get(text[12:-1], "")),
             (runtime, "skin_string", self.skin_string),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
         self.manager = RuntimeStateManager.from_templates()
         self.manager.state_path.unlink(missing_ok=True)
         self.manager.initialize_runtime_state()

@@ -493,9 +493,7 @@ class AutosaveBlur(unittest.TestCase):
             (games, "SAVES", f"{HOME}{self.saves.name}/"),
             (games, "BLURS", str(self.blurs)),
         ):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(target, name, value))
 
     def save(self, colour, at, game="Sonic.md", name="save"):
         """A save picture of one colour, written at a time."""
