@@ -6,7 +6,7 @@ family; a chip with a path only when another title shares it, a second copy of t
 film not counted; subjects that lead somewhere first; new titles alone asked after a
 change, one gone dropped, an unanswered batch asked again; a library out of reach
 keeping what there is; the listing's titles matched by library id, and its content;
-artists' awards by MusicBrainz id, asked last, shared among artists alone.
+artists' awards by MusicBrainz id, shared among artists alone.
 
 Wikidata's answers are hand-written in the query service's JSON shape, as its real
 answer for Dune came on 27 Dec 2026. Run from the helper root:
@@ -363,10 +363,10 @@ class ArtistsTest(LinksCase):
     def test_an_award_opens_other_artists_alone(self):
         with mock.patch.object(wikidata, "ARTIST_IDS", 2):
             self.sync()
-        # after every film and show, in lots of their own
+        # in lots of their own, before IMDb's slow answers
         self.assertEqual(
             self.asked[-3:],
-            [("P345", ["tt5"]), ("P434", ["beck", "adele"]), ("P434", ["nobody"])],
+            [("P434", ["beck", "adele"]), ("P434", ["nobody"]), ("P345", ["tt5"])],
         )
         # an Oscar only films won leads nowhere
         self.assertEqual(self.shared(BECK, WON), {links.ARTIST_AWARD: ["Grammy Award"]})
@@ -380,11 +380,11 @@ class ArtistsTest(LinksCase):
         params = {"info": "metadata", "type": "artist", "id": "1", "story_bio": "true"}
         params |= {"story_width": "1000", "story_paths": "true"}
 
-        def band(key=BECK, **changed):
+        def band(**changed):
             plugin = handlers.PluginHandlers(params | changed)
             with (
                 patch_areas(infolabel=lambda path: ""),
-                mock.patch.object(handlers.PluginHandlers, "_wikidata_key", key),
+                mock.patch.object(handlers.PluginHandlers, "_wikidata_key", BECK),
                 mock.patch.object(
                     handlers.PluginHandlers, "_chip_width", lambda self, prefix: len
                 ),
@@ -396,8 +396,15 @@ class ArtistsTest(LinksCase):
         self.assertIn("kind=artist_award", found["wikidata_awards_1_path"])
         self.assertNotIn("wikidata_awards_2_path", found)
         self.assertEqual(found["wikidata_band_links"], "true")
-        for plain in (band(story_paths="false"), band(key=None)):
-            self.assertFalse([k for k in plain if "path" in k or "links" in k])
+        plain = band(story_paths="false")
+        self.assertFalse([k for k in plain if "path" in k or "links" in k])
+
+    def test_films_out_of_reach_alone_are_tried_again_soon(self):
+        self.sync()
+        self.library["movie"] = self.library["tvshow"] = []
+        self.sync()
+        hold = ApiCacheHandler()._get_one("key = ?", (links.CHECKED,))["expires_at"]
+        self.assertLess(hold, time.time() + 301)
 
     def test_the_listing(self):
         self.sync()

@@ -3,8 +3,8 @@
 """
 Which library films and shows share a place, subject, universe or award, and which
 artists an award, by Wikidata's ids, kept for the whole library so a band's chip can
-list them. Called by plugin/areas (metadata's story_paths, credits' story_titles) and service/monitor.py,
-which looks ahead while Kodi is idle.
+list them. Called by plugin/areas (metadata's story_paths, credits' story_titles) and
+service/monitor.py, which looks ahead while Kodi is idle.
 """
 
 import time
@@ -41,9 +41,9 @@ METHODS = {
 FIELDS = dict.fromkeys(METHODS, ["title", "uniqueid"]) | {
     "artist": ["musicbrainzartistid"]
 }
-# The queries in turn: which of a title's two ids, and its property. IMDb's go after
-# TMDb's, as few titles need them and their answers can take the longest.
-ASKS = ((0, TMDB), (1, dict.fromkeys(TMDB, "P345")), (0, {"artist": "P434"}))
+# The queries in turn: which of a title's two ids, and its property. IMDb's go last, as
+# few titles need them and their answers can take the longest.
+ASKS = ((0, TMDB | {"artist": "P434"}), (1, dict.fromkeys(TMDB, "P345")))
 # An artist's awards are a kind of their own: its list holds artists, a film's none.
 ARTIST_AWARD = "artist_award"
 # The kind of link a story band column's chips are; the period in Set in is a subject.
@@ -57,7 +57,7 @@ KINDS = {
 
 
 def _ids(row: dict[str, Any]) -> tuple[str, str]:
-    """A film's or show's TMDb and IMDb ids, an artist's MusicBrainz one, "" for none."""
+    """A title's TMDb and IMDb ids, or an artist's MusicBrainz one; "" for none."""
     if mbids := row.get("musicbrainzartistid"):
         return mbids[0], ""
     uniqueid = row.get("uniqueid", {})
@@ -167,8 +167,9 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
                 cache.put(TITLES, kept, wikidata.TTL_HIT)
                 landed()
     if cache.get(CHECKED):
-        # Nothing at all: more likely out of reach than emptied.
-        cache.put(CHECKED, True, DAY if due else TTL_DOWN)
+        # One read as empty that had titles, or all: likely out of reach, not emptied.
+        read = due and due.keys() == kept.keys()
+        cache.put(CHECKED, True, DAY if read else TTL_DOWN)
 
 
 def _batches(uids: Iterable[str], prop: str = "") -> Iterator[list[str]]:

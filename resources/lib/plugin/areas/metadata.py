@@ -548,7 +548,7 @@ class MetadataHandlers:
             scroll = parse_bool(self.params.get("story_scroll"))
             band = wd.bio_band(kind, found, *sizes, scroll)
             properties |= band
-            if kind == "artist" and self._wikidata_key:
+            if kind == "artist":
                 paths = self._story_paths(found).get(ARTIST_AWARD, {})
                 opened = {f"{k}_path": paths[v] for k, v in band.items() if v in paths}
                 properties |= self._opened(band, opened, sizes)

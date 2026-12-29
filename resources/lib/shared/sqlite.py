@@ -604,7 +604,7 @@ class ApiCacheHandler(SQLiteHandler):
 class StoryLinksHandler(SQLiteHandler):
     """
     What the library's films and shows are set in, about, filmed in, part of and won,
-    and what its artists won, a row per value, keyed value first to find the others that share one.
+    and its artists won, a row per value, keyed value first to find those that share it.
     """
 
     TABLE_NAME = "story_links"
