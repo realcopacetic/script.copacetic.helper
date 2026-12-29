@@ -36,6 +36,7 @@ from resources.lib.shared.utilities import (
     get_infolabels,
     infolabel,
     json_call,
+    library_details,
     replace_file,
     to_int,
 )
@@ -81,6 +82,22 @@ def album_song_started(songid: int) -> None:
     since = _days_ago(ALBUM_STARTS_DAYS)
     starts = {k: v for k, v in read_json(ALBUM_STARTS, {}).items() if v >= since}
     write_json(ALBUM_STARTS, starts | {str(songid): _days_ago(0)}, indent=None)
+
+
+def album_song_elsewhere(songid: int) -> None:
+    """
+    Drop the note of a song now starting in a mix or a playlist if it was skipped on
+    its album, or this play would count as the album's.
+
+    :param songid: The song's library id.
+    """
+    starts = read_json(ALBUM_STARTS, {})
+    if not (started := starts.pop(str(songid), "")):
+        return
+    fields = ["lastplayed", "playcount"]
+    song = library_details("song", songid, fields, "album_song_elsewhere")
+    if song and not (song["playcount"] and song["lastplayed"] >= started):
+        write_json(ALBUM_STARTS, starts, indent=None)
 
 
 class AlbumProgress(NamedTuple):

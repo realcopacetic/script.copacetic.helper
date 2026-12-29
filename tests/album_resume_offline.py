@@ -1,8 +1,9 @@
 """
 Offline checks for an album's resume point on info=progressbar (shared/progress.py
 album_resume, ProgressBarManager.album), part-heard albums only: the track after the
-one heard last from the album (never a mix's song), in disc and track order; after the last track, the first not heard;
-disc 0 no disc of its own, a track 0 no point. And play_album_resume
+one heard last from the album (never a mix's song), in disc and track order; after
+the last track, the first not heard; disc 0 no disc of its own, a track 0 no point.
+What counts as from the album (service/player.py _from_album). And play_album_resume
 (script/actions.py): Kodi's resume menu past the first track, else the start unasked.
 Song rows are hand-written in AudioLibrary.GetSongs's shape (Omega). Run from the
 helper root:
@@ -128,6 +129,18 @@ class AlbumResumeTest(LibraryTest):
         self.starts.write_text(json.dumps(starts))
         album = progress.ProgressBarManager("ListItem", 4010, 10025, 14).album
         self.assertEqual((album.heard, album.resume["album_next_track"]), (200, "2"))
+
+    def test_skipped_then_heard_in_a_mix(self):
+        for playcount, lastplayed, kept in (
+            (0, "", False),
+            (3, ago(5), False),
+            (1, ago(1), True),  # heard on the album
+        ):
+            self.starts.write_text(json.dumps({"1": ago(2)}))
+            details = {"playcount": playcount, "lastplayed": lastplayed}
+            with mock.patch.object(progress, "library_details", lambda *a: details):
+                progress.album_song_elsewhere(1)
+            self.assertEqual("1" in json.loads(self.starts.read_text()), kept)
 
     def test_notes_kept_90_days(self):
         self.starts.write_text(json.dumps({"1": ago(91), "2": ago(89)}))
@@ -370,6 +383,11 @@ class FromAlbumTest(unittest.TestCase):
         grown = [1, 2, 3, 4, 50, 51]
         self.assertTrue(self.plays(grown, 3))
         self.assertFalse(self.plays(grown, 4, albumid=8, added="Kyuss"))
+        # back to the first song, and on
+        self.assertTrue(self.plays(grown, 0))
+        self.assertTrue(self.plays(grown, 1))
+        # three of its songs, then the queue's own fourth
+        self.plays([1, 3, 4], 0)
         self.assertFalse(self.plays([1, 3, 4, 50, 2], 4, added="Kyuss"))
 
     def test_a_mix(self):
