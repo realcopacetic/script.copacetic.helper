@@ -170,6 +170,12 @@ the action named. In any other skin they are hidden.
 | Save to Pictures | Works on an [artist page](../plugins/art_details.md#infoart_rail)'s gallery rail (`creator`, below), while the `wikidata` setting is on | [`art_save`](#art_save) |
 | Save to… | The same works | [`art_save`](#art_save) with `choose=true` |
 
+Kodi lists the items after its own, in the order of the helper's `addon.xml`: Mark as
+played, Mark as unplayed, Stop rewatch, Refresh cached data, the three art details items,
+Save to Pictures, Save to…, then Shuffle, Start mix, Like, Unlike, Pin to speed dial, Unpin and Resume. A skin that
+draws its own context menu can put the items from Shuffle on first and the others
+last.
+
 On [speed dial](../plugins/speed_dial.md) items, Shuffle, Start mix and Unpin come
 from the item's own context rows instead, at the top of the menu.
 
