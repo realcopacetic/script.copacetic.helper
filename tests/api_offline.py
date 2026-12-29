@@ -3899,7 +3899,11 @@ class ProgressbarTest(unittest.TestCase):
 
     def test_air_day_puts_the_month_first_where_the_language_does(self):
         area = sys.modules[type(self.handler)._air_day.__module__]
-        for month, text in (("11月", "11月28日"), ("11월", "11월28일"), ("Nov", "28 Nov")):
+        for month, text in (
+            ("11月", "11月28日"),
+            ("11월", "11월28일"),
+            ("Nov", "28 Nov"),
+        ):
             with mock.patch.object(area, "getLocalizedString", {61: month}.get):
                 self.assertEqual(self.handler._air_day(date(2027, 11, 28)), text)
 
