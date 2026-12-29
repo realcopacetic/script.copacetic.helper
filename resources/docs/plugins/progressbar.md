@@ -112,8 +112,15 @@ picture with no resolution still has its size.
 A library album (`ListItem.DBType` `album`) is measured from its songs, with one
 `AudioLibrary.GetSongs` call made before the bar moves. Its own
 `ListItem.PlayCount` is no use: Kodi gives an album the rounded average of its songs'
-play counts. A song counts as heard when it has a play count and its last play falls
-within `album_days`. Kodi counts a song as played once 90% of it has played
+play counts. A song counts as heard when it was played from the album within
+`album_days` and to the end: a song that came up in a mix, a playlist or the endless
+queue moves no bar. Kodi's library doesn't say what a play was started from, so the
+service notes each song started from its album: in a queue that began as that album's
+songs alone (the whole album, or from any song in it; songs queued after don't end it),
+or on its own from the album's page in the music window. The notes are this device's
+own, in the add-on's `album_starts.json`, and last 90 days, so a longer `album_days`
+reaches no further; an album played on another device sharing the library shows no bar
+here. Kodi counts a song as played once 90% of it has played
 (`audio` `playcountminimumpercent` in advancedsettings), so a skipped song isn't
 heard.
 
@@ -122,12 +129,12 @@ heard.
   `ListItem.Duration` is its length, the resume point is the time heard, `time_left`
   is the length still to hear and `ListItem.EndTimeResume` the time it would end.
   Listening again a year later counts afresh.
-- **Heard through, or untouched within `album_days`:** 0, no bar.
+- **Heard through, or untouched within `album_days`:** 0, no bar. Heard through is
+  every song played within `album_days`, however it was started, or marked played.
 - **Resume point** (part-heard only): `album_next_track`, `album_next_title` and,
   on an album of more than one disc, `album_next_disc` name the track to play next,
   in disc and track order: the one after the song heard last, or, when that was the
-  album's last track, the first not heard within `album_days`. Songs with the same
-  last play (marked played together) count the latest track as heard last. Disc 0
+  album's last track, the first not heard within `album_days`. Disc 0
   (no disc tag) is no disc of its own, so an album of discs 0 and 1 is one disc. A
   next track numbered 0 (no track tag) gives no resume point. A heard-through or
   untouched album has none. From the same `GetSongs` call (`disc`, `track`,

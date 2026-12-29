@@ -1,7 +1,7 @@
 """
 Offline checks for an album's resume point on info=progressbar (shared/progress.py
 album_resume, ProgressBarManager.album), part-heard albums only: the track after the
-one heard last, in disc and track order; after the last track, the first not heard;
+one heard last from the album (never a mix's song), in disc and track order; after the last track, the first not heard;
 disc 0 no disc of its own, a track 0 no point. And play_album_resume
 (script/actions.py): Kodi's resume menu past the first track, else the start unasked.
 Song rows are hand-written in AudioLibrary.GetSongs's shape (Omega). Run from the
@@ -27,6 +27,7 @@ from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import area_patches, label_reads  # noqa: E402
 from resources.lib.script import actions  # noqa: E402
+from resources.lib.service import player  # noqa: E402
 from resources.lib.shared import progress  # noqa: E402
 
 
@@ -35,8 +36,11 @@ def ago(days):
     return f"{datetime.now() - timedelta(days=days):%Y-%m-%d %H:%M:%S}"
 
 
-def song(track, disc=0, days=None, playcount=None):
-    """A GetSongs row; days: last played that long ago (played once unless given)."""
+def song(track, disc=0, days=None, playcount=None, mix=False):
+    """
+    A GetSongs row; days: last played that long ago (played once unless given), from
+    the album unless mix (LibraryTest.note).
+    """
     return {
         "songid": disc * 100 + track,
         "title": f"Song {disc}.{track}",
@@ -45,6 +49,7 @@ def song(track, disc=0, days=None, playcount=None):
         "duration": 200,
         "playcount": (days is not None) if playcount is None else playcount,
         "lastplayed": "" if days is None else ago(days),
+        "mix": mix,
     }
 
 
@@ -58,14 +63,18 @@ class LibraryTest(unittest.TestCase):
             setProperty=self.props.__setitem__,
         )
 
+        self.starts = Path(tempfile.mkdtemp()) / "album_starts.json"
+
         def rpc(request):
             request = json.loads(request)
             self.calls.append(request)
+            self.note()
             return json.dumps({"result": {"songs": self.songs}})
 
         for target, name, value in (
             (sys.modules["xbmc"], "executeJSONRPC", rpc),
             (progress, "Window", mock.Mock(return_value=window)),
+            (progress, "ALBUM_STARTS", self.starts),
             (
                 progress,
                 "get_infolabels",
@@ -73,6 +82,15 @@ class LibraryTest(unittest.TestCase):
             ),
         ):
             self.enterContext(mock.patch.object(target, name, value, create=True))
+
+    def note(self):
+        """The service's notes for self.songs: those played, but not in a mix."""
+        starts = {
+            s["songid"]: s["lastplayed"]
+            for s in self.songs
+            if s["lastplayed"] and not s["mix"]
+        }
+        self.starts.write_text(json.dumps(starts))
 
 
 class AlbumResumeTest(LibraryTest):
@@ -93,6 +111,28 @@ class AlbumResumeTest(LibraryTest):
         self.assertTrue(
             {"disc", "lastplayed", "playcount", "title", "track"} <= {*fields}
         )
+
+    def test_a_mix_moves_no_bar(self):
+        # an endless mix's song alone: no bar, no point
+        album = self.album(*(song(n) for n in range(1, 5)), song(5, days=1, mix=True))
+        self.assertEqual((album.heard, album.resume, album.state), (0, {}, ""))
+        # nor does one move the bar of an album being played
+        album = self.album(song(1, days=2), song(2), song(3, days=1, mix=True), song(4))
+        self.assertEqual((album.heard, album.resume["album_next_track"]), (200, "2"))
+
+    def test_started_but_not_heard(self):
+        self.songs = [song(1, days=2), song(2, days=5), song(3)]
+        self.enterContext(mock.patch.object(self, "note"))
+        # 1 heard; 2 last heard before this start, 3 never: both skipped
+        starts = {"1": ago(2.1), "2": ago(1), "3": ago(1)}
+        self.starts.write_text(json.dumps(starts))
+        album = progress.ProgressBarManager("ListItem", 4010, 10025, 14).album
+        self.assertEqual((album.heard, album.resume["album_next_track"]), (200, "2"))
+
+    def test_notes_kept_90_days(self):
+        self.starts.write_text(json.dumps({"1": ago(91), "2": ago(89)}))
+        progress.album_song_started(3)
+        self.assertEqual([*json.loads(self.starts.read_text())], ["2", "3"])
 
     def test_the_next_track_even_if_heard(self):
         album = self.album(song(1, days=5), song(2, days=1), song(3, days=3), song(4))
@@ -141,9 +181,10 @@ class AlbumResumeTest(LibraryTest):
         for row in marked:
             row["playcount"], row["lastplayed"] = 1, marked[0]["lastplayed"]
         self.assertEqual(self.album(*marked).resume, {})
-        # a song added since it was marked: the latest of the ties counts as last
-        album = self.album(*marked, song(4))
-        self.assertEqual(album.resume["album_next_track"], "4")
+        # part-heard, then marked played
+        for row in marked[1:]:
+            row["mix"] = True
+        self.assertEqual(self.album(*marked).resume, {})
 
     def test_disc_0_is_no_disc_of_its_own(self):
         album = self.album(song(1, disc=0, days=1), song(1, disc=1), song(2, disc=1))
@@ -282,6 +323,82 @@ class PlayAlbumResumeTest(LibraryTest):
     def test_no_songs_nothing(self):
         self.play()
         self.assertEqual((self.menus, self.played), ([], []))
+
+
+class FromAlbumTest(unittest.TestCase):
+    """PlayerMonitor._from_album over a queue: album 7 is songs 1 to 4."""
+
+    def setUp(self):
+        self.queue, self.position = [], 0
+        self.labels, self.music = {}, False
+        self.monitor = object.__new__(player.PlayerMonitor)
+        self.monitor._queue_songs = self.monitor._album_queue = (None, set())
+        self.monitor._album_started = None
+
+        def rpc(method, **kwargs):
+            if method == "Playlist.GetItems":
+                return {"result": {"items": [{"id": id} for id in self.queue]}}
+            album = {7: [1, 2, 3, 4]}.get(kwargs["query_filter"]["albumid"], [50, 51])
+            return {"result": {"songs": [{"songid": id} for id in album]}}
+
+        playlist = mock.MagicMock()
+        playlist.size.side_effect = lambda: len(self.queue)
+        playlist.getposition.side_effect = lambda: self.position
+        playlist.__getitem__.side_effect = lambda i: mock.Mock(
+            getPath=lambda: f"/{self.queue[i]}.flac"
+        )
+        for name, value in (
+            ("PlayList", lambda kind: playlist),
+            ("json_call", rpc),
+            ("condition", lambda test: self.music),
+            ("infolabel", lambda label: self.labels.get(label, "")),
+        ):
+            self.enterContext(mock.patch.object(player, name, value))
+
+    def plays(self, queue, position, albumid=7, added=""):
+        self.queue, self.position = queue, position
+        self.labels["MusicPlayer.Property(added_from)"] = added
+        return self.monitor._from_album(albumid)
+
+    def test_the_album_from_any_song(self):
+        self.assertTrue(self.plays([1, 2, 3, 4], 0))
+        self.assertTrue(self.plays([1, 2, 3, 4], 2))
+        self.assertTrue(self.plays([3, 4], 0))  # one disc, or from here
+
+    def test_a_queue_that_grew(self):
+        self.plays([1, 2, 3, 4], 2)
+        grown = [1, 2, 3, 4, 50, 51]
+        self.assertTrue(self.plays(grown, 3))
+        self.assertFalse(self.plays(grown, 4, albumid=8, added="Kyuss"))
+        self.assertFalse(self.plays([1, 3, 4, 50, 2], 4, added="Kyuss"))
+
+    def test_a_mix(self):
+        mix = [1, 50, 3, 51]  # as an album's own mix is: it opens with its song
+        self.assertFalse(self.plays(mix, 0))
+        self.assertFalse(self.plays(mix, 2))
+        self.plays([1, 2, 3, 4], 3)  # the album, then the mix
+        self.assertFalse(self.plays(mix, 0))
+        self.assertFalse(self.plays(mix, 2))
+
+    def test_a_song_alone(self):
+        for path, inside in (
+            ("musicdb://albums/7/", True),
+            ("musicdb://albums/7/2/", True),
+            ("musicdb://artists/3/7/?artistid=3", True),
+            ("musicdb://songs/?albumid=7", True),
+            ("musicdb://songs/?albumid=77", False),
+            ("musicdb://artists/7/-1/", False),
+            ("musicdb://songs/", False),
+        ):
+            self.labels["Container.FolderPath"] = path
+            for queue, position in (([1], 0), ([50, 51], -1)):
+                self.music = True
+                self.assertEqual(self.plays(queue, position), inside, path)
+                self.music = False  # another window
+                self.assertFalse(self.plays(queue, position))
+
+    def test_outside_the_library(self):
+        self.assertFalse(self.plays([None, None], 0, albumid=-1))
 
 
 if __name__ == "__main__":
