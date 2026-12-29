@@ -373,12 +373,16 @@ Example (from Copacetic):
 </control>
 ```
 
-Kodi's busy dialog shows while a trailer resolves. To hide it, give `DialogBusy.xml`
-this window-level condition (from Copacetic). Kodi opens the dialog; the condition
-closes it on the next frame while a trailer request is `pending` or `cancelled`, so
-the user can keep scrolling. Each busy dialog names itself with `Window.Is(…)`, so one
-never holds the other open:
+Kodi's busy dialog opens while a trailer resolves, and takes all input. To keep the user
+scrolling, close it as it opens while a trailer request is `pending` or `cancelled`: add
+these to `DialogBusy.xml` (from Copacetic), one for each of the two busy dialogs that use
+that file:
 
 ```xml
-<visible>[[Window.Is(busydialog) + Window.IsActive(busydialog)] | [Window.Is(busydialognocancel) + Window.IsActive(busydialognocancel)]] + !String.IsEqual(Window(home).Property(trailer_state),pending) + !String.IsEqual(Window(home).Property(trailer_state),cancelled)</visible>
+<onload condition="String.IsEqual(Window(home).Property(trailer_state),pending) | String.IsEqual(Window(home).Property(trailer_state),cancelled)">Dialog.Close(busydialog,true)</onload>
+<onload condition="String.IsEqual(Window(home).Property(trailer_state),pending) | String.IsEqual(Window(home).Property(trailer_state),cancelled)">Dialog.Close(busydialognocancel,true)</onload>
 ```
+
+Don't use a window-level `<visible>` for this. Kodi can read one that is true while the
+dialog is open once more just after closing it, open the dialog again, and leave it up
+for good.
