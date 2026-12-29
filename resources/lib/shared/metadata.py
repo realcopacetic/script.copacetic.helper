@@ -349,19 +349,17 @@ class DataHandler:
 
     def _artist_links(self, limit: int) -> dict[str, str]:
         """
-        The library items an album or song leads to: its artists (a song's own, then
-        its album's; a Various Artists album's track artists) and a song's album.
+        The library items an album or song leads to: its own artists (a Various
+        Artists album's track artists) and a song's album.
 
         :param limit: Most artists to return.
         :return: artist_1 … and album_1, each with its _dbtype and _dbid.
         """
         found = self._music_details
-        credits = [*zip(found.get("artistid", []), found.get("artist", []))]
+        credits = zip(found.get("artistid", []), found.get("artist", []))
         links = {}
-        if self.dbtype == "song":
-            credits += zip(found.get("albumartistid", []), found.get("albumartist", []))
-            if found.get("album"):
-                links["album_1"] = ("album", found["albumid"], found["album"])
+        if found.get("album"):
+            links["album_1"] = ("album", found["albumid"], found["album"])
         # Kodi files untagged music under an artist with no name.
         skipped = ("", "various artists")
         artists = [c for c in dict.fromkeys(credits) if c[1].casefold() not in skipped]
