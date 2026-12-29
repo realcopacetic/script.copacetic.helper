@@ -83,6 +83,10 @@ An artwork call served in a dialog over the window it reads as its own (it passe
 `background_var` and its `background_url` copy on that row: only a read the copy vouches
 for stands.
 
+A list that names every row of another ([clean_names](../plugins/clean_name.md#every-name-of-a-list))
+passes that list's id as `cursor_of`: it stays bound while its probe's text does, and each
+ring only moves it to the other's place.
+
 An artwork row whose family should turn names the list it turns on and that list's own
 probe: `slides=<list>:<probe>` (see [multiart](#the-services-own-news)).
 

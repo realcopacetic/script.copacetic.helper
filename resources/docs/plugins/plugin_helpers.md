@@ -45,6 +45,7 @@ the focus guard below protects a served run too.
 | `text` | Draws text into a PNG image. | [Text Image](text.md) |
 | `reposition` | Sets the position or size of controls. | [Reposition](reposition.md) |
 | `clean_name` | Returns a file's readable name: a film's title and year, or an episode's show, code and title. | [Clean name](clean_name.md) |
+| `clean_names` | Names every item of a list on screen, for rows drawn outside it. A served list only. | [Clean name](clean_name.md#every-name-of-a-list) |
 | `folder_trail` | Returns the path above a file listing's folder: its source's name and the folders between. | [Folder trail](folder_trail.md) |
 | `art_details` | Matches a picture named `Artist - Title (Year)` to its painting on Wikidata, in folders the user marks: artist, year, medium, collection, size, summary. | [Art details](art_details.md) |
 | `art_search` | Finds looked-up pictures in marked folders for a search rail, by title, artist, details or file name; never asks Wikidata. | [Art details](art_details.md#search) |
@@ -303,7 +304,7 @@ Guarded handlers don't check once at startup — they re-check before every stag
 - **`typewriter`** receives the guard's `alive` callable and checks it **after every 25 ms wait** (each wait until the cleared textbox shows, then after each character), alongside a supersession lease (`typewriter_current_<id>` window property): each run claims the property with a unique token, and any later writer — a newer run, or the skin writing `scroll` into it on a reset — aborts the older one. The skin-side reset lines are therefore part of the contract, not just visual plumbing.
 - **`progressbar`** checks before calculating, before moving UI controls, and after moving them (the progress value is still returned; what remains, the UI update or the context values, is skipped).
 - **`favourite`** checks before looking the favourite up and before returning the item.
-- **`reposition`**, `multiart_tiles`, `multiart_family`, `clean_name`, `folder_trail`, `epg_time_left`, the `art_*` paths, the library listings, `popularity_label`, `lyrics`, `lyrics_plain`, `speed_dial` and `broadcasts` are unguarded. `multiart_tiles` has its own check instead (see [Artwork](artwork.md#multiart_tiles)).
+- **`reposition`**, `multiart_tiles`, `multiart_family`, `clean_name`, `clean_names`, `folder_trail`, `epg_time_left`, the `art_*` paths, the library listings, `popularity_label`, `lyrics`, `lyrics_plain`, `speed_dial` and `broadcasts` are unguarded. `multiart_tiles` has its own check instead (see [Artwork](artwork.md#multiart_tiles)).
 
 ---
 

@@ -61,6 +61,7 @@ EXCLUDED = {
     "broadcasts",
     "cast",
     "clean_name",
+    "clean_names",
     "creator_credits",
     "daily_mix",
     "daily_mixes",

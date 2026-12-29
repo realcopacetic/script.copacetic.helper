@@ -1193,6 +1193,8 @@ class Server:
                     request, window_id, list_id, params, line, net
                 ):
                     held.append(list_id)
+                    if source := fields.get("cursor_of"):
+                        self._follow(window_id, list_id, source)
                     if fields.get("slides") and (
                         kept := self.kept.get((window_id, list_id))
                     ):
@@ -1238,7 +1240,13 @@ class Server:
                     else []
                 )
                 handled = time.perf_counter()
-                if stale():
+                # The names of a whole list stand wherever its focus has gone.
+                stands = (
+                    "cursor_of" in fields
+                    and not self.stopped
+                    and infolabel(f"Control.GetLabel({probe})") == params
+                )
+                if stale() and not stands:
                     self._cut(request, i)
                     return
                 if items is None and not retried:
@@ -1269,6 +1277,8 @@ class Server:
                     )
                     if late:
                         _refit(window_id, list_id)
+                    if source := fields.get("cursor_of"):
+                        self._follow(window_id, list_id, source, len(items))
                     with self.lock:
                         self.binds += 1
                         self.quiet.pop(window_id, None)
@@ -1310,6 +1320,29 @@ class Server:
                 self.finished.pop(place, None)
             else:
                 self.finished[place] = self.last.get(place)
+
+    @staticmethod
+    def _follow(window_id: int, list_id: int, source: str, size: int = 0) -> None:
+        """
+        Move a served list to the place of the list cursor_of names, unless it is there;
+        a ".." row's place is the last.
+
+        :param window_id: Window holding both.
+        :param list_id: The served list.
+        :param source: The id of the list it goes with.
+        :param size: Its items, just bound; 0 for one bound before.
+        """
+        place = to_int(infolabel(f"Container({source}).CurrentItem"))
+        if not size:
+            size = to_int(infolabel(f"Container({list_id}).NumAllItems"))
+            if to_int(infolabel(f"Container({list_id}).CurrentItem")) == (
+                place or size
+            ):
+                return
+        if size:
+            # Kept while its control is used: Kodi crashes on one whose Window is gone.
+            window = Window(window_id)
+            window.getControl(list_id).selectItem((place or size) - 1)
 
     def _asked(self, place: tuple[int, str], list_id: int) -> bool:
         """
@@ -1370,6 +1403,13 @@ class Server:
             return False
         if line:
             return not self._retired(params)
+        if source := parse_plugin_argv(["", "", params]).get("cursor_of"):
+            # Its text stands while the listing does, unless a file there was renamed.
+            place = to_int(infolabel(f"Container({source}).CurrentItem"))
+            path = f"Container({list_id}).ListItemAbsolute({place - 1}).Property(path)"
+            return not place or infolabel(path) == infolabel(
+                f"Container({source}).ListItem.FileNameAndPath"
+            )
         # A logo left unsized as focus moved off mid-serve: the arrival's next ring
         # (focus back, its visit kept) sizes it.
         return (
@@ -1753,8 +1793,10 @@ class Server:
             listitem.setPath(url)
             listitems.append(listitem)
         listitems = listitems or [ListItem(offscreen=True)]
+        # Kodi can't take back a folder's path that isn't UTF-8 (read as surrogates).
+        text = params.encode(errors="ignore").decode()
         listitems[0].setProperties(
-            {"current": current, "item": item, "echo": echo, "params": params}
+            {"current": current, "item": item, "echo": echo, "params": text}
         )
         # Set before Kodi has the item: bind to see it
         # land, row_fit kept over a same-item re-serve.
