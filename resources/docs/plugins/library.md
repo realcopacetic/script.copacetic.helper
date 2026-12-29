@@ -25,7 +25,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `studio_credits` | Movies and TV shows from a given studio or network. |
 | `artist_credits` | Music videos by a given artist. |
 | `creator_credits` | The other TV shows a TV show's creators created (TMDB) or wrote for, and the films they wrote. |
-| `story_titles` | Movies and TV shows that share a place, subject, universe or award with the one a story band's chip is on. |
+| `story_titles` | Movies and TV shows that share a place, subject, universe or award with the one a story band's chip is on, or artists that share an award. |
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
 | `similar_music` | Library artists, albums or songs by an artist's similar artists (Deezer, ListenBrainz), then in its genres. |
 | `top_songs` | A library artist's most popular songs (ListenBrainz all-time, Deezer now, blended), then its most played. |
@@ -471,16 +471,20 @@ whole, so a skin never builds one. Items are as in [The items](#the-items), by t
 with sort methods for title, year, rating and date added. The content is `movies` or
 `tvshows`, whichever most of the list is, and the category is `label`.
 
+With `kind=artist_award` it lists the library artists who won an award instead, by name:
+the content is `artists`, and each opens its folder as Kodi's own do. Kodi's *Show song
+and album artists* setting decides which artists there are, as in its own lists.
+
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `kind` | `set`, `about`, `universe`, `filmed`, `award` | — | What they share. Required. |
-| `value` | a Wikidata id (`Q940030`), or for `award` a family's name in lower case (`academy award`) | — | The value. Required. |
+| `kind` | `set`, `about`, `universe`, `filmed`, `award`, `artist_award` | — | What they share. Required. |
+| `value` | a Wikidata id (`Q940030`), or for an award its family's name in lower case (`academy award`) | — | The value. Required. |
 | `label` | text | — | The list's name. |
 
 A place counts every place inside it, as Wikidata has them: a film shot in Budapest is
 in Hungary's list, but one shot elsewhere in Hungary isn't in Budapest's. An award
-counts any of its categories. Titles are matched by their TMDB or IMDB ids, so one with
-neither never appears. The list is read from the links kept on the device, so it works
+counts any of its categories. Titles are matched by their TMDB or IMDB ids, and artists
+by their MusicBrainz id, so one with none never appears. The list is read from the links kept on the device, so it works
 offline; it is empty before they are first read.
 
 ## `similar_music`

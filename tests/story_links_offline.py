@@ -5,7 +5,8 @@ batch, by TMDb id, then IMDb; a place found by any place that holds it; an award
 family; a chip with a path only when another title shares it, a second copy of the same
 film not counted; subjects that lead somewhere first; new titles alone asked after a
 change, one gone dropped, an unanswered batch asked again; a library out of reach
-keeping what there is; the listing's titles matched by library id, and its content.
+keeping what there is; the listing's titles matched by library id, and its content;
+artists' awards by MusicBrainz id, asked last, shared among artists alone.
 
 Wikidata's answers are hand-written in the query service's JSON shape, as its real
 answer for Dune came on 27 Dec 2026. Run from the helper root:
@@ -27,6 +28,7 @@ install_stubs(HELPER, STAGE, STAGE, verbose=False)
 Monitor = type("Monitor", (), {"waitForAbort": lambda self, seconds=0: False})
 sys.modules["xbmc"].Monitor = Monitor
 vars(sys.modules["xbmcplugin"]).update(
+    SORT_METHOD_LABEL_IGNORE_THE=2,
     SORT_METHOD_LASTPLAYED=0,
     SORT_METHOD_TITLE_IGNORE_THE=10,
     SORT_METHOD_VIDEO_YEAR=18,
@@ -65,6 +67,8 @@ STORY = {
     ("P4947", "2"): [("filmed", UK)],
     ("P4983", "10"): [("set", ARRAKIS)],
     ("P345", "tt5"): [("filmed", UK)],
+    ("P434", "beck"): [("award", "Grammy Award for Album of the Year")],
+    ("P434", "adele"): [("award", "Grammy Awards")],
 }
 DUNE = ("movie", "438631", "tt1160419")
 FOUND = {  # Dune's kept details
@@ -79,6 +83,14 @@ FOUND = {  # Dune's kept details
         "universe": {},
     },
 }
+
+
+BECK = ("artist", "beck")
+WON = {"awards": ["Grammy Award for Best Rock Album", "Brit Awards", OSCAR]}
+
+
+def artist(dbid, name, mbid=""):
+    return {"artistid": dbid, "artist": name, "musicbrainzartistid": [mbid]}
 
 
 def film(dbid, title, tmdb="", imdb=""):
@@ -99,8 +111,10 @@ class LinksCase(unittest.TestCase):
                 film(6, "Home video"),
             ],
             "tvshow": [{"tvshowid": 1, "title": "Dune", "uniqueid": {"tmdb": "10"}}],
+            "artist": [],
         }
         ApiCacheHandler().clear("wikidata:%")
+        StoryLinksHandler().clear_all()
         for target, name, value in (
             (wikidata, "sparql", self.sparql),
             (wikidata, "NEXT_CALL", ""),
@@ -276,7 +290,7 @@ class SyncTest(LinksCase):
 
     def test_a_library_out_of_reach_keeps_the_links(self):
         self.sync()
-        self.library = {"movie": [], "tvshow": []}
+        self.library = {"movie": [], "tvshow": [], "artist": []}
         self.sync()
         hold = ApiCacheHandler()._get_one("key = ?", (links.CHECKED,))["expires_at"]
         self.assertLess(hold, time.time() + 301)  # not a day
@@ -308,6 +322,7 @@ class PathsTest(LinksCase):
         self.library = {
             "movie": [film(1, "Dune", "438631"), film(9, "Dune 4K", "438631")],
             "tvshow": [],
+            "artist": [],
         }
         self.sync()
         self.assertEqual(self.shared(), {})
@@ -330,6 +345,82 @@ class PathsTest(LinksCase):
                 "value": ARRAKIS,
                 "label": "Tom & Co, (a)",
             },
+        )
+
+
+class ArtistsTest(LinksCase):
+    """Artists' awards, asked by MusicBrainz id."""
+
+    def setUp(self):
+        super().setUp()
+        self.library["artist"] = [
+            artist(1, "Beck", "beck"),
+            artist(2, "Adele", "adele"),
+            artist(3, "Untagged"),
+            artist(4, "Nobody", "nobody"),
+        ]
+
+    def test_an_award_opens_other_artists_alone(self):
+        with mock.patch.object(wikidata, "ARTIST_IDS", 2):
+            self.sync()
+        # after every film and show, in lots of their own
+        self.assertEqual(
+            self.asked[-3:],
+            [("P345", ["tt5"]), ("P434", ["beck", "adele"]), ("P434", ["nobody"])],
+        )
+        # an Oscar only films won leads nowhere
+        self.assertEqual(self.shared(BECK, WON), {links.ARTIST_AWARD: ["Grammy Award"]})
+        self.assertEqual(
+            links.titles(links.ARTIST_AWARD, "grammy award")["artist"],
+            {1: "Beck", 2: "Adele"},
+        )
+
+    def test_the_biography_band(self):
+        self.sync()
+        params = {"info": "metadata", "type": "artist", "id": "1", "story_bio": "true"}
+        params |= {"story_width": "1000", "story_paths": "true"}
+
+        def band(key=BECK, **changed):
+            plugin = handlers.PluginHandlers(params | changed)
+            with (
+                patch_areas(infolabel=lambda path: ""),
+                mock.patch.object(handlers.PluginHandlers, "_wikidata_key", key),
+                mock.patch.object(
+                    handlers.PluginHandlers, "_chip_width", lambda self, prefix: len
+                ),
+            ):
+                return plugin._bio("artist", WON)
+
+        found = band()
+        self.assertEqual(found["wikidata_awards_1"], "Grammy Award")
+        self.assertIn("kind=artist_award", found["wikidata_awards_1_path"])
+        self.assertNotIn("wikidata_awards_2_path", found)
+        self.assertEqual(found["wikidata_band_links"], "true")
+        for plain in (band(story_paths="false"), band(key=None)):
+            self.assertFalse([k for k in plain if "path" in k or "links" in k])
+
+    def test_the_listing(self):
+        self.sync()
+        content = mock.Mock()
+        params = {"info": "story_titles", "kind": links.ARTIST_AWARD}
+        params |= {"value": "grammy award", "label": "Grammy Award"}
+        # another artist of the same name isn't in it
+        rows = [*self.library["artist"], artist(9, "Beck", "other")]
+        with (
+            patch_areas(set_plugincontent=content),
+            mock.patch("resources.lib.library.music.library_rows") as asked,
+            mock.patch(
+                "resources.lib.library.music.library_item",
+                lambda row, media: (media, row["artistid"]),
+            ),
+        ):
+            asked.return_value = rows
+            found = handlers.PluginHandlers(params).story_titles()
+        self.assertEqual(found, [("artist", 1), ("artist", 2)])
+        self.assertEqual(asked.call_args.args[1]["value"], ["Adele", "Beck"])
+        self.assertEqual(
+            content.call_args_list[0].kwargs,
+            {"content": "artists", "category": "Grammy Award"},
         )
 
 

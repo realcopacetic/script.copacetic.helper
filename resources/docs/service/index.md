@@ -238,12 +238,13 @@ Each pass it:
     [other profiles' copies](#other-profiles) of the output files that an update left
     out of date;
 11. likewise once Kodi is idle, for a skin whose files name `story_paths=true`, reads
-    which library films and shows share a place, subject, universe or award from
-    Wikidata if the library has changed or a day has passed (`story_paths` in
-    [metadata](../plugins/metadata.md)), so the first page to show them needn't wait.
+    which library films and shows share a place, subject, universe or award, and which
+    artists an award, from Wikidata if the library has changed or a day has passed
+    (`story_paths` in [metadata](../plugins/metadata.md)), so the first page to show
+    them needn't wait.
     Asked once a minute, not while the device sleeps or the display is off. After a
     look, even a refused one, the next waits an hour, unless a film or TV show is
-    added or removed or a video library scan or clean ends.
+    added or removed or a library scan or clean ends.
 
 When the screensaver starts, the loop pauses; when it stops, the loop resumes. While
 paused, only the endless queue and lyrics carry on, while a song plays (a dim

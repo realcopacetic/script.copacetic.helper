@@ -82,6 +82,14 @@ _STORY = """SELECT DISTINCT ?id ?kind ?value WHERE {
   UNION { ?item wdt:P166/rdfs:label ?value FILTER(LANG(?value) IN ("en", "mul"))
     BIND("award" AS ?kind) }
 }"""
+# MusicBrainz ids are long, so fewer fit that URL; an artist has only its awards.
+ARTIST_IDS = 100
+_AWARDS = """SELECT DISTINCT ?id ?kind ?value WHERE {
+  VALUES ?id { %(ids)s }
+  ?item wdt:%(prop)s ?id .
+  ?item wdt:P166/rdfs:label ?value FILTER(LANG(?value) IN ("en", "mul"))
+  BIND("award" AS ?kind)
+}"""
 
 # The first painter a search finds; srlimit doesn't cap the answer, the ordinal does.
 _SEARCH = """SELECT ?artist ?artistLabel WHERE {
@@ -485,9 +493,10 @@ def story(prop: str, ids: list[str]) -> dict[str, list[list[str]]] | None:
     """
     What films or shows are set in, about, filmed in and part of, and their awards,
     in one query: a place with every place that holds it, so Budapest is in Hungary.
+    Artists' (P434) awards alone.
 
     :param prop: The ids' property, e.g. P4947 (a film's TMDb id).
-    :param ids: Up to STORY_IDS of them.
+    :param ids: Up to STORY_IDS of them, or ARTIST_IDS artists.
     :return: Each id's [kind, value] pairs (set, filmed, about, universe: a Q-id;
         award: its label), an id with none left out; None when unknown.
     """
@@ -495,7 +504,8 @@ def story(prop: str, ids: list[str]) -> dict[str, list[list[str]]] | None:
     def fetch() -> dict[str, list[list[str]]]:
         found = {}
         quoted = " ".join(f'"{_literal(value)}"' for value in ids)
-        for row in sparql(_STORY % {"prop": prop, "ids": quoted}):
+        query = _AWARDS if prop == "P434" else _STORY
+        for row in sparql(query % {"prop": prop, "ids": quoted}):
             kind, value = row["kind"]["value"], row["value"]["value"]
             if kind == "award" or (value := _qid(value)):
                 found.setdefault(row["id"]["value"], []).append([kind, value])

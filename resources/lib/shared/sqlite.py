@@ -604,7 +604,7 @@ class ApiCacheHandler(SQLiteHandler):
 class StoryLinksHandler(SQLiteHandler):
     """
     What the library's films and shows are set in, about, filmed in, part of and won,
-    a row per value, keyed value first to find the others that share one.
+    and what its artists won, a row per value, keyed value first to find the others that share one.
     """
 
     TABLE_NAME = "story_links"
@@ -626,7 +626,7 @@ class StoryLinksHandler(SQLiteHandler):
         """
         Replace titles' links.
 
-        :param media: movie or tvshow.
+        :param media: movie, tvshow or artist.
         :param found: Each title's (kind, value) pairs by its id; empty to drop them.
         """
         with self._conn as conn:
@@ -646,7 +646,7 @@ class StoryLinksHandler(SQLiteHandler):
         """
         Which values another title has too.
 
-        :param media: The title's type, movie or tvshow.
+        :param media: The title's type: movie, tvshow or artist.
         :param uid: Its id.
         :param pairs: Its (kind, value) pairs.
         :return: Those of them another title shares.
@@ -670,7 +670,7 @@ class StoryLinksHandler(SQLiteHandler):
         """
         The titles that share a value.
 
-        :param kind: set, about, filmed, universe or award.
+        :param kind: set, about, filmed, universe, award or artist_award.
         :param value: Its Q-id, or an award family's key.
         :return: Their (media, id) pairs.
         """

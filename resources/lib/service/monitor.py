@@ -851,14 +851,14 @@ class Monitor(xbmc.Monitor):
             library, _, end = method.partition(".")
             if self.player_monitor and end == "OnScanFinished":
                 window_property(SCAN_VERSIONS[library], value=str(time.monotonic_ns()))
-            patterns = [f"{GENRE_IDS}:%"]
+            from resources.lib.shared.story_links import CHECKED
+
+            patterns = [f"{GENRE_IDS}:%", CHECKED]
+            self.links_due = 0.0
             if library == "VideoLibrary":
                 from resources.lib.shared.find import forget
-                from resources.lib.shared.story_links import CHECKED
 
                 forget()
-                patterns.append(CHECKED)
-                self.links_due = 0.0
             if library == "AudioLibrary":
                 from resources.lib.library.music import ARTIST_PLACES
                 from resources.lib.shared.mix import KEPT_MIXES
