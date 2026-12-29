@@ -39,8 +39,8 @@ def rated_age(mpaa: str) -> int | None:
     for part in re.split(r"[\s:]+", mpaa.upper()):
         if number := re.search(r"\d+", part):
             return int(number[0])
-        if part in AGES:
-            return AGES[part]
+        if (name := part.split("/")[0]) in AGES:
+            return AGES[name]
     return None
 
 

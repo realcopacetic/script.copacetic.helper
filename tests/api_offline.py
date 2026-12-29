@@ -1928,6 +1928,7 @@ class AudienceTest(unittest.TestCase):
             "Rated15": 15,
             "Rated R": 17,
             "PT:M/6": 6,
+            "U/A": 0,
             "FSK-16": 16,
             "TV-Y7-FV": 7,
             "TV-MA": 17,
