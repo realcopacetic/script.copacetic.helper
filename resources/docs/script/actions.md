@@ -1187,7 +1187,8 @@ step back through them. Keys are `<dbtype>:<dbid>`.
 | Property | Value | Written by |
 |---|---|---|
 | `info_current` | Key of the item showing | the skin, in the info dialogs' `<onload>` |
-| `info_trail` | Keys of the items before it, newest first, joined by `\|` | pushed by the skin's `<onload>`, popped by `info_back` |
+| `info_trail` | Keys of the items before it, newest first, joined by `\|`, each with `@` and the page it was left on before it, if the skin names one (`@plot\|album:12`) | pushed by the skin's `<onload>`, popped by `info_back` |
+| `info_page` | The page named before the key `info_back` is showing; empty if it names none | `info_back`, for the skin's `<onload>` to open on and clear |
 | `info_stamp` | `1-` or `2-` and the time, new for every open | the skin, in the info dialogs' `<onload>` |
 | `info_hop` | `forward` or `back` while a hop runs; `fullscreen` while the dialog is closed for its trailer's full screen | the skin, before `info` or `info_back`; the [metadata plugin](../plugins/metadata.md#in-an-info-dialog-targetitem) before `info_swap`; `info_swap`; going full screen (see [`trailer_fullscreen`](#trailer_fullscreen)); cleared by `<onload>` |
 
@@ -1226,7 +1227,8 @@ Example (from Copacetic), in both info dialogs:
 
 Steps back to the item shown before this one. It reads `info_current` and
 `info_trail`, takes the newest key in the trail that names another item and can be
-opened, writes the older keys back to `info_trail` and shows that item, as
+opened, writes the older keys back to `info_trail` and the key's page, if it has
+one, to `info_page`, and shows that item, as
 [`info`](#info) does. Keys it skips (seasons, the current item, video items or songs
 no longer in the library) are dropped. When there is none, it clears `info_hop` and
 closes the info dialogs, so the dialog's `<onunload>` clears the trail. No
