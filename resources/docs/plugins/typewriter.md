@@ -21,11 +21,14 @@ time as the text wraps, up to a line limit. The run stops at once if focus moves
 
 The path returns no list items. It drives the textbox directly.
 
-**Served.** As a [served list](../service/serve.md) (Copacetic's `9020` with probe
-`6920`, rung last), the probe holds these params without the `plugin://…?` prefix. The line types
-on a thread of its own, so the serve goes on; the bind of `9020` (one blank item)
-names the arrival typed, and the lease stops the line at the next move as it does a
-plugin run's. A repeat ring leaves a line that still stands.
+**Served.** The service can type the line as one of its [served lists](../service/serve.md).
+Give it a list of its own, named in the ring after the lists its label and colour read,
+and a probe holding these params without the `plugin://…?` prefix. In Copacetic
+those are list `9020` and probe `6920`. The line types on a thread of its own, so the
+rest of the ring isn't held up. The list gets one blank item, whose
+[properties](../service/serve.md#the-bind) say which move the line was typed for. The
+line stops at the next move, as a plugin run's does, and a repeated ring leaves a line
+that still stands.
 
 ## Controls the skin provides
 
