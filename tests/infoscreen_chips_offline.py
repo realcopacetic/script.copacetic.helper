@@ -504,8 +504,8 @@ class DataHandlerChipsTest(unittest.TestCase):
         details = {
             "artistid": [4, 9],
             "artist": ["Bowie", "Queen"],
-            "albumartistid": [9, 2],
-            "albumartist": ["Queen", "Various Artists"],
+            "albumartistid": [9, 5],
+            "albumartist": ["Queen", "Eno"],
             "albumid": 3,
             "album": "Hot Space",
         }
@@ -518,6 +518,9 @@ class DataHandlerChipsTest(unittest.TestCase):
                 "artist_2": ("Queen", "artist", "9"),
             },
         )
+        # its album's artist isn't its own: no link, even with no other
+        details["artist"] = ["", "Various Artists"]
+        self.assertEqual([*self.links("song")], ["album_1"])
         # not in the library, and untagged
         self.answers["AudioLibrary.GetSongDetails"] = {"songdetails": {}}
         self.assertEqual(self.links("song"), {})
