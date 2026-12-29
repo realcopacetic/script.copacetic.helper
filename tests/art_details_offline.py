@@ -2427,6 +2427,38 @@ class ArtDetailsTest(unittest.TestCase):
         self.assertEqual(sent, ["serve?x"] * 2)
 
 
+class CameraTest(unittest.TestCase):
+    def test_kodis_labels_tidied(self):
+        keys = ("camera_make", "camera_model", "exposure_time", "focal_length")
+        tidied = ("camera", "exposure_time", "focal_length")
+        phone = "6.86mm  (35mm Equivalent = 26mm)"
+        for given, want in {
+            ("FUJIFILM", "X-T5", "0.0040s (1/250)", "23.00mm"): (
+                "FUJIFILM X-T5",
+                "1/250 s",
+                "23 mm",
+            ),
+            ("Canon", "Canon EOS R6", "0.333s (1/3)", "10.50mm"): (
+                "Canon EOS R6",
+                "0.3 s",
+                "10.5 mm",
+            ),
+            ("NIKON CORPORATION", "NIKON Z 6", "30.000s", phone): (
+                "NIKON Z 6",
+                "30 s",
+                "6.9 mm",
+            ),
+            ("Apple", "", "0.250s (1/4)", ""): ("Apple", "1/4 s", ""),
+            ("", "", "", ""): ("", "", ""),
+        }.items():
+            labels = "&".join(f"{k}={v}" for k, v in zip(keys, given))
+            query = f"info=art_details&{labels}&path=/p/one.jpg"
+            params = parse_plugin_argv(["", "", query])
+            plugin = handlers.PluginHandlers(params, query=query)
+            item = plugin._camera()
+            self.assertEqual(tuple(item.get(key, "") for key in tidied), want)
+
+
 class FolderItemsTest(unittest.TestCase):
     def test_no_mark_where_a_walk_never_goes(self):
         # M639: no picture path starts with multipath://, so a mark there matches

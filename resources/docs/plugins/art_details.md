@@ -151,6 +151,7 @@ User-Agent; no key is needed.
 | `summary_width` | pixels | — | The summary's width |
 | `summary_font` | a font in your `Font.xml` | — | The summary's font |
 | `story_bio` | `true` | — | With `story_width` and `story_chip_font`: the painting's band (`wikidata_depicts_*`, `wikidata_collection_1`), fitted as [`art_artist`](#infoart_artist)'s Biography band, in the same `story_*` params (captions `story_caption_depicts`, `story_caption_collection`) |
+| `camera_make`, `camera_model`, `exposure_time`, `focal_length` | `$INFO[Slideshow.CameraMake]`, `$INFO[Slideshow.CameraModel]`, `$INFO[Slideshow.ExposureTime]`, `$INFO[Slideshow.FocalLength]` | none | Kodi's labels for the picture on screen, for the item's tidied ones. Before `path`, like every other param |
 
 ## The item
 
@@ -181,6 +182,7 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 | `art_chip1` … | Medium, genre, collection and dimensions, then a photograph's published in (with its issue, as `Life • Vol. 1, No. 1`, or alone while that doesn't fit) and commissioned by, then the entry's own chips as `Label: value` (the value alone with no label), empty ones left out (with `chip_row`, those that fit) |
 | `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids; no artist id for an *anonymous* or *unknown* creator |
 | `art_enwiki` | The English Wikipedia article's title |
+| `camera`, `exposure_time`, `focal_length` | Served with or without a match: the make and model, the make left out where the model opens with it (`Canon EOS R6`), `1/250 s` for Kodi's `0.0040s (1/250)`, and `23 mm` for its `23.00mm`. None for a label you don't pass |
 | `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |
 
 ### Mark state

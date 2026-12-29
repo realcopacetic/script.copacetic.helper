@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import math
 import random
+import re
 from functools import cached_property
 from typing import Any, Callable
 
@@ -790,8 +791,37 @@ class MetadataHandlers:
             fields = art.overlay({}, details.folder_entry(path))
         elif art.is_picture(path):
             fields, pending = self._art_picture(path, on, folders)
-        item["properties"] = self._art_item(fields, path, pending)
+        item["properties"] = self._art_item(fields, path, pending) | self._camera()
         return set_items([item])
+
+    def _camera(self) -> dict[str, str]:
+        """
+        Kodi's camera labels, passed as params, as a photographer writes them:
+        "0.0040s (1/250)" as "1/250 s", "23.00mm" as "23 mm".
+
+        :return: camera, exposure_time and focal_length, those with a label passed.
+        """
+        make, model, time, focal = (
+            self.params.get(key, "").strip()
+            for key in ("camera_make", "camera_model", "exposure_time", "focal_length")
+        )
+        # Many models open with the make: "Canon EOS R6", "NIKON Z 6".
+        if make and not model.lower().startswith(make.split()[0].lower()):
+            model = f"{make} {model}".strip()
+        if time:
+            seconds = to_float(time.split("s")[0])
+            fraction = re.search(r"\((1/\d+)\)", time)
+            # A camera's own dial gives fractions down to 1/4, then decimals.
+            short = fraction and seconds <= 0.25
+            time = fraction[1] if short else f"{round(seconds, 1):g}"
+        if focal:
+            focal = f"{round(to_float(focal.split('mm')[0]), 1):g}"
+        tidied = {
+            "camera": model,
+            "exposure_time": time and f"{time} s",
+            "focal_length": focal and f"{focal} mm",
+        }
+        return {key: value for key, value in tidied.items() if value}
 
     def _picture_details(self, path: str) -> dict[str, str]:
         """
