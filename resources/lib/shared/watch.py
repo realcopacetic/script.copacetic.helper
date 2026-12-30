@@ -46,7 +46,6 @@ DAY_TURNS = 4
 # the evening is taken to start at 20:00.
 ENDS_BY, LATE_NIGHTS, EARLY, EVENING = time(23, 30), (4, 5), time(18), time(20)
 METHODS = {"movie": "VideoLibrary.GetMovies", "tvshow": "VideoLibrary.GetTVShows"}
-# The field that says a title was watched.
 PLAYED = {"movie": "playcount", "tvshow": "watchedepisodes"}
 # One light read a library: no field here makes Kodi look a title's people up.
 FIELDS = {

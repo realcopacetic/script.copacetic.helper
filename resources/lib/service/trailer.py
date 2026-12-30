@@ -30,7 +30,6 @@ _NO_MODAL_OR_BUSY = frozenset({NO_DIALOG, BUSY_DIALOG, BUSY_NOCANCEL_DIALOG})
 # skin stacks zoom animations instead (percent), coarse x fine: 1% steps to x1.47.
 LADDER_COARSE = (100, 109, 118, 127, 136)
 LADDER_FINE = tuple(range(100, 109))
-# Our own trailer, paused and hidden in the player.
 TRAILER_PARKED = (
     "Player.Paused + String.IsEqual("
     "Player.Filenameandpath,Window(home).Property(trailer_file))"
