@@ -2676,7 +2676,11 @@ class SoundtracksTest(WikidataCase):
 
     def test_a_composers_other_albums_follow(self):
         def albums(artistid, parent, properties):
-            self.assertEqual(artistid, 1)
+            self.assertNotIn("art", properties)
+            if artistid == 2:  # one album, older than any of Zimmer's
+                return [
+                    album_row(20, "Toto IV", [], "toto", "rg-toto") | {"year": 1982}
+                ]
             return [
                 row | {"year": year}
                 for row, year in zip(self.library["album"], (2021, 2024, 1984, 2018))
@@ -2688,15 +2692,11 @@ class SoundtracksTest(WikidataCase):
             self.assertEqual(self.asked, [])
             return [i[0] if isinstance(i, tuple) else i for i in found]
 
-        def item(row, type="album"):
-            return row if isinstance(row, tuple) else (row["albumid"], mock.Mock(), 0)
-
         composers = {"composers": "true"}
         with (
             patch_areas(
                 artist_albums=albums,
-                library_item=item,
-                details_item=lambda type, dbid, parent: item({"albumid": dbid}),
+                details_item=lambda type, dbid, parent: (dbid, mock.Mock(), 0),
             ),
             mock.patch.object(
                 story_links,
@@ -2711,6 +2711,17 @@ class SoundtracksTest(WikidataCase):
             self.assertEqual(listed("movie", 2, limit="1", **composers), [10, 11])
             self.assertEqual(listed("movie", 2), [10])
             self.assertEqual(listed("movie", 1, **composers), [12])  # not Zimmer's
+            # only composers whose albums are left after the cut are named
+            both = {1: "Hans Zimmer", 2: "Toto"}
+            for limit, names in (("2", "Hans Zimmer"), ("3", "Hans Zimmer / Toto")):
+                params = {"info": "soundtracks", "type": "movie", "id": "2"} | composers
+                plugin = handlers.PluginHandlers(params | {"limit": limit})
+                with mock.patch.object(story_links, "artists", lambda mbids: both):
+                    (_, li, _), *rest = plugin.soundtracks()
+                self.assertEqual(len(rest), int(limit))
+                li.setProperties.assert_called_once_with(
+                    {"soundtrack_own": "1", "soundtrack_composer": names}
+                )
             # with none of its own, the composer's alone
             self.library["album"] = self.library["album"][1:2]
             params = {"info": "soundtracks", "type": "movie", "id": "2"} | composers

@@ -23,7 +23,6 @@ from resources.lib.library.library import (
     title_filter,
 )
 from resources.lib.library.music import (
-    ALBUM_RANK_PROPERTIES,
     ALBUM_SONG_PROPERTIES,
     POPULAR,
     SONG_RANK_PROPERTIES,
@@ -667,7 +666,8 @@ class MusicHandlers:
         ]
         items = [item for item in items if item]
         own = str(len(items) or "")
-        items += [library_item(row, "album") for row in others]
+        found = [details_item("album", albumid, "soundtracks") for albumid in others]
+        items += [item for item in found if item]
         if others:
             for _, li, _ in items:
                 li.setProperties({"soundtrack_own": own, "soundtrack_composer": names})
@@ -675,7 +675,7 @@ class MusicHandlers:
 
     def _composer_albums(
         self, media: str, uniqueid: dict[str, str], keys: set[str]
-    ) -> tuple[list[dict], str]:
+    ) -> tuple[list[int], str]:
         """
         The library albums of a film's or show's composers, by the MusicBrainz ids its
         kept Wikidata details give, less any that is its own soundtrack.
@@ -683,7 +683,7 @@ class MusicHandlers:
         :param media: movie or tvshow.
         :param uniqueid: Its library row's uniqueid.
         :param keys: Its titles' screen_keys.
-        :return: AudioLibrary rows, newest first and cut to limit=, and the names of
+        :return: Their library ids, newest first and cut to limit=, and the names of
             the composers they are by; ([], "") for none.
         """
         from resources.lib.shared import story_links
@@ -691,24 +691,31 @@ class MusicHandlers:
 
         found = wd.linked(wd.video_key(media, uniqueid))
         own = set(found.get("soundtracks", []))
+        # No art: it costs Kodi a query per album, so only those left are read in full.
         properties = [
-            *ALBUM_RANK_PROPERTIES,
-            "originaldate",
+            "artistid",
             "musicbrainzreleasegroupid",
+            "originaldate",
+            "title",
+            "year",
         ]
-        albums, names = {}, []
-        for artistid, name in story_links.artists(found.get("composers", [])).items():
-            rows = {
-                row["albumid"]: row
+        albums, scored = {}, {}
+        composers = story_links.artists(found.get("composers", []))
+        for artistid in composers:
+            scored[artistid] = {
+                row["albumid"]: release_year(row)
                 for row in artist_albums(artistid, "soundtracks", properties)
                 if row["musicbrainzreleasegroupid"] not in own
                 and not claim(row["title"]).fits(keys, None)
             }
-            if rows:
-                names.append(name)
-            albums |= rows
-        rows = sorted(albums.values(), key=release_year, reverse=True)[: self.limit]
-        return rows, " / ".join(names)
+            albums |= scored[artistid]
+        left = sorted(albums, key=albums.get, reverse=True)[: self.limit]
+        names = [
+            name
+            for artistid, name in composers.items()
+            if not scored[artistid].keys().isdisjoint(left)
+        ]
+        return left, " / ".join(names)
 
     def _soundtrack_source(self, albumid: int) -> list[DirectoryItem] | None:
         """
