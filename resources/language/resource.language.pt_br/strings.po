@@ -1432,12 +1432,6 @@ msgctxt "#32873"
 msgid "For you"
 msgstr "Para você"
 
-#. A mix card's small line; %s is a number.
-#: /resources/lib/plugin/areas/widgets.py
-msgctxt "#32874"
-msgid "Mix · %s films"
-msgstr "Mix · %s filmes"
-
 #. Why a film was picked, in a few words; %s is a director.
 #: /resources/lib/shared/watch.py
 msgctxt "#32875"
@@ -1485,12 +1479,6 @@ msgstr "Novo esta semana"
 msgctxt "#32882"
 msgid "Carry on with %s"
 msgstr "Continue com %s"
-
-#. A mix card's small line; %s is a number.
-#: /resources/lib/plugin/areas/widgets.py
-msgctxt "#32883"
-msgid "Mix · %s shows"
-msgstr "Mix · %s seriados"
 
 
 

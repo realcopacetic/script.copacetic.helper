@@ -71,9 +71,9 @@ from resources.lib.plugin.areas.base import SEARCH_LIMIT, _VIDEO_METHODS, _MUSIC
 _TITLES = "videodb://tvshows/titles/"
 # A mix card's list keeps its row's folders and age.
 _WATCH_PARAMS = ("folders", "folders_mode", "max_age")
-# Titles a mix card's plot names, and its count's string by kind.
+# Titles a mix card's plot names, and Kodi's word for its kind.
 _MIX_TITLES = 4
-_MIX_COUNT = {"movie": 32874, "tvshow": 32883}
+_MIX_KIND = {"movie": 342, "tvshow": 20343}
 # The picks whose art a card slides through, and what it takes from the first.
 _MIX_SLIDES = 6
 _MIX_ART = ("poster", "fanart", "landscape")
@@ -479,8 +479,8 @@ class WidgetHandlers:
             else:
                 plot = titles[0]
             li.getVideoInfoTag().setPlot(plot)
-            count = ADDON.getLocalizedString(_MIX_COUNT[mix["kind"]])
-            li.setProperty("reason", count % len(titles))
+            kind = getLocalizedString(_MIX_KIND[mix["kind"]])
+            li.setProperty("reason", f"{len(titles)} {kind}")
             query = {"info": "watch_mix", "key": mix["key"]} | scope
             query = urlencode(query, quote_via=quote)
             cards.append((f"plugin://{ADDON_ID}/?{query}", li, True))
