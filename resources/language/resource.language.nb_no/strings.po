@@ -1414,12 +1414,6 @@ msgctxt "#32870"
 msgid "Because you watched %s"
 msgstr "Fordi du så %s"
 
-#. A mix's name; %s is a director.
-#: /resources/lib/shared/watch.py
-msgctxt "#32871"
-msgid "More from %s"
-msgstr "Mer fra %s"
-
 #. A mix's name: good films the user has owned for over a year and never watched.
 #: /resources/lib/shared/watch.py
 msgctxt "#32872"
@@ -1455,12 +1449,6 @@ msgstr "Samme serie som %s"
 msgctxt "#32878"
 msgid "%s, like %s"
 msgstr "%s, som %s"
-
-#. Why a show was picked, in a few words; %s is a TV network.
-#: /resources/lib/shared/watch.py
-msgctxt "#32879"
-msgid "Also on %s"
-msgstr "Også på %s"
 
 #. Why a film was picked, in a few words; %s is the year it joined the library.
 #: /resources/lib/shared/watch.py

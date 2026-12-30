@@ -1,8 +1,8 @@
 """
 Offline checks for what to watch (shared/watch.py) with Kodi's library faked: mixes
 from films and shows watched lately, each pick with its strongest tie, a title on one
-"because" card only, the director most watched lately, the gems; children's films kept
-apart from the rest; under an age, nothing above it or unrated seeds or is picked;
+"because" card only, the gems; children's films kept apart from the rest;
+under an age, nothing above it or unrated seeds or is picked;
 tonight's shortlist repeats within a day, puts the last days' picks last (a show on the
 go stays), puts a show last watched of an evening first on a night before work; its pick
 ends in time and, once shown, holds until it's watched or the day turns; a small,
@@ -33,13 +33,11 @@ from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 NOW = datetime(2026, 12, 23, 19, 30)  # a Wednesday
 TEXT = {
     "because": "Because you watched %s",
-    "more_from": "More from %s",
     "gems": "Forgotten gems",
     "also_by": "Also by %s",
     "with": "With %s",
     "same_series": "Same series as %s",
     "like": "%s, like %s",
-    "also_on": "Also on %s",
     "since": "Yours since %s, never watched",
     "new": "New this week",
     "carry_on": "Carry on with %s",
@@ -58,7 +56,6 @@ def film(n, title, genres, director, leads, **more) -> dict:
         "genre": genres.split(),
         "director": [director],
         "cast": [{"name": name, "order": i} for i, name in enumerate(leads.split(","))],
-        "year": 2000 + n,
         "runtime": 100 * 60,
         "rating": 6.5,
         "mpaa": "UK:15",
@@ -92,16 +89,16 @@ FILMS = [
 ]
 # fmt: on
 SHOWS = [
-    {"tvshowid": n, "label": title, "genre": genres.split(), "studio": [network], "rating": 8.0,
+    {"tvshowid": n, "label": title, "genre": genres.split(), "rating": 8.0,
      "mpaa": mpaa, "dateadded": ago(50), "lastplayed": played, "episode": 10, "watchedepisodes": seen}
-    for n, (title, genres, network, mpaa, played, seen) in enumerate(
+    for n, (title, genres, mpaa, played, seen) in enumerate(
         [
-            ("Severance", "Drama Mystery", "Apple TV+", "TV-MA", ago(0.9), 4),
-            ("Slow Horses", "Drama Thriller", "Apple TV+", "TV-MA", "", 0),
-            ("Silo", "Drama", "Apple TV+", "TV-14", "", 0),
-            ("Dark", "Mystery Drama", "Netflix", "TV-MA", "", 0),
-            ("Lost", "Mystery Drama", "ABC", "TV-14", "", 0),
-            ("Bluey", "Family", "ABC", "TV-Y", ago(0.5), 3),  # watched at 07:30
+            ("Severance", "Drama Mystery", "TV-MA", ago(0.9), 4),
+            ("Slow Horses", "Drama Thriller", "TV-MA", "", 0),
+            ("Silo", "Drama", "TV-14", "", 0),
+            ("Dark", "Mystery Drama", "TV-MA", "", 0),
+            ("Lost", "Mystery Drama", "TV-14", "", 0),
+            ("Bluey", "Family", "TV-Y", ago(0.5), 3),  # watched at 07:30
         ],
         1,
     )
@@ -172,18 +169,12 @@ class Watch(unittest.TestCase):
         severance = mixes["Because you watched Severance"]
         self.assertEqual(severance["kind"], "tvshow")
         reasons = {title: reason for _, title, reason in severance["picks"]}
-        self.assertEqual(reasons["Slow Horses"], "Also on Apple TV+")
+        self.assertEqual(reasons["Slow Horses"], "Drama, like Severance")
         self.assertEqual(reasons["Dark"], "Drama · Mystery, like Severance")
         self.assertNotIn("Bluey", reasons)  # begun
 
-    def test_director_and_gems_cards(self):
-        mixes = self.mixes()
-        # Heat's and Alien's cards hold Mann's and Scott's films already.
-        self.assertFalse([label for label in mixes if label.startswith("More from")])
-        with mock.patch.object(watch, "CARDS", 1):
-            scott = self.mixes()["More from Scott"]["picks"]
-        self.assertEqual([title for _, title, _ in scott][0], "Scott 20")  # the newest
-        self.assertNotIn("Forgotten gems", mixes)  # two gems: under MIX_LEAST
+    def test_the_gems_card(self):
+        self.assertNotIn("Forgotten gems", self.mixes())  # two gems: under MIX_LEAST
         with mock.patch.object(watch, "MIX_LEAST", 2):
             gems = self.mixes()["Forgotten gems"]["picks"]
         year = f"{NOW - timedelta(days=800):%Y}"
