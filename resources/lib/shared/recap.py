@@ -14,7 +14,7 @@ WATCHED = {"field": "playcount", "operator": "greaterthan", "value": "0"}
 PART_WAY = {"field": "inprogress", "operator": "true", "value": ""}
 PROPERTIES = ["episode", "lastplayed", "playcount", "plot", "resume", "season", "title"]
 # The largest unit that counts two or more: its name and days.
-UNITS = (("years", 365), ("months", 30), ("weeks", 7), ("days", 1))
+UNITS = (("months", 30), ("weeks", 7), ("days", 1))
 EPISODES = 3
 # More than are told: episodes marked watched together share a date, in no order.
 SPARE = 100
@@ -80,7 +80,7 @@ def ago(days: int, templates: dict[str, str]) -> str:
     A count of days in its largest unit that reaches two: 50 days is 7 weeks.
 
     :param days: Days gone.
-    :param templates: A text per unit (years, months, weeks, days), {} its number.
+    :param templates: A text per unit (months, weeks, days), {} its number.
     :return: The text; "" for a unit with no template.
     """
     unit, size = next((u, s) for u, s in UNITS if days >= 2 * s or s == 1)
@@ -136,7 +136,7 @@ def properties(found: Recap, params: dict[str, str]) -> dict[str, str]:
     recap_ago, recap_last, and recap_stopped for an episode left part-way.
 
     :param found: The recap.
-    :param params: recap_days, recap_weeks, recap_months, recap_years, recap_episode
+    :param params: recap_days, recap_weeks, recap_months, recap_episode
         and recap_resume, the skin's wording.
     :return: The properties.
     """

@@ -28,7 +28,6 @@ WORDS = {
     "recap_days": "{} days ago",
     "recap_weeks": "{} weeks ago",
     "recap_months": "{} months ago",
-    "recap_years": "{} years ago",
     "recap_resume": "{minutes} min into {episode}",
 }
 
@@ -125,7 +124,7 @@ class RecapTest(unittest.TestCase):
             (59, "8 weeks ago"),
             (60, "2 months ago"),
             (729, "24 months ago"),
-            (730, "2 years ago"),
+            (730, "24 months ago"),
         ):
             self.assertEqual(recap.ago(days, words), text)
 
