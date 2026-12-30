@@ -182,7 +182,7 @@ Kodi's own labels (`ListItem.PictureHeadline` …) for it.
 | `art_chip1` … | Medium, genre, collection and dimensions, then a photograph's published in (with its issue, as `Life • Vol. 1, No. 1`, or alone while that doesn't fit) and commissioned by, then the entry's own chips as `Label: value` (the value alone with no label), empty ones left out (with `chip_row`, those that fit) |
 | `art_qid`, `art_artist_qid` | The painting's and the artist's Wikidata ids; no artist id for an *anonymous* or *unknown* creator |
 | `art_enwiki` | The English Wikipedia article's title |
-| `camera`, `exposure_time`, `focal_length` | Served with or without a match: the make and model, the make left out where the model opens with it (`Canon EOS R6`), `1/250 s` for Kodi's `0.0040s (1/250)`, and `23 mm` for its `23.00mm`. None for a label you don't pass |
+| `camera`, `exposure_time`, `focal_length` | Returned with or without a match: the make and model, the make left out where the model opens with it (`Canon EOS R6`), `1/250 s` for Kodi's `0.0040s (1/250)`, and `23 mm` for its `23.00mm`. A time over a quarter of a second is given in seconds, to one decimal place (`0.5 s`, `2 s`). None for a label you don't pass. Only `info=art_details` returns these: an artwork call with `art_details=true` has none |
 | `wikidata_depicts_1`, `_2`, `wikidata_collection_1` | With `story_bio`: the band, the first two things it depicts and its collection (*Private collection* as `art_collection`), two chips a column, no count; while they overflow, Collection goes first, then Depicts' second chip (`wikidata_{column}_caption_wide` too) |
 
 ### Mark state
