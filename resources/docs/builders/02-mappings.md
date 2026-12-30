@@ -84,7 +84,7 @@ This is what lets one includes template produce different output per item — ea
 
 The `custom` preset is nearly empty on purpose. The user fills in `content` and `label` through the editor.
 
-**Special fields.** Three metadata fields mean something to the addon. `parent` names an item in the `parent_mapping` — see [Parent and child lists](07-includes.md#parent-and-child-lists). `xsp` holds a smart-playlist dict that becomes the `{xsp}` token — see [Includes → What the tokens are](07-includes.md#what-the-tokens-are). `also` gives the item more than one loop pass — see below.
+**Special fields.** Four metadata fields mean something to the addon. `parent` names an item in the `parent_mapping` — see [Parent and child lists](07-includes.md#parent-and-child-lists). `xsp` holds a smart-playlist dict that becomes the `{xsp}` token — see [Includes → What the tokens are](07-includes.md#what-the-tokens-are). `also` gives the item more than one loop pass, and `filter` leaves the item out while it is false — see below.
 
 **`also` — one item, more than one pass.** A list of field sets. The item gets its own pass, then one more per set, with that set's fields over the item's and everything else the same: for a dynamic mapping, the entry's stored settings and its `{index}`. Use it when one settings entry has to feed names that another field keys. Copacetic's `games` content type belongs to the Games window, and also covers two add-ons' listings in Programs:
 
@@ -97,6 +97,12 @@ The `custom` preset is nearly empty on purpose. The user fills in `content` and 
 ```
 
 A template named `layout_{item}_visible_{window}` then adds the entry's choice to both `…_games` and `…_programs`, each with its own `match`. The extra passes exist only while templates expand: the settings file and the editor still have one entry. They count as passes for `{count}`, `{is_first}`, `{is_last}` and `{instance}`.
+
+**`filter` — an item that depends on a setting.** A condition, as a template's `filter`, on a dynamic mapping's item. While it is false the item's row isn't built, `{index}` leaves no gap for it, and the settings window neither lists nor offers it. The row stays in the settings file with its choices, so it returns to its place when the condition is true. The condition may hold `{@mapping:item.field}` reaches but no other token. Copacetic's Search has a Top results row only without on-screen keys:
+
+```json
+"best": { "label": "$LOCALIZE[31055]", "filter": "equals({@copacetic:search.search_optimise}, keyboard)" }
+```
 
 **A field only some items carry.** A template that reads a field not every item has marks it optional, `{name?}`: it is empty for the items without it. Unmarked, the first item without it stops the build (`unknown token '{xsp}' in 'widgets_containers' (mapping 'widgets')`), so a misspelling can't pass as a missing field.
 

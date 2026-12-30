@@ -347,6 +347,23 @@ class RemovedItem(unittest.TestCase):
         manager = runtime.RuntimeStateManager({"menu": menu}, {}, {}, str(state))
         self.assertEqual(manager.live_rows("menu"), [(0, rows[0]), (1, rows[1])])
 
+    def test_a_filtered_item_follows_its_setting(self):
+        state = Path(tempfile.mkdtemp(dir=STAGE), "runtime_state.json")
+        rows = [{"mapping_item": item} for item in ("home", "music")]
+        options = {"mapping_item": "main", "keys": "on"}
+        state.write_text(json.dumps({"menu": rows, "options": [options]}))
+        only = {"home": {"filter": "equals({@options:main.keys}, off)"}}
+        mappings = {
+            "menu": {"mode": "dynamic", "items": ["home", "music"], "metadata": only},
+            "options": {"mode": "dynamic", "items": ["main"]},
+        }
+        manager = runtime.RuntimeStateManager(mappings, {}, {}, str(state))
+        self.assertEqual(manager.live_items("menu"), ["music"])
+        self.assertEqual(manager.live_rows("menu"), [(1, rows[1])])
+        manager.set_field("options", "main", "keys", "off")
+        self.assertEqual(manager.live_items("menu"), ["home", "music"])
+        self.assertEqual(manager.live_rows("menu"), [(0, rows[0]), (1, rows[1])])
+
 
 class ParentInstance(unittest.TestCase):
     """Rows of two parents, interleaved: each counts only its own parent's rows."""
