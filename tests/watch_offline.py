@@ -6,7 +6,8 @@ apart from the rest; under an age, nothing above it or unrated seeds or is picke
 tonight's shortlist repeats within a day, puts the last days' picks last (a show on the
 go stays), puts a show last watched of an evening first on a night before work, and its
 pick ends in time; a small, unwatched or fully watched library; the rows built from the
-day's picks (plugin/areas/widgets.py) without what was watched or removed since.
+day's picks (plugin/areas/widgets.py) without what was watched or removed since, a
+card's path opening its own list through the real parser.
 Run from the helper root: python tests/watch_offline.py
 """
 
@@ -26,6 +27,7 @@ sys.path.insert(0, str(HELPER))
 
 from resources.lib.plugin.areas import widgets  # noqa: E402
 from resources.lib.shared import watch  # noqa: E402
+from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
 
 NOW = datetime(2026, 12, 23, 19, 30)  # a Wednesday
 TEXT = {
@@ -268,7 +270,7 @@ class Watch(unittest.TestCase):
                 mock.patch(f"{__name__}.SHOWS", []),
             ):
                 picks = watch.kept([], None)
-            self.assertEqual(picks, {"mixes": [], "tonight": []})
+            self.assertEqual((picks["mixes"], picks["tonight"]), ([], []))
         self.assertEqual(self.kept, {})
         self.assertTrue(watch.kept([], None)["tonight"])  # once the library fills
 
@@ -302,6 +304,7 @@ class Rows(unittest.TestCase):
     """The rows over a day's picks: what the library lost or saw since is left out."""
 
     PICKS = {
+        "day": "2026-12-23",
         "tonight": [
             ["movie", 1, "Watched", "a", 100],
             ["movie", 2, "Removed", "b", 100],
@@ -351,6 +354,26 @@ class Rows(unittest.TestCase):
         )
         self.handler.params["key"] = "yesterday's"
         self.assertIsNone(self.handler.watch_mix())
+
+    def test_a_card_opens_its_own_list(self):
+        name, folders = "director_Joel Coen & Zoë 50%+", "/Kids films/;/A+B/"
+        picks = self.PICKS | {"mixes": [self.PICKS["mixes"][0] | {"key": name}]}
+        self.handler.params = {"folders": folders, "folders_mode": "hide"}
+        with mock.patch.object(watch, "kept", lambda *scope: picks):
+            path = self.handler.watch_mixes()[0][0]
+            query = path.partition("?")[2]
+            self.handler.params = parse_plugin_argv([path, "1", f"?{query}"])
+            self.assertEqual(len(self.handler.watch_mix()), 2)
+        self.assertEqual(
+            self.handler.params,
+            {
+                "info": "watch_mix",
+                "key": name,
+                "day": "2026-12-23",
+                "folders": folders,
+                "folders_mode": "hide",
+            },
+        )
 
     def test_a_card_counts_and_draws_what_is_left(self):
         rows = self.handler.watch_mixes()

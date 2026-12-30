@@ -535,7 +535,7 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
 
     :param filters: Rules every title read matches, ANDed.
     :param max_age: The oldest age rating read; None for any.
-    :return: {"mixes": mix dicts, "tonight": shortlist entries}.
+    :return: {"day": its date, "mixes": mix dicts, "tonight": shortlist entries}.
     """
     store, key = ApiCacheHandler(), scope(filters, max_age)
     # Two rows of one Home ask at once: the second waits and reads the first's.
@@ -544,10 +544,10 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
         if (hit := store.get(key)) and hit[0]["day"] == day:
             return hit[0]
         shown = [pick for on, *pick in lately(store, key) if on != day]
-        picks = draw(filters, max_age, shown)
+        picks = draw(filters, max_age, shown) | {"day": day}
         # Nothing to show isn't kept: the library may still be filling.
         if picks["mixes"] or picks["tonight"]:
-            store.put(key, picks | {"day": day}, 86400)
+            store.put(key, picks, 86400)
     return picks
 
 
