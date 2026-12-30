@@ -31,7 +31,7 @@ PARENTAL, TWEEN, TEEN = 8, 12, 15
 def rated_age(mpaa: str) -> int | None:
     """
     The youngest age an age rating allows, from its first part that names one: "UK:12A"
-    12, "Rated PG-13" 13, "Rated U" 0.
+    12, "Rated PG-13" 13, "Rated U" 0; India's "U/A 13+" 13, its plain "U/A" none.
 
     :param mpaa: The rating as the library holds it.
     :return: The age; None for no rating, or one not known.
@@ -39,8 +39,8 @@ def rated_age(mpaa: str) -> int | None:
     for part in re.split(r"[\s:]+", mpaa.upper()):
         if number := re.search(r"\d+", part):
             return int(number[0])
-        if (name := part.split("/")[0]) in AGES:
-            return AGES[name]
+        if part in AGES:
+            return AGES[part]
     return None
 
 
