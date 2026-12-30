@@ -3004,7 +3004,12 @@ visualiser too, and its settings come back from `shadertoy_look`.
 Waveform's place. The helper writes a presets file of its own,
 `addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
 skin's shader (`shadertoy.glsl`, beside it) fed the audio. A line `#include "file.glsl"` in
-the shader is replaced by that file, from the shader's own folder. An artwork call's
+the shader is replaced by that file, from the shader's own folder. The line must start
+with `#include` and hold only that; the name is a file name, with no folder. The
+included file's own `#include` lines stay as written. A file it names that can't be read
+counts as a shader that can't be read (below). The files are joined before any
+`#define` is set, so a `#define` in an included file takes an artwork call's value too.
+An artwork call's
 [`shader`](../plugins/artwork.md) gives the copy each song's colour, cover size and
 darken, which a change of
 shader keeps (the `shader_defines` property). One that reads `iChannel1` gets a picture
