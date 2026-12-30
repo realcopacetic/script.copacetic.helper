@@ -5,7 +5,8 @@ batch, by TMDb id, then IMDb; a place found by any place that holds it; an award
 family; a chip with a path only when another title shares it, a second copy of the same
 film not counted; subjects that lead somewhere first; new titles alone asked after a
 change, one gone dropped, an unanswered batch asked again; a library out of reach
-keeping what there is; the listing's titles matched by library id, and its content;
+keeping what there is, as does a look that asks for more until it is answered; the
+listing's titles matched by library id, and its content;
 artists' awards by MusicBrainz id, shared among artists alone; the films and shows an
 artist scored, is the subject of or acts in, by that id, after its music videos.
 
@@ -73,6 +74,7 @@ STORY = {
     ("P434", "adele"): [("award", "Grammy Awards")],
 }
 DUNE = ("movie", "438631", "tt1160419")
+AWARD = ("award", "academy award")  # as the links keep it
 FOUND = {  # Dune's kept details
     "places": ["Arrakis"],
     "about": ["prophecy", "family", "war", "exile"],
@@ -303,6 +305,44 @@ class SyncTest(LinksCase):
         self.assertEqual(
             self.shared(), {"set": ["Arrakis"], "award": ["Academy Award"]}
         )
+
+    def test_a_look_that_asks_more_keeps_the_links_until_answered(self):
+        self.library["artist"] = [
+            artist(1, "Beck", "beck"),
+            artist(2, "Adele", "adele"),
+        ]
+        self.sync()
+        chips, won = self.shared(), self.shared(BECK, WON)
+        self.assertTrue(chips and won)
+        # as the release before kept them: no artists, and "asked" with no version
+        cache = ApiCacheHandler()
+        kept = cache.get(links.TITLES)[0]
+        for rows in kept.values():
+            rows["asked"] = rows.pop(links.ASKED)
+        cache.put(links.TITLES, kept, wikidata.TTL_HIT)
+        cache.drop(links.CHECKED)
+        table = StoryLinksHandler()
+        table.put("movie", {"438631": STORY[("P4947", "438631")][:2] + [AWARD]})
+        self.library["movie"].pop(2)  # Evita went with the update
+        self.refuse = HttpError(None)
+        self.asked.clear()
+        self.sync()
+        self.assertEqual(self.shared(), {"set": chips["set"]})  # Evita's award went
+        self.assertEqual(self.shared(BECK, WON), won)
+        self.assertEqual(table.titles("filmed", HUNGARY), set())
+        self.assertEqual(links.artists(["beck"]), {1: "Beck"})
+        self.assertEqual(links.titles(links.ARTIST, "zimmer")["movie"], {})
+        self.sync()
+        self.landed.assert_not_called()  # gone is news once
+        # answered: every title is asked again, once
+        self.refuse = None
+        cache.clear("wikidata:story:%")
+        self.sync()
+        self.assertEqual(self.asked[0], ("P4947", ["438631", "841", "2"]))
+        self.assertEqual(links.titles(links.ARTIST, "zimmer")["movie"], {1: "Dune"})
+        self.asked.clear()
+        self.sync()
+        self.assertEqual(self.asked, [])
 
     def test_cleared_answers_start_again(self):
         self.sync()
