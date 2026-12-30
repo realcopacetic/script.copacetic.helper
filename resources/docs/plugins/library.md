@@ -265,8 +265,8 @@ first time the list loads in a day, and kept until 04:00. The first load picks f
 the clock, and every later load gives the same title until 04:00, even once it would end
 too late. When a movie is watched or leaves the library, the next is picked by the time it
 is then; a TV show moves on to its next episode. A movie shown isn't picked again for a week while there are
-others. Children's movies are only picked when one was watched lately. Nothing is sent
-anywhere.
+others. Children's movies are only picked when one was watched lately. A day with nothing
+to pick stays empty until 04:00 or the next library scan. Nothing is sent anywhere.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
