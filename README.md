@@ -161,7 +161,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`audience.py`](resources/lib/shared/audience.py) — Whether a movie or TV show suits children, by its genres and age rating together, as either can be missing: keeps children's titles and the rest apart in similar_titles.
 - [`chips.py`](resources/lib/shared/chips.py) — The info screen's chips: the names two chips hold, a row's fit and each chip's start, and each genre's listing in the item's library (genre ids cached to a scan's end).
 - [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
-- [`find.py`](resources/lib/shared/find.py) — Search's best matches and likely next letters, from a list of the library's film and show titles kept in memory: no query per key, and no accents or punctuation needed.
+- [`find.py`](resources/lib/shared/find.py) — Search's best matches, from a list of the library's film and show titles kept in memory: no query per key, and no accents or punctuation needed.
 - [`genres.py`](resources/lib/shared/genres.py) — Music genre buckets: a skin's genre icons and the daily mixes' cards.
 - [`guimeter.py`](resources/lib/shared/guimeter.py) — Counts calls that take Kodi's GUI locks, per thread, for the debug timing lines; a slow call is named.
 - [`geometry.py`](resources/lib/shared/geometry.py) — Rect maths for placing a control: a rect from coords or an anchor control, inset, then aligned inside it or placed beside it.

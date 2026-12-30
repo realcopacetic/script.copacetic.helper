@@ -57,7 +57,6 @@ CALLS = frozenset(
         "playlist_goto",
         "rate_song",
         "search_backspace",
-        "search_next",
         "set_edit",
         "set_search_query",
         "size_identity",

@@ -440,12 +440,9 @@ python tests/image_files_offline.py
 # accepted as speech
 python tests/search_keys_offline.py
 
-# Search's best matches and likely next letters (shared/find.py) and the search_next
-# action on stubbed titles: the title itself, then starts, later words, anywhere, most
-# voted first, new films ahead with new_days; accents, punctuation and an article not
-# needed; a space offered
-# with its next letter; the list read once until forget; the focus moved only while
-# the skin's condition holds, to the fallback when nothing follows
+# Search's best matches (shared/find.py) on stubbed titles: the title itself, then
+# starts, later words, anywhere, most voted first, new films ahead with new_days;
+# accents, punctuation and an article not needed; the list read once until forget
 python tests/search_find_offline.py
 
 # The info dialog's rail reset (script/actions.py rails_reset) on fake rails: a rail
