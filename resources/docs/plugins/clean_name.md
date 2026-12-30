@@ -8,9 +8,9 @@ DAV path's `?` options and URL-encoding don't get in the way, and a `stack://` p
 gives the stack's name (Kodi's own stacking rules).
 
 Pass the path with `$INFO`, not URL-encoded: Kodi hands the plugin URL's values over
-raw and the helper reads `path` as it comes. One limit: a `|` in the path (a file name
-with one, or `|User-Agent=…` options) ends the plugin query there, so `label` is lost
-and a skin matching on it shows nothing.
+raw and the helper reads `path` and `label` as they come. One limit: a `|` in the path
+(a file name with one, or `|User-Agent=…` options) ends the plugin query there, so
+`label` is lost and a skin matching on it shows nothing.
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=clean_name&amp;path=$INFO[ListItem.FileNameAndPath]&amp;label=$INFO[ListItem.Label]</content>
@@ -24,7 +24,7 @@ nothing.
 |---|---|---|---|
 | `path` | a file's path | required without `near` | The file to name |
 | `label` | any text | empty | Echoed as the item's label, so you can check it still matches the focused item |
-| `near` | offsets from the focused item, as `-1,1` | none | Names those files too, so their titles are ready as focus moves to them |
+| `near` | offsets from the focused item, comma-separated, as `-1,1` | none | Names those files too, read as `ListItem(-1)`, `ListItem(1)` … of the focused container, so their titles are ready as focus moves to them. With `near`, `path` may be empty (a `..` row has none) |
 
 It returns one item, with these properties (each only when found):
 
@@ -35,7 +35,7 @@ It returns one item, with these properties (each only when found):
 | `clean_tvshowtitle` | For a file named like an episode (`S01E07` or `1x07`): the show |
 | `clean_episode` | The episode's code, as `1x07` |
 | `clean_name` | One line for a title: `1x07 • Title`, `Show • 1x07` without an episode title, else the film's title |
-| `near_path_N`, `near_name_N` | The path and `clean_name` of the file at `near`'s Nth offset; neither for a library item |
+| `near_path_N`, `near_name_N` | The path and `clean_name` of the file at `near`'s Nth offset, N from 1; neither for a library item, a path that isn't valid UTF-8, or a name that comes out empty |
 
 A name written wholly in small letters has each word's first letter raised
 (`stath.lets.flats` gives `Stath Lets Flats`); one with any capital is left as written.
@@ -57,9 +57,17 @@ only works as a [served list](../service/serve.md), into a `fixedlist` of its ow
 <label>info=clean_names&amp;cursor_of=50&amp;folder=$INFO[Container.FolderPath]&amp;count=$INFO[Container.NumAllItems]</label>
 ```
 
-`cursor_of` is the id of the list it goes with. Each item's label is that item's title,
-else its clean name, else its label, and `path` its path. They are in the list's order,
-with a `..` row's (or a blank) last, as Kodi counts that row as place 0.
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `cursor_of` | a list's id | required | The list whose items it names, and whose place it follows |
+
+Other params, such as `folder` and `count` above, are not read. They are there so the
+probe's text changes when the listing does.
+
+Each item's label is that item's title, else its clean name, else its label, and `ListItem.Property(path)` its path (any part
+that isn't valid UTF-8 left out). They are in the list's order, with a `..` row's (or a
+blank) last, as Kodi counts that row as place 0. If the listing changes while it is
+read, nothing is returned.
 
 A list served with `cursor_of` stays bound while its probe's text does, so put what
 changes the listing in the probe (its folder, count and sort). Each ring moves it to the
