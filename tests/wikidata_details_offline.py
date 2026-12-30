@@ -2101,6 +2101,24 @@ class BandTest(unittest.TestCase):
         ):
             self.assertEqual(self.chips(awards=awards)["awards"], shown)
 
+    def test_music_awards_first(self):
+        for awards, shown in (
+            (
+                [
+                    "Q Award for Best Track",
+                    "MTV Europe Music Award for Best Song",
+                    "Mercury Prize",
+                    "Brit Award for British Group",
+                ],
+                ["Brit Award", "Mercury Prize"],
+            ),
+            (  # an Oscar still shows ahead of a Brit
+                ["Brit Awards", "Academy Award for Best Song", "Grammy Award"],
+                ["Grammy Award", "Academy Award"],
+            ),
+        ):
+            self.assertEqual(wd.leading_awards(awards, wd.MUSIC_MAJOR)[:2], shown)
+
     def test_awards(self):
         # a film's or show's awards by family, BIO of them, the band's last column
         # and first cut (N260); a chip toward Part of's rule
