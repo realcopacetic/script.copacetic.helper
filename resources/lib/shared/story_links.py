@@ -1,10 +1,10 @@
 # author: realcopacetic
 
 """
-Which library films and shows share a place, subject, universe or award, and which
-artists an award, by Wikidata's ids, kept for the whole library so a band's chip can
-list them. Called by plugin/areas (metadata's story_paths, credits' story_titles) and
-service/monitor.py, which looks ahead while Kodi is idle.
+Which library films and shows share a place, subject, universe, award or artist, and
+which artists an award, by Wikidata's ids, kept for the whole library so a chip or an
+artist can list them. Called by plugin/areas (metadata's story_paths, credits, music's
+soundtracks) and service/monitor.py, which looks ahead while Kodi is idle.
 """
 
 import time
@@ -29,10 +29,10 @@ from resources.lib.shared.wikidata_details import (
 
 # Fresh while the links match the library, a day at most as another device can share it
 # (TTL_DOWN after a refusal). Raise the version when a look covers more.
-CHECKED = "wikidata:linked:2"
+CHECKED = "wikidata:linked:3"
 # api_cache row: each media's library titles, {dbid: [id, title]}, and when each id was
-# last asked about.
-TITLES = "wikidata:linked:titles"
+# last asked about. Raise the version when a title is asked for more.
+TITLES = "wikidata:linked:titles:2"
 METHODS = {
     "movie": "VideoLibrary.GetMovies",
     "tvshow": "VideoLibrary.GetTVShows",
@@ -46,6 +46,8 @@ FIELDS = dict.fromkeys(METHODS, ["title", "uniqueid"]) | {
 ASKS = ((0, TMDB | {"artist": "P434"}), (1, dict.fromkeys(TMDB, "P345")))
 # An artist's awards are a kind of their own: its list holds artists, a film's none.
 ARTIST_AWARD = "artist_award"
+# A film's or show's artists, by MusicBrainz id: who scored it, is its subject or acts.
+ARTIST = "artist"
 # The kind of link a story band column's chips are; the period in Set in is a subject.
 KINDS = {
     "set_in": "set",
@@ -286,8 +288,8 @@ def titles(kind: str, value: str) -> dict[str, dict[int, str]]:
     """
     The library's titles that share a value.
 
-    :param kind: set, about, filmed, universe, award or artist_award.
-    :param value: Its Q-id, or an award family's key.
+    :param kind: set, about, filmed, universe, award, artist_award or artist.
+    :param value: Its Q-id, an award family's key, or an artist's MusicBrainz id.
     :return: By media (movie, tvshow, artist), each title by its library id.
     """
     kept = (ApiCacheHandler().get(TITLES) or (None,))[0] or {}
@@ -299,4 +301,18 @@ def titles(kind: str, value: str) -> dict[str, dict[int, str]]:
             if (media, uid) in shared
         }
         for media, rows in kept.items()
+    }
+
+
+def artists(mbids: list[str]) -> dict[int, str]:
+    """
+    The library's artists by their MusicBrainz ids, as the last look found them.
+
+    :param mbids: The ids, such as a film's kept composers.
+    :return: Each one's name by its library id, in the ids' order; none before a look.
+    """
+    kept = (ApiCacheHandler().get(TITLES) or (None,))[0] or {}
+    rows = kept.get("artist", {"titles": {}})["titles"].items()
+    return {
+        int(dbid): name for mbid in mbids for dbid, (uid, name) in rows if uid == mbid
     }

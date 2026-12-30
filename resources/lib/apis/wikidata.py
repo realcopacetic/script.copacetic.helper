@@ -81,6 +81,7 @@ _STORY = """SELECT DISTINCT ?id ?kind ?value WHERE {
   UNION { ?item wdt:P1434|wdt:P8345 ?value BIND("universe" AS ?kind) }
   UNION { ?item wdt:P166/rdfs:label ?value FILTER(LANG(?value) IN ("en", "mul"))
     BIND("award" AS ?kind) }
+  UNION { ?item (wdt:P86|wdt:P921|wdt:P161)/wdt:P434 ?value BIND("artist" AS ?kind) }
 }"""
 # MusicBrainz ids are long, so fewer fit that URL; an artist has only its awards.
 ARTIST_IDS = 100
@@ -491,14 +492,15 @@ def rail(kind: str, qid: str) -> list[list] | None:
 
 def story(prop: str, ids: list[str]) -> dict[str, list[list[str]]] | None:
     """
-    What films or shows are set in, about, filmed in and part of, and their awards,
-    in one query: a place with every place that holds it, so Budapest is in Hungary.
-    Artists' (P434) awards alone.
+    What films or shows are set in, about, filmed in and part of, their awards, and
+    the artists that scored, are the subject of or act in them, in one query: a place
+    with every place that holds it. Artists' (P434) awards alone.
 
     :param prop: The ids' property, e.g. P4947 (a film's TMDb id).
     :param ids: Up to STORY_IDS of them, or ARTIST_IDS artists.
     :return: Each id's [kind, value] pairs (set, filmed, about, universe: a Q-id;
-        award: its label), an id with none left out; None when unknown.
+        award: its label; artist: a MusicBrainz id), an id with none left out;
+        None when unknown.
     """
 
     def fetch() -> dict[str, list[list[str]]]:
@@ -507,7 +509,7 @@ def story(prop: str, ids: list[str]) -> dict[str, list[list[str]]] | None:
         query = _AWARDS if prop == "P434" else _STORY
         for row in sparql(query % {"prop": prop, "ids": quoted}):
             kind, value = row["kind"]["value"], row["value"]["value"]
-            if kind == "award" or (value := _qid(value)):
+            if kind in ("award", "artist") or (value := _qid(value)):
                 found.setdefault(row["id"]["value"], []).append([kind, value])
         return found
 

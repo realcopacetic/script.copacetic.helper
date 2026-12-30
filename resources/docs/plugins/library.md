@@ -23,7 +23,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `writer_credits` | Movies and episodes by a given writer. |
 | `genre_credits` | Movies and TV shows in a given genre. |
 | `studio_credits` | Movies and TV shows from a given studio or network. |
-| `artist_credits` | Music videos by a given artist. |
+| `artist_credits` | Music videos by a given artist, and on request the movies and TV shows it scored, is the subject of or acts in. |
 | `creator_credits` | The other TV shows a TV show's creators created (TMDB) or wrote for, and the films they wrote. |
 | `story_titles` | Movies and TV shows that share a place, subject, universe or award with the one a story band's chip is on, or artists that share an award. |
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
@@ -33,7 +33,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `search_best` | Library films and shows that answer a search best, the title itself first. |
 | `search_songs` | Library songs matching a search, or the songs added last. |
 | `discography` | A library artist's albums, most popular (ListenBrainz and Deezer, blended) first. |
-| `soundtracks` | A movie's, TV show's or season's soundtrack albums, or the movie or TV show an album is from. |
+| `soundtracks` | A movie's, TV show's or season's soundtrack albums, and on request its composers' other albums; or the movie or TV show an album is from. |
 
 ```xml
 <control type="list" id="5000"><!-- id is an example -->
@@ -400,7 +400,7 @@ follow each other in the order below.
 | `writer_credits` | movies, then episodes |
 | `genre_credits` | movies, then TV shows |
 | `studio_credits` | movies, then TV shows |
-| `artist_credits` | music videos |
+| `artist_credits` | music videos; with `screen=true`, then movies and TV shows |
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
@@ -410,7 +410,9 @@ follow each other in the order below.
 | `exclude_key` | a Kodi library filter field | `title` | The field `exclude_value` is compared with. |
 | `sort` | a JSON-RPC sort method (`year`, `votes` …), or `random` | `year` | The order Kodi fetches in, descending. `random` is ordered by the helper, by `randomise`. |
 | `randomise` | any text | — | With `sort=random`: a seed, as in [`random_movies`](#random_movies). The same seed gives the same order, so a refetch keeps it, and a title added to or removed from the library moves no other. A different `label` or `exclude_value` gets its own order from the same seed. |
-| `limit` | whole number | all | Most items of each kind, after the sort. The kinds add up, so the list can hold up to twice this. |
+| `limit` | whole number | all | Most items of each kind, after the sort. The kinds add up, so the list can hold up to twice this (three times with `screen`). |
+| `screen` | `true`, `false` | `false` | `artist_credits` only: add the library movies and TV shows the artist `id` scored, is the subject of or acts in, newest first. |
+| `id` | an artist's `DBID` | — | With `screen`: the artist. |
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=director_credits&amp;label=$INFO[ListItem.Director]&amp;exclude_value=$INFO[ListItem.Title]&amp;limit=25</content>
@@ -427,6 +429,16 @@ Adventure`): the helper splits its parameters only where `&name=` follows, where
 `videodb://` filter in the path would cut the value at the `&`. Pass the container's
 own `limit` and order as `limit` and `sort`, so Kodi never fetches a whole genre or
 studio for the container to cut.
+
+With `screen=true` the artist's movies and TV shows come from Wikidata's composer (P86),
+main subject (P921) and cast (P161), by the artist's MusicBrainz id and the title's TMDB
+or IMDb id, never a name; an artist with no MusicBrainz id in its tags gets none. They
+are read from the links kept on the device ([`story_titles`](#story_titles)), so the list
+never waits on the internet; it holds music videos alone before the links are first read,
+or with the helper's `wikidata` setting off. The service reads them only for a skin whose
+files name `story_paths=true`. Every item then carries
+`ListItem.Property(credits_kind)`, for a heading: `musicvideo`, `screen` (movies and TV
+shows alone) or `mixed`.
 
 ## `creator_credits`
 
@@ -472,14 +484,15 @@ whole, so a skin never builds one. Items are as in [The items](#the-items), by t
 with sort methods for title, year, rating and date added. The content is `movies` or
 `tvshows`, whichever most of the list is, and the category is `label`.
 
-With `kind=artist_award` it lists the library artists who won an award instead, by name:
+With `kind=artist` it lists the movies and TV shows an artist scored, is the subject of
+or acts in, by its MusicBrainz id. With `kind=artist_award` it lists the library artists who won an award instead, by name:
 the content is `artists`, and each opens its folder as Kodi's own do. Kodi's *Show song
 and album artists* setting decides which artists there are, as in its own lists.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `kind` | `set`, `about`, `universe`, `filmed`, `award`, `artist_award` | — | What they share. Required. |
-| `value` | a Wikidata id (`Q940030`), or for an award its family's name in lower case (`academy award`) | — | The value. Required. |
+| `kind` | `set`, `about`, `universe`, `filmed`, `award`, `artist`, `artist_award` | — | What they share. Required. |
+| `value` | a Wikidata id (`Q940030`), for an award its family's name in lower case (`academy award`), or for an artist its MusicBrainz id | — | The value. Required. |
 | `label` | text | — | The list's name. |
 
 A place counts every place inside it, as Wikidata has them: a film shot in Budapest is
@@ -848,10 +861,21 @@ none.
 |---|---|---|---|
 | `type` | `movie`, `tvshow`, `season`, `episode`, `album` | required | The item's type |
 | `id` | the item's `DBID` | required | The item. An item no longer in the library gives no items. |
+| `composers` | `true`, `false` | `false` | For a movie, TV show, season or episode: its composers' other albums after its own. |
+| `limit` | whole number | all | With `composers`: most of those other albums. |
 
 ```xml
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=soundtracks&amp;type=$INFO[ListItem.DBType]&amp;id=$INFO[ListItem.DBID]</content>
 ```
+
+**Composers' other albums.** With `composers=true`, the library's albums by the title's
+composers (P86) follow its own, newest first, matched by the composer's MusicBrainz id,
+never a name. They need the title's details and the library's links
+([`story_titles`](#story_titles)) kept, so they show from the next time the list is
+opened; the title's own albums never wait for them. When there are any, every item
+carries `ListItem.Property(soundtrack_composer)` (the composers those albums are by, ` / `
+between them) and `ListItem.Property(soundtrack_own)` (how many of the title's own albums
+lead the list; empty for none), for a heading that stays true to the list.
 
 ## `popularity_label`
 
