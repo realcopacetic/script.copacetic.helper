@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import random
 import re
+from datetime import date
 from functools import cached_property
 from typing import Any, Callable
 
@@ -188,6 +189,10 @@ class MetadataHandlers:
         target = self.target_item
         counts = parse_bool(self.params.get("name_counts"), True)
         data = self._library_data(target, counts)
+        # The caption probe holds the item's own plot: the line is cut in its place.
+        previously, gone = self._previously(target)
+        if previously:
+            data["Plot"], caption = previously, ""
 
         if not guard.alive():
             return
@@ -199,6 +204,7 @@ class MetadataHandlers:
         if self.dbtype == "tvshow" and not own_tagline and data["TagLine"]:
             data["properties"]["tagline"] = data["TagLine"]
         self._story_props(data, target, counts, language)
+        data["properties"] |= self._recap() or {"recap_ago": gone}
 
         if not guard.alive():
             return
@@ -732,21 +738,72 @@ class MetadataHandlers:
         """The item's kept Wikidata details for their links; {} for none."""
         return (self._details or (None,))[0] or {}
 
+    @property
+    def _show_id(self) -> int:
+        """A season's or episode's library show id; 0 with no library show."""
+        # A favourite's season (a helper item) has only Property(tvshowid).
+        return to_int(
+            infolabel(f"{self.target_item}.TvShowDBID")
+            or infolabel(f"{self.target_item}.Property(tvshowid)")
+        )
+
     @cached_property
     def _show(self) -> dict[str, Any]:
         """
         A season's or episode's library show: its ids, title and year, for its
         Wikidata details and story band; {} with no library show.
         """
-        # A favourite's season (a helper item) has only Property(tvshowid).
-        show_id = to_int(
-            infolabel(f"{self.target_item}.TvShowDBID")
-            or infolabel(f"{self.target_item}.Property(tvshowid)")
-        )
-        if not show_id:
+        if not (show_id := self._show_id):
             return {}
         fields = ["uniqueid", "title", "year"]
         return library_details("tvshow", show_id, fields, "metadata") or {}
+
+    @cached_property
+    def _left(self) -> Any:
+        """
+        Where a show, or a season's or episode's show, was left (a recap.Recap), once
+        its last play is recap_after days old; None before that, or with none watched.
+        """
+        after = to_int(self.params.get("recap_after"))
+        if not after or self.dbtype not in ("tvshow", *SHOW_PARTS):
+            return None
+        from resources.lib.shared import recap
+
+        show_id = to_int(self.dbid) if self.dbtype == "tvshow" else self._show_id
+        count = to_int(self.params.get("recap_episodes")) or recap.EPISODES
+        found = show_id and recap.recap(
+            recap.played(show_id, count), date.today(), count
+        )
+        return found if found and found.told and found.days >= after else None
+
+    def _recap(self) -> dict[str, str]:
+        """recap=true: a left show's recap, recap_ago, recap_last and recap_stopped."""
+        if not parse_bool(self.params.get("recap")) or not (found := self._left):
+            return {}
+        from resources.lib.shared import recap
+
+        return recap.properties(found, self.params)
+
+    def _previously(self, target: str) -> tuple[str, str]:
+        """
+        recap_previously: for an unwatched episode its left show goes on with, the last
+        watched episode's plot in a line, to show in place of its own, and how long ago.
+        """
+        if (
+            "recap_previously" not in self.params
+            or self.dbtype != "episode"
+            or to_int(infolabel(f"{target}.PlayCount"))
+            or not (found := self._left)
+        ):
+            return "", ""
+        from resources.lib.shared import recap
+
+        season, number = (
+            to_int(infolabel(f"{target}.{label}")) for label in ("Season", "Episode")
+        )
+        if not recap.follows(found, to_int(self.dbid), season, number):
+            return "", ""
+        return recap.previously(found, self.params, infolabel(f"{target}.Title"))
 
     @cached_property
     def _album(self) -> dict[str, Any]:

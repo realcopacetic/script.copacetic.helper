@@ -532,7 +532,12 @@ def fit_lines(
 
 
 def fit_paragraphs(
-    font, text: str, max_width: int, max_lines: int, tracking: float = 0.0
+    font,
+    text: str,
+    max_width: int,
+    max_lines: int,
+    tracking: float = 0.0,
+    headings: bool = False,
 ) -> list[str]:
     """Wrap each line of text alone, as CGUITextLayout::LineBreakText breaks at a
     newline (an empty line stays blank). The paragraph that overflows ends at its last
@@ -543,6 +548,7 @@ def fit_paragraphs(
     :param max_width: Line width ceiling in pixels.
     :param max_lines: Maximum lines to keep.
     :param tracking: Extra pixels inserted between adjacent glyphs.
+    :param headings: A line after a blank one heads what follows, so never ends the text.
     :return: At most ``max_lines`` lines, with no blank line at either end.
     """
     lines = []
@@ -552,10 +558,11 @@ def fit_paragraphs(
         if len(wrapped) <= room:
             lines += wrapped
             continue
-        if room:
-            part = fit_lines(font, paragraph, max_width, room, tracking)
-            if not lines or not part[-1].endswith(DEFAULT_ELLIPSIS):
-                lines += part
+        part = fit_lines(font, paragraph, max_width, room, tracking) if room else []
+        if part and (not lines or not part[-1].endswith(DEFAULT_ELLIPSIS)):
+            lines += part
+        elif headings and lines[-2:-1] == [""]:
+            lines.pop()
         break
     while lines and not lines[-1]:
         lines.pop()
