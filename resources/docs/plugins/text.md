@@ -43,6 +43,7 @@ image control the box's width (or `aspectratio keep`), not the image's own size.
 | `text_size` | whole number (pixels) | `42` | Font size. |
 | `text_width` | whole number (pixels) | `1280` | Wrap width, and the width of the image in skin pixels. Lines break where Kodi breaks them: at plain spaces (a no-break space holds), with a word wider than this cut after the last letter that fits. |
 | `text_height` | whole number (pixels) | `720` | Most height allowed. Text that does not fit is cut at a whole line, as `text` describes. |
+| `text_headings` | `true`, `false` | `false` | A line that follows a blank line heads the lines after it. When the text is cut and nothing after such a line fits, the line goes too, so the text never ends on a heading. |
 | `text_line_height` | decimal | `1.3` | Line spacing, as a multiple of the font size. |
 | `text_letter_spacing` | decimal | `0.0` | Extra space between letters, as a percentage of the font size. Negative values pull letters closer. |
 | `target_id` | control id | — | A control to size to the text: its height is set to the image's before the item returns. The control is looked up in the window the call started in: its info dialog with `dialog=true` or `target=item` (see [Plugin Helpers](plugin_helpers.md#the-focus-guard)), else the current window. A dialog opened on top since then does not change this. If that window has been replaced, or the control is not in it, nothing is returned. |
