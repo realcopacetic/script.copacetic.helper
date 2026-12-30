@@ -20,7 +20,6 @@ from resources.lib.shared.audience import rated_age, same_audience
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDON, infolabel
 
-MIXES = 6
 MIX_SIZE = 12
 MIX_LEAST = 4
 # Films watched lately that seed mixes, and how many of them get a card.
@@ -30,7 +29,7 @@ LEADS = 2
 WINDOW = 60
 HALF_LIFE = 14
 # What each tie between a seed and a title is worth; LIKE is the least that counts.
-SERIES, DIRECTOR, ACTOR, NETWORK, GENRES, LIKE = 5, 4, 2, 2, 3, 1
+SERIES, DIRECTOR, ACTOR, GENRES, LIKE = 5, 4, 2, 3, 1
 GEM_DAYS, GEM_RATING = 365, 7
 # Tonight: what a new arrival and a gem are worth beside a seed's likeness (the
 # newest seed's counts whole), and how far the day's luck can reorder them.
@@ -53,7 +52,6 @@ PLAYED = {"movie": "playcount", "tvshow": "watchedepisodes"}
 FIELDS = {
     "movie": [
         "genre",
-        "year",
         "runtime",
         "rating",
         "mpaa",
@@ -65,7 +63,6 @@ FIELDS = {
     ],
     "tvshow": [
         "genre",
-        "studio",
         "rating",
         "mpaa",
         "dateadded",
@@ -76,13 +73,11 @@ FIELDS = {
 }
 STRINGS = {
     "because": 32870,
-    "more_from": 32871,
     "gems": 32872,
     "also_by": 32875,
     "with": 32876,
     "same_series": 32877,
     "like": 32878,
-    "also_on": 32879,
     "since": 32880,
     "new": 32881,
     "carry_on": 32882,
@@ -204,7 +199,7 @@ def credit(seeds: Sequence[dict]) -> dict[str, set[int]]:
 def likeness(seed: dict, row: dict, films_of: dict[str, set[int]]) -> tuple[float, str]:
     """
     How alike a seed and another title are, with their strongest tie in words: the
-    same series, a director, a lead actor, a show's network, shared genres.
+    same series, a director, a lead actor, shared genres.
 
     :param seed: A watched title, credited (credit) if a film.
     :param row: Another title of its kind.
@@ -223,9 +218,6 @@ def likeness(seed: dict, row: dict, films_of: dict[str, set[int]]) -> tuple[floa
             for name in names
             if row["id"] in films_of[name]
         )
-    for network in seed.get("studio", ()):
-        if network in row.get("studio", ()):
-            ties.append((NETWORK, words("also_on", network)))
     if shared := [genre for genre in seed["genre"] if genre in row["genre"]]:
         share = len(shared) / len({*seed["genre"], *row["genre"]})
         ties.append(
@@ -326,9 +318,8 @@ def mixes(
     now: datetime,
 ) -> list[dict]:
     """
-    The MIXES cards, one of each sort first: a film and a show watched lately with
-    what's like it, a director watched lately whose films the "because" cards don't
-    hold, the gems, more films. A title sits on one "because" card only.
+    The day's cards, one of each sort first: a film and a show watched lately with
+    what's like it, the gems, more films. A title sits on one "because" card only.
 
     :param films: Unseen film rows.
     :param shows: Every show row.
@@ -357,21 +348,6 @@ def mixes(
     by_film = [like(seed, films) for seed in seeds[:CARDS]]
     new_shows = [show for show in shows if unseen(show)]
     by_show = (like(seed, new_shows) for seed in seen_lately(shows, now))
-    weight = defaultdict(float)
-    for seed in seeds:
-        for name in seed["director"]:
-            weight[name] += recency(seed, now)
-
-    def more_from(name: str) -> dict | None:
-        theirs = [film for film in films if film["id"] in films_of[name]]
-        # A director most of whose films a "because" card already holds has none.
-        if sum(("movie", film["id"]) in taken for film in theirs) * 2 > len(theirs):
-            return None
-        theirs.sort(key=lambda film: film["year"], reverse=True)
-        picks = ((film, words("also_by", name)) for film in theirs)
-        return mix(f"director_{name}", words("more_from", name), picks)
-
-    by_director = map(more_from, sorted(weight, key=weight.get, reverse=True))
     gems = sorted(
         (film for film in suited(seeds, films) if gem(film, now)),
         key=lambda film: film["rating"],
@@ -380,11 +356,10 @@ def mixes(
     cards = [
         *by_film[:1],
         next(filter(None, by_show), None),
-        next(filter(None, by_director), None),
         mix("gems", words("gems"), ((film, since(film)) for film in gems)),
         *by_film[1:],
     ]
-    return [card for card in cards if card][:MIXES]
+    return [card for card in cards if card]
 
 
 def shortlist(
