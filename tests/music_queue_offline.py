@@ -1,10 +1,10 @@
 """
 Offline checks for the stretch of a long music queue (shared/music_queue.py, info=queue,
 playlist_goto, queue_select): where it starts at the queue's ends, as playback moves on
-or jumps, and after songs go; that a focused list keeps its place; that the playing song
-is selected once the list lands, in a Window held while its control is used; that only
-the stretch's own items are read, each with its place, a song queued twice too; and that
-a refill longer than the stretch has its list fetched again. Run from the helper root:
+or jumps, and after songs go; that the playing song is selected once the
+list lands, in a Window held while its control is used; that only the stretch's own items
+are read, each with its place, a song queued twice too; and that a refill longer than the
+stretch has its list fetched again. Run from the helper root:
 python tests/music_queue_offline.py
 """
 
@@ -27,7 +27,6 @@ from resources.lib.shared import music_queue, utilities  # noqa: E402
 from resources.lib.shared.music_queue import EDGE, stretch_start  # noqa: E402
 from resources.lib.shared.utilities import QUEUE_STRETCH  # noqa: E402
 
-AT = "Container(7).ListItem.Property(playlistposition)"
 FIRST = "Container(7).ListItemAbsolute(0).Property(playlistposition)"
 
 
@@ -81,13 +80,12 @@ class Start(unittest.TestCase):
 
 
 class Follow(unittest.TestCase):
-    """follow and select_playing, with Home, the list (7) and its focus faked."""
+    """follow and select_playing, with Home, and the list (7) faked."""
 
     def setUp(self):
-        self.home, self.labels, self.true = {}, {music_queue.LIST: "7"}, set()
+        self.home, self.labels, self.true = {}, {}, set()
         self.queue = Queue(["song"] * 2000, 1000)
         self.window = mock.Mock()
-        self.window.getFocusId.side_effect = RuntimeError
         fake = {
             "home": lambda: mock.Mock(getProperty=lambda key: self.home.get(key, "")),
             "infolabel": lambda label: self.labels.get(label, ""),
@@ -115,26 +113,14 @@ class Follow(unittest.TestCase):
         ]
 
     def test_it_moves_only_when_it_must(self):
-        self.assertTrue(music_queue.follow())
+        music_queue.follow()
         self.assertEqual(self.home["queue_start"], str(1000 - QUEUE_STRETCH // 2))
         self.queue.position += 1
-        self.assertFalse(music_queue.follow())
+        music_queue.follow()
+        self.assertEqual(self.home["queue_start"], str(1000 - QUEUE_STRETCH // 2))
         self.queue.position = 20
-        self.assertTrue(music_queue.follow())
+        music_queue.follow()
         self.assertEqual(self.home["queue_start"], "0")
-
-    def test_a_focused_list_keeps_a_song_the_move_would_drop(self):
-        self.home["queue_start"], self.queue.position = "500", 1500
-        self.window.getFocusId.side_effect = [7] * 3
-        # Another dialog over the list, so its song can't be read.
-        self.assertFalse(music_queue.follow())
-        # Kodi's busy dialog, for a moment.
-        self.waits.side_effect = lambda secs: self.labels.update({AT: "595"})
-        self.assertFalse(music_queue.follow())
-        self.assertEqual(self.home["queue_start"], "500")
-        # Played from the row: the song under the cursor is in the new stretch.
-        self.queue.position = 595
-        self.assertTrue(music_queue.follow())
 
     def test_the_playing_song_is_selected_once_the_list_lands(self):
         self.home["queue_start"] = "950"
@@ -150,20 +136,6 @@ class Follow(unittest.TestCase):
         self.true |= {"Window.IsVisible(10120)", "Container(7).IsUpdating"}
         music_queue.select_playing("7", 10120)
         self.assertEqual(self.selected(), [])
-
-    def test_a_song_start_leaves_a_list_the_user_is_in(self):
-        self.home["queue_start"] = "900"
-        self.true.add("Window.IsVisible(10120)")
-        self.queue.position = 995
-        self.labels |= {FIRST: "945", AT: "995"}
-        self.window.getFocusId.side_effect = [7] * 2
-        music_queue.follow_shown()
-        self.assertEqual((self.home["queue_start"], self.selected()), ("945", []))
-        self.window.getFocusId.side_effect = RuntimeError
-        music_queue.follow_shown()
-        self.assertEqual(self.selected(), [], "nothing moved, so nothing to select")
-        music_queue.follow_shown(shuffled=True)
-        self.assertEqual(self.selected(), [50])
 
 
 class Listing(unittest.TestCase):

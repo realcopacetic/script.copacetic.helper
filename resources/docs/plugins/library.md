@@ -691,12 +691,9 @@ has the playing song in its middle, or starts or ends with the queue, and moves 
 song starts with fewer than 10 left on one side. Its list then keeps showing the old
 songs until the new ones are ready.
 
-The service also keeps the music OSD's list in step if the skin names it, with
-`<onload>SetProperty(queue_list,<id>,musicosd)</onload>`. It selects the playing song
-after the stretch moves or the queue is shuffled, except while the list has focus. While
-it has focus, the stretch doesn't move away from the song it is on, so the user keeps
-their place; the next song started, or
-[`queue_select`](../script/actions.md#queue_select) as the window opens, puts it right.
+When the stretch moves, Kodi leaves the list on the song it was on, if it still holds it.
+To put it on the playing song, call [`queue_select`](../script/actions.md#queue_select) as
+its window opens.
 
 Use Kodi's own list for a short queue: Copacetic does up to 200 songs
 (`Integer.IsGreater(Playlist.Length(music),200)`).

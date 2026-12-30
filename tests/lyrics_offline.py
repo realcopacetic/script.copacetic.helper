@@ -640,6 +640,7 @@ class PollerHookTest(Kodi):
             patch.object(player, "window_property", lambda *a, **k: None),
             patch.object(player, "infolabel", lambda key: ""),
             patch.object(player, "PlayList", lambda kind: None),
+            patch.object(player, "follow"),
             patch.object(player, "_queue_key", lambda playlist: None),
             patch.object(player, "mix_songs", lambda *a, **k: [song]),
             patch.object(

@@ -586,8 +586,6 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | `title_identity` | Font in `Font.xml` (the fontset the user has picked, else the first) | When a song's synced lyrics are found, to mark the long lines | [Lyrics](player.md#lyrics) |
 | `lyrics_list` | Window property, on `visualisation` and `musicosd` | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
 | The lists `lyrics_list` names | Container (`NumItems`, `CurrentItem`, focus) | At each lyric line, in the visualisation and the music OSD | [Lyrics](player.md#lyrics) |
-| `queue_list` | Window property, on `musicosd` | When a song start or a shuffle moves the queue's stretch | [`queue`](../plugins/library.md#queue) |
-| The list `queue_list` names | Container (`IsUpdating`, its first and focused items' `playlistposition`, focus) | Then too, for up to 10 seconds in the music OSD | [`queue`](../plugins/library.md#queue) |
 | `slideshow_source`, `slideshow2_source` | Skin string | Each poll | [Slideshow](slideshow.md) |
 | `slideshow_path`, `slideshow2_path` | Skin string | Each poll | [Slideshow](slideshow.md) |
 | `slideshow_max_age` | Skin string | Each poll | [Slideshow](slideshow.md#age-limit) |
@@ -608,5 +606,4 @@ The service expects no control ids of its own but a plugin progress bar's contai
 (`9010`, read for `progress_version`). The trailer feature uses the control ids your
 skin passes in `focus_ids`, served lists the ids your skin passes in each ring, and
 lyrics the lists each window names in its `lyrics_list` property
-([Lyrics](player.md#lyrics)). The music OSD's `queue_list` names its list of the queue
-([`queue`](../plugins/library.md#queue)).
+([Lyrics](player.md#lyrics)).

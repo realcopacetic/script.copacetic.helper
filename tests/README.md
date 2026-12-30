@@ -284,8 +284,8 @@ python tests/listing_offline.py
 
 # The stretch of a long music queue (shared/music_queue.py, info=queue, queue_select,
 # playlist_goto): where it starts, stays and moves, the queue's ends and a queue cut
-# short; a focused list keeping its place; the playing song selected once listed; only
-# the stretch's items read, a song queued twice placed by its own turn
+# short; the playing song selected once listed; only the stretch's items read, a song
+# queued twice placed by its own turn
 python tests/music_queue_offline.py
 
 # Clean names (shared/utilities.py clean_name) against a port of Kodi's CleanString:
