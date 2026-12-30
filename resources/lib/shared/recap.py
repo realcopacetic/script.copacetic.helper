@@ -6,15 +6,13 @@ its watched episodes' plots and its resume point. Nothing unwatched is read.
 """
 
 from datetime import date
-from typing import Callable, NamedTuple
+from typing import NamedTuple
 
 from resources.lib.library.library import fetch_raw
 
 WATCHED = {"field": "playcount", "operator": "greaterthan", "value": "0"}
 PART_WAY = {"field": "inprogress", "operator": "true", "value": ""}
 PROPERTIES = ["episode", "lastplayed", "playcount", "plot", "resume", "season", "title"]
-# The largest unit that counts two or more: its name and days.
-UNITS = (("months", 30), ("weeks", 7), ("days", 1))
 EPISODES = 3
 # More than are told: episodes marked watched together share a date, in no order.
 SPARE = 100
@@ -75,16 +73,16 @@ def recap(episodes: list[dict], today: date, count: int = EPISODES) -> Recap | N
     return Recap(days, stopped, watched[0] if watched else None, told)
 
 
-def ago(days: int, templates: dict[str, str]) -> str:
+def ago(days: int, params: dict[str, str]) -> str:
     """
-    A count of days in its largest unit that reaches two: 50 days is 7 weeks.
+    A count of days in weeks, or in months once they reach two: 50 days is 7 weeks.
 
     :param days: Days gone.
-    :param templates: A text per unit (months, weeks, days), {} its number.
-    :return: The text; "" for a unit with no template.
+    :param params: recap_weeks and recap_months, the skin's wording, {} the number.
+    :return: The text; "" for a unit with no wording.
     """
-    unit, size = next((u, s) for u, s in UNITS if days >= 2 * s or s == 1)
-    return templates.get(unit, "").format(days // size)
+    unit, size = ("months", 30) if days >= 60 else ("weeks", 7)
+    return params.get(f"recap_{unit}", "").format(days // size)
 
 
 def follows(found: Recap, episode_id: int, season: int, number: int) -> bool:
@@ -105,49 +103,46 @@ def follows(found: Recap, episode_id: int, season: int, number: int) -> bool:
     return (season, number) in after
 
 
-def _wording(found: Recap, params: dict[str, str]) -> tuple[str, Callable]:
-    """How long ago in the skin's words, and its naming of an episode."""
-    templates = {unit: params.get(f"recap_{unit}", "") for unit, _ in UNITS}
-    name = params.get("recap_episode", "{season}x{episode:02} {title}").format_map
-    return ago(found.days, templates), name
+def _name(episode: dict, params: dict[str, str]) -> str:
+    """An episode as recap_episode, the skin's wording, names it."""
+    wording = params.get("recap_episode", "{season}x{episode:02} {title}")
+    return wording.format_map(episode)
 
 
-def previously(found: Recap, params: dict[str, str], title: str) -> tuple[str, str]:
+def previously(found: Recap, params: dict[str, str], title: str) -> str:
     """
     The last watched episode in a line, to stand in for an unwatched one's plot.
 
     :param found: The show's recap, with an episode to tell.
-    :param params: recap_previously, with {title}, {ago}, {episode} and {plot}, and
-        the wording properties takes.
+    :param params: recap_previously, with {title}, {episode} and {plot}, and
+        recap_episode.
     :param title: The unwatched episode's own title, for {title}.
-    :return: The line, and how long ago in the skin's words.
+    :return: The line.
     """
-    gone, name = _wording(found, params)
     last = found.told[0]
-    line = params["recap_previously"].format(
-        title=title, ago=gone, episode=name(last), plot=last["plot"]
+    return params["recap_previously"].format(
+        title=title, episode=_name(last, params), plot=last["plot"]
     )
-    return line, gone
 
 
 def properties(found: Recap, params: dict[str, str]) -> dict[str, str]:
     """
     A recap as list item properties: recap (the text, newest episode first),
-    recap_ago, recap_last, and recap_stopped for an episode left part-way.
+    recap_ago, and recap_stopped for an episode left part-way.
 
     :param found: The recap.
-    :param params: recap_days, recap_weeks, recap_months, recap_episode
-        and recap_resume, the skin's wording.
+    :param params: recap_weeks, recap_months, recap_episode and recap_resume,
+        the skin's wording.
     :return: The properties.
     """
-    gone, name = _wording(found, params)
     stopped = found.stopped and params.get("recap_resume", "").format(
         minutes=int(found.stopped["resume"]["position"] // 60),
-        episode=name(found.stopped),
+        episode=_name(found.stopped, params),
     )
     return {
-        "recap": "[CR][CR]".join(f"{name(ep)}[CR]{ep['plot']}" for ep in found.told),
-        "recap_ago": gone,
-        "recap_last": name(found.last),
+        "recap": "[CR][CR]".join(
+            f"{_name(ep, params)}[CR]{ep['plot']}" for ep in found.told
+        ),
+        "recap_ago": ago(found.days, params),
         "recap_stopped": stopped or "",
     }

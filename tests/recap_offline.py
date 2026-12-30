@@ -1,7 +1,7 @@
 """
 Offline checks for the recap (shared/recap.py): only watched episodes are told,
-newest first; an episode left part-way is named, never told; the time away in its
-largest unit; which episode a show goes on with and the line that stands in for
+newest first; an episode left part-way is named, never told; the time away in
+weeks or months; which episode a show goes on with and the line that stands in for
 its plot; and the text clamp's headings rule (shared/text.py fit_paragraphs).
 Run from the helper root:
 python tests/recap_offline.py
@@ -25,7 +25,6 @@ from resources.lib.shared.text import fit_paragraphs  # noqa: E402
 
 TODAY = date(2026, 12, 24)
 WORDS = {
-    "recap_days": "{} days ago",
     "recap_weeks": "{} weeks ago",
     "recap_months": "{} months ago",
     "recap_resume": "{minutes} min into {episode}",
@@ -55,7 +54,6 @@ class RecapTest(unittest.TestCase):
             props["recap"], "2x03 Title 3[CR]Plot 3.[CR][CR]2x02 Title 2[CR]Plot 2."
         )
         self.assertEqual(props["recap_ago"], "7 weeks ago")
-        self.assertEqual(props["recap_last"], "2x03 Title 3")
         self.assertEqual(props["recap_stopped"], "")
 
     def test_part_way_is_named_not_told(self) -> None:
@@ -69,7 +67,6 @@ class RecapTest(unittest.TestCase):
         props = recap.properties(found, WORDS)
         self.assertNotIn("Plot 4", props["recap"])
         self.assertEqual(props["recap_stopped"], "18 min into 2x04 Title 4")
-        self.assertEqual(props["recap_last"], "2x03 Title 3")
 
     def test_nothing_watched_tells_nothing(self) -> None:
         part = [episode(1, "2026-11-06 21:00:00", count=0, position=600)]
@@ -95,7 +92,7 @@ class RecapTest(unittest.TestCase):
         }
         self.assertEqual(
             recap.previously(found, words, "Title 4"),
-            ("Title 4 • Previously, in 2x03 Title 3: Plot 3.", "7 weeks ago"),
+            "Title 4 • Previously, in 2x03 Title 3: Plot 3.",
         )
 
     def test_count(self) -> None:
@@ -106,7 +103,7 @@ class RecapTest(unittest.TestCase):
     def test_last_without_a_plot(self) -> None:
         bare = episode(3, "2026-11-05 21:00:00") | {"plot": "", "episodeid": 30}
         found = recap.recap([bare, episode(2, "2026-11-04 21:00:00")], TODAY)
-        self.assertEqual(recap.properties(found, WORDS)["recap_last"], "2x03 Title 3")
+        self.assertEqual([ep["episode"] for ep in found.told], [2])
         self.assertTrue(recap.follows(found, 40, 2, 4))
 
     def test_played_together_goes_by_number(self) -> None:
@@ -116,17 +113,13 @@ class RecapTest(unittest.TestCase):
             self.assertEqual([ep["episode"] for ep in recap.played(7, 1)], [4, 3, 2])
 
     def test_ago(self) -> None:
-        words = {k.removeprefix("recap_"): v for k, v in WORDS.items()}
         for days, text in (
-            (3, "3 days ago"),
-            (13, "13 days ago"),
             (14, "2 weeks ago"),
             (59, "8 weeks ago"),
             (60, "2 months ago"),
-            (729, "24 months ago"),
             (730, "24 months ago"),
         ):
-            self.assertEqual(recap.ago(days, words), text)
+            self.assertEqual(recap.ago(days, WORDS), text)
 
 
 class Mono:

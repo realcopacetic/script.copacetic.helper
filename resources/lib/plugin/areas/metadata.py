@@ -777,7 +777,7 @@ class MetadataHandlers:
         return found if found and found.told and found.days >= after else None
 
     def _recap(self) -> dict[str, str]:
-        """recap=true: a left show's recap, recap_ago, recap_last and recap_stopped."""
+        """recap=true: a left show's recap, recap_ago and recap_stopped."""
         if not parse_bool(self.params.get("recap")) or not (found := self._left):
             return {}
         from resources.lib.shared import recap
@@ -803,7 +803,8 @@ class MetadataHandlers:
         )
         if not recap.follows(found, to_int(self.dbid), season, number):
             return "", ""
-        return recap.previously(found, self.params, infolabel(f"{target}.Title"))
+        line = recap.previously(found, self.params, infolabel(f"{target}.Title"))
+        return line, recap.ago(found.days, self.params)
 
     @cached_property
     def _album(self) -> dict[str, Any]:
