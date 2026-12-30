@@ -47,7 +47,7 @@ class TextRenderer:
         letter_spacing: float = 0.0,
         scale: int = 1,
         supersample: int = 2,
-        headings: bool = False,
+        heading: tuple[str, int] | None = None,
     ) -> tuple[str, int] | None:
         """
         Rasterise text and return a cached PNG path (cache-first, content-keyed),
@@ -62,7 +62,7 @@ class TextRenderer:
         :param letter_spacing: Tracking as a percentage of font size.
         :param scale: Image pixels per skin pixel (gui_scale).
         :param supersample: Least draw scale over the box (2 = 2x, then down to scale).
-        :param headings: A line after a blank one is a heading (fit_paragraphs).
+        :param heading: Font path and size of the headings (fit_paragraphs).
         :return: (PNG path, height in skin pixels) tuple, or None if nothing rendered.
         """
         if not (text := plain_text(text)):
@@ -78,7 +78,7 @@ class TextRenderer:
             letter_spacing,
             scale,
             supersample,
-            *(("headings",) if headings else ()),
+            *(heading or ()),
         )
 
         try:
@@ -87,19 +87,18 @@ class TextRenderer:
                     return path, -(-im.height // scale)
 
             s = max(scale, supersample)
-            # 0 is basic layout, as load_font: a Pillow with its own HarfBuzz clashes
-            # with Kodi's on Linux and measures every glyph as millions of pixels wide
-            font = ImageFont.truetype(
-                xbmcvfs.translatePath(font_path), font_size * s, layout_engine=0
-            )
+            font = self._font(font_path, font_size * s)
+            heading_font = heading and self._font(heading[0], heading[1] * s)
             ascent, descent = font.getmetrics()
-            natural = ascent + descent
+            # Headings share the text's baselines: a taller one needs room on top.
+            top = max(0, heading_font.getmetrics()[0] - ascent) if heading_font else 0
+            natural = top + ascent + descent
             advance = round(font_size * line_height * s)
             tracking = font_size * s * (letter_spacing / 100.0)
             max_lines = max(1, (max_height * s - natural) // advance + 1)
 
             lines = fit_paragraphs(
-                font, text, box_width * s, max_lines, tracking, headings
+                font, text, box_width * s, max_lines, tracking, heading_font
             )
             if not lines:
                 return None
@@ -109,10 +108,12 @@ class TextRenderer:
             mask = Image.new("L", (w, h), 0)
             draw = ImageDraw.Draw(mask)
             for li, line in enumerate(lines):
-                y = li * advance
+                is_heading = heading_font and not (li and lines[li - 1])
+                face = heading_font if is_heading else font
+                y = li * advance + top + ascent - face.getmetrics()[0]
                 for ci, ch in enumerate(line):
-                    x = round(font.getlength(line[:ci]) + ci * tracking)
-                    draw.text((x, y), ch, font=font, fill=255)
+                    x = round(face.getlength(line[:ci]) + ci * tracking)
+                    draw.text((x, y), ch, font=face, fill=255)
 
             if s > scale:
                 mask = mask.resize((box_width * scale, h * scale // s), Image.LANCZOS)
@@ -126,6 +127,13 @@ class TextRenderer:
         except Exception:
             log.exception(f"{self.__class__.__name__} → Unable to render text")
             return None
+
+    @staticmethod
+    def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
+        """A font file at a size in image pixels."""
+        # 0 is basic layout, as load_font: a Pillow with its own HarfBuzz clashes
+        # with Kodi's on Linux and measures every glyph as millions of pixels wide
+        return ImageFont.truetype(xbmcvfs.translatePath(path), size, layout_engine=0)
 
     def _cache_path(self, *parts: object) -> str:
         """

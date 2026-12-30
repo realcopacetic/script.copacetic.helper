@@ -256,6 +256,7 @@ class LabelHandlers:
         font = self.params.get("text_font", "")
         if not font.lower().endswith((".ttf", ".otf")) and (spec := skin_font(font)):
             font = spec[0]
+        headings = self.params.get("text_headings")
         result = TextRenderer().render(
             text=self.params.get("text", ""),
             font_path=font,
@@ -265,7 +266,7 @@ class LabelHandlers:
             line_height=to_float(self.params.get("text_line_height"), 1.3),
             letter_spacing=to_float(self.params.get("text_letter_spacing"), 0.0),
             scale=gui_scale(),
-            headings=parse_bool(self.params.get("text_headings")),
+            heading=skin_font(headings) if headings else None,
         )
         if not guard.alive():
             return

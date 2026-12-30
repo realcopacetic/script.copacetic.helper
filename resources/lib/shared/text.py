@@ -65,7 +65,7 @@ _INK_OVERHANG = 2
 _SHAPING_ROOM = 0.99
 
 # Bump when fit_lines/wrap_text change so stale clamp results are superseded.
-_CLAMP_VERSION = "6"
+_CLAMP_VERSION = "7"
 
 # Skin authoring resolution; Kodi rasterises fonts at size * ScreenHeight / height.
 _SKIN_WIDTH = 1920
@@ -522,11 +522,12 @@ def fit_lines(
         return wrap_text(font, capped, max_width, tracking)[:max_lines]
 
     lines = lines[:max_lines]
-    last = lines[-1]
+    # A title fills its last line from the next word: an unspaced script's is long.
+    last = lines[-1] if sentences else words[end - len(lines[-1]) :]
     while last and text_width(font, f"{last}{ellipsis}", tracking) > max_width:
         latin = " " in last and last[-1] < "\u2e80"
         last = last.rsplit(" ", 1)[0] if latin else last[:-1]
-    last = last.rstrip(".,;:!?…-–—，。、；：！？").rstrip("\"')]}»”’")
+    last = last.rstrip(" .,;:!?…-–—，。、；：！？").rstrip("\"')]}»”’")
     lines[-1] = f"{last}{ellipsis}"
     return lines
 
@@ -537,7 +538,7 @@ def fit_paragraphs(
     max_width: int,
     max_lines: int,
     tracking: float = 0.0,
-    headings: bool = False,
+    heading_font=None,
 ) -> list[str]:
     """Wrap each line of text alone, as CGUITextLayout::LineBreakText breaks at a
     newline (an empty line stays blank). The paragraph that overflows ends at its last
@@ -548,20 +549,28 @@ def fit_paragraphs(
     :param max_width: Line width ceiling in pixels.
     :param max_lines: Maximum lines to keep.
     :param tracking: Extra pixels inserted between adjacent glyphs.
-    :param headings: A line after a blank one heads what follows, so never ends the text.
+    :param heading_font: Font of the first line and of each after a blank one, which
+        head what follows: kept to one line, and never the text's last.
     :return: At most ``max_lines`` lines, with no blank line at either end.
     """
     lines = []
     for paragraph in text.strip().split("\n"):
         room = max_lines - len(lines)
-        wrapped = wrap_text(font, paragraph, max_width, tracking) or [""]
+        if heading_font and not (lines and lines[-1]):
+            wrapped = fit_lines(
+                heading_font, paragraph, max_width, 1, tracking, sentences=False
+            )
+        else:
+            wrapped = wrap_text(font, paragraph, max_width, tracking)
+        wrapped = wrapped or [""]
         if len(wrapped) <= room:
             lines += wrapped
             continue
         part = fit_lines(font, paragraph, max_width, room, tracking) if room else []
-        if part and (not lines or not part[-1].endswith(DEFAULT_ELLIPSIS)):
+        first = not lines or (heading_font and len(lines) == 1)
+        if part and (first or not part[-1].endswith(DEFAULT_ELLIPSIS)):
             lines += part
-        elif headings and lines[-2:-1] == [""]:
+        elif heading_font and lines[-2:-1] == [""]:
             lines.pop()
         break
     while lines and not lines[-1]:
