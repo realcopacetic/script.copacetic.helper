@@ -31,8 +31,11 @@ from resources.lib.shared.wikidata_details import (
 # (TTL_DOWN after a refusal). Raise the version when a look covers more.
 CHECKED = "wikidata:linked:3"
 # api_cache row: each media's library titles, {dbid: [id, title]}, and when each id was
-# last asked about. Raise the version when a title is asked for more.
-TITLES = "wikidata:linked:titles:2"
+# last asked about, under ASKED.
+TITLES = "wikidata:linked:titles"
+# Raise the version when a title is asked for more: all are asked again, their links
+# kept until answered.
+ASKED = "asked:2"
 METHODS = {
     "movie": "VideoLibrary.GetMovies",
     "tvshow": "VideoLibrary.GetTVShows",
@@ -130,8 +133,9 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
             return
         rows = [(row, ids) for row in rows if any(ids := _ids(row))]
         titles = {tmdb or imdb: (tmdb, imdb) for _, (tmdb, imdb) in rows}
-        old = kept.get(media, {}).get("asked", {})
-        asked = {uid: when for uid, when in old.items() if uid in titles}
+        old = kept.get(media, {"titles": {}})
+        gone = {uid for uid, _ in old["titles"].values()} - titles.keys()
+        asked = {u: when for u, when in old.get(ASKED, {}).items() if u in titles}
         kept[media] = {
             "titles": {
                 str(row[f"{media}id"]): [
@@ -140,9 +144,9 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
                 ]
                 for row, (tmdb, imdb) in rows
             },
-            "asked": asked,
+            ASKED: asked,
         }
-        for batch in _batches(old.keys() - titles.keys()):
+        for batch in _batches(gone):
             links.put(media, dict.fromkeys(batch, ()))
             landed()
         # Kept before any refusal, or each look would find the same ones gone.
@@ -165,7 +169,7 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
                 links.put(media, {uid: found.get(uid, ()) for uid in done})
                 for uid in done:
                     del left[uid]
-                    kept[media]["asked"][uid] = int(time.time())
+                    kept[media][ASKED][uid] = int(time.time())
                 cache.put(TITLES, kept, wikidata.TTL_HIT)
                 landed()
     if cache.get(CHECKED):
