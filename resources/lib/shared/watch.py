@@ -551,9 +551,27 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
     return picks
 
 
+def showing(
+    filters: list[dict], max_age: int | None, picks: Iterable[Sequence]
+) -> Sequence | None:
+    """
+    The pick tonight's row showed last today, so it doesn't change as the evening
+    leaves less time.
+
+    :param filters: The row's rules (kept).
+    :param max_age: The row's age (kept).
+    :param picks: The day's shortlist.
+    :return: Its shortlist entry; None before the day's first.
+    """
+    today = day_of(datetime.now())
+    shown = lately(ApiCacheHandler(), scope(filters, max_age))[-1:]
+    return next((pick for pick in picks if [today, *pick[:2]] in shown), None)
+
+
 def note_shown(filters: list[dict], max_age: int | None, pick: Sequence) -> None:
     """
-    Remember the pick tonight's row showed, so the next SHOWN days draw another.
+    Remember the pick tonight's row showed, as the last: today's loads keep it
+    (showing) and the next SHOWN days draw another.
 
     :param filters: The row's rules (kept).
     :param max_age: The row's age (kept).
@@ -561,5 +579,6 @@ def note_shown(filters: list[dict], max_age: int | None, pick: Sequence) -> None
     """
     store, key = ApiCacheHandler(), scope(filters, max_age)
     shown, entry = lately(store, key), [day_of(datetime.now()), *pick[:2]]
-    if entry not in shown:
-        store.put(f"{key}:shown", [*shown, entry], SHOWN * 86400)
+    if entry not in shown[-1:]:
+        others = [other for other in shown if other != entry]
+        store.put(f"{key}:shown", [*others, entry], SHOWN * 86400)

@@ -4,8 +4,8 @@ from films and shows watched lately, each pick with its strongest tie, a title o
 "because" card only, the director most watched lately, the gems; children's films kept
 apart from the rest; under an age, nothing above it or unrated seeds or is picked;
 tonight's shortlist repeats within a day, puts the last days' picks last (a show on the
-go stays), puts a show last watched of an evening first on a night before work, and its
-pick ends in time; a small, unwatched or fully watched library; the rows built from the
+go stays), puts a show last watched of an evening first on a night before work; its pick
+ends in time and, once shown, holds until it's watched or the day turns; a small, unwatched or fully watched library; the rows built from the
 day's picks (plugin/areas/widgets.py) without what was watched or removed since, a
 card's path opening its own list through the real parser.
 Run from the helper root: python tests/watch_offline.py
@@ -220,6 +220,19 @@ class Watch(unittest.TestCase):
             watch.lately(watch.ApiCacheHandler(), watch.scope([], None)), []
         )
 
+    def test_the_last_pick_shown_today_holds(self):
+        picks = [["movie", 16, "Manhunter", "", 170], ["movie", 2, "Collateral", "", 100]]  # fmt: skip
+        self.assertIsNone(watch.showing([], None, picks))
+        for pick in (*picks, picks[0]):
+            watch.note_shown([], None, pick)
+            self.assertEqual(watch.showing([], None, picks), pick)
+        Clock.at = NOW + timedelta(hours=8)  # 03:30, the same evening
+        self.assertEqual(watch.showing([], None, picks), picks[0])
+        self.assertIsNone(watch.showing([], 8, picks))  # another age's row
+        self.assertIsNone(watch.showing([], None, picks[1:]))  # no longer listed
+        Clock.at = NOW + timedelta(hours=9)
+        self.assertIsNone(watch.showing([], None, picks))
+
     def test_the_day_turns_at_four_even_in_its_first_second(self):
         watch.kept([], None)
         key = watch.scope([], None)
@@ -323,9 +336,10 @@ class Rows(unittest.TestCase):
     ]  # fmt: skip
 
     def setUp(self):
-        self.noted, self.cards = [], []
+        self.noted, self.cards, self.shown = [], [], None
         for target, name, value in (
             (watch, "kept", lambda *scope: json.loads(json.dumps(self.PICKS))),
+            (watch, "showing", lambda *args: self.shown),
             (watch, "note_shown", lambda *args: self.noted.append(args[-1][:2])),
             (widgets, "fetch_raw", lambda *args, **kwargs: self.LIBRARY),
             (widgets, "set_plugincontent", mock.Mock()),
@@ -347,6 +361,16 @@ class Rows(unittest.TestCase):
     def test_tonight_moves_past_watched_and_removed(self):
         self.assertEqual([path for path, *_ in self.handler.tonight()], ["Left"])
         self.assertEqual(self.noted, [["movie", 3]])
+
+    def test_tonight_keeps_the_pick_shown_until_it_is_watched(self):
+        late = ["movie", 4, "Too", "d", 240]  # past bedtime, shown since the afternoon
+        picks = self.PICKS | {"tonight": [*self.PICKS["tonight"], late]}
+        with mock.patch.object(watch, "kept", lambda *scope: json.loads(json.dumps(picks))):  # fmt: skip
+            self.assertEqual([path for path, *_ in self.handler.tonight()], ["Left"])
+            self.shown = late
+            self.assertEqual([path for path, *_ in self.handler.tonight()], ["Too"])
+            self.shown = ["movie", 1, "Watched", "a", 100]
+            self.assertEqual([path for path, *_ in self.handler.tonight()], ["Left"])
 
     def test_a_mix_lists_what_is_left_in_its_order(self):
         self.assertEqual(

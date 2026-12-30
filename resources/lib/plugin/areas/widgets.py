@@ -402,19 +402,21 @@ class WidgetHandlers:
     @log.duration
     def tonight(self) -> list[DirectoryItem] | None:
         """
-        One film or episode for this evening, kept for the day (shared.watch): the
-        first of its shortlist that ends in time and is still unwatched, its reason
-        the item's `reason`. max_age=N keeps to age ratings that allow age N.
+        One film or episode for this evening (shared.watch): the one shown today
+        while still unwatched, else the first of the day's shortlist that ends in time,
+        its reason the item's `reason`. max_age=N keeps to age ratings that allow age N.
         """
         set_plugincontent(content="videos", category=ADDON.getLocalizedString(32869))
         scope = self._watch_scope
         picks = watch.kept(*scope)["tonight"]
-        while pick := watch.fitting(picks, datetime.now()):
+        pick = watch.showing(*scope, picks)
+        while pick := pick or watch.fitting(picks, datetime.now()):
             kind, *named = pick[:4]
             if items := self._watch_items(kind, [named], episodes=True):
                 watch.note_shown(*scope, pick)
                 return items
             picks.remove(pick)
+            pick = None
         return None
 
     @log.duration
