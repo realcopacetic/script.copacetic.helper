@@ -284,8 +284,8 @@ Up to six mix cards, drawn and kept with [`tonight`](#tonight)'s pick: "Because 
 watched …" for movies and a TV show watched in the last 60 days, "More from" a director,
 and "Forgotten gems" (rated 7 or more, yours for over a year, never watched). A mix holds
 4 to 12 titles when drawn; those watched or removed since are left out. Each card opens
-its list ([`watch_mix`](#watch_mix)). `ListItem.Property(reason)` is its length ("Mix · 12
-films") and the plot names its first titles. Its art is the first title's poster, fanart
+its list ([`watch_mix`](#watch_mix)). `ListItem.Property(reason)` is its length ("12
+Movies") and the plot names its first titles. Its art is the first title's poster, fanart
 and landscape, with the first six titles' fanart as square multiart (`square`, `square1` …).
 
 Takes `limit` (most cards) and [`tonight`](#tonight)'s params.

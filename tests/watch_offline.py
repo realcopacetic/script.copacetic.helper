@@ -356,7 +356,8 @@ class Rows(unittest.TestCase):
             (widgets, "set_plugincontent", mock.Mock()),
             (widgets, "build_items", lambda rows, *_, **__: [(row["label"], mock.Mock(), False) for row in rows]),
             (widgets, "ListItem", self.card),
-            (widgets, "ADDON", mock.Mock(getLocalizedString=lambda n: {32840: "%s and %s.", 32874: "Mix %s"}.get(n, "%s"))),
+            (widgets, "ADDON", mock.Mock(getLocalizedString=lambda n: {32840: "%s and %s."}.get(n, "%s"))),
+            (widgets, "getLocalizedString", {342: "Movies"}.get),
         ):  # fmt: skip
             patch = mock.patch.object(target, name, value)
             patch.start()
@@ -415,7 +416,7 @@ class Rows(unittest.TestCase):
         self.assertEqual(len(rows), 1)  # the other card has nothing left
         self.assertIn("info=watch_mix&key=k", rows[0][0])
         card = self.cards[0]
-        card.setProperty.assert_called_once_with("reason", "Mix 2")
+        card.setProperty.assert_called_once_with("reason", "2 Movies")
         art = card.setArt.call_args[0][0]
         self.assertEqual(
             (art["poster"], art["square"], art["square1"]), ("p3", "f3", "p4")
