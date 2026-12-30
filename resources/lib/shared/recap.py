@@ -9,6 +9,7 @@ from datetime import date
 from typing import NamedTuple
 
 from resources.lib.library.library import fetch_raw
+from resources.lib.shared.text import plain_text
 
 WATCHED = {"field": "playcount", "operator": "greaterthan", "value": "0"}
 PART_WAY = {"field": "inprogress", "operator": "true", "value": ""}
@@ -140,8 +141,11 @@ def properties(found: Recap, params: dict[str, str]) -> dict[str, str]:
         episode=_name(found.stopped, params),
     )
     return {
+        # A plot's own line breaks go: a line after a blank one reads as a heading.
         "recap": "[CR][CR]".join(
-            f"{_name(ep, params)}[CR]{ep['plot']}" for ep in found.told
+            f"{_name(ep, params)}[CR]"
+            + " ".join(filter(None, plain_text(ep["plot"]).splitlines()))
+            for ep in found.told
         ),
         "recap_ago": ago(found.days, params),
         "recap_stopped": stopped or "",

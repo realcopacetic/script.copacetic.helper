@@ -74,6 +74,11 @@ class RecapTest(unittest.TestCase):
         self.assertIsNone(recap.recap([], TODAY))
         self.assertIsNone(recap.recap([episode(1, "")], TODAY))
 
+    def test_a_plot_is_one_line(self) -> None:
+        told = episode(3, "2026-11-05 21:00:00") | {"plot": "One\u00a0!\r\n\r\nTwo."}
+        props = recap.properties(recap.recap([told], TODAY), WORDS)
+        self.assertEqual(props["recap"], "2x03 Title 3[CR]One\u00a0! Two.")
+
     def test_follows(self) -> None:
         watched = [episode(3, "2026-11-05 21:00:00") | {"episodeid": 30}]
         found = recap.recap(watched, TODAY)
@@ -134,15 +139,32 @@ class HeadingsTest(unittest.TestCase):
     TEXT = "One\nFirst plot here.\n\nTwo\nSecond plot that is far too long to fit."
 
     def test_heading_never_ends_the_text(self) -> None:
-        kept = fit_paragraphs(Mono(), self.TEXT, 200, 4, headings=True)
+        kept = fit_paragraphs(Mono(), self.TEXT, 200, 4, heading_font=Mono())
         self.assertEqual(kept, ["One", "First plot here."])
+
+    def test_a_long_heading_keeps_to_one_line(self) -> None:
+        text = "An episode name too long\nPlot."
+        kept = fit_paragraphs(Mono(), text, 200, 5, heading_font=Mono())
+        self.assertEqual(kept, ["An episode name...", "Plot."])
+
+    def test_a_long_unspaced_heading_fills_its_line(self) -> None:
+        text = "1x01 " + "\u8a9e" * 30 + "\nPlot."
+        kept = fit_paragraphs(Mono(), text, 200, 5, heading_font=Mono())
+        self.assertEqual(kept, ["1x01 " + "\u8a9e" * 12 + "...", "Plot."])
+
+    def test_a_first_plot_without_a_sentence_end_stays(self) -> None:
+        text = "One\n" + "word " * 30 + "\n\nTwo\nPlot."
+        kept = fit_paragraphs(Mono(), text, 200, 3, heading_font=Mono())
+        self.assertEqual(kept[0], "One")
+        self.assertEqual(len(kept), 3)
 
     def test_off_by_default(self) -> None:
         kept = fit_paragraphs(Mono(), self.TEXT, 200, 4)
         self.assertEqual(kept, ["One", "First plot here.", "", "Two"])
 
     def test_whole_blocks_stay(self) -> None:
-        kept = fit_paragraphs(Mono(), "One\nPlot.\n\nTwo\nPlot.", 200, 5, headings=True)
+        text = "One\nPlot.\n\nTwo\nPlot."
+        kept = fit_paragraphs(Mono(), text, 200, 5, heading_font=Mono())
         self.assertEqual(kept, ["One", "Plot.", "", "Two", "Plot."])
 
 
