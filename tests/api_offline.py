@@ -1942,6 +1942,7 @@ class AudienceTest(unittest.TestCase):
             "": None,
         }.items():
             self.assertEqual(audience.rated_age(mpaa), age, mpaa)
+        self.assertEqual([*audience.rated_ages("UK:15 / US:R")], [15, 17])
 
     def test_same_audience(self):
         titles = {

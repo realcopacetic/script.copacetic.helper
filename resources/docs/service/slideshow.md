@@ -20,7 +20,7 @@ All properties on this page are on the Home window (`10000`).
 - Whenever the active skin changes, and when the service stops (by
   [its next start](index.md#when-the-active-skin-changes-or-the-service-stops)), every
   property below is cleared. If the new skin opts in, its first slide follows at once.
-- When the source settings change, the next slide is published at once from the new
+- When the source settings or the age limit change, the next slide is published at once from the new
   source, unless the slideshow is paused or held; then it waits until it resumes.
 - When `slideshow_artwork_params` changes, the current slide's darken is worked out and
   published again on the loop's next pass, up to a second later, not at the next slide,
@@ -107,7 +107,7 @@ clears every property and deletes the file.
 
 A slide is kept only once the service knows no build is due. It keeps a new one, the
 next slide it publishes over Home, after a build, an update of the skin or the helper,
-a change of source or a [`clear_cache`](../script/actions.md#clear_cache).
+a change of source or age limit, or a [`clear_cache`](../script/actions.md#clear_cache).
 
 ## A picture for the next start
 
@@ -143,6 +143,8 @@ texture a `fallback`. The login screen's profile pictures are blurred the same w
 | `slideshow_source` | Skin string | `global`, `videos`, `movies`, `tvshows`, `artists`, `music`, `custom` | `global` | Where the fanart comes from. |
 | `slideshow_path` | Skin string | Any path Kodi can list: folder, playlist, library node, plugin | empty | Used when `slideshow_source` is `custom`. Empty means no slides. |
 | `slideshow_interval` | Skin string | Whole number of seconds | `5` | Time between slides. |
+| `slideshow_max_age` | Skin string | Whole number | empty | The [age limit](#age-limit), for both schedules. Anything else, such as `off`, sets none. |
+| `slideshow_unrated` | Skin setting (bool) | — | off | Under an age limit, also show art with no age rating. |
 | `slideshow2` | Skin setting (bool) | — | off | Turns on a second schedule with its own source. |
 | `slideshow2_source` | Skin string | As `slideshow_source` | `global` | Source for the second schedule. |
 | `slideshow2_path` | Skin string | As `slideshow_path` | empty | Path for the second schedule. |
@@ -178,6 +180,25 @@ entries of the path and picks 20 of those that have art, so a folder that also h
 videos, subfolders or other files still fills a batch. A library path (`videodb://`,
 `musicdb://`, `library://` or a `.xsp` smart playlist) lists 20, as Kodi looks up each
 listed item's art in the library.
+
+### Age limit
+
+With `slideshow_max_age` set, only films and TV shows whose age rating allows that age
+are shown: `8` keeps U, G and PG, `13` adds 12A and PG-13. The rating is the library's
+own text, read as `max_age` reads it for [Tonight](../plugins/library.md), but where it
+names several (`UK:15 / US:R`) the oldest counts. What has no rating, or one that isn't
+known, is left out unless `slideshow_unrated` is on. That includes music artists and
+pictures, so a source of only those shows nothing.
+
+The ratings a library uses are read again at most every ten minutes, so a film with a
+rating no other film has can take that long to appear. A `custom` path of any kind
+lists 200 random entries and keeps those within the limit. A path with nothing within
+it is looked at again every minute, or every interval if that is longer.
+
+When the limit or `slideshow_unrated` changes, the slide kept
+[from the last session](#the-last-sessions-slide) and
+[the splash's picture](#a-picture-for-the-next-start) are deleted at once, also while the
+slideshow is paused or held, and the next slides take their place.
 
 ### Two schedules
 

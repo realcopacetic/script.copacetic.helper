@@ -15,11 +15,12 @@ import xbmcvfs
 from resources.lib.art import policy
 from resources.lib.art.editor import ImageEditor
 from resources.lib.art.opts import ArtOpts
-from resources.lib.art.splash import save_splash
+from resources.lib.art.splash import drop_splash, save_splash
 from resources.lib.service.kept import KEPT, PROPS, build_marks
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
+from resources.lib.shared.audience import rated_ages
 from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.utilities import (
@@ -66,6 +67,10 @@ class Slideshow:
     LATE = 60
     # Seconds until the slide after it at most, or between looks at such a source.
     KEPT_WAIT = 30
+    # Seconds before the library's age ratings are read again.
+    RATINGS_FOR = 600
+    # Seconds between looks at a custom source the age limit leaves empty.
+    LIMITED_WAIT = 60
 
     LIBRARY_MAP = {"movies": "movies", "tvshows": "tvshows", "music": "artists"}
     TYPE_MAP = {
@@ -97,6 +102,10 @@ class Slideshow:
         self.art = []
         self.seen = set()
         self.profile = None
+        # The age limit last seen, as _config ends with it.
+        self.limit = None
+        # The library's age ratings within the limit: {art_type: (when read, ratings)}.
+        self.ratings = {}
         self.next_slide_at = 0.0
         # A slide came due while paused.
         self.held = False
@@ -124,12 +133,17 @@ class Slideshow:
         one rest first as a window opens on it or a pause ends; when only the
         skin's params change, republish its darken, also under a paused visualisation.
         """
+        config = self._config()
+        if config[2:] != self.limit:
+            if self.limit:
+                self._drop_saved()
+            self.limit = config[2:]
         if self.settled and self.unkept:
             unkept, self.unkept = self.unkept, None
             self._keep(*unkept)
         now = time.monotonic()
         # 0.0 is the service asking for a slide at once.
-        forced = not self.next_slide_at or self._config() != self.profile
+        forced = not self.next_slide_at or config != self.profile
         due = forced or now >= self.next_slide_at
         query = infolabel("Window(home).Property(slideshow_artwork_params)")
         moved = bool(self.shown) and query != self.query
@@ -173,6 +187,8 @@ class Slideshow:
         profile = self._config()
         changed = profile != self.profile
         if changed or not self.art:
+            if changed:
+                self.ratings = {}
             self.profile = profile
             self._fetch_batch()
         interval = self._interval()
@@ -180,6 +196,8 @@ class Slideshow:
         start = time.monotonic()
         self.next_slide_at = start + interval
         if not self.art:
+            if profile[0] == "custom" and profile[2] is not None:
+                self.next_slide_at = start + max(interval, self.LIMITED_WAIT)
             if changed or self.kept_until and start >= self.kept_until:
                 clear_slides()
                 self.shown = self.kept_until = self.kept_for = None
@@ -212,6 +230,16 @@ class Slideshow:
             elif self.art:
                 self.next_slide_at = start
 
+    def _drop_saved(self) -> None:
+        """
+        Delete the pictures saved for the next start, which a new age limit may rule
+        out: at once, as Kodi may close before a paused slideshow shows another.
+        """
+        self.unkept = self.kept_for = None
+        self.splash_due = True
+        xbmcvfs.delete(KEPT)
+        drop_splash()
+
     def _keep(self, item: dict, fanart: str, query: str, slide: dict) -> None:
         """
         Keep a slide for the next start to show before anything is imported: the first
@@ -238,16 +266,21 @@ class Slideshow:
         write_json(xbmcvfs.translatePath(KEPT), record)
         self.kept_for = marks, self.profile
 
-    def _config(self) -> tuple[str, str]:
+    def _config(self) -> tuple[str, str, int | None, bool]:
         """
-        Resolve the active profile (source type, custom path).
+        Resolve the active profile (source type, custom path) and the age limit.
 
-        :return: Tuple of (type, path) for the current time of day.
+        :return: Tuple of (type, path) for the current time of day, then the oldest age
+            rating shown (None for any) and whether art with none shows under a limit.
         """
         sfx = self._active_suffix()
         stype = infolabel(f"Skin.String(slideshow{sfx}_source)").lower() or "global"
         path = infolabel(f"Skin.String(slideshow{sfx}_path)")
-        return stype, path
+        limit = to_int(infolabel("Skin.String(slideshow_max_age)"), None)
+        unrated = limit is not None and bool(
+            infolabel("Skin.HasSetting(slideshow_unrated)")
+        )
+        return stype, path, limit, unrated
 
     def _active_suffix(self) -> str:
         """
@@ -295,7 +328,7 @@ class Slideshow:
         Refill self.art from the active profile's source, preferring items
         not yet shown this cycle. Seen resets when a cycle completes.
         """
-        stype, path = self.profile
+        stype, path = self.profile[:2]
         self.art = []
         if stype == "custom":
             if path:
@@ -331,12 +364,27 @@ class Slideshow:
 
         :param art_types: Library targets from _art_types().
         """
+        limited = self.profile[2] is not None
         for art_type in art_types:
             dbtype = "Audio" if art_type == "artists" else "Video"
+            rated = None
+            if limited and dbtype == "Video":
+                if not (ratings := self._ratings(art_type)):
+                    continue
+                # A rule each: Kodi drops an empty value from a list of them.
+                rated = {
+                    "or": [
+                        {"field": "mpaarating", "operator": "is", "value": mpaa}
+                        for mpaa in ratings
+                    ]
+                }
+            elif not self._allows(""):
+                continue
             query = json_call(
                 f"{dbtype}Library.Get{art_type}",
                 properties=["art"],
                 sort={"method": "random"},
+                query_filter=rated,
                 limit=self.BATCH_SIZE,
                 parent="slideshow_fetch",
             )
@@ -350,25 +398,67 @@ class Slideshow:
                 if result.get("art", {}).get("fanart")
             )
 
+    def _ratings(self, art_type: str) -> list[str]:
+        """
+        The library's own age ratings within the limit, as written, for Kodi to filter
+        by. Kept for RATINGS_FOR, as reading them lists the whole library.
+
+        :param art_type: "movies" or "tvshows".
+        :return: The ratings; an empty one stands for titles with none.
+        """
+        read, ratings = self.ratings.get(art_type, (0.0, []))
+        if not read or time.monotonic() - read >= self.RATINGS_FOR:
+            query = json_call(
+                f"VideoLibrary.Get{art_type}",
+                properties=["mpaa"],
+                parent="slideshow_ratings",
+            )
+            # A library that didn't answer is asked again with the next batch.
+            if not (rows := query.get("result", {}).get(art_type)):
+                return []
+            found = {row["mpaa"] for row in rows}
+            ratings = [mpaa for mpaa in found if self._allows(mpaa)]
+            self.ratings[art_type] = time.monotonic(), ratings
+        return ratings
+
+    def _allows(self, mpaa: str) -> bool:
+        """
+        Whether art with an age rating may show: the oldest age it names counts.
+
+        :param mpaa: The rating as the library holds it, empty for none.
+        :return: True when within the limit, or when there is no limit.
+        """
+        limit, unrated = self.profile[2:]
+        if limit is None:
+            return True
+        age = max(rated_ages(mpaa), default=None)
+        return unrated if age is None else age <= limit
+
     def _fetch_custom(self, path: str) -> None:
         """
         Fetch art from a user path (library node, xsp, plugin, folder) in a
         single directory listing. A picture file with no art is its own fanart.
-        Outside the library, more entries are listed than a batch needs.
+        Outside the library, or under an age limit, more are listed than a batch needs.
 
         :param path: Custom source path from skin settings.
         """
         # Kodi reads a protocol in any case (CURL::SetProtocol lower-cases it).
         lowered = path.lower()
         library = lowered.startswith(self.LIBRARY_PATHS) or lowered.endswith(".xsp")
+        limited = self.profile[2] is not None
         query = json_call(
             "Files.GetDirectory",
-            params={"directory": path, "properties": ["art"]},
+            params={
+                "directory": path,
+                "properties": ["art", "mpaa"] if limited else ["art"],
+            },
             sort={"method": "random"},
-            limit=self.BATCH_SIZE if library else self.CUSTOM_WINDOW,
+            limit=self.BATCH_SIZE if library and not limited else self.CUSTOM_WINDOW,
             parent="slideshow_fetch",
         )
         for result in query.get("result", {}).get("files", []):
+            if not self._allows(result.get("mpaa", "")):
+                continue
             art, file = result.get("art", {}), result["file"]
             picture = file.lower().endswith(self.PICTURE_EXTENSIONS) and (
                 # Wrapped like Kodi's own art.
