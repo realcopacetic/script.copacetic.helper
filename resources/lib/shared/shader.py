@@ -51,7 +51,7 @@ def write_shader(
     path = Path(xbmcvfs.translatePath(source))
     text = re.sub(
         r'(?m)^#include "(.+)"$',
-        lambda line: path.with_name(line[1]).read_text(encoding="utf-8"),
+        lambda line: (path.parent / line[1]).read_text(encoding="utf-8"),
         path.read_text(encoding="utf-8"),
     )
     for name, value in defines.items():
