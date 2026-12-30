@@ -14,6 +14,9 @@ library infolabels and artwork, so your existing layouts work with them.
 | `random_tvshows` | TV shows in random order. |
 | `random_albums` | Music library albums in random order. |
 | `rediscover` | Library songs you haven't played in 90 days that you played five times or more, or liked, in random order. |
+| `tonight` | One movie or episode for this evening, with the reason it was picked. |
+| `watch_mixes` | Today's movie and TV mixes from what you watched, a card each. |
+| `watch_mix` | The movies or TV shows of one of those cards. |
 | `daily_mixes` | Today's mixes from your listening: one card per leading genre. |
 | `daily_mix` | The songs of one of those cards, in play order. |
 | `random_genre` | Movies, TV shows, albums or artists from one genre, the genre itself picked at random. |
@@ -248,6 +251,47 @@ content is `songs`.
 ```xml
 <content sortby="userpreference">plugin://script.copacetic.helper/?info=rediscover&amp;limit=20&amp;randomise=$INFO[Window(home).Property(my_random_seed)]</content>
 ```
+
+## `tonight`
+
+One movie you haven't watched, or the next episode of a TV show you are watching, that
+ends by 23:30 (00:30 on Friday and Saturday); before 18:00 it counts from 20:00. When
+nothing ends in time it is the shortest. `ListItem.Property(reason)` says why, in the
+user's language: "Because you watched Heat", "New this week", "Yours since 2019, never
+watched", "Carry on with Severance". It is empty for a movie picked only for its rating.
+
+The picks are drawn from the library's own play dates, genres, people and ratings the
+first time the list loads in a day and kept until 04:00, so a reload gives the same
+one until it is watched. A movie shown isn't picked again for a week while there are
+others. Children's movies are only picked when one was watched lately. Nothing is sent
+anywhere.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `max_age` | whole number | — | Leave out titles whose age rating is above this age, and titles with none. Anything else, such as `off`, leaves nothing out. |
+| `folders`, `folders_mode` | path fragments; `hide` | — | Keep to some folders, as [`in_progress`](#in_progress) does. |
+
+```xml
+<content sortby="userpreference">plugin://script.copacetic.helper/?info=tonight&amp;day=$INFO[System.Date(dd)]</content>
+```
+
+## `watch_mixes`
+
+Up to six mix cards, drawn and kept with [`tonight`](#tonight)'s pick: "Because you
+watched …" for movies and a TV show watched in the last 60 days, "More from" a director,
+and "Forgotten gems" (rated 7 or more, yours for over a year, never watched). A mix holds
+4 to 12 titles when drawn; those watched or removed since are left out. Each card opens
+its list ([`watch_mix`](#watch_mix)). `ListItem.Property(reason)` is its length ("Mix · 12
+films") and the plot names its first titles. Its art is the first title's poster, fanart
+and landscape, with the first six titles' fanart as square multiart (`square`, `square1` …).
+
+Takes `limit` (most cards) and [`tonight`](#tonight)'s params.
+
+## `watch_mix`
+
+The titles of one [`watch_mixes`](#watch_mixes) card, the best match first, each with its
+own `ListItem.Property(reason)` ("Also by Michael Mann"). A card's path holds the `key` it
+needs and the row's params, so don't build it yourself.
 
 ## `daily_mixes`
 
@@ -952,6 +996,8 @@ example `icons/SpinnerGap.png` for Continue watching).
 | Videos | Random TV shows | `info=random_tvshows&limit=20` |
 | Videos | Random genre - movies | `info=random_genre&type=movie&limit=20` |
 | Videos | Random genre - TV shows | `info=random_genre&type=tvshow&limit=20` |
+| Videos | Tonight | `info=tonight` |
+| Videos | For you | `info=watch_mixes` |
 | Music | Speed dial | `info=speed_dial` |
 | Music | Rediscover | `info=rediscover&limit=20` |
 | Music | Random albums | `info=random_albums&limit=20` |

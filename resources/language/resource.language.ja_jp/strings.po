@@ -1402,6 +1402,96 @@ msgctxt "#32868"
 msgid "Couldn't save the playlist"
 msgstr "プレイリストを保存できませんでした"
 
+#. The name of a Home row holding one film or episode picked for this evening.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32869"
+msgid "Tonight"
+msgstr "今夜の1本"
+
+#. A mix's name and a pick's reason; %s is a film or show the user watched lately. Reads "Because you watched Heat".
+#: /resources/lib/shared/watch.py
+msgctxt "#32870"
+msgid "Because you watched %s"
+msgstr "「%s」を見た方へ"
+
+#. A mix's name; %s is a director.
+#: /resources/lib/shared/watch.py
+msgctxt "#32871"
+msgid "More from %s"
+msgstr "%sのほかの作品"
+
+#. A mix's name: good films the user has owned for over a year and never watched.
+#: /resources/lib/shared/watch.py
+msgctxt "#32872"
+msgid "Forgotten gems"
+msgstr "埋もれた名作"
+
+#. The name of a Home row of film and TV mixes made from what the user watched.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32873"
+msgid "For you"
+msgstr "あなたへのおすすめ"
+
+#. A mix card's small line; %s is a number.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32874"
+msgid "Mix · %s films"
+msgstr "ミックス · 映画%s本"
+
+#. Why a film was picked, in a few words; %s is a director.
+#: /resources/lib/shared/watch.py
+msgctxt "#32875"
+msgid "Also by %s"
+msgstr "同じ監督: %s"
+
+#. Why a film was picked, in a few words; %s is an actor.
+#: /resources/lib/shared/watch.py
+msgctxt "#32876"
+msgid "With %s"
+msgstr "出演: %s"
+
+#. Why a film was picked, in a few words; %s is a film of the same series.
+#: /resources/lib/shared/watch.py
+msgctxt "#32877"
+msgid "Same series as %s"
+msgstr "「%s」と同じシリーズ"
+
+#. Why a title was picked; first %s: one or two genres, second %s: a film or show the user watched. Reads "Crime · Thriller, like Heat".
+#: /resources/lib/shared/watch.py
+msgctxt "#32878"
+msgid "%s, like %s"
+msgstr "%s（「%s」に似た作品）"
+
+#. Why a show was picked, in a few words; %s is a TV network.
+#: /resources/lib/shared/watch.py
+msgctxt "#32879"
+msgid "Also on %s"
+msgstr "同じ放送局: %s"
+
+#. Why a film was picked, in a few words; %s is the year it joined the library.
+#: /resources/lib/shared/watch.py
+msgctxt "#32880"
+msgid "Yours since %s, never watched"
+msgstr "%s年に追加、未視聴"
+
+#. Why a film was picked, in a few words.
+#: /resources/lib/shared/watch.py
+msgctxt "#32881"
+msgid "New this week"
+msgstr "今週の新着"
+
+#. Why an episode was picked; %s is a show the user is part way through.
+#: /resources/lib/shared/watch.py
+msgctxt "#32882"
+msgid "Carry on with %s"
+msgstr "「%s」の続き"
+
+#. A mix card's small line; %s is a number.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32883"
+msgid "Mix · %s shows"
+msgstr "ミックス · 番組%s本"
+
 
 
 
