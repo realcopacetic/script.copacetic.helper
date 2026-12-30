@@ -33,7 +33,6 @@ from resources.lib.shared.utilities import (
     to_int,
 )
 
-# Titles story_titles asks for in one call.
 TITLES_ASKED = 500
 METHODS = {"movie": "VideoLibrary.GetMovies", "tvshow": "VideoLibrary.GetTVShows"}
 

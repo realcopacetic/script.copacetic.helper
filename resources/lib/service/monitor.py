@@ -253,7 +253,7 @@ class Monitor(xbmc.Monitor):
                 )
                 self.waitForAbort(1)
         # A log off from a key press holds the GUI lock until this stop times
-        # out (M836): the next start clears Home's properties instead.
+        # out: the next start clears Home's properties instead.
         if self.player_monitor:
             self._deactivate(gui=False)
         log.info(f"{self.__class__.__name__} → Stopped")

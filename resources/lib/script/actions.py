@@ -1711,7 +1711,6 @@ _TITLE_LISTINGS = {
     "musicvideo": ("Videos", "videodb://musicvideos/titles/", "title"),
     "album": ("Music", "musicdb://albums/", "album"),
 }
-# Home property set while a library_open runs.
 _LIBRARY_OPENING = "helper_library_opening"
 
 
