@@ -6,6 +6,7 @@ publishes one set of window properties per slide on an interval. Run by
 service/monitor.py.
 """
 
+import math
 import random
 import time
 from urllib.parse import parse_qsl, quote
@@ -102,7 +103,7 @@ class Slideshow:
         self.art = []
         self.seen = set()
         self.profile = None
-        # The age limit last seen, as _config ends with it.
+        # The age limit last seen, in a tuple; None before the first look.
         self.limit = None
         # The library's age ratings within the limit: {art_type: (when read, ratings)}.
         self.ratings = {}
@@ -266,21 +267,18 @@ class Slideshow:
         write_json(xbmcvfs.translatePath(KEPT), record)
         self.kept_for = marks, self.profile
 
-    def _config(self) -> tuple[str, str, int | None, bool]:
+    def _config(self) -> tuple[str, str, int | None]:
         """
         Resolve the active profile (source type, custom path) and the age limit.
 
         :return: Tuple of (type, path) for the current time of day, then the oldest age
-            rating shown (None for any) and whether art with none shows under a limit.
+            rating shown, None for any.
         """
         sfx = self._active_suffix()
         stype = infolabel(f"Skin.String(slideshow{sfx}_source)").lower() or "global"
         path = infolabel(f"Skin.String(slideshow{sfx}_path)")
         limit = to_int(infolabel("Skin.String(slideshow_max_age)"), None)
-        unrated = limit is not None and bool(
-            infolabel("Skin.HasSetting(slideshow_unrated)")
-        )
-        return stype, path, limit, unrated
+        return stype, path, limit
 
     def _active_suffix(self) -> str:
         """
@@ -371,14 +369,8 @@ class Slideshow:
             if limited and dbtype == "Video":
                 if not (ratings := self._ratings(art_type)):
                     continue
-                # A rule each: Kodi drops an empty value from a list of them.
-                rated = {
-                    "or": [
-                        {"field": "mpaarating", "operator": "is", "value": mpaa}
-                        for mpaa in ratings
-                    ]
-                }
-            elif not self._allows(""):
+                rated = {"field": "mpaarating", "operator": "is", "value": ratings}
+            elif limited:
                 continue
             query = json_call(
                 f"{dbtype}Library.Get{art_type}",
@@ -404,7 +396,7 @@ class Slideshow:
         by. Kept for RATINGS_FOR, as reading them lists the whole library.
 
         :param art_type: "movies" or "tvshows".
-        :return: The ratings; an empty one stands for titles with none.
+        :return: The ratings.
         """
         read, ratings = self.ratings.get(art_type, (0.0, []))
         if not read or time.monotonic() - read >= self.RATINGS_FOR:
@@ -423,16 +415,14 @@ class Slideshow:
 
     def _allows(self, mpaa: str) -> bool:
         """
-        Whether art with an age rating may show: the oldest age it names counts.
+        Whether art with an age rating may show: the oldest age it names counts, and
+        one that names none doesn't fit a limit.
 
         :param mpaa: The rating as the library holds it, empty for none.
         :return: True when within the limit, or when there is no limit.
         """
-        limit, unrated = self.profile[2:]
-        if limit is None:
-            return True
-        age = max(rated_ages(mpaa), default=None)
-        return unrated if age is None else age <= limit
+        limit = self.profile[2]
+        return limit is None or max(rated_ages(mpaa), default=math.inf) <= limit
 
     def _fetch_custom(self, path: str) -> None:
         """
