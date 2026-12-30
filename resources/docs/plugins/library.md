@@ -732,6 +732,7 @@ punctuation and a leading *The*, *A* or *An* needn't be typed (`amelie` finds *A
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `limit` | a number | `30` | The most titles listed |
+| `new_days` | a number | none | Films added in this many days come first within each group above, so a new film with few votes shows early |
 | `query` | search text, last | none | The text to find, as [`set_search_query`](../script/actions.md#set_search_query) writes it, or plain |
 
 ```xml

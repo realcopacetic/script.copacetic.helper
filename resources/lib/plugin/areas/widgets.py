@@ -513,13 +513,16 @@ class WidgetHandlers:
         """
         Build a container of the films and shows that answer query= best: the title
         itself, then titles starting with it, then a later word, then any holding it.
+        new_days= puts the films added in that many days first within each.
 
         :return: List of directory items for Kodi, or None if none match.
         """
         from resources.lib.shared.find import best
 
         picks = best(
-            self.search_query, SEARCH_LIMIT if self.limit is None else self.limit
+            self.search_query,
+            SEARCH_LIMIT if self.limit is None else self.limit,
+            to_int(self.params.get("new_days")),
         )
         if not picks:
             return

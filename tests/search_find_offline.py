@@ -2,13 +2,15 @@
 Offline checks for Search's best matches and likely next letters (shared/find.py) and
 the search_next action, with the library's titles stubbed: the order of the tiers,
 accents and punctuation ignored, a space offered with its next letter, the list
-dropped by forget, and the focus moved only while the skin's condition holds. Run from
+dropped by forget, films just added first when asked, and the focus moved only while the
+skin's condition holds. Run from
 the helper root: python tests/search_find_offline.py
 """
 
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
@@ -38,6 +40,8 @@ FILMS = [
     ("기생충", 250),
 ]
 SHOWS = [("The Office", 0), ("Upstairs Downstairs", 50)]
+TODAY = f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+ADDED = {"Up in the Air": TODAY, "Supergirl": TODAY, "Upstairs Downstairs": TODAY}
 
 
 def library(method, **kwargs):
@@ -46,7 +50,13 @@ def library(method, **kwargs):
     return {
         "result": {
             f"{kind}s": [
-                {f"{kind}id": i, "title": title, "votes": str(votes), "year": 2000}
+                {
+                    f"{kind}id": i,
+                    "title": title,
+                    "votes": str(votes),
+                    "year": 2000,
+                    "dateadded": ADDED.get(title, "2001-01-01 10:00:00"),
+                }
                 for i, (title, votes) in enumerate(rows, 1)
             ]
         }
@@ -60,8 +70,8 @@ class FindTest(unittest.TestCase):
             mock.patch.object(find, "json_call", side_effect=library)
         )
 
-    def best(self, query, limit=10):
-        return [title.title for title in find.best(query, limit)]
+    def best(self, query, limit=10, new_days=0):
+        return [title.title for title in find.best(query, limit, new_days)]
 
     def test_tiers(self):
         """The title itself, then starts (most voted first), a later word, any."""
@@ -72,6 +82,20 @@ class FindTest(unittest.TestCase):
         self.assertEqual(self.best("u")[0], "The Usual Suspects")
         self.assertEqual(self.best("up", 2), ["Up", "Up in the Air"])
         self.assertEqual(self.best(""), [])
+
+    def test_new_days(self):
+        """A film just added leads its tier, never a better one; a show doesn't."""
+        self.assertEqual(
+            self.best("up", new_days=30),
+            ["Up", "Up in the Air", "Upstairs Downstairs", "Knocked Up", "Supergirl"],
+        )
+        self.assertEqual(
+            self.best("u", 4),
+            ["The Usual Suspects", "Up", "Up in the Air", "Upstairs Downstairs"],
+        )
+        self.assertEqual(
+            self.best("u", 3, 30), ["Up in the Air", "The Usual Suspects", "Up"]
+        )
 
     def test_folded(self):
         """Accents, punctuation and a leading article needn't be typed."""
