@@ -34,9 +34,9 @@ def write_shader(
     source: str, defines: dict[str, str] | None = None, picture: str | None = None
 ) -> bool:
     """
-    Copy a skin's shader to SHADER with the values of some of its #defines replaced
-    (one it doesn't have is left out), as the only preset of PRESETS; one that reads
-    iChannel1 gets PICTURE there.
+    Copy a skin's shader to SHADER, its #include "file" lines filled in and some of its
+    #defines given new values (one it doesn't have is left out), as the only preset of
+    PRESETS; one that reads iChannel1 gets PICTURE there.
 
     :param source: The skin's shader file, special:// paths included.
     :param defines: #define name → value, kept for the next style; None for the kept.
@@ -48,7 +48,12 @@ def write_shader(
         defines = json.loads(kept or "{}")
     else:
         window_property("shader_defines", json.dumps(defines))
-    text = Path(xbmcvfs.translatePath(source)).read_text(encoding="utf-8")
+    path = Path(xbmcvfs.translatePath(source))
+    text = re.sub(
+        r'(?m)^#include "(.+)"$',
+        lambda line: path.with_name(line[1]).read_text(encoding="utf-8"),
+        path.read_text(encoding="utf-8"),
+    )
     for name, value in defines.items():
         text = re.sub(rf"(?m)^#define {name} .*$", f"#define {name} {value}", text)
     pictured = "iChannel1" in text

@@ -88,6 +88,29 @@ class WriteShaderTest(unittest.TestCase):
             self.assertTrue(write(str(glow)))
             self.assertEqual(copy.read_text(), tinted)
 
+    def test_included_files_fill_their_lines(self):
+        folder = Path(tempfile.mkdtemp())
+        style, copy = folder / "style.glsl", folder / "copy.glsl"
+        style.write_text('// Style\n#include "shared.glsl"\nmain\n')
+        (folder / "shared.glsl").write_text("#define DARKEN 0.6\niChannel1 \\1\n")
+        presets = folder / "presets.json"
+        with mock.patch.multiple(
+            shader,
+            SHADER=copy,
+            PRESETS=presets,
+            PICTURE=folder / "picture.png",
+            xbmcvfs=mock.Mock(translatePath=str),
+            window_property=mock.Mock(),
+        ):
+            self.assertTrue(shader.write_shader(str(style), {"DARKEN": "0.2"}))
+            filled = "// Style\n#define DARKEN 0.2\niChannel1 \\1\n\nmain\n"
+            self.assertEqual(copy.read_text(), filled)
+            preset = json.loads(presets.read_text())["presets"][0]
+            self.assertEqual(preset[3], str(folder / "picture.png"))
+            (folder / "shared.glsl").unlink()
+            with self.assertRaises(OSError):
+                shader.write_shader(str(style), {})
+
     def test_a_shader_that_draws_the_songs_picture(self):
         folder = Path(tempfile.mkdtemp())
         ink, line, blur = (folder / name for name in ("ink.glsl", "line.glsl", "b.png"))

@@ -3003,7 +3003,8 @@ visualiser too, and its settings come back from `shadertoy_look`.
 **With a shader** (`enabled=true`, `shader=<path>`): as above with Shadertoy in
 Waveform's place. The helper writes a presets file of its own,
 `addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
-skin's shader (`shadertoy.glsl`, beside it) fed the audio. An artwork call's
+skin's shader (`shadertoy.glsl`, beside it) fed the audio. A line `#include "file.glsl"` in
+the shader is replaced by that file, from the shader's own folder. An artwork call's
 [`shader`](../plugins/artwork.md) gives the copy each song's colour, cover size and
 darken, which a change of
 shader keeps (the `shader_defines` property). One that reads `iChannel1` gets a picture
