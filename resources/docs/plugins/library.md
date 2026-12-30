@@ -255,14 +255,16 @@ content is `songs`.
 ## `tonight`
 
 One movie you haven't watched, or the next episode of a TV show you are watching, that
-ends by 23:30 (00:30 on Friday and Saturday); before 18:00 it counts from 20:00. When
-nothing ends in time it is the shortest. `ListItem.Property(reason)` says why, in the
+ends by 23:30 (00:30 on Friday and Saturday) if started as the list loads; before 18:00
+it counts from 20:00. When nothing ends in time it is the shortest. `ListItem.Property(reason)` says why, in the
 user's language: "Because you watched Heat", "New this week", "Yours since 2019, never
 watched", "Carry on with Severance". It is empty for a movie picked only for its rating.
 
-The picks are drawn from the library's own play dates, genres, people and ratings the
-first time the list loads in a day and kept until 04:00, so a reload gives the same
-one until it is watched. A movie shown isn't picked again for a week while there are
+A shortlist is drawn from the library's own play dates, genres, people and ratings the
+first time the list loads in a day, and kept until 04:00. The first load picks from it by
+the clock, and every later load gives the same title until 04:00, even once it would end
+too late. When a movie is watched or leaves the library, the next is picked by the time it
+is then; a TV show moves on to its next episode. A movie shown isn't picked again for a week while there are
 others. Children's movies are only picked when one was watched lately. Nothing is sent
 anywhere.
 
