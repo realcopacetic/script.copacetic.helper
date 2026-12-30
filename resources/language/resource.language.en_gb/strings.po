@@ -1401,6 +1401,96 @@ msgctxt "#32868"
 msgid "Couldn't save the playlist"
 msgstr ""
 
+#. The name of a Home row holding one film or episode picked for this evening.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32869"
+msgid "Tonight"
+msgstr ""
+
+#. A mix's name and a pick's reason; %s is a film or show the user watched lately. Reads "Because you watched Heat".
+#: /resources/lib/shared/watch.py
+msgctxt "#32870"
+msgid "Because you watched %s"
+msgstr ""
+
+#. A mix's name; %s is a director.
+#: /resources/lib/shared/watch.py
+msgctxt "#32871"
+msgid "More from %s"
+msgstr ""
+
+#. A mix's name: good films the user has owned for over a year and never watched.
+#: /resources/lib/shared/watch.py
+msgctxt "#32872"
+msgid "Forgotten gems"
+msgstr ""
+
+#. The name of a Home row of film and TV mixes made from what the user watched.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32873"
+msgid "For you"
+msgstr ""
+
+#. A mix card's small line; %s is a number.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32874"
+msgid "Mix · %s films"
+msgstr ""
+
+#. Why a film was picked, in a few words; %s is a director.
+#: /resources/lib/shared/watch.py
+msgctxt "#32875"
+msgid "Also by %s"
+msgstr ""
+
+#. Why a film was picked, in a few words; %s is an actor.
+#: /resources/lib/shared/watch.py
+msgctxt "#32876"
+msgid "With %s"
+msgstr ""
+
+#. Why a film was picked, in a few words; %s is a film of the same series.
+#: /resources/lib/shared/watch.py
+msgctxt "#32877"
+msgid "Same series as %s"
+msgstr ""
+
+#. Why a title was picked; first %s: one or two genres, second %s: a film or show the user watched. Reads "Crime · Thriller, like Heat".
+#: /resources/lib/shared/watch.py
+msgctxt "#32878"
+msgid "%s, like %s"
+msgstr ""
+
+#. Why a show was picked, in a few words; %s is a TV network.
+#: /resources/lib/shared/watch.py
+msgctxt "#32879"
+msgid "Also on %s"
+msgstr ""
+
+#. Why a film was picked, in a few words; %s is the year it joined the library.
+#: /resources/lib/shared/watch.py
+msgctxt "#32880"
+msgid "Yours since %s, never watched"
+msgstr ""
+
+#. Why a film was picked, in a few words.
+#: /resources/lib/shared/watch.py
+msgctxt "#32881"
+msgid "New this week"
+msgstr ""
+
+#. Why an episode was picked; %s is a show the user is part way through.
+#: /resources/lib/shared/watch.py
+msgctxt "#32882"
+msgid "Carry on with %s"
+msgstr ""
+
+#. A mix card's small line; %s is a number.
+#: /resources/lib/plugin/areas/widgets.py
+msgctxt "#32883"
+msgid "Mix · %s shows"
+msgstr ""
+
 
 
 

@@ -75,6 +75,11 @@ python tests/soundtracks_offline.py
 # the queue growing below ten songs left, kept to a mix's genres, the same queue
 python tests/mix_offline.py
 
+# What to watch (shared/watch.py) with the library faked: mixes and tonight's shortlist
+# with their reasons, children's films kept apart, an age limit, the day turning at
+# 04:00, small or fully watched libraries, and rows without what went since the draw
+python tests/watch_offline.py
+
 # Speed dial's one-track singles (shared/speed_dial.py) with the library faked: an
 # album of one song kept as its song on pin, play, move and unpin (one call, two songs
 # at most); an A/B single stays an album; an older file merged and saved on read; an

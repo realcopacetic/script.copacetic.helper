@@ -37,6 +37,8 @@ GROUPS = {
                 "MonitorPlay",
                 {"info": "random_genre", "type": "tvshow"} | _RANDOM,
             ),
+            (32869, "MoonStars", {"info": "tonight"}),
+            (32873, "Sparkle", {"info": "watch_mixes"}),
         ),
     ),
     "music": (
