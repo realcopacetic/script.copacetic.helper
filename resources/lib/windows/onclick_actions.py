@@ -149,14 +149,16 @@ def browse_image(cfg: dict) -> str | None:
 
 def _pictures(folder: str) -> list[str]:
     """
-    The folder's pictures by name, as paths Kodi loads; a skin media folder only in
-    the skin's Textures.xbt is listed from it, where TexturePacker lowercased names.
+    The folder's pictures by name, as paths Kodi loads. A skin media folder's come
+    from the skin's Textures.xbt too, where TexturePacker lowercased their names.
     """
     files = xbmcvfs.listdir(folder)[1]
     relative = folder.removeprefix(SKIN_MEDIA)
-    if not files and relative != folder:
+    if relative != folder:
         pack = quote(xbmcvfs.translatePath(f"{SKIN_MEDIA}Textures.xbt"), safe="")
-        files = xbmcvfs.listdir(f"xbt://{pack}/{relative.lower()}")[1]
+        packed = xbmcvfs.listdir(f"xbt://{pack}/{relative.lower()}")[1]
+        # A picture in both is listed once, by its own file's name.
+        files = {name.lower(): name for name in packed + files}.values()
     extensions = xbmc.getSupportedMedia("picture").lower().split("|")
     return [
         relative + name
