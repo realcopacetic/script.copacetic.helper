@@ -213,9 +213,7 @@ class BaseControlHandler:
             else (
                 []
                 if self.field and not self.config_field_template
-                else self.runtime_manager.mappings.get(self.control["mapping"], {}).get(
-                    "items", []
-                )
+                else self.runtime_manager.live_items(self.control["mapping"])
             )
         )
 

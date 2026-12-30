@@ -14,6 +14,7 @@ from pathlib import Path
 import xbmcvfs
 from xbmc import executebuiltin
 
+from resources.lib.builders.logic import RuleEngine
 from resources.lib.builders.resolver import ConfigsResolver, ControlsResolver
 from resources.lib.builders.substitution import Registry, TokenError, render
 from resources.lib.builders.templates import load_template_data
@@ -105,6 +106,7 @@ class RuntimeStateManager:
         self._resolved_cache = {}
         self._substitutions_cache = {}
         self._reaching = set()
+        self._rules = RuleEngine()
         self.state_version = 0
 
     @classmethod
@@ -561,16 +563,36 @@ class RuntimeStateManager:
             )
         )
 
+    def live_items(self, mapping_key: str) -> list[str]:
+        """
+        A mapping's ``items`` without those whose metadata ``filter`` is false.
+
+        :param mapping_key: Mapping group key.
+        :return: Item names in ``items`` order.
+        """
+        mapping = self.mappings[mapping_key]
+        filters = {
+            item: fields["filter"]
+            for item, fields in mapping.get("metadata", {}).items()
+            if "filter" in fields
+        }
+        return [
+            item
+            for item in mapping["items"]
+            if item not in filters
+            or self._rules.evaluate(render(filters[item], {}, registry=self.mappings))
+        ]
+
     def live_rows(self, mapping_key: str) -> list[tuple[int, dict]]:
         """
-        A mapping's rows with their state-list index, skipping orphans: rows whose
-        item has left ``items`` (a fixed list's kept choice, or an item a skin
-        update removed); an added ``CUSTOM_ITEM`` row carries its own fields.
+        A mapping's rows with their state-list index, skipping those whose item isn't
+        in ``live_items`` (filtered out, or gone from the skin); an added
+        ``CUSTOM_ITEM`` row carries its own fields.
 
         :param mapping_key: Mapping group key.
         :return: (index, entry) pairs in state order.
         """
-        items = {*self.mappings[mapping_key]["items"], CUSTOM_ITEM}
+        items = {*self.live_items(mapping_key), CUSTOM_ITEM}
         return [
             (i, entry)
             for i, entry in enumerate(self.runtime_state.get(mapping_key, []))
