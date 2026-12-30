@@ -6,6 +6,7 @@ either can be missing: keeps children's titles and the rest apart in similar_tit
 """
 
 import re
+from collections.abc import Iterator
 from typing import Any
 
 # TMDb's genres in the languages C2 has, IMDb's the English ones; Kids is TMDb's for TV.
@@ -28,20 +29,29 @@ AGES |= {"M": 14, "R": 17, "TV-MA": 17, "X": 18}
 PARENTAL, TWEEN, TEEN = 8, 12, 15
 
 
+def rated_ages(mpaa: str) -> Iterator[int]:
+    """
+    The youngest age each part of an age rating allows: "UK:12A" 12, "Rated PG-13" 13,
+    "Rated U" 0, "UK:15 / US:R" 15 and 17; India's "U/A 13+" 13, its plain "U/A" none.
+
+    :param mpaa: The rating as the library holds it.
+    :return: The ages; none for no rating, or one not known.
+    """
+    for part in re.split(r"[\s:]+", mpaa.upper()):
+        if number := re.search(r"\d+", part):
+            yield int(number[0])
+        elif part in AGES:
+            yield AGES[part]
+
+
 def rated_age(mpaa: str) -> int | None:
     """
-    The youngest age an age rating allows, from its first part that names one: "UK:12A"
-    12, "Rated PG-13" 13, "Rated U" 0; India's "U/A 13+" 13, its plain "U/A" none.
+    The youngest age an age rating allows, from its first part that names one.
 
     :param mpaa: The rating as the library holds it.
     :return: The age; None for no rating, or one not known.
     """
-    for part in re.split(r"[\s:]+", mpaa.upper()):
-        if number := re.search(r"\d+", part):
-            return int(number[0])
-        if part in AGES:
-            return AGES[part]
-    return None
+    return next(rated_ages(mpaa), None)
 
 
 def childrens(row: dict[str, Any], kinds: frozenset[str], limit: int) -> bool:

@@ -590,6 +590,8 @@ dismisses a skip button, as described under [Skip segments](player.md#skip-segme
 | The list `queue_list` names | Container (`IsUpdating`, its first and focused items' `playlistposition`, focus) | Then too, for up to 10 seconds in the music OSD | [`queue`](../plugins/library.md#queue) |
 | `slideshow_source`, `slideshow2_source` | Skin string | Each poll | [Slideshow](slideshow.md) |
 | `slideshow_path`, `slideshow2_path` | Skin string | Each poll | [Slideshow](slideshow.md) |
+| `slideshow_max_age` | Skin string | Each poll | [Slideshow](slideshow.md#age-limit) |
+| `slideshow_unrated` | Skin setting (bool) | Each poll, when `slideshow_max_age` is a number | [Slideshow](slideshow.md#age-limit) |
 | `slideshow2` | Skin setting (bool) | Each poll | [Slideshow](slideshow.md) |
 | `slideshow_start`, `slideshow2_start` | Skin string | Each poll, when `slideshow2` is on | [Slideshow](slideshow.md) |
 | `slideshow_interval` | Skin string | After each slide | [Slideshow](slideshow.md) |

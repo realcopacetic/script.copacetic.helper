@@ -9,7 +9,7 @@ once; a due slide also waits out the last second's keys and the skin's covered
 condition; the splash saves the slide's own blur only when the skin's params ask and the
 slide was blurred; an artist's logo is left out only when the skin's params ask; a slide
 that comes ready during a profile switch isn't shown; a new source with nothing in it
-clears the slide.
+clears the slide; an age limit hides what is rated older or not at all.
 Run from the helper root: python tests/slideshow_offline.py
 """
 
@@ -49,7 +49,8 @@ class Rests(unittest.TestCase):
         self.labels = {PARAMS: "darken=1"}
         with patch.object(slideshow, "ImageEditor"):
             self.show = slideshow.Slideshow()
-        self.show._config, self.show.profile = Mock(return_value="global"), "global"
+        self.show.profile = ("global", "", None, False)
+        self.show._config = Mock(return_value=self.show.profile)
         self.show._advance, self.show._redarken = Mock(), Mock()
         for name, value in (
             ("condition", self._evaluate),
@@ -161,7 +162,7 @@ class Rests(unittest.TestCase):
         self.show.tick()
         self.show._advance.assert_called_once_with("darken=1")
         self._shown("darken=0", 100.0)
-        self.show._config.return_value = "movies"
+        self.show._config.return_value = ("movies", "", None, False)
         with patch.object(slideshow.time, "monotonic", return_value=50.0):
             self.show.tick()
         self.assertEqual(self.show._advance.call_count, 2)
@@ -191,7 +192,8 @@ class EmptySource(unittest.TestCase):
         with patch.object(slideshow, "ImageEditor"):
             show = slideshow.Slideshow()
         show.shown = "old.jpg"
-        show._config = Mock(return_value=("custom", ""))  # its path not picked yet
+        # Its path not picked yet.
+        show._config = Mock(return_value=("custom", "", None, False))
         show._advance("")
         window = slideshow.home()
         self.assertEqual(window.getProperty("slideshow_fanart"), "")
@@ -201,7 +203,7 @@ class EmptySource(unittest.TestCase):
     def test_a_kept_slide_waits_a_minute_for_a_late_source(self):
         self.addCleanup(slideshow.clear_slides)
         kept_slide = {
-            "profile": ["custom", "smb://nas/"],
+            "profile": ["custom", "smb://nas/", None, False],
             "query": "",
             "item": {"fanart": "old.jpg"},
             "fanart": "old.jpg",
@@ -215,7 +217,9 @@ class EmptySource(unittest.TestCase):
             patch.object(slideshow.Slideshow, "_interval", return_value=5),
             patch.object(slideshow.Slideshow, "_fetch_custom"),
             patch.object(
-                slideshow.Slideshow, "_config", return_value=("custom", "smb://nas/")
+                slideshow.Slideshow,
+                "_config",
+                return_value=("custom", "smb://nas/", None, False),
             ),
             patch.object(slideshow.xbmcvfs, "delete", create=True) as delete,
         ):
@@ -233,12 +237,14 @@ class EmptySource(unittest.TestCase):
             patch.object(slideshow, "ImageEditor"),
             patch.object(slideshow.time, "monotonic", return_value=100.0),
             patch.object(slideshow.Slideshow, "_interval", return_value=300),
-            patch.object(slideshow.Slideshow, "_config", return_value=("global", "")),
+            patch.object(
+                slideshow.Slideshow, "_config", return_value=("global", "", None, False)
+            ),
             patch.object(slideshow.Slideshow, "_fetch_batch"),
         ):
             show = slideshow.Slideshow(
                 {
-                    "profile": ["global", ""],
+                    "profile": ["global", "", None, False],
                     "query": "",
                     "item": {"fanart": "a"},
                     "fanart": "a",
@@ -277,6 +283,7 @@ class MusicLogos(unittest.TestCase):
         art = {"fanart": "fanart.jpg", "clearlogo": "logo.jpg"}
         with patch.object(slideshow, "ImageEditor"):
             show = slideshow.Slideshow()
+        show.profile = ("global", "", None, False)
         answers = (
             {"artists": [{"label": "Stars", "art": art}]},
             {"files": [{"label": "Stars", "file": "a", "type": "artist", "art": art}]},
@@ -351,7 +358,7 @@ class Kept(unittest.TestCase):
     def setUp(self):
         with patch.object(slideshow, "ImageEditor"):
             self.show = slideshow.Slideshow()
-        self.show.profile = ("global", "")
+        self.show.profile = ("global", "", None, False)
         self.home = Mock()
         self.blur = STAGE / "blur.jpg"
         self.blur.touch()
@@ -391,6 +398,101 @@ class Kept(unittest.TestCase):
                 self.assertIsNone(kept.show_kept())
                 shown = [c.args[0] for c in self.home.setProperty.call_args_list]
                 self.assertEqual(shown, [])
+
+
+class AgeLimit(unittest.TestCase):
+    """What an age limit lets through, and what a new one takes away."""
+
+    def _show(self, limit: int | None, unrated: bool = False) -> slideshow.Slideshow:
+        with patch.object(slideshow, "ImageEditor"):
+            show = slideshow.Slideshow()
+        show.profile = ("global", "", limit, unrated)
+        return show
+
+    def test_the_oldest_age_a_rating_names_counts(self):
+        for mpaa, limit, allowed in (
+            ("Rated PG", 8, True),
+            ("PG-13", 8, False),
+            ("UK:15", 16, True),
+            ("Rated R for gore", 16, False),
+            ("DE:12 / UK:18", 16, False),
+            ("Not Rated", 16, False),
+            ("", 16, False),
+            ("18", None, True),
+        ):
+            with self.subTest(mpaa=mpaa, limit=limit):
+                self.assertEqual(self._show(limit)._allows(mpaa), allowed)
+        self.assertTrue(self._show(8, unrated=True)._allows("Not Rated"))
+        self.assertFalse(self._show(8, unrated=True)._allows("18"))
+
+    def test_the_library_is_asked_for_its_own_ratings_within_the_limit(self):
+        rated = {"movies": [{"mpaa": "PG"}, {"mpaa": "18"}, {"mpaa": ""}]}
+        batch = {"movies": [{"label": "One", "art": {"fanart": "1.jpg"}}]}
+        show, replies = self._show(8), [{"result": rated}, {"result": batch}, {}]
+        with patch.object(slideshow, "json_call", side_effect=replies) as asked:
+            show._fetch_library(["movies", "tvshows", "artists"])
+        self.assertEqual([art["title"] for art in show.art], ["One"])
+        rule = {"field": "mpaarating", "operator": "is", "value": "PG"}
+        self.assertEqual(asked.call_args_list[1].kwargs["query_filter"], {"or": [rule]})
+        self.assertEqual(asked.call_count, 3)  # no shows answered, no artists asked
+        self.assertNotIn("tvshows", show.ratings)
+
+    def test_a_path_lists_only_what_the_limit_allows(self):
+        files = [
+            {"label": mpaa, "file": "a", "type": "movie", "mpaa": mpaa, "art": art}
+            for mpaa, art in (("U", {"fanart": "1"}), ("18", {"fanart": "2"}))
+        ]
+        show, reply = self._show(8), {"result": {"files": files}}
+        with patch.object(slideshow, "json_call", return_value=reply):
+            show._fetch_custom("special://profile/playlists/video/films.xsp")
+        self.assertEqual([art["title"] for art in show.art], ["U"])
+
+    def test_the_switch_asks_for_titles_with_no_rating_by_a_rule_of_their_own(self):
+        rated = {"movies": [{"mpaa": "PG"}, {"mpaa": ""}]}
+        show = self._show(8, unrated=True)
+        with patch.object(
+            slideshow, "json_call", side_effect=[{"result": rated}, {}]
+        ) as asked:
+            show._fetch_library(["movies"])
+        rules = asked.call_args.kwargs["query_filter"]["or"]
+        self.assertEqual({rule["value"] for rule in rules}, {"PG", ""})
+
+    def test_a_new_limit_drops_the_saved_pictures_even_while_held(self):
+        show = self._show(None)
+        show._paused = Mock(return_value=True)
+        with (
+            patch.object(slideshow, "drop_splash") as drop,
+            patch.object(slideshow.xbmcvfs, "delete", create=True) as delete,
+        ):
+            for source, limit, drops in (
+                ("global", None, 0),
+                ("movies", None, 0),
+                ("movies", 8, 1),
+                ("movies", 8, 1),
+            ):
+                with self.subTest(source=source, limit=limit):
+                    show.unkept = show.kept_for = "old"
+                    show._config = Mock(return_value=(source, "", limit, False))
+                    show.tick()
+                    self.assertEqual(
+                        (drop.call_count, delete.call_count), (drops, drops)
+                    )
+        self.assertTrue(show.splash_due)
+
+    def test_a_source_the_limit_empties_is_not_asked_every_interval(self):
+        self.addCleanup(slideshow.clear_slides)
+        for limit, wait in ((None, 5), (8, 60)):
+            show = self._show(limit)
+            show.profile = ("custom", "smb://nas/", limit, False)
+            show._config = Mock(return_value=show.profile)
+            with (
+                self.subTest(limit=limit),
+                patch.object(show, "_fetch_batch"),
+                patch.object(show, "_interval", return_value=5),
+                patch.object(slideshow.time, "monotonic", return_value=100.0),
+            ):
+                show._advance("")
+                self.assertEqual(show.next_slide_at, 100.0 + wait)
 
 
 if __name__ == "__main__":
