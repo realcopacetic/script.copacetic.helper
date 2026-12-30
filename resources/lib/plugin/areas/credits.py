@@ -126,17 +126,25 @@ class CreditHandlers:
             return []
         found = story_links.titles(story_links.ARTIST, artist[1])
         sort = {"method": "year", "order": "descending"}
-        return [
-            item
-            for kind, titles in found.items()
-            for item in build_items(
-                self._titled(kind, titles, sort)[: self.limit], kind, apply_videoinfotag
+        items = []
+        for kind, titles in found.items():
+            if self.limit and len(titles) > self.limit:
+                # Art costs Kodi a query per title: only those left are read in full.
+                rows = self._titled(kind, titles, None, ["year"])
+                rows.sort(key=lambda row: row["year"], reverse=True)
+                left = [row[f"{kind}id"] for row in rows[: self.limit]]
+                titles = {dbid: titles[dbid] for dbid in left}
+            items += build_items(
+                self._titled(kind, titles, sort), kind, apply_videoinfotag
             )
-        ]
+        return items
 
     @staticmethod
     def _titled(
-        kind: str, titles: dict[int, str], sort: dict[str, Any]
+        kind: str,
+        titles: dict[int, str],
+        sort: dict[str, Any] | None,
+        properties: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """
         Library films or shows by id: JSON-RPC has no id filter, so match by title, then
@@ -144,7 +152,8 @@ class CreditHandlers:
 
         :param kind: movie or tvshow.
         :param titles: Each one's title by its library id.
-        :param sort: The JSON-RPC sort.
+        :param sort: The JSON-RPC sort; None for Kodi's order.
+        :param properties: Properties to fetch; None for all a listing shows.
         :return: Their rows, each lot sorted.
         """
         names = sorted({*titles.values()})
@@ -157,6 +166,7 @@ class CreditHandlers:
                 [title_filter(names[start : start + TITLES_ASKED])],
                 sort,
                 "story_titles",
+                properties=properties,
             )
             if row[f"{kind}id"] in titles
         ]
