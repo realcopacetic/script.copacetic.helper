@@ -81,6 +81,7 @@ EXCLUDED = {
     "multiart_tiles",
     "popularity_label",
     "progressbar",
+    "queue",
     "reposition",
     "search_best",
     "search_songs",

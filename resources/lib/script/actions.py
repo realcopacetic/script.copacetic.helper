@@ -1378,18 +1378,36 @@ def play_items(id: str, **kwargs: str) -> None:
 
 
 @action
-def playlist_goto(position: str, **kwargs: str) -> None:
+def playlist_goto(position: str = "", index: str = "", **kwargs: str) -> None:
     """
     Plays the music queue from one of its songs, keeping the queue: a list's own
     click on a queue item plays the song on its own.
 
     :param position: The song's place in the queue, from 1 (Container.CurrentItem).
+    :param index: The same from 0, instead of position (Property(playlistposition)).
     """
     json_call(
         "Player.GoTo",
-        params={"playerid": 0, "to": to_int(position) - 1},
+        params={
+            "playerid": 0,
+            "to": to_int(index) if index else to_int(position) - 1,
+        },
         parent="playlist_goto",
     )
+
+
+@action
+def queue_select(id: str, **kwargs: str) -> None:
+    """
+    Selects the playing song in a list of the queue's stretch (info=queue) in the
+    topmost window, moving the stretch to it first if it has fallen behind.
+
+    :param id: Container id of the list.
+    """
+    from resources.lib.shared.music_queue import follow, select_playing
+
+    follow()
+    select_playing(id, topmost_window_id())
 
 
 @action

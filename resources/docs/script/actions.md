@@ -103,6 +103,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`player_stream`](#player_stream) | Steps the playing video's subtitle, audio or video stream, with no notification |
 | [`player_stream_refresh`](#player_stream_refresh) | Updates `player_subtitle_kind` after Kodi changed the subtitle itself |
 | [`playlist_goto`](#playlist_goto) | Plays the music queue from one of its songs |
+| [`queue_select`](#queue_select) | Puts a list of a long music queue's stretch on the playing song |
 | [`pvr_manager_back`](#pvr_manager_back) | Kodi's channel manager save question, for Back with unsaved edits |
 | [`pvr_smart_select`](#pvr_smart_select) | Kodi's guide "Smart select" for a later programme: record or switch |
 | [`rails_reset`](#rails_reset) | Puts an info dialog's rails back at their first item, or one rail on a named item, as their items land |
@@ -1074,7 +1075,7 @@ The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
 `dynamic_settings_window`, `info`, `info_back`, `info_swap`, `load_profile`,
-`play_album_resume`, `play_item`, `play_items`, `play_trailer`, `player_stream`,
+`play_album_resume`, `play_item`, `play_items`, `play_trailer`, `player_stream`, `queue_select`,
 `rails_reset`, `search_speak`, `shuffle`, `start_mix`, `trailer_fullscreen` and `trailer_return`. Any other action needs its
 `RunScript`. A settings window opened this way closes if the service stops.
 
@@ -1860,12 +1861,30 @@ clicked song on its own, through `PlayMedia`.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `position` | 1 and up | required | The song's place in the queue, as the list's `CurrentItem` gives it |
+| `position` | 1 and up | required, or `index` | The song's place in the queue, as the `CurrentItem` of a list of the whole queue gives it |
+| `index` | 0 and up | — | The same counted from 0, used instead of `position`: the item's `Property(playlistposition)`, which is right in a list of the whole queue and in one of a [stretch](../plugins/library.md#queue) of it |
 
 Example from Copacetic, the music OSD's Playlist rail:
 
 ```xml
-<onclick>NotifyAll(script.copacetic.helper,playlist_goto?position=$INFO[Container(3220).CurrentItem])</onclick>
+<onclick>NotifyAll(script.copacetic.helper,playlist_goto?index=$INFO[Container(3220).ListItem.Property(playlistposition)])</onclick>
+```
+
+---
+
+## queue_select
+
+For a window that opens on a list of [`info=queue`](../plugins/library.md#queue): moves
+the stretch to the playing song if it has fallen behind, then selects that song in the
+list, once Kodi has listed the stretch (up to 10 seconds). It looks in the topmost
+window. For a list of the whole queue use [`container_reset`](#container_reset).
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `id` | container id | required | The list |
+
+```xml
+<onload>NotifyAll(script.copacetic.helper,queue_select?id=3220)</onload>
 ```
 
 ---

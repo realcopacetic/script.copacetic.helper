@@ -1,7 +1,7 @@
 # Library Listings
 
 These plugin paths fill a container with items from your video library (`random_albums`,
-`rediscover`, `similar_music`, `daily_mixes`, `daily_mix`, `genre_music`, `random_genre` with a music type, `top_songs`, `search_songs`, `discography`: your music library; `soundtracks`: both). Use them as widgets or in any list. Each item carries the usual
+`rediscover`, `similar_music`, `daily_mixes`, `daily_mix`, `genre_music`, `random_genre` with a music type, `top_songs`, `search_songs`, `discography`: your music library; `queue`: whatever is queued; `soundtracks`: both). Use them as widgets or in any list. Each item carries the usual
 library infolabels and artwork, so your existing layouts work with them.
 
 | `info=` | What it lists |
@@ -32,6 +32,7 @@ library infolabels and artwork, so your existing layouts work with them.
 | `genre_music` | Library artists, albums or songs in any of the given genres. |
 | `similar_music` | Library artists, albums or songs by an artist's similar artists (Deezer, ListenBrainz), then in its genres. |
 | `similar_titles` | Library movies or TV shows like a given one: TMDB's recommendations, then the closest by genre. |
+| `queue` | The part of the music queue around the playing song, for a queue too long to list whole. |
 | `top_songs` | A library artist's most popular songs (ListenBrainz all-time, Deezer now, blended), then its most played. |
 | `search_best` | Library films and shows that answer a search best, the title itself first. |
 | `search_songs` | Library songs matching a search, or the songs added last. |
@@ -660,6 +661,45 @@ for the type. The container's content is `artists`, `albums` or `songs`.
 
 `sortby="userpreference"` keeps the helper's order. Kodi refetches a list sorted
 `none` on every play and stop, and `random` re-draws its own order on every fetch.
+
+## `queue`
+
+A stretch of 100 songs of the music queue, for a long queue. Kodi looks up the artwork
+of every song in a list before it shows any, so a list of a whole queue of 2,000
+(`playlistmusic://`) can stay empty for over a minute, longest with the library on
+another computer. This one takes as long as 100 songs do, whatever the queue's length.
+
+| Param | Accepted values | Default | What it does |
+|---|---|---|---|
+| `start` | 0 and up | around the playing song | The place of the first song to list, from 0: pass Home's `queue_start` |
+| `revision` | any text | — | Not read. Home's `playlist_revision`, so Kodi lists the songs again when the queue changes |
+
+```xml
+<content sortby="userpreference">plugin://script.copacetic.helper/?info=queue&amp;start=$INFO[Window(home).Property(queue_start)]&amp;revision=$INFO[Window(home).Property(playlist_revision)]</content>
+```
+
+The items are the queue's own, so `ListItem.IsPlaying` is true for the playing one
+alone, even with the same song queued twice. Each has:
+
+- `ListItem.Property(playlistposition)`: its place in the queue from 0, as in Kodi's own
+  list. Play it with [`playlist_goto`](../script/actions.md#playlist_goto)`?index=`.
+- `ListItem.Property(queue_position)`: the same from 1, to show beside
+  `Playlist.Length(music)`. `CurrentItem` and `NumItems` count the stretch.
+
+While a skin that opts in is active, the service keeps `queue_start` on Home: the stretch
+has the playing song in its middle, or starts or ends with the queue, and moves once a
+song starts with fewer than 10 left on one side. Its list then keeps showing the old
+songs until the new ones are ready.
+
+The service also keeps the music OSD's list in step if the skin names it, with
+`<onload>SetProperty(queue_list,<id>,musicosd)</onload>`. It selects the playing song
+after the stretch moves or the queue is shuffled, except while the list has focus. While
+it has focus, the stretch doesn't move away from the song it is on, so the user keeps
+their place; the next song started, or
+[`queue_select`](../script/actions.md#queue_select) as the window opens, puts it right.
+
+Use Kodi's own list for a short queue: Copacetic does up to 200 songs
+(`Integer.IsGreater(Playlist.Length(music),200)`).
 
 ## `top_songs`
 

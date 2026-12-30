@@ -14,6 +14,8 @@ from operator import itemgetter
 from threading import Thread
 from typing import Any, Callable
 
+import xbmc
+
 from resources.lib.apis.cache import cache_only
 from resources.lib.library.json_map import JSON_PROPERTIES
 from resources.lib.library.library import (
@@ -53,10 +55,12 @@ from resources.lib.library.soundtracks import (
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.lrc import LINES, LONG, PLAIN, ROW_NEIGHBOURS
+from resources.lib.shared.music_queue import stretch_start
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.text import skin_metric, wrap_text
 from resources.lib.shared.utilities import (
     ADDON,
+    QUEUE_STRETCH,
     fold,
     home,
     library_details,
@@ -232,6 +236,35 @@ class MusicHandlers:
         # ListenBrainz ranks first, so an MBID match claims its title.
         rankings = [(WEIGHTS["listenbrainz"], recordings), (WEIGHTS["deezer"], tracks)]
         return rankings, songs
+
+    @log.duration
+    def queue(self) -> list[DirectoryItem]:
+        """
+        Build a container of the stretch of the music queue from start=, or around the
+        playing song: the queue's own items, with the place Kodi's own listing
+        (playlistmusic://) gives each, and queue_position counting it from 1.
+
+        :return: List of directory items for Kodi.
+        """
+        playlist = xbmc.PlayList(xbmc.PLAYLIST_MUSIC)
+        size = playlist.size()
+        if start := self.params.get("start"):
+            start = min(to_int(start), max(size - QUEUE_STRETCH, 0))
+        else:
+            start = stretch_start(playlist.getposition(), size)
+        set_plugincontent(content="songs")
+        items = []
+        for place in range(start, min(start + QUEUE_STRETCH, size)):
+            item = playlist[place]
+            item.setProperties(
+                {
+                    "playlistposition": str(place),
+                    "playlisttype": str(xbmc.PLAYLIST_MUSIC),
+                    "queue_position": str(place + 1),
+                }
+            )
+            items.append((item.getPath(), item, False))
+        return items
 
     @log.duration
     def top_songs(self) -> list[DirectoryItem] | None:
