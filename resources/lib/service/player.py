@@ -13,7 +13,6 @@ import time
 from collections import deque
 from contextlib import suppress
 from functools import cached_property
-from threading import Thread
 from typing import Callable
 
 from xbmc import PLAYLIST_MUSIC, InfoTagVideo, Monitor, Player, PlayList
@@ -33,7 +32,7 @@ from resources.lib.service.trailer import (
 )
 from resources.lib.shared import logger as log
 from resources.lib.shared.mix import SEEDS, genre_rule, lead_id, mix_songs
-from resources.lib.shared.music_queue import follow_shown
+from resources.lib.shared.music_queue import follow
 from resources.lib.shared.progress import album_song_elsewhere, album_song_started
 from resources.lib.shared.speed_dial import (
     SpeedDial,
@@ -730,7 +729,7 @@ class PlayerMonitor(Player):
             tag = self.getMusicInfoTag()
         except RuntimeError:
             return
-        Thread(target=follow_shown, daemon=True).start()
+        follow()
         # As the skin reads it, the tag's or else the label's, so the two match.
         title = infolabel("MusicPlayer.Title")
         name, version = song_version(title)

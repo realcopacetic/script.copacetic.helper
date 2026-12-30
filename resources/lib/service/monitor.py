@@ -38,7 +38,7 @@ from resources.lib.service.serve import Server
 from resources.lib.shared import guimeter
 from resources.lib.shared import logger as log
 from resources.lib.shared.chips import GENRE_IDS, GENRE_LIBRARIES
-from resources.lib.shared.music_queue import follow_shown
+from resources.lib.shared.music_queue import follow
 from resources.lib.shared.notices import (
     ART_WALK,
     ARTIST_STEP,
@@ -885,7 +885,7 @@ class Monitor(xbmc.Monitor):
         if edited:
             window_property("playlist_revision", value=str(time.monotonic_ns()))
         if edited and shuffle:
-            Thread(target=follow_shown, args=(True,), daemon=True).start()
+            follow()
 
     def _song_closed(self, songid: int, playcount: int | None) -> None:
         """
