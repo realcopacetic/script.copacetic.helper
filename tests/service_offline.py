@@ -138,12 +138,18 @@ def not_expressions(path: str) -> bool:
 
 
 @contextmanager
+def making(built: dict):
+    """Builds that make ``built``, the first with no last build to reuse."""
+    Path(utilities.build_pieces_path()).unlink(missing_ok=True)
+    with patch.object(REAL, "_process_builders", return_value=built):
+        yield
+
+
+@contextmanager
 def failing_write():
     """A build with an output to write, whose XML save fails on a full disk."""
     with (
-        patch.object(
-            REAL, "_process_builders", return_value={"expressions": {"a": "b"}}
-        ),
+        making({"expressions": {"a": "b"}}),
         patch.object(build_elements, "write_xml", side_effect=OSError("disk full")),
     ):
         yield
@@ -358,8 +364,7 @@ class BuildBoundary(unittest.TestCase):
         output = STAGE / monitor.BUILDER_CONFIG["expressions"]["write_path"]
         output.parent.mkdir(exist_ok=True)
         self.addCleanup(output.unlink)
-        built = {"expressions": {"a": "b"}}
-        with patch.object(REAL, "_process_builders", return_value=built):
+        with making({"expressions": {"a": "b"}}):
             REAL().run()
             ours = output.read_bytes()
             self.assertEqual(self.builds_on_start(), 0)
@@ -396,9 +401,9 @@ class BuildBoundary(unittest.TestCase):
         includes.write_text("<includes />")  # the build keeps what it doesn't make
         for path in (includes, kept, deleted):
             self.addCleanup(path.unlink, missing_ok=True)
-        with patch.object(REAL, "_process_builders", return_value=built):
+        with making(built):
             REAL().run()
-            before = CACHE.read_bytes()
+            before = json.loads(CACHE.read_text())
             deleted.unlink()
             self.start()
             with patch.object(REAL, "run", autospec=True, side_effect=REAL.run) as run:
@@ -406,7 +411,14 @@ class BuildBoundary(unittest.TestCase):
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0].selected, ["variables"])
         self.assertTrue(deleted.exists())
-        self.assertEqual(CACHE.read_bytes(), before)
+        self.assertEqual(json.loads(CACHE.read_text()), before)
+
+    def test_builders_with_no_templates_need_no_build_at_the_next_start(self):
+        self.current_cache()  # this skin ships mappings alone
+        self.start()
+        with patch.object(REAL, "run", autospec=True, side_effect=REAL.run) as run:
+            self.follow(REAL, output_exists=lambda path: Path(path).exists())
+        run.assert_not_called()
 
     def test_failed_partial_build_is_a_full_build_next_start(self):
         self.current_cache()
@@ -1142,6 +1154,7 @@ class RebuildAction(unittest.TestCase):
             STAGE / config["write_path"] for config in monitor.BUILDER_CONFIG.values()
         )
         first.parent.mkdir(exist_ok=True)
+        missing.unlink(missing_ok=True)
         for path in (first, later, missing):
             self.addCleanup(path.unlink, missing_ok=True)
 

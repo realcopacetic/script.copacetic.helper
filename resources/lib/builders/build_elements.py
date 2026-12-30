@@ -266,7 +266,9 @@ class BuildElements:
         :param pieces: {group: [key, output, {mapping read: digest}]}, last build's.
         :return: Dict of {builder_name: {key: value}}; self.pieces holds the groups.
         """
-        values_to_write = {}
+        # With no templates its output is still written, empty: the service builds a
+        # missing one at every start.
+        values_to_write = {builder: {} for builder in self.selected}
         seen = Counter()
         for mapping_name, items_data in self._merged_inputs():
             for builder, builder_elements in (items_data or {}).items():

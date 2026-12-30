@@ -653,6 +653,24 @@ class Pieces(unittest.TestCase):
         )
         path.write_text(json.dumps(self.TEMPLATES["mappings/mappings_test.json"]))
 
+    def test_a_builder_with_no_templates_writes_an_empty_output(self):
+        _, before = self.build()
+        includes, variables = (
+            f"script-copacetic-helper_{name}.xml" for name in ("includes", "variables")
+        )
+        self.assertNotIn(b"<include ", before[includes])
+        self.assertEqual(len(output_digests()), 3)
+        self.assertFalse(BuildElements().run())  # nothing to write, so no reload
+        # Its templates gone, the last output goes too.
+        self.assertIn(b"label_red", before[variables])
+        for path in (STAGE / "extras" / "templates" / "variables").iterdir():
+            self.addCleanup(path.write_text, path.read_text())
+            path.unlink()
+        _, after = self.build()
+        self.assertEqual(after[variables], before[includes])
+        expressions = "script-copacetic-helper_expressions.xml"
+        self.assertEqual(after[expressions], before[expressions])
+
     def test_another_profiles_build_is_the_one_it_would_make(self):
         kodi = STAGE / "extras" / "templates" / "variables" / "variables_kodi.json"
         folder = Path(tempfile.mkdtemp())
