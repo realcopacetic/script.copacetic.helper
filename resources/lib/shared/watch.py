@@ -18,7 +18,7 @@ from typing import Any
 from resources.lib.library.library import fetch_raw, title_filter
 from resources.lib.shared.audience import rated_age, same_audience
 from resources.lib.shared.sqlite import ApiCacheHandler
-from resources.lib.shared.utilities import ADDON
+from resources.lib.shared.utilities import ADDON, infolabel
 
 MIXES = 6
 MIX_SIZE = 12
@@ -101,27 +101,31 @@ def words(name: str, *values: Any) -> str:
     return ADDON.getLocalizedString(STRINGS[name]) % values
 
 
-def read(
-    kind: str, filters: list[dict], properties: list[str], max_age: int | None = None
-) -> list[dict]:
+def read(kind: str, filters: list[dict], properties: list[str]) -> list[dict]:
     """
-    A library's titles, each with its id and kind; under max_age only those whose
-    age rating allows that age, so one with no rating is left out.
+    A library's titles, each with its id and kind.
 
     :param kind: movie or tvshow.
     :param filters: Rules the titles match, ANDed.
     :param properties: Fields to read.
-    :param max_age: The oldest age rating kept; None for any.
     :return: Row dicts.
     """
     rows = fetch_raw(METHODS[kind], kind, filters, None, "watch", properties=properties)
-    return [
-        row | {"id": row[f"{kind}id"], "kind": kind}
-        for row in rows
-        if max_age is None
-        or (age := rated_age(row.get("mpaa", ""))) is not None
-        and age <= max_age
-    ]
+    return [row | {"id": row[f"{kind}id"], "kind": kind} for row in rows]
+
+
+def allowed(rows: list[dict], max_age: int | None) -> list[dict]:
+    """
+    The titles whose age rating allows an age, so one with no rating is left out.
+
+    :param rows: A library's rows (read), with mpaa.
+    :param max_age: The oldest age rating kept; None keeps every title.
+    :return: The rows kept.
+    """
+    if max_age is None:
+        return rows
+    ages = ((row, rated_age(row["mpaa"])) for row in rows)
+    return [row for row, age in ages if age is not None and age <= max_age]
 
 
 def days_since(stamp: str, now: datetime) -> float:
@@ -484,17 +488,19 @@ def draw(filters: list[dict], max_age: int | None, shown: Iterable[Sequence]) ->
     :param filters: Rules every title read matches (a row's folders), ANDed.
     :param max_age: The oldest age rating read; None for any.
     :param shown: [kind, id] of tonight's picks of the last days.
-    :return: {"mixes": mix dicts, "tonight": shortlist entries}.
+    :return: {"mixes": mix dicts, "tonight": shortlist entries, "titles": how many the
+        library holds, of any age}.
     """
     now = datetime.now()
-    films = read("movie", filters, FIELDS["movie"], max_age)
-    shows = read("tvshow", filters, FIELDS["tvshow"], max_age)
+    library = [read(kind, filters, FIELDS[kind]) for kind in ("movie", "tvshow")]
+    films, shows = (allowed(rows, max_age) for rows in library)
     seeds = seen_lately(films, now)[:SEEDS]
     films_of = credit(seeds)
     fresh = [film for film in films if unseen(film)]
     return {
         "mixes": mixes(fresh, shows, seeds, films_of, now),
         "tonight": shortlist(fresh, shows, seeds, films_of, shown, now),
+        "titles": sum(map(len, library)),
     }
 
 
@@ -531,22 +537,26 @@ def lately(store: ApiCacheHandler, key: str) -> list[list]:
 def kept(filters: list[dict], max_age: int | None) -> dict:
     """
     The day's picks (draw) for a row's folders and age, drawn once and kept until
-    the day turns: a row that reloads, and the list a card opens, show the same.
+    the day turns: a row that reloads, and the list a card opens, show the same. A
+    draw with nothing to show is drawn again after a library scan.
 
     :param filters: Rules every title read matches, ANDed.
     :param max_age: The oldest age rating read; None for any.
     :return: {"day": its date, "mixes": mix dicts, "tonight": shortlist entries}.
     """
     store, key = ApiCacheHandler(), scope(filters, max_age)
+    scan = infolabel("Window(home).Property(scan_version_video)")
     # Two rows of one Home ask at once: the second waits and reads the first's.
     with _drawing:
         day = day_of(datetime.now())
         if (hit := store.get(key)) and hit[0]["day"] == day:
-            return hit[0]
+            held = hit[0]
+            if held["mixes"] or held["tonight"] or held["scan"] == scan:
+                return held
         shown = [pick for on, *pick in lately(store, key) if on != day]
-        picks = draw(filters, max_age, shown) | {"day": day}
-        # Nothing to show isn't kept: the library may still be filling.
-        if picks["mixes"] or picks["tonight"]:
+        picks = draw(filters, max_age, shown) | {"day": day, "scan": scan}
+        # An empty library's isn't kept: it may be about to fill.
+        if picks["titles"]:
             store.put(key, picks, 86400)
     return picks
 

@@ -5,8 +5,9 @@ from films and shows watched lately, each pick with its strongest tie, a title o
 apart from the rest; under an age, nothing above it or unrated seeds or is picked;
 tonight's shortlist repeats within a day, puts the last days' picks last (a show on the
 go stays), puts a show last watched of an evening first on a night before work; its pick
-ends in time and, once shown, holds until it's watched or the day turns; a small, unwatched or fully watched library; the rows built from the
-day's picks (plugin/areas/widgets.py) without what was watched or removed since, a
+ends in time and, once shown, holds until it's watched or the day turns; a small,
+unwatched or fully watched library, an empty draw kept until a scan; the rows built from
+the day's picks (plugin/areas/widgets.py) without what was watched or removed since, a
 card's path opening its own list through the real parser.
 Run from the helper root: python tests/watch_offline.py
 """
@@ -258,8 +259,9 @@ class Watch(unittest.TestCase):
 
     def test_nothing_watched_yet(self):
         fresh = [film | {"playcount": 0, "lastplayed": ""} for film in FILMS]
-        with mock.patch(f"{__name__}.FILMS", fresh), mock.patch(
-            f"{__name__}.SHOWS", []
+        with (
+            mock.patch(f"{__name__}.FILMS", fresh),
+            mock.patch(f"{__name__}.SHOWS", []),
         ):
             picks = watch.draw([], None, [])
         self.assertEqual(picks["mixes"], [])
@@ -275,17 +277,26 @@ class Watch(unittest.TestCase):
         self.assertEqual([pick[2] for pick in picks["tonight"]], ["The Insider"])
         self.assertEqual(picks["mixes"], [])
 
-    def test_nothing_to_show_is_not_kept(self):
-        seen = [film | {"playcount": 1} for film in FILMS]
-        for films in ([], seen):
-            with (
-                mock.patch(f"{__name__}.FILMS", films),
-                mock.patch(f"{__name__}.SHOWS", []),
-            ):
-                picks = watch.kept([], None)
-            self.assertEqual((picks["mixes"], picks["tonight"]), ([], []))
-        self.assertEqual(self.kept, {})
-        self.assertTrue(watch.kept([], None)["tonight"])  # once the library fills
+    def test_nothing_to_show_is_kept_until_a_scan(self):
+        scans, unrated = ["1"], [film | {"mpaa": ""} for film in FILMS]
+        with (
+            mock.patch(f"{__name__}.SHOWS", []),
+            mock.patch.object(watch, "infolabel", lambda label: scans[-1]),
+            mock.patch.object(watch, "draw", wraps=watch.draw) as draw,
+        ):
+            with mock.patch(f"{__name__}.FILMS", []):
+                self.assertEqual(watch.kept([], 8)["tonight"], [])
+            self.assertEqual(self.kept, {})  # an empty library's isn't
+            with mock.patch(f"{__name__}.FILMS", unrated):
+                for _ in range(3):
+                    self.assertEqual(watch.kept([], 8)["tonight"], [])
+            self.assertEqual(draw.call_count, 2)
+            self.assertEqual(watch.kept([], 8)["tonight"], [])
+            scans.append("2")
+            self.assertTrue(watch.kept([], 8)["tonight"])
+            scans.append("3")  # picks stay, whatever is scanned
+            watch.kept([], 8)
+            self.assertEqual(draw.call_count, 3)
 
     def test_a_show_on_the_go_leads_before_work_and_trails_at_the_weekend(self):
         wednesday = watch.draw([], None, [])["tonight"]
