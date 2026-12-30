@@ -1,14 +1,13 @@
 # author: realcopacetic
 
 """
-Search's best matches and likely next letters, from a list of the library's film and
-show titles kept in memory: no query per key, and no accents or punctuation needed.
+Search's best matches, from a list of the library's film and show titles kept in
+memory: no query per key, and no accents or punctuation needed.
 """
 
 import re
 import time
 import unicodedata
-from collections import Counter
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
@@ -43,14 +42,9 @@ def fold(text: str) -> str:
     :param text: A title or a query.
     :return: Folded text.
     """
-    return _plain(text).strip()
-
-
-def _plain(text: str) -> str:
-    """Fold text, keeping a space at either end (a query's trailing space counts)."""
     plain = unicodedata.normalize("NFKD", text.lower())
     plain = "".join(c for c in plain if not unicodedata.combining(c))
-    return _SPLIT.sub(" ", unicodedata.normalize("NFC", plain))
+    return _SPLIT.sub(" ", unicodedata.normalize("NFC", plain)).strip()
 
 
 def titles() -> list[Title]:
@@ -132,41 +126,3 @@ def best(query: str, limit: int, new_days: int = 0) -> list[Title]:
     ]
     # A stable sort, so titles() keeps its order within each.
     return [t for *_, t in sorted(found, key=lambda row: row[:2])[:limit]]
-
-
-def next_keys(query: str, count: int) -> list[str]:
-    """
-    What is likeliest to be typed next, by the votes of the titles with a word starting
-    as the query ends: a character, or a space and one where a word has ended. A
-    repeat of the last character comes first.
-
-    :param query: Query text, as typed.
-    :param count: Most to return.
-    :return: Likeliest first; none when no title continues the query.
-    """
-    typed = _plain(query).lstrip()
-    if not typed:
-        return []
-    tally = Counter()
-    for title in titles():
-        if after := _after(title.start, typed) or _after(title.words, typed):
-            tally[after] += title.weight // VOTE + 500
-    # The key just typed leads when it can follow: a quick second press lands here.
-    keys = sorted(tally, key=lambda key: (key != typed[-1], -tally[key]))
-    return keys[:count]
-
-
-def _after(words: str, typed: str) -> str:
-    """
-    What follows typed where it starts a word of words; a space with its next character.
-
-    :param words: A folded title.
-    :param typed: The query, folded but for a trailing space.
-    :return: One character, or a space and one; empty if nothing follows.
-    """
-    at = -1
-    while (at := words.find(typed, at + 1)) >= 0:
-        end = at + len(typed)
-        if (at == 0 or words[at - 1] == " ") and end < len(words):
-            return words[end : end + 2] if words[end] == " " else words[end]
-    return ""

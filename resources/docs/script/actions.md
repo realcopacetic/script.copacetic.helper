@@ -117,7 +117,6 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`roll_seed`](#roll_seed) | Writes a fresh random number to a window property, and random genre picks |
 | [`save_mix`](#save_mix) | Saves a daily mix's songs as a music playlist |
 | [`search_backspace`](#search_backspace) | Rewrites `search_query` from the on-screen keys' log, deletes included |
-| [`search_next`](#search_next) | Writes the letters likeliest to follow `search_query` into Home properties, for an on-screen keyboard to offer |
 | [`search_speak`](#search_speak) | Search by voice on Android: opens Kodi's keyboard listening and writes what it hears to `search_query` |
 | [`seed_keyboard_layout`](#seed_keyboard_layout) | Fills the `keyboard` mapping from a Kodi keyboard layout |
 | [`set_edit`](#set_edit) | Writes text into an edit control |
@@ -1071,7 +1070,7 @@ so a repeated key's ring finds focus already moved and, with `from`, moves nothi
 
 The service takes these actions as rings: `art_artist`, `chapter_focus`,
 `close_editors`, `container_reset`, `focus`, `lyrics_seek`, `player_stream_refresh`, `playlist_goto`,
-`rate_song`, `search_backspace`, `search_next`, `set_edit`, `set_search_query`,
+`rate_song`, `search_backspace`, `set_edit`, `set_search_query`,
 `size_identity` and `skip_segment`;
 and, each on a thread of its own as they can wait on a dialog, a player or the web,
 `dynamic_settings_window`, `info`, `info_back`, `info_swap`, `load_profile`,
@@ -2392,41 +2391,6 @@ Examples from Copacetic:
 
 ---
 
-## search_next
-
-For an on-screen keyboard that offers the letters likeliest to come next. It reads
-`Window(home).Property(search_query)` and looks at every library film and show where
-the query starts a word of the title (accents, punctuation and a leading *The*, *A* or
-*An* don't count). Each such title counts towards the character that follows the
-query in it, more for more votes. The titles are read once and kept in the service for
-ten minutes, or until a library scan or clean, so send it as a ring after every key.
-
-The letter just typed comes first whenever it can follow again (`gre` offers `e` first,
-for *Green Book*), so a quick second press of the same key lands on it. The rest follow,
-likeliest first.
-
-Once a whole word is typed, the next key is a space with the letter after it (`toy`
-gives ` s` for *Toy Story*): append the property's value to the query as it is, and
-show `.label`.
-
-| Param | Accepted values | Default | What it does |
-|---|---|---|---|
-| `prefix` | a Home property name stem | required | Properties `<prefix>.1` up are written |
-| `slots` | a number | required | How many are written; those past the last key are cleared |
-| `focus` | a control id | none | Focused at its first item when at least one key is written |
-| `fallback` | a control id | none | Focused instead when none is (a list with no items can't keep the focus) |
-| `if` | a Kodi condition, `+` as `%2B`, `,` as `%2C` | none | Either focus move happens only while it holds, so a cursor moved since the click stays put |
-
-**Sets:** `Window(home).Property(<prefix>.N)` (what to append) and
-`Window(home).Property(<prefix>.N.label)` (what to show), likeliest first.
-
-```xml
-<!-- after a letter key's own SetProperty lines -->
-<onclick>NotifyAll(script.copacetic.helper,search_next?prefix=search_next&amp;slots=5&amp;focus=216&amp;if=Control.HasFocus(215))</onclick>
-```
-
----
-
 ## search_speak
 
 For a Speak key beside an on-screen keyboard. Kodi listens only inside its own keyboard
@@ -2451,12 +2415,11 @@ would be taken as the whole.
 |---|---|---|---|
 | `heading` | text | empty | The keyboard's heading |
 | `ring` | a [served ring](../service/serve.md#the-ring), `serve?…` with no `is` | none | Sent once the query is written, as [`set_search_query`](#set_search_query)'s |
-| `prefix`, `slots` | as [`search_next`](#search_next)'s | none | The likely next letters are written after the query; focus doesn't move |
 
 It waits on the dialog, so send it as a ring, which the service runs on its own thread.
 
 ```xml
-<onclick>NotifyAll(script.copacetic.helper,search_speak?heading=$LOCALIZE[137]&amp;prefix=search_next&amp;slots=5)</onclick>
+<onclick>NotifyAll(script.copacetic.helper,search_speak?heading=$LOCALIZE[137])</onclick>
 ```
 
 ---
