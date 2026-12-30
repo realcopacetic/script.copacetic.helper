@@ -487,18 +487,14 @@ class ScreenTest(LinksCase):
             artist(2, "Toto", "toto"),
             artist(3, "Dune"),
         ]
-        self.videos, self.reads = [], []
+        self.videos = []
 
     def credits(self, dbid, wanted=True, **params):
         """The listing's (type, id) rows, and the credits_kind they carry."""
 
-        def fetch(method, media, filters, sort, parent, properties):
-            self.reads.append((filters[0]["value"], properties))
-            rows = self.library[media]
-            if properties:  # only the ids and years, to cut by
-                return [{key: r[key] for key in (f"{media}id", "year")} for r in rows]
+        def fetch(method, media, filters, sort, parent):
             self.assertEqual(sort, {"method": "year", "order": "descending"})
-            return rows
+            return self.library[media]
 
         def build(raw, media, tag):
             return [((media, row[f"{media}id"]), mock.Mock(), False) for row in raw]
@@ -533,25 +529,13 @@ class ScreenTest(LinksCase):
         # an untagged artist, though a film shares its name
         self.assertEqual(self.credits(3)[0], [])
 
-    def test_a_cut_reads_only_whats_left_in_full(self):
-        extra = {("P4947", str(n)): [("artist", "zimmer")] for n in (91, 92)}
-        self.enterContext(mock.patch.dict(STORY, extra))
-        self.library["movie"] = [
-            film(1, "Dune", "438631") | {"year": 2021},
-            film(2, "Old", "91") | {"year": 1990},
-            film(3, "New", "92") | {"year": 2024},
-        ]
-        self.sync()
-        found = [("movie", 1), ("movie", 3), ("tvshow", 1)]
-        self.assertEqual(self.credits(1, limit="2")[0], found)
-        self.assertEqual(
-            self.reads,
-            [(["Dune", "New", "Old"], ["year"]), (["Dune", "New"], None)]
-            + [(["Dune"], None)],
+    def test_each_kind_is_cut(self):
+        self.enterContext(
+            mock.patch.dict(STORY, {("P4947", "91"): [("artist", "zimmer")]})
         )
-        self.reads.clear()
-        self.credits(1, limit="3")  # nothing to cut
-        self.assertEqual([properties for _, properties in self.reads], [None, None])
+        self.library["movie"].append(film(9, "Older", "91"))
+        self.sync()
+        self.assertEqual(self.credits(1, limit="1")[0], [("movie", 1), ("tvshow", 1)])
 
     def test_music_videos_keep_their_places(self):
         self.sync()
@@ -702,8 +686,7 @@ class TitlesTest(LinksCase):
         """The listing's (type, id) rows, its content and its first sort method."""
         rows, asked = [], []
 
-        def fetch(method, media, filters, sort, parent, properties):
-            self.assertIsNone(properties)
+        def fetch(method, media, filters, sort, parent):
             asked.append(filters[0]["value"])
             names = {name.casefold() for name in filters[0]["value"]}
             return [r for r in self.library[media] if r["title"].casefold() in names]

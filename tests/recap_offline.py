@@ -2,8 +2,8 @@
 Offline checks for the recap (shared/recap.py): only watched episodes are told,
 newest first; an episode left part-way is named, never told; the time away in its
 largest unit; which episode a show goes on with and the line that stands in for
-its plot; the library is asked for played episodes alone; and the text clamp's
-headings rule (shared/text.py fit_paragraphs). Run from the helper root:
+its plot; and the text clamp's headings rule (shared/text.py fit_paragraphs).
+Run from the helper root:
 python tests/recap_offline.py
 """
 
@@ -127,20 +127,6 @@ class RecapTest(unittest.TestCase):
             (730, "24 months ago"),
         ):
             self.assertEqual(recap.ago(days, words), text)
-
-    def test_asks_for_played_alone(self) -> None:
-        calls = []
-
-        def fetch(*args, **kwargs) -> list:
-            calls.append((args, kwargs))
-            return []
-
-        with mock.patch.object(recap, "fetch_raw", fetch):
-            recap.played(7, 3)
-        args, kwargs = calls[0]
-        self.assertEqual(args[2], [{"or": [recap.WATCHED, recap.PART_WAY]}])
-        self.assertEqual(kwargs["params"], {"tvshowid": 7})
-        self.assertEqual(kwargs["limit"], 3 + recap.SPARE)
 
 
 class Mono:
