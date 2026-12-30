@@ -77,6 +77,7 @@ LONG_CALLS = frozenset(
         "play_items",
         "play_trailer",
         "player_stream",
+        "queue_select",
         "rails_reset",
         "search_speak",
         "shuffle",

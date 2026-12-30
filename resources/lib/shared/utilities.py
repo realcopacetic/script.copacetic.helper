@@ -240,6 +240,11 @@ def clear_playlists() -> None:
         )
 
 
+# Songs of a long music queue a list shows (shared/music_queue.py): each costs Kodi an
+# artwork lookup, up to 35 ms over a network.
+QUEUE_STRETCH = 100
+
+
 def play_files(
     songs: list[dict], position: int = 0, shuffled: bool = False, **properties: str
 ) -> None:
@@ -271,6 +276,9 @@ def play_files(
             playlist.unshuffle()
     finally:
         window_property("playlist_replacing")
+    # A list of a long queue's stretch doesn't refetch on the play, as Kodi's own does.
+    if len(songs) > QUEUE_STRETCH:
+        window_property("playlist_revision", value=str(time.monotonic_ns()))
     xbmc.Player().play(playlist, startpos=position)
 
 

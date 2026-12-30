@@ -69,6 +69,7 @@ AREAS = {
             "lyrics",
             "lyrics_plain",
             "popularity_label",
+            "queue",
             "search_songs",
             "similar_music",
             "soundtracks",
