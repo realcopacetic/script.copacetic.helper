@@ -158,6 +158,7 @@ What each Python file is for, from its docstring. Everything but the entry point
 **`shared/`**
 
 - [`art_details.py`](resources/lib/shared/art_details.py) — Art details: a picture named "Artist - 'Title' (Year)" in a marked folder, or given a Q-id, matched to its painting on Wikidata, the verdict kept by path and mtime, its details.json entry laid over it, a folder's starter details.json; its artist's page; a gallery work saved to Pictures.
+- [`audience.py`](resources/lib/shared/audience.py) — Whether a movie or TV show suits children, by its genres and age rating together, as either can be missing: keeps children's titles and the rest apart in similar_titles.
 - [`chips.py`](resources/lib/shared/chips.py) — The info screen's chips: the names two chips hold, a row's fit and each chip's start, and each genre's listing in the item's library (genre ids cached to a scan's end).
 - [`details.py`](resources/lib/shared/details.py) — Local details files: a details.json beside the pictures, read once a folder visit and kept by its time, its entries laid over what the helper finds online.
 - [`find.py`](resources/lib/shared/find.py) — Search's best matches and likely next letters, from a list of the library's film and show titles kept in memory: no query per key, and no accents or punctuation needed.
