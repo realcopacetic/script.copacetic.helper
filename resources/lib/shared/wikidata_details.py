@@ -106,7 +106,7 @@ MAJOR = (
     "Golden Lion",
     "Golden Bear",
 )
-# An artist's, album's or song's: the Grammys first, the other music awards last.
+# An artist's or album's: the Grammys first, the other music awards last.
 MUSIC_MAJOR = (
     "Grammy Award",
     *MAJOR,
