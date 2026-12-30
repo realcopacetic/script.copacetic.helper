@@ -16,7 +16,7 @@ from heapq import merge
 from itertools import chain, islice
 from operator import itemgetter
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from xbmc import getLocalizedString
 from xbmcgui import ListItem
@@ -425,7 +425,8 @@ class WidgetHandlers:
         its list (watch_mix). max_age=N keeps to age ratings that allow age N.
         """
         set_plugincontent(category=ADDON.getLocalizedString(32873))
-        mixes = watch.kept(*self._watch_scope)["mixes"][: self.limit]
+        kept = watch.kept(*self._watch_scope)
+        mixes = kept["mixes"][: self.limit]
         rows = {
             kind: {
                 row[f"{kind}id"]: row
@@ -442,7 +443,9 @@ class WidgetHandlers:
             }
             for kind, played in watch.PLAYED.items()
         }
-        scope = {key: self.params[key] for key in _WATCH_PARAMS if key in self.params}
+        # The day keeps Kodi from opening a card on yesterday's saved list.
+        scope = {"day": kept["day"]}
+        scope |= {key: self.params[key] for key in _WATCH_PARAMS if key in self.params}
         cards = []
         for mix in mixes:
             live = [
@@ -476,7 +479,8 @@ class WidgetHandlers:
             li.getVideoInfoTag().setPlot(plot)
             count = ADDON.getLocalizedString(_MIX_COUNT[mix["kind"]])
             li.setProperty("reason", count % len(titles))
-            query = urlencode({"info": "watch_mix", "key": mix["key"]} | scope)
+            query = {"info": "watch_mix", "key": mix["key"]} | scope
+            query = urlencode(query, quote_via=quote)
             cards.append((f"plugin://{ADDON_ID}/?{query}", li, True))
         return cards or None
 
