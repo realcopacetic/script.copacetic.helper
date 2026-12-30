@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import partial
 from heapq import merge
 from itertools import islice
+from typing import Any
 
 from resources.lib.library.json_map import JSON_PROPERTIES
 from resources.lib.library.library import (
@@ -89,11 +90,76 @@ class CreditHandlers:
         sources=[("VideoLibrary.GetMusicVideos", "musicvideo")],
         parent="artist_credits",
     )
+    def _music_videos(self) -> list[DirectoryItem] | None:
+        """artist_credits' music videos by artist ``self.label``."""
+        pass
+
+    @log.duration
     def artist_credits(self) -> list[DirectoryItem] | None:
         """
-        Build a container of music videos by artist ``self.label``.
+        Build a container of music videos by artist ``self.label``; with screen=true,
+        then the library films and shows artist id= scored, is the subject of or acts
+        in (_screen_titles), each item's credits_kind telling what the list holds.
+
+        :return: List of directory items for Kodi, or None if empty.
         """
-        pass
+        videos = self._music_videos() or []
+        if not parse_bool(self.params.get("screen")):
+            return videos or None
+        titles = self._screen_titles()
+        kind = ("mixed" if videos else "screen") if titles else "musicvideo"
+        for _, li, _ in videos + titles:
+            li.setProperty("credits_kind", kind)
+        return videos + titles or None
+
+    def _screen_titles(self) -> list[DirectoryItem]:
+        """
+        The library films, then shows, that Wikidata's kept links tie to library artist
+        id= by its MusicBrainz id, each newest first and cut to limit=.
+        """
+        from resources.lib.library.music import artist_identity
+        from resources.lib.shared import story_links
+        from resources.lib.shared.wikidata_details import wanted
+
+        artist = artist_identity(to_int(self.dbid, 0), "artist_credits")
+        if not (wanted() and artist and artist[1]):
+            return []
+        found = story_links.titles(story_links.ARTIST, artist[1])
+        sort = {"method": "year", "order": "descending"}
+        return [
+            item
+            for kind, titles in found.items()
+            for item in build_items(
+                self._titled(kind, titles, sort)[: self.limit], kind, apply_videoinfotag
+            )
+        ]
+
+    @staticmethod
+    def _titled(
+        kind: str, titles: dict[int, str], sort: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """
+        Library films or shows by id: JSON-RPC has no id filter, so match by title, then
+        by id; in lots, as SQLite takes no more than 1,000 ORs.
+
+        :param kind: movie or tvshow.
+        :param titles: Each one's title by its library id.
+        :param sort: The JSON-RPC sort.
+        :return: Their rows, each lot sorted.
+        """
+        names = sorted({*titles.values()})
+        return [
+            row
+            for start in range(0, len(names), TITLES_ASKED)
+            for row in fetch_raw(
+                METHODS[kind],
+                kind,
+                [title_filter(names[start : start + TITLES_ASKED])],
+                sort,
+                "story_titles",
+            )
+            if row[f"{kind}id"] in titles
+        ]
 
     @role_endpoint(
         field="director",
@@ -311,21 +377,7 @@ class CreditHandlers:
         sort = {"method": "title", "ignorearticle": True}
         items, counts = [], {}
         for kind, titles in found.items():
-            # JSON-RPC has no id filter, so match by title, then by id; in lots, as
-            # SQLite takes no more than 1,000 ORs.
-            names = sorted({*titles.values()})
-            rows = [
-                row
-                for start in range(0, len(names), TITLES_ASKED)
-                for row in fetch_raw(
-                    story_links.METHODS[kind],
-                    kind,
-                    [title_filter(names[start : start + TITLES_ASKED])],
-                    sort,
-                    "story_titles",
-                )
-                if row[f"{kind}id"] in titles
-            ]
+            rows = self._titled(kind, titles, sort)
             items += build_items(rows, kind, apply_videoinfotag)
             counts[f"{kind}s"] = len(rows)
         # A mix is laid out as what most of it is, as a library list would be.

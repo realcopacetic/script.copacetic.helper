@@ -383,7 +383,8 @@ python tests/art_save_offline.py
 # kept, missing ones asked aside; Refresh cached data on a film and an artist (their
 # details and answers stale, another item's fresh, no library write); a compilation's
 # track artists from the library; soundtracks by id link both ways, the composer tie-break,
-# a season's own, and the title alone with the setting off or Wikidata down
+# a season's own, a composer's other albums after them, and the title alone with the
+# setting off or Wikidata down
 # (wbgetentities items from tests/fixtures/wikidata_details.json)
 python tests/wikidata_details_offline.py
 
@@ -391,7 +392,8 @@ python tests/wikidata_details_offline.py
 # titles asked in batches by TMDb id, then IMDb; places by those that hold them, awards
 # by family; a path only for a value another title shares; a library change asking only
 # what's new, an unanswered batch asked again; the listing matched by library id;
-# artists' awards by MusicBrainz id, shared among artists alone
+# artists' awards by MusicBrainz id, shared among artists alone; an artist's films and
+# shows by that id, after its music videos (artist_credits with screen=true)
 python tests/story_links_offline.py
 
 # Text images (art/text.py, shared/text.py gui_scale): the scale from the GUI

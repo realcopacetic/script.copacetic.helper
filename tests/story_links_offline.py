@@ -6,7 +6,8 @@ family; a chip with a path only when another title shares it, a second copy of t
 film not counted; subjects that lead somewhere first; new titles alone asked after a
 change, one gone dropped, an unanswered batch asked again; a library out of reach
 keeping what there is; the listing's titles matched by library id, and its content;
-artists' awards by MusicBrainz id, shared among artists alone.
+artists' awards by MusicBrainz id, shared among artists alone; the films and shows an
+artist scored, is the subject of or acts in, by that id, after its music videos.
 
 Wikidata's answers are hand-written in the query service's JSON shape, as its real
 answer for Dune came on 27 Dec 2026. Run from the helper root:
@@ -61,11 +62,12 @@ STORY = {
         ("filmed", BUDAPEST),
         ("filmed", HUNGARY),
         ("award", OSCAR),
+        ("artist", "zimmer"),
     ],
-    ("P4947", "841"): [("set", ARRAKIS)],
+    ("P4947", "841"): [("set", ARRAKIS), ("artist", "toto")],
     ("P4947", "1"): [("filmed", HUNGARY), ("award", "Academy Awards")],
     ("P4947", "2"): [("filmed", UK)],
-    ("P4983", "10"): [("set", ARRAKIS)],
+    ("P4983", "10"): [("set", ARRAKIS), ("artist", "zimmer")],
     ("P345", "tt5"): [("filmed", UK)],
     ("P434", "beck"): [("award", "Grammy Award for Album of the Year")],
     ("P434", "adele"): [("award", "Grammy Awards")],
@@ -137,7 +139,11 @@ class LinksCase(unittest.TestCase):
                 "id": {"value": i},
                 "kind": {"value": kind},
                 "value": {
-                    "value": value if kind == "award" else wikidata.ENTITY + value
+                    "value": (
+                        value
+                        if kind in ("award", "artist")
+                        else wikidata.ENTITY + value
+                    )
                 },
             }
             for i in ids
@@ -428,6 +434,75 @@ class ArtistsTest(LinksCase):
         self.assertEqual(
             content.call_args_list[0].kwargs,
             {"content": "artists", "category": "Grammy Award"},
+        )
+
+
+class ScreenTest(LinksCase):
+    """An artist's films and shows (info=artist_credits with screen=true)."""
+
+    def setUp(self):
+        super().setUp()
+        self.library["artist"] = [
+            artist(1, "Hans Zimmer", "zimmer"),
+            artist(2, "Toto", "toto"),
+            artist(3, "Dune"),
+        ]
+        self.videos = []
+
+    def credits(self, dbid, wanted=True, **params):
+        """The listing's (type, id) rows, and the credits_kind they carry."""
+
+        def fetch(method, media, filters, sort, parent):
+            self.assertEqual(sort, {"method": "year", "order": "descending"})
+            return self.library[media]
+
+        def build(raw, media, tag):
+            return [((media, row[f"{media}id"]), mock.Mock(), False) for row in raw]
+
+        params = {"info": "artist_credits", "id": str(dbid), "screen": "true"} | params
+        mbid = {1: "zimmer", 2: "toto", 3: ""}[dbid]
+        with (
+            patch_areas(fetch_raw=fetch, build_items=build),
+            mock.patch.object(
+                handlers.PluginHandlers,
+                "_music_videos",
+                lambda plugin: [(row, mock.Mock(), False) for row in self.videos],
+            ),
+            mock.patch(
+                "resources.lib.library.music.artist_identity",
+                lambda *args: ("Name", mbid),
+            ),
+            mock.patch.object(wikidata_details, "wanted", lambda: wanted),
+        ):
+            found = handlers.PluginHandlers(params).artist_credits() or []
+        kinds = {
+            call.args[1] for _, li, _ in found for call in li.setProperty.mock_calls
+        }
+        return [item for item, *_ in found], kinds
+
+    def test_by_id_alone(self):
+        self.assertEqual(self.credits(1), ([], set()))  # no look yet
+        self.sync()
+        self.assertEqual(self.credits(1), ([("movie", 1), ("tvshow", 1)], {"screen"}))
+        # the other Dune, of the same title, is Toto's
+        self.assertEqual(self.credits(2)[0], [("movie", 2)])
+        # an untagged artist, though a film shares its name
+        self.assertEqual(self.credits(3)[0], [])
+
+    def test_music_videos_keep_their_places(self):
+        self.sync()
+        self.videos = [("musicvideo", 7)]
+        found = [("musicvideo", 7), ("movie", 1), ("tvshow", 1)]
+        self.assertEqual(self.credits(1), (found, {"mixed"}))
+        self.assertEqual(self.credits(3), (found[:1], {"musicvideo"}))
+        self.assertEqual(self.credits(1, wanted=False), (found[:1], {"musicvideo"}))
+        self.assertEqual(self.credits(1, screen=""), (found[:1], set()))
+
+    def test_library_artists_by_id(self):
+        self.assertEqual(links.artists(["zimmer"]), {})
+        self.sync()
+        self.assertEqual(
+            links.artists(["toto", "nobody", "zimmer"]), {2: "Toto", 1: "Hans Zimmer"}
         )
 
 

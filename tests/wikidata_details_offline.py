@@ -65,6 +65,7 @@ from resources.lib.plugin import handlers  # noqa: E402
 from areas import area_patches, label_reads, patch_areas  # noqa: E402
 from resources.lib.script import library  # noqa: E402
 from resources.lib.shared import metadata  # noqa: E402
+from resources.lib.shared import story_links  # noqa: E402
 from resources.lib.shared import wikidata_details as wd  # noqa: E402
 from resources.lib.shared.sqlite import ApiCacheHandler  # noqa: E402
 
@@ -2672,6 +2673,54 @@ class SoundtracksTest(WikidataCase):
         self.assertEqual(self.listing("album", 14)[0][0], "movie 4")
         del next(r for r in self.library["movie"] if r["movieid"] == 1)["uniqueid"]
         self.assertEqual(self.listing("album", 10)[0][0], "movie 2")
+
+    def test_a_composers_other_albums_follow(self):
+        def albums(artistid, parent, properties):
+            self.assertEqual(artistid, 1)
+            return [
+                row | {"year": year}
+                for row, year in zip(self.library["album"], (2021, 2024, 1984, 2018))
+            ]
+
+        def listed(type, dbid, **extra):
+            params = {"info": "soundtracks", "type": type, "id": str(dbid)} | extra
+            found = handlers.PluginHandlers(params).soundtracks() or []
+            self.assertEqual(self.asked, [])
+            return [i[0] if isinstance(i, tuple) else i for i in found]
+
+        def item(row, type="album"):
+            return row if isinstance(row, tuple) else (row["albumid"], mock.Mock(), 0)
+
+        composers = {"composers": "true"}
+        with (
+            patch_areas(
+                artist_albums=albums,
+                library_item=item,
+                details_item=lambda type, dbid, parent: item({"albumid": dbid}),
+            ),
+            mock.patch.object(
+                story_links,
+                "artists",
+                lambda mbids: {1: "Hans Zimmer"} if ZIMMER in mbids else {},
+            ),
+        ):
+            self.assertEqual(listed("movie", 2, **composers), [])  # nothing kept
+            self.keep()
+            # its own first, then newest first, less any that bears its title
+            self.assertEqual(listed("movie", 2, **composers), [10, 11, 13])
+            self.assertEqual(listed("movie", 2, limit="1", **composers), [10, 11])
+            self.assertEqual(listed("movie", 2), [10])
+            self.assertEqual(listed("movie", 1, **composers), [12])  # not Zimmer's
+            # with none of its own, the composer's alone
+            self.library["album"] = self.library["album"][1:2]
+            params = {"info": "soundtracks", "type": "movie", "id": "2"} | composers
+            ((dbid, li, _),) = handlers.PluginHandlers(params).soundtracks()
+            self.assertEqual(dbid, 11)
+            li.setProperties.assert_called_once_with(
+                {"soundtrack_own": "", "soundtrack_composer": "Hans Zimmer"}
+            )
+            self.setting = False
+            self.assertEqual(listed("movie", 2, **composers), [])
 
     def test_a_season_keeps_its_own(self):
         self.keep()
