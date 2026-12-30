@@ -531,7 +531,7 @@ python tests/gui_scale_offline.py
 # with a rule, order, limit or other gate kept, a missing node too; a profile's own node
 # folder read whole before Kodi's, the master's for a profile sharing its library),
 # and shortcuts (the skin's own Common rows listed first, labels resolved, a pick saved
-# as a command with the skin's icon)
+# as a command with the skin's icon), and the icon picker's loose and packed pictures
 python tests/browse_offline.py
 ```
 

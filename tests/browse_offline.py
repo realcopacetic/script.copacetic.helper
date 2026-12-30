@@ -14,7 +14,8 @@ and TV and Radio (pvr): PVR windows gated on a PVR client, rows with target and 
 and a protocol or playlist extension tested in any case, the path kept as it is;
 and shortcuts: the skin's own Common rows first, labels resolved, saved as commands;
 Common's Profiles logs off, shown only with a second profile;
-and browse_folders: a picked folder added to a folders= value, multipath sources split.
+and browse_folders: a picked folder added to a folders= value, multipath sources split;
+and the icon picker: a folder's loose and packed pictures listed together.
 Run from the helper root: python tests/browse_offline.py
 """
 
@@ -286,6 +287,25 @@ class Folders(unittest.TestCase):
             "nfs://nas/a;b & c, d|e=f/": "nas/a_b & c, d_e_f/",
         }.items():
             self.assertEqual(browse._path_part(path), part)
+
+
+class Pictures(unittest.TestCase):
+    """_pictures: what the icon picker lists for a skin media folder."""
+
+    def test_a_loose_picture_leaves_the_packed_ones_listed(self):
+        loose, packed = ["Both.png", "Waveform.apng"], ["both.png", "signout.png"]
+        listed = {f"{onclick_actions.SKIN_MEDIA}icons/": loose}
+        with (
+            patch.object(onclick_actions, "xbmc") as xbmc,
+            patch.object(onclick_actions, "xbmcvfs") as vfs,
+        ):
+            xbmc.getSupportedMedia.return_value = ".png|.apng"
+            vfs.translatePath.return_value = "/skin/media/Textures.xbt"
+            vfs.listdir.side_effect = lambda path: ([], listed.get(path, packed))
+            self.assertEqual(
+                onclick_actions._pictures(f"{onclick_actions.SKIN_MEDIA}icons/"),
+                ["icons/Both.png", "icons/signout.png", "icons/Waveform.apng"],
+            )
 
 
 class CustomPath(Browser):
