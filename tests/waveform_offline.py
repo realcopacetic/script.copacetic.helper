@@ -110,6 +110,14 @@ class WriteShaderTest(unittest.TestCase):
             (folder / "shared.glsl").unlink()
             with self.assertRaises(OSError):
                 shader.write_shader(str(style), {})
+            # A folder in the name: read if there, else as unreadable as any other.
+            style.write_text('#include "parts/shared.glsl"\n')
+            with self.assertRaises(OSError):
+                shader.write_shader(str(style), {})
+            (folder / "parts").mkdir()
+            (folder / "parts" / "shared.glsl").write_text("part")
+            self.assertTrue(shader.write_shader(str(style), {}))
+            self.assertEqual(copy.read_text(), "part\n")
 
     def test_a_shader_that_draws_the_songs_picture(self):
         folder = Path(tempfile.mkdtemp())
