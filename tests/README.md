@@ -428,7 +428,8 @@ python tests/search_keys_offline.py
 
 # Search's best matches and likely next letters (shared/find.py) and the search_next
 # action on stubbed titles: the title itself, then starts, later words, anywhere, most
-# voted first; accents, punctuation and a leading article not needed; a space offered
+# voted first, new films ahead with new_days; accents, punctuation and an article not
+# needed; a space offered
 # with its next letter; the list read once until forget; the focus moved only while
 # the skin's condition holds, to the fallback when nothing follows
 python tests/search_find_offline.py

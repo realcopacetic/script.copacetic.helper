@@ -9,6 +9,7 @@ import re
 import time
 import unicodedata
 from collections import Counter
+from datetime import datetime, timedelta
 from typing import NamedTuple
 
 from resources.lib.shared.utilities import json_call
@@ -31,6 +32,7 @@ class Title(NamedTuple):
     dbid: int
     title: str
     weight: int
+    added: str
 
 
 def fold(text: str) -> str:
@@ -65,7 +67,7 @@ def titles() -> list[Title]:
     for media_type, method in (("movie", "GetMovies"), ("tvshow", "GetTVShows")):
         rows = json_call(
             f"VideoLibrary.{method}",
-            properties=["title", "votes", "year"],
+            properties=["dateadded", "title", "votes", "year"],
             parent="find",
         )
         for row in rows.get("result", {}).get(f"{media_type}s", []):
@@ -79,6 +81,7 @@ def titles() -> list[Title]:
                     row[f"{media_type}id"],
                     row["title"],
                     weight,
+                    row["dateadded"],
                 )
             )
     kept.sort(key=lambda t: -t.weight)
@@ -109,19 +112,26 @@ def _tier(title: Title, query: str) -> int:
     return 3 if query in title.words else 9
 
 
-def best(query: str, limit: int) -> list[Title]:
+def best(query: str, limit: int, new_days: int = 0) -> list[Title]:
     """
     The titles that answer a query best, most voted (then newest) first in each tier.
 
     :param query: Query text, as typed.
     :param limit: Most titles to return.
+    :param new_days: Films added in this many days lead their tier; 0 for none.
     :return: The matches, best first.
     """
     if not (query := fold(query)):
         return []
-    pool = titles()
-    tiers = [(tier, i) for i, t in enumerate(pool) if (tier := _tier(t, query)) < 9]
-    return [pool[i] for _, i in sorted(tiers)[:limit]]
+    # As JSON-RPC writes a date added, so string order is time order.
+    since = f"{datetime.now() - timedelta(days=new_days):%Y-%m-%d %H:%M:%S}"
+    found = [
+        (tier, not (new_days and t.media_type == "movie" and t.added >= since), t)
+        for t in titles()
+        if (tier := _tier(t, query)) < 9
+    ]
+    # A stable sort, so titles() keeps its order within each.
+    return [t for *_, t in sorted(found, key=lambda row: row[:2])[:limit]]
 
 
 def next_keys(query: str, count: int) -> list[str]:
