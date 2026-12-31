@@ -472,6 +472,12 @@ python tests/library_open_offline.py
 # sleep cancels a pending request, a wake stops the trailer it replays
 python tests/trailer_land_offline.py
 
+# A YouTube trailer's background lookup (service/trailer.py look_up) with Home's
+# properties and the add-on's files faked: two at most, its manifest plays under the
+# trailer's own path and again for an hour; PlayMedia when none is written; nothing for
+# an item left behind or over a film that opened meanwhile
+python tests/trailer_look_up_offline.py
+
 # A YouTube trailer's measured bars (service/matte.py) on real still frames
 # (fixtures/trailer_stills): both play URLs' video ids; a dark shot, a title card and
 # an all-black frame outvoted; two of three agreeing, else none; a measure kept per
