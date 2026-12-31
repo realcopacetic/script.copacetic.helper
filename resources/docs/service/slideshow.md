@@ -184,7 +184,7 @@ listed item's art in the library.
 
 With `slideshow_max_age` set, only films and TV shows whose age rating allows that age
 are shown: `8` keeps U, G and PG, `13` adds 12A and PG-13. The rating is the library's
-own text, read as `max_age` reads it for [Tonight](../plugins/library.md), but where it
+own text, read as `max_age` reads it for [Tonight](../plugins/library.md#tonight), but where it
 names several (`UK:15 / US:R`) the oldest counts. What has no rating, or one that isn't
 known, is left out. That includes music artists and pictures, so a source of only those
 shows nothing.
