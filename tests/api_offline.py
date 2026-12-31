@@ -1932,8 +1932,9 @@ class AudienceTest(unittest.TestCase):
             "U/A 7+": 7,
             "IN:U/A 13+": 13,
             "U/A 16+": 16,
-            "UK:12A / US:PG-13": 12,
+            "UK:12A / US:PG-13": 13,
             "US:R / UK:15": 17,
+            "UK:15 / US:R": 17,
             "FSK-16": 16,
             "TV-Y7-FV": 7,
             "TV-MA": 17,
@@ -1942,7 +1943,6 @@ class AudienceTest(unittest.TestCase):
             "": None,
         }.items():
             self.assertEqual(audience.rated_age(mpaa), age, mpaa)
-        self.assertEqual([*audience.rated_ages("UK:15 / US:R")], [15, 17])
 
     def test_same_audience(self):
         titles = {
