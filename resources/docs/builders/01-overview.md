@@ -65,7 +65,7 @@ Everything the builder reads lives in your skin, under `extras/templates/`:
 
 Every `*.json` (or `*.xml` for includes) file directly inside a folder is read, in file-name order. Sub-folders are not read. Having at least one of these folders is how a skin opts in: the service only runs the builder, and everything else it does (see [Background Service](../service/index.md#opting-in)), for a skin that has one. The helper's context menu items also show only in such a skin.
 
-The builder writes three files into your skin's `16x9/` folder, one with no templates empty:
+The builder writes three files into your skin's `16x9/` folder. A file whose template folder is missing or empty is still written, with nothing in it, so all three always exist:
 
 | File | Use with |
 |---|---|
