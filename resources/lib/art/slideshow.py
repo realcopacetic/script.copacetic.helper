@@ -6,7 +6,6 @@ publishes one set of window properties per slide on an interval. Run by
 service/monitor.py.
 """
 
-import math
 import random
 import time
 from urllib.parse import parse_qsl, quote
@@ -21,7 +20,7 @@ from resources.lib.service.kept import KEPT, PROPS, build_marks
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
-from resources.lib.shared.audience import rated_ages
+from resources.lib.shared.audience import rated_age
 from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.utilities import (
@@ -415,14 +414,13 @@ class Slideshow:
 
     def _allows(self, mpaa: str) -> bool:
         """
-        Whether art with an age rating may show: the oldest age it names counts, and
-        one that names none doesn't fit a limit.
+        Whether art with an age rating may show; one naming no age never fits a limit.
 
         :param mpaa: The rating as the library holds it, empty for none.
         :return: True when within the limit, or when there is no limit.
         """
-        limit = self.profile[2]
-        return limit is None or max(rated_ages(mpaa), default=math.inf) <= limit
+        limit, age = self.profile[2], rated_age(mpaa)
+        return limit is None or (age is not None and age <= limit)
 
     def _fetch_custom(self, path: str) -> None:
         """
