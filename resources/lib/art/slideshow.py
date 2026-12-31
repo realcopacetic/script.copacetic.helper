@@ -20,7 +20,7 @@ from resources.lib.service.kept import KEPT, PROPS, build_marks
 from resources.lib.builders.builder_config import BUILDER_CONFIG
 from resources.lib.shared.json import write_json
 from resources.lib.shared import logger as log
-from resources.lib.shared.audience import rated_age
+from resources.lib.shared.audience import own_rating, rated_age
 from resources.lib.shared.profiles import SWITCHING
 from resources.lib.shared.speed_dial import MUSIC_TYPES
 from resources.lib.shared.utilities import (
@@ -266,18 +266,20 @@ class Slideshow:
         write_json(xbmcvfs.translatePath(KEPT), record)
         self.kept_for = marks, self.profile
 
-    def _config(self) -> tuple[str, str, int | None]:
+    def _config(self) -> tuple[str, str, int | None, str]:
         """
         Resolve the active profile (source type, custom path) and the age limit.
 
         :return: Tuple of (type, path) for the current time of day, then the oldest age
-            rating shown, None for any.
+            rating shown, None for any, and the rating system it goes by.
         """
         sfx = self._active_suffix()
         stype = infolabel(f"Skin.String(slideshow{sfx}_source)").lower() or "global"
         path = infolabel(f"Skin.String(slideshow{sfx}_path)")
         limit = to_int(infolabel("Skin.String(slideshow_max_age)"), None)
-        return stype, path, limit
+        limited = limit is not None
+        system = infolabel("Skin.String(rating_system)") if limited else ""
+        return stype, path, limit, system
 
     def _active_suffix(self) -> str:
         """
@@ -419,7 +421,8 @@ class Slideshow:
         :param mpaa: The rating as the library holds it, empty for none.
         :return: True when within the limit, or when there is no limit.
         """
-        limit, age = self.profile[2], rated_age(mpaa)
+        limit, system = self.profile[2:]
+        age = rated_age(own_rating(mpaa, system))
         return limit is None or (age is not None and age <= limit)
 
     def _fetch_custom(self, path: str) -> None:

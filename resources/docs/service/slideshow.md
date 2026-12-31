@@ -144,6 +144,7 @@ texture a `fallback`. The login screen's profile pictures are blurred the same w
 | `slideshow_path` | Skin string | Any path Kodi can list: folder, playlist, library node, plugin | empty | Used when `slideshow_source` is `custom`. Empty means no slides. |
 | `slideshow_interval` | Skin string | Whole number of seconds | `5` | Time between slides. |
 | `slideshow_max_age` | Skin string | Whole number | empty | The [age limit](#age-limit), for both schedules. Anything else, such as `off`, sets none. |
+| `rating_system` | Skin string | As for [`similar_titles`](../plugins/library.md#similar_titles) | empty | Under an age limit, the country a rating of several goes by. |
 | `slideshow2` | Skin setting (bool) | — | off | Turns on a second schedule with its own source. |
 | `slideshow2_source` | Skin string | As `slideshow_source` | `global` | Source for the second schedule. |
 | `slideshow2_path` | Skin string | As `slideshow_path` | empty | Path for the second schedule. |
@@ -185,16 +186,16 @@ listed item's art in the library.
 With `slideshow_max_age` set, only films and TV shows whose age rating allows that age
 are shown: `8` keeps U, G and PG, `13` adds 12A and PG-13. The rating is the library's
 own text, read as `max_age` reads it for [Tonight](../plugins/library.md#tonight), so where it
-names several (`UK:15 / US:R`) the oldest counts. What has no rating, or one that isn't
-known, is left out. That includes music artists and pictures, so a source of only those
-shows nothing.
+names several (`UK:15 / US:R`) the one for the `rating_system` skin string counts, or the
+oldest where none is for it. What has no rating, or one that isn't known, is left out.
+That includes music artists and pictures, so a source of only those shows nothing.
 
 The ratings a library uses are read again at most every ten minutes, so a film with a
 rating no other film has can take that long to appear. A `custom` path of any kind
 lists 200 random entries and keeps those within the limit. A path with nothing within
 it is looked at again every minute, or every interval if that is longer.
 
-When the limit changes, the slide kept
+When the limit or, under one, `rating_system` changes, the slide kept
 [from the last session](#the-last-sessions-slide) and
 [the splash's picture](#a-picture-for-the-next-start) are deleted at once, also while the
 slideshow is paused or held, and the next slides take their place.

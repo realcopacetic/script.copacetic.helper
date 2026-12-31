@@ -26,6 +26,36 @@ HORROR = frozenset(
 AGES = {"U": 0, "G": 0, "TV-Y": 0, "TV-G": 0, "AL": 0, "L": 0, "PG": 8, "TV-PG": 8}
 AGES |= {"M": 14, "R": 17, "TV-MA": 17, "X": 18}
 PARENTAL, TWEEN, TEEN = 8, 12, 15
+# The country codes each rating system's ratings carry ("UK:15").
+COUNTRIES = {
+    "ACB": {"AU"},
+    "BBFC": {"UK", "GB"},
+    "CHVRS": {"CA"},
+    "DJCTQ": {"BR"},
+    "EIRIN": {"JP"},
+    "FSK": {"DE"},
+    "KIJKWIJZER": {"NL"},
+    "MPAA": {"US", "USA"},
+}
+
+
+def own_rating(mpaa: str, system: str) -> str:
+    """
+    What a rating system says in a rating of several countries: "US:R" of
+    "UK:15 / US:R" for MPAA. All of it where the system names no age, or for no system.
+
+    :param mpaa: The rating as the library holds it.
+    :param system: A COUNTRIES key, or empty.
+    :return: The rating's part.
+    """
+    countries = COUNTRIES.get(system, ())
+    parts = mpaa.split(" / ")
+    own = [
+        part
+        for part in parts
+        if part.partition(":")[0].upper() in countries and rated_age(part) is not None
+    ]
+    return " / ".join(own) or mpaa
 
 
 def rated_age(mpaa: str) -> int | None:

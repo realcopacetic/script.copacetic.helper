@@ -273,6 +273,7 @@ to pick stays empty until 04:00 or the next library scan. Nothing is sent anywhe
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `max_age` | whole number | — | Leave out titles whose age rating is above this age, and titles with none. A rating is read as for [`similar_titles`](#similar_titles)' `family_apart`. Anything else, such as `off`, leaves nothing out. |
+| `rating_system` | `ACB`, `BBFC`, `CHVRS`, `DJCTQ`, `EIRIN`, `FSK`, `KIJKWIJZER`, `MPAA` | — | For a rating of several countries, go by this system's. See [`similar_titles`](#similar_titles). |
 | `folders`, `folders_mode` | path fragments; `hide` | — | Keep to some folders, as [`in_progress`](#in_progress) does. |
 
 ```xml
@@ -612,6 +613,7 @@ items](#the-items); the container's content is `movies` or `tvshows`.
 | `tmdb_id`, `label` | a TMDB id; genres joined by ` / ` | — | The title's TMDB id and genres, used where the library has none, such as for an add-on's item. |
 | `exclude_value` | a title | — | The title's own name, left out of the list where the library has no id for it. |
 | `family_apart` | `true`, `false` | `false` | With `true`, children's titles and the rest are kept apart, TMDB's recommendations too: see below. |
+| `rating_system` | `ACB`, `BBFC`, `CHVRS`, `DJCTQ`, `EIRIN`, `FSK`, `KIJKWIJZER`, `MPAA` | — | With `family_apart`: for a rating of several countries, go by this system's. |
 | `limit` | whole number | all | Most items. |
 
 ```xml
@@ -629,8 +631,10 @@ items](#the-items); the container's content is `movies` or `tvshows`.
   else, whatever the ratings.
 
 A rating is read as the age it names (`UK:12A`, `Rated PG-13`, `U`, `TV-MA`, `FSK-16`),
-the oldest where it names several (`UK:15 / US:R`); one it can't read counts as none. India's `U/A 7+`, `U/A 13+` and
-`U/A 16+` read as 7, 13 and 16; a plain `U/A` names no age, so it counts as none.
+the oldest where it names several; one it can't read counts as none. India's `U/A 7+`,
+`U/A 13+` and `U/A 16+` read as 7, 13 and 16; a plain `U/A` names no age, so it counts as
+none. With `rating_system`, a rating of several countries goes by that system's part:
+`UK:15 / US:R` is 15 for `BBFC`, 17 for `MPAA`, and the oldest, 17, where that system names none.
 
 The recommendations need the TMDB token (see [TMDB
 lookups](metadata.md#tmdb-lookups)); without it the list is the genre match alone. They
