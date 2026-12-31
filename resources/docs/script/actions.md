@@ -2987,7 +2987,8 @@ Waveform's place. The helper writes a presets file of its own,
 `addon_data/script.copacetic.helper/shadertoy.json`, whose only preset is a copy of the
 skin's shader (`shadertoy.glsl`, beside it) fed the audio. A line `#include "file.glsl"` in
 the shader is replaced by that file, from the shader's own folder. The line must start
-with `#include` and hold only that; the name is a file name, with no folder. The
+with `#include` and hold only that. The name is a path from the shader's folder, so it
+may name a file in a subfolder (`#include "common/noise.glsl"`). The
 included file's own `#include` lines stay as written. A file it names that can't be read
 counts as a shader that can't be read (below). The files are joined before any
 `#define` is set, so a `#define` in an included file takes an artwork call's value too.
