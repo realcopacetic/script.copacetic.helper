@@ -66,7 +66,7 @@ one served.
 | `recap_weeks`, `recap_months` | text with `{}` | — | Your wording of the time away, `{}` its number: `Last watched {} weeks ago`. Weeks, then months from 60 days, so no singular is needed while `recap_after` is 14 or more. |
 | `recap_episode` | text with `{season}`, `{episode}`, `{title}` | `{season}x{episode:02} {title}` | How an episode is named in the recap. |
 | `recap_resume` | text with `{minutes}`, `{episode}` | — | Your wording of an episode left part-way: `{minutes} min into {episode}`. |
-| `recap_previously` | text with `{title}`, `{episode}`, `{plot}` | — | With `recap_after`, for an unwatched episode a left show goes on with (the one left part-way, else the one after the last watched): the returned plot, and so `truncated_label`, is this line in place of the episode's own plot, `{title}` being its own title, `{episode}` and `{plot}` the last watched episode's: `Previously, in {episode}: {plot}`. `recap_ago` (below) is returned with it. `truncate_label_id` is ignored for it. Any other episode keeps its plot. |
+| `recap_previously` | text with `{title}`, `{episode}`, `{plot}` | — | With `recap_after`, for an unwatched episode a left show goes on with (the one left part-way, else the one after the last watched): the returned plot, and so `truncated_label`, is this line in place of the episode's own plot, `{title}` being its own title, `{episode}` and `{plot}` those of the last watched episode with a plot: `Previously, in {episode}: {plot}`. `recap_ago` (below) is returned with it. `truncate_label_id` is ignored for it. Any other episode keeps its plot. |
 | `tagline_quotes` | `single` | — | Also return the tagline ready to sit inside your own double quote marks, in `ListItem.Property(clean_tagline)`: its double quotes become curly single ones (`"criminal"` and `“criminal”` both read `‘criminal’`), and a pair that wraps the whole tagline (its only double quotes) is dropped. Off by default, and `ListItem.TagLine` is never changed. |
 | `enrich_with_tmdb` | `true`, `false` | `false` | Add details from TMDB. TMDB values replace the library values, except the plot, title, tagline and trailer, which TMDB only fills when the item has none (a season takes TMDB's plot where it has one: Kodi gives seasons their show's). See [TMDB lookups](#tmdb-lookups). |
 | `prefer_tmdb_trailer` | `true`, `false` | `false` | With `enrich_with_tmdb`: TMDB's trailer replaces a library trailer that is a link (`plugin://`, `http://`, `https://`), such as the one Kodi's TMDB scraper saves. A library trailer that is a file always stays. |
@@ -167,6 +167,23 @@ with `prefer_tmdb_trailer=true`).
 
 The guard is checked before reading, after the TMDB lookup and before the item is
 returned.
+
+### Where you left off
+
+For someone coming back to a TV show after a while, `metadata` can remind them where
+they left it: the plots of the last episodes they watched, how long ago that was, and the
+episode they stopped part-way through. Only watched episodes are read, so nothing
+unwatched is given away. Pass `recap_after` with `type=tvshow`, `season` or `episode`
+and its `id`, then `recap=true` (the params are in the table above):
+
+```xml
+<content>plugin://script.copacetic.helper/?info=metadata&amp;target=50&amp;type=$INFO[Container(50).ListItem.DBType]&amp;id=$INFO[Container(50).ListItem.DBID]&amp;recap_after=14&amp;recap=true&amp;recap_weeks=Last%20watched%20{}%20weeks%20ago&amp;recap_months=Last%20watched%20{}%20months%20ago&amp;recap_resume={minutes}%20min%20into%20{episode}</content>
+```
+
+Then show `ListItem.Property(recap_ago)` and `ListItem.Property(recap_stopped)` as
+labels, and draw `ListItem.Property(recap)` with [`info=text`](text.md) and
+`text_headings`, so each episode's name is a heading over its plot. On a show watched
+in the last `recap_after` days the three properties are empty.
 
 ### In an info dialog (`target=item`)
 
