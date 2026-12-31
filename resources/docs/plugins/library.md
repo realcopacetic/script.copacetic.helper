@@ -266,12 +266,13 @@ first time the list loads in a day, and kept until 04:00. The first load picks f
 the clock, and every later load gives the same title until 04:00, even once it would end
 too late. When a movie is watched or leaves the library, the next is picked by the time it
 is then; a TV show moves on to its next episode. A movie shown isn't picked again for a week while there are
-others. Children's movies are only picked when one was watched lately. A day with nothing
+others. When movies were watched lately, children's movies are only picked if one of those
+was a children's movie; with none watched lately, any movie can be. A day with nothing
 to pick stays empty until 04:00 or the next library scan. Nothing is sent anywhere.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `max_age` | whole number | — | Leave out titles whose age rating is above this age, and titles with none. Anything else, such as `off`, leaves nothing out. |
+| `max_age` | whole number | — | Leave out titles whose age rating is above this age, and titles with none. A rating is read as for [`similar_titles`](#similar_titles)' `family_apart`. Anything else, such as `off`, leaves nothing out. |
 | `folders`, `folders_mode` | path fragments; `hide` | — | Keep to some folders, as [`in_progress`](#in_progress) does. |
 
 ```xml
@@ -289,6 +290,10 @@ Movies") and the plot names its first titles. Its art is the first title's poste
 and landscape, with the first six titles' fanart as square multiart (`square`, `square1` …).
 
 Takes `limit` (most cards) and [`tonight`](#tonight)'s params.
+
+```xml
+<content>plugin://script.copacetic.helper/?info=watch_mixes&amp;limit=5&amp;day=$INFO[System.Date(dd)]</content>
+```
 
 ## `watch_mix`
 
@@ -624,7 +629,8 @@ items](#the-items); the container's content is `movies` or `tvshows`.
   else, whatever the ratings.
 
 A rating is read from its first part that names an age (`UK:12A`, `Rated PG-13`, `U`,
-`TV-MA`, `FSK-16`); one it can't read counts as none.
+`TV-MA`, `FSK-16`); one it can't read counts as none. India's `U/A 7+`, `U/A 13+` and
+`U/A 16+` read as 7, 13 and 16; a plain `U/A` names no age, so it counts as none.
 
 The recommendations need the TMDB token (see [TMDB
 lookups](metadata.md#tmdb-lookups)); without it the list is the genre match alone. They
@@ -671,7 +677,7 @@ another computer. This one takes as long as 100 songs do, whatever the queue's l
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
-| `start` | 0 and up | around the playing song | The place of the first song to list, from 0: pass Home's `queue_start` |
+| `start` | 0 and up | around the playing song | The place of the first song to list, from 0: pass Home's `queue_start`. A place too near the end lists the last 100 songs |
 | `revision` | any text | — | Not read. Home's `playlist_revision`, so Kodi lists the songs again when the queue changes |
 
 ```xml
@@ -828,7 +834,7 @@ punctuation and a leading *The*, *A* or *An* needn't be typed (`amelie` finds *A
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|
 | `limit` | a number | `30` | The most titles listed |
-| `new_days` | a number | none | Films added in this many days come first within each group above, so a new film with few votes shows early |
+| `new_days` | a number | `0` (off) | Films added in this many days come first within each group above, so a new film with few votes shows early. Shows keep their place |
 | `query` | search text, last | none | The text to find, as [`set_search_query`](../script/actions.md#set_search_query) writes it, or plain |
 
 ```xml
