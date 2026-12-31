@@ -6,7 +6,7 @@ under an age, nothing above it or unrated seeds or is picked;
 tonight's shortlist repeats within a day, puts the last days' picks last (a show on the
 go stays), puts a show last watched of an evening first on a night before work; its pick
 ends in time and, once shown, holds until it's watched or the day turns; a small,
-unwatched or fully watched library, an empty draw kept until a scan; the rows built from
+unwatched or fully watched library, an empty row kept until a scan; the rows built from
 the day's picks (plugin/areas/widgets.py) without what was watched or removed since, a
 card's path opening its own list through the real parser.
 Run from the helper root: python tests/watch_offline.py
@@ -285,9 +285,23 @@ class Watch(unittest.TestCase):
             self.assertEqual(watch.kept([], 8)["tonight"], [])
             scans.append("2")
             self.assertTrue(watch.kept([], 8)["tonight"])
-            scans.append("3")  # picks stay, whatever is scanned
-            watch.kept([], 8)
-            self.assertEqual(draw.call_count, 3)
+
+    def test_a_scan_fills_an_empty_row_and_leaves_the_other(self):
+        scans, full = ["1"], watch.draw([], None, [])
+        new = {"mixes": ["new"], "tonight": ["new"], "titles": 1}
+        with mock.patch.object(watch, "infolabel", lambda label: scans[-1]):
+            for empty, other in (("tonight", "mixes"), ("mixes", "tonight")):
+                self.kept.clear()
+                with mock.patch.object(watch, "draw", lambda *_: full | {empty: []}):
+                    watch.kept([], None)
+                with mock.patch.object(watch, "draw", return_value=new) as draw:
+                    self.assertEqual(watch.kept([], None)[empty], [])  # no scan yet
+                    for scan in ("2", "3"):  # both full after the first
+                        scans.append(scan)
+                        picks = watch.kept([], None)
+                        self.assertEqual(picks[empty], ["new"])
+                        self.assertEqual(picks[other], full[other])
+                    draw.assert_called_once()
 
     def test_a_show_on_the_go_leads_before_work_and_trails_at_the_weekend(self):
         wednesday = watch.draw([], None, [])["tonight"]

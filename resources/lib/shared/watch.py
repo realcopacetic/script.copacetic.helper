@@ -512,7 +512,7 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
     """
     The day's picks (draw) for a row's folders and age, drawn once and kept until
     the day turns: a row that reloads, and the list a card opens, show the same. A
-    draw with nothing to show is drawn again after a library scan.
+    row with nothing to show is drawn again after a library scan, the other kept.
 
     :param filters: Rules every title read matches, ANDed.
     :param max_age: The oldest age rating read; None for any.
@@ -523,12 +523,14 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
     # Two rows of one Home ask at once: the second waits and reads the first's.
     with _drawing:
         day = day_of(datetime.now())
+        full = {}
         if (hit := store.get(key)) and hit[0]["day"] == day:
             held = hit[0]
-            if held["mixes"] or held["tonight"] or held["scan"] == scan:
+            full = {row: held[row] for row in ("mixes", "tonight") if held[row]}
+            if len(full) == 2 or held["scan"] == scan:
                 return held
         shown = [pick for on, *pick in lately(store, key) if on != day]
-        picks = draw(filters, max_age, shown) | {"day": day, "scan": scan}
+        picks = draw(filters, max_age, shown) | {"day": day, "scan": scan} | full
         # An empty library's isn't kept: it may be about to fill.
         if picks["titles"]:
             store.put(key, picks, 86400)
