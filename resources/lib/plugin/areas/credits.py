@@ -287,7 +287,7 @@ class CreditHandlers:
         :return: List of directory items for Kodi, or None if empty.
         """
         from resources.lib.apis.tmdb.transform import recommended
-        from resources.lib.shared.audience import same_audience
+        from resources.lib.shared.audience import own_rating, same_audience
 
         if not (self._require("type") and (method := METHODS.get(self.dbtype))):
             return
@@ -308,6 +308,8 @@ class CreditHandlers:
         rows = fetch([], properties=["genre", "mpaa", "rating"])
         kept = rows
         if parse_bool(self.params.get("family_apart")):
+            for row in (title, *rows):
+                row["mpaa"] = own_rating(row["mpaa"], self.params.get("rating_system"))
             kept = same_audience(title, rows)
         # By name with no id only: a remake shares the name.
         labels = {

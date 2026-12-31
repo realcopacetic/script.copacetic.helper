@@ -16,7 +16,7 @@ from threading import Lock
 from typing import Any
 
 from resources.lib.library.library import fetch_raw, title_filter
-from resources.lib.shared.audience import rated_age, same_audience
+from resources.lib.shared.audience import own_rating, rated_age, same_audience
 from resources.lib.shared.sqlite import ApiCacheHandler
 from resources.lib.shared.utilities import ADDON, infolabel
 
@@ -454,19 +454,25 @@ def fitting(picks: Sequence[list], now: datetime) -> list | None:
     )
 
 
-def draw(filters: list[dict], max_age: int | None, shown: Iterable[Sequence]) -> dict:
+def draw(
+    filters: list[dict], max_age: int | None, system: str, shown: Iterable[Sequence]
+) -> dict:
     """
     The day's mixes and tonight's shortlist from one read of the films and one of
     the shows, plus the seeds' people (credit).
 
     :param filters: Rules every title read matches (a row's folders), ANDed.
     :param max_age: The oldest age rating read; None for any.
+    :param system: The rating system followed (own_rating), or empty.
     :param shown: [kind, id] of tonight's picks of the last days.
     :return: {"mixes": mix dicts, "tonight": shortlist entries, "titles": how many the
         library holds, of any age}.
     """
     now = datetime.now()
     library = [read(kind, filters, FIELDS[kind]) for kind in ("movie", "tvshow")]
+    for rows in library:
+        for row in rows:
+            row["mpaa"] = own_rating(row["mpaa"], system)
     films, shows = (allowed(rows, max_age) for rows in library)
     seeds = seen_lately(films, now)[:SEEDS]
     films_of = credit(seeds)
@@ -478,15 +484,16 @@ def draw(filters: list[dict], max_age: int | None, shown: Iterable[Sequence]) ->
     }
 
 
-def scope(filters: list[dict], max_age: int | None) -> str:
+def scope(filters: list[dict], max_age: int | None, system: str) -> str:
     """
-    The cache key of a row's kept picks: one per folders rule and age.
+    The cache key of a row's kept picks: one per folders rule, age and rating system.
 
     :param filters: Rules every title read matches, ANDed.
     :param max_age: The oldest age rating read; None for any.
+    :param system: The rating system followed (own_rating), or empty.
     :return: Key.
     """
-    rules = json.dumps([filters, max_age], sort_keys=True).encode()
+    rules = json.dumps([filters, max_age, system], sort_keys=True).encode()
     return f"library:watch:v1:{blake2b(rules, digest_size=6).hexdigest()}"
 
 
@@ -508,17 +515,18 @@ def lately(store: ApiCacheHandler, key: str) -> list[list]:
     return [entry for entry in hit[0] if entry[0] >= first] if hit else []
 
 
-def kept(filters: list[dict], max_age: int | None) -> dict:
+def kept(filters: list[dict], max_age: int | None, system: str) -> dict:
     """
-    The day's picks (draw) for a row's folders and age, drawn once and kept until
-    the day turns: a row that reloads, and the list a card opens, show the same. A
+    The day's picks (draw) for a row's scope, drawn once and kept until the day
+    turns: a row that reloads, and the list a card opens, show the same. A
     row with nothing to show is drawn again after a library scan, the other kept.
 
     :param filters: Rules every title read matches, ANDed.
     :param max_age: The oldest age rating read; None for any.
+    :param system: The rating system followed (own_rating), or empty.
     :return: {"day": its date, "mixes": mix dicts, "tonight": shortlist entries}.
     """
-    store, key = ApiCacheHandler(), scope(filters, max_age)
+    store, key = ApiCacheHandler(), scope(filters, max_age, system)
     scan = infolabel("Window(home).Property(scan_version_video)")
     # Two rows of one Home ask at once: the second waits and reads the first's.
     with _drawing:
@@ -530,7 +538,9 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
             if len(full) == 2 or held["scan"] == scan:
                 return held
         shown = [pick for on, *pick in lately(store, key) if on != day]
-        picks = draw(filters, max_age, shown) | {"day": day, "scan": scan} | full
+        picks = (
+            draw(filters, max_age, system, shown) | {"day": day, "scan": scan} | full
+        )
         # An empty library's isn't kept: it may be about to fill.
         if picks["titles"]:
             store.put(key, picks, 86400)
@@ -538,7 +548,7 @@ def kept(filters: list[dict], max_age: int | None) -> dict:
 
 
 def showing(
-    filters: list[dict], max_age: int | None, picks: Iterable[Sequence]
+    filters: list[dict], max_age: int | None, system: str, picks: Iterable[Sequence]
 ) -> Sequence | None:
     """
     The pick tonight's row showed last today, so it doesn't change as the evening
@@ -546,24 +556,28 @@ def showing(
 
     :param filters: The row's rules (kept).
     :param max_age: The row's age (kept).
+    :param system: The row's rating system (kept).
     :param picks: The day's shortlist.
     :return: Its shortlist entry; None before the day's first.
     """
     today = day_of(datetime.now())
-    shown = lately(ApiCacheHandler(), scope(filters, max_age))[-1:]
+    shown = lately(ApiCacheHandler(), scope(filters, max_age, system))[-1:]
     return next((pick for pick in picks if [today, *pick[:2]] in shown), None)
 
 
-def note_shown(filters: list[dict], max_age: int | None, pick: Sequence) -> None:
+def note_shown(
+    filters: list[dict], max_age: int | None, system: str, pick: Sequence
+) -> None:
     """
     Remember the pick tonight's row showed, as the last: today's loads keep it
     (showing) and the next SHOWN days draw another.
 
     :param filters: The row's rules (kept).
     :param max_age: The row's age (kept).
+    :param system: The row's rating system (kept).
     :param pick: A shortlist entry.
     """
-    store, key = ApiCacheHandler(), scope(filters, max_age)
+    store, key = ApiCacheHandler(), scope(filters, max_age, system)
     shown, entry = lately(store, key), [day_of(datetime.now()), *pick[:2]]
     if entry not in shown[-1:]:
         others = [other for other in shown if other != entry]

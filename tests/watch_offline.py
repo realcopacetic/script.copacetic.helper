@@ -150,7 +150,7 @@ class Watch(unittest.TestCase):
             self.addCleanup(patch.stop)
 
     def mixes(self, max_age=None) -> dict[str, dict]:
-        return {mix["label"]: mix for mix in watch.draw([], max_age, [])["mixes"]}
+        return {mix["label"]: mix for mix in watch.draw([], max_age, "", [])["mixes"]}
 
     def test_because_names_each_picks_strongest_tie(self):
         heat = self.mixes()["Because you watched Heat"]
@@ -189,51 +189,51 @@ class Watch(unittest.TestCase):
         titles = [title for _, title, _ in mixes["Because you watched Moana"]["picks"]]
         # Paddington in Peru has no certificate, so it stays out.
         self.assertEqual(sorted(titles), ["Paddington", "Paddington 2", "Wonka"])
-        tonight = watch.draw([], 8, [])["tonight"]
+        tonight = watch.draw([], 8, "", [])["tonight"]
         self.assertTrue(tonight)
         self.assertLessEqual(
             {pick[2] for pick in tonight}, {"Paddington", "Paddington 2", "Wonka"}
         )
 
     def test_tonight_holds_for_the_day_and_moves_on_the_next(self):
-        first = watch.kept([], None)["tonight"]
+        first = watch.kept([], None, "")["tonight"]
         Clock.at = NOW + timedelta(hours=7)  # 02:30, still the same evening
-        self.assertEqual(watch.kept([], None)["tonight"], first)
-        self.assertEqual(watch.draw([], None, [])["tonight"], first)  # even redrawn
+        self.assertEqual(watch.kept([], None, "")["tonight"], first)
+        self.assertEqual(watch.draw([], None, "", [])["tonight"], first)  # even redrawn
         pick = next(entry for entry in first if entry[0] == "movie")
-        watch.note_shown([], None, pick)
+        watch.note_shown([], None, "", pick)
         Clock.at = NOW + timedelta(days=1)
         self.kept = {key: value for key, value in self.kept.items() if "shown" in key}
-        second = watch.kept([], None)["tonight"]
+        second = watch.kept([], None, "")["tonight"]
         films = [entry[:2] for entry in second if entry[0] == "movie"]
         self.assertNotEqual(films[0], pick[:2])
         Clock.at = NOW + timedelta(days=9)  # a week on, it may lead again
         self.assertEqual(
-            watch.lately(watch.ApiCacheHandler(), watch.scope([], None)), []
+            watch.lately(watch.ApiCacheHandler(), watch.scope([], None, "")), []
         )
 
     def test_the_last_pick_shown_today_holds(self):
         picks = [["movie", 16, "Manhunter", "", 170], ["movie", 2, "Collateral", "", 100]]  # fmt: skip
-        self.assertIsNone(watch.showing([], None, picks))
+        self.assertIsNone(watch.showing([], None, "", picks))
         for pick in (*picks, picks[0]):
-            watch.note_shown([], None, pick)
-            self.assertEqual(watch.showing([], None, picks), pick)
+            watch.note_shown([], None, "", pick)
+            self.assertEqual(watch.showing([], None, "", picks), pick)
         Clock.at = NOW + timedelta(hours=8)  # 03:30, the same evening
-        self.assertEqual(watch.showing([], None, picks), picks[0])
-        self.assertIsNone(watch.showing([], 8, picks))  # another age's row
-        self.assertIsNone(watch.showing([], None, picks[1:]))  # no longer listed
+        self.assertEqual(watch.showing([], None, "", picks), picks[0])
+        self.assertIsNone(watch.showing([], 8, "", picks))  # another age's row
+        self.assertIsNone(watch.showing([], None, "", picks[1:]))  # no longer listed
         Clock.at = NOW + timedelta(hours=9)
-        self.assertIsNone(watch.showing([], None, picks))
+        self.assertIsNone(watch.showing([], None, "", picks))
 
     def test_the_day_turns_at_four_even_in_its_first_second(self):
-        watch.kept([], None)
-        key = watch.scope([], None)
+        watch.kept([], None, "")
+        key = watch.scope([], None, "")
         for at, day in (
             (datetime(2026, 12, 24, 3, 59, 59), "2026-12-23"),
             (datetime(2026, 12, 24, 4), "2026-12-24"),
         ):
             Clock.at = at
-            watch.kept([], None)
+            watch.kept([], None, "")
             self.assertEqual(self.kept[key][0]["day"], day)
 
     def test_childrens_films_stay_with_childrens_films(self):
@@ -244,7 +244,7 @@ class Watch(unittest.TestCase):
                 self.assertTrue(titles <= kids or not titles & kids, label)
         grown = [film for film in FILMS if film["label"] != "Moana"]
         with mock.patch(f"{__name__}.FILMS", grown):
-            tonight = watch.draw([], None, [])["tonight"]
+            tonight = watch.draw([], None, "", [])["tonight"]
         # Wonka is new this week, but no family film was watched.
         self.assertFalse(kids & {pick[2] for pick in tonight})
 
@@ -254,7 +254,7 @@ class Watch(unittest.TestCase):
             mock.patch(f"{__name__}.FILMS", fresh),
             mock.patch(f"{__name__}.SHOWS", []),
         ):
-            picks = watch.draw([], None, [])
+            picks = watch.draw([], None, "", [])
         self.assertEqual(picks["mixes"], [])
         reasons = [pick[3] for pick in picks["tonight"]]
         self.assertEqual(len(reasons), watch.SHORTLIST)
@@ -264,7 +264,7 @@ class Watch(unittest.TestCase):
     def test_a_tiny_library_keeps_its_pick(self):
         tiny = [FILMS[2]]
         with mock.patch(f"{__name__}.FILMS", tiny), mock.patch(f"{__name__}.SHOWS", []):
-            picks = watch.draw([], None, [["movie", 3]])  # shown yesterday
+            picks = watch.draw([], None, "", [["movie", 3]])  # shown yesterday
         self.assertEqual([pick[2] for pick in picks["tonight"]], ["The Insider"])
         self.assertEqual(picks["mixes"], [])
 
@@ -276,40 +276,40 @@ class Watch(unittest.TestCase):
             mock.patch.object(watch, "draw", wraps=watch.draw) as draw,
         ):
             with mock.patch(f"{__name__}.FILMS", []):
-                self.assertEqual(watch.kept([], 8)["tonight"], [])
+                self.assertEqual(watch.kept([], 8, "")["tonight"], [])
             self.assertEqual(self.kept, {})  # an empty library's isn't
             with mock.patch(f"{__name__}.FILMS", unrated):
                 for _ in range(3):
-                    self.assertEqual(watch.kept([], 8)["tonight"], [])
+                    self.assertEqual(watch.kept([], 8, "")["tonight"], [])
             self.assertEqual(draw.call_count, 2)
-            self.assertEqual(watch.kept([], 8)["tonight"], [])
+            self.assertEqual(watch.kept([], 8, "")["tonight"], [])
             scans.append("2")
-            self.assertTrue(watch.kept([], 8)["tonight"])
+            self.assertTrue(watch.kept([], 8, "")["tonight"])
 
     def test_a_scan_fills_an_empty_row_and_leaves_the_other(self):
-        scans, full = ["1"], watch.draw([], None, [])
+        scans, full = ["1"], watch.draw([], None, "", [])
         new = {"mixes": ["new"], "tonight": ["new"], "titles": 1}
         with mock.patch.object(watch, "infolabel", lambda label: scans[-1]):
             for empty, other in (("tonight", "mixes"), ("mixes", "tonight")):
                 self.kept.clear()
                 with mock.patch.object(watch, "draw", lambda *_: full | {empty: []}):
-                    watch.kept([], None)
+                    watch.kept([], None, "")
                 with mock.patch.object(watch, "draw", return_value=new) as draw:
-                    self.assertEqual(watch.kept([], None)[empty], [])  # no scan yet
+                    self.assertEqual(watch.kept([], None, "")[empty], [])  # no scan yet
                     for scan in ("2", "3"):  # both full after the first
                         scans.append(scan)
-                        picks = watch.kept([], None)
+                        picks = watch.kept([], None, "")
                         self.assertEqual(picks[empty], ["new"])
                         self.assertEqual(picks[other], full[other])
                     draw.assert_called_once()
 
     def test_a_show_on_the_go_leads_before_work_and_trails_at_the_weekend(self):
-        wednesday = watch.draw([], None, [])["tonight"]
+        wednesday = watch.draw([], None, "", [])["tonight"]
         self.assertEqual(
             wednesday[0][:4], ["tvshow", 1, "Severance", "Carry on with Severance"]
         )
         Clock.at = NOW + timedelta(days=2)  # Friday
-        friday = watch.draw([], None, [])["tonight"]
+        friday = watch.draw([], None, "", [])["tonight"]
         self.assertEqual(friday[-1][:3], ["tvshow", 1, "Severance"])
         self.assertEqual(friday[0][0], "movie")
 
@@ -327,6 +327,14 @@ class Watch(unittest.TestCase):
             watch.fitting([long, short], at(24, 0, 15)), short
         )  # the shortest
         self.assertIsNone(watch.fitting([], NOW))
+
+    def test_a_rating_of_two_countries_goes_by_the_system_asked_for(self):
+        films = [row | {"mpaa": "UK:15 / US:R"} for row in FILMS]
+        with mock.patch.dict(globals(), FILMS=films):
+            for system, picked in (("BBFC", True), ("MPAA", False), ("", False)):
+                with self.subTest(system=system):
+                    tonight = watch.draw([], 16, system, [])["tonight"]
+                    self.assertEqual(any(p[0] == "movie" for p in tonight), picked)
 
 
 class Rows(unittest.TestCase):

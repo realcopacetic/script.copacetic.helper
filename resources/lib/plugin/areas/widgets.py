@@ -69,8 +69,8 @@ from resources.lib.shared.utilities import (
 from resources.lib.plugin.areas.base import SEARCH_LIMIT, _VIDEO_METHODS, _MUSIC_NAMES
 
 _TITLES = "videodb://tvshows/titles/"
-# A mix card's list keeps its row's folders and age.
-_WATCH_PARAMS = ("folders", "folders_mode", "max_age")
+# A mix card's list keeps its row's folders, age and rating system.
+_WATCH_PARAMS = ("folders", "folders_mode", "max_age", "rating_system")
 # Titles a mix card's plot names, and Kodi's word for its kind.
 _MIX_TITLES = 4
 _MIX_KIND = {"movie": 342, "tvshow": 20343}
@@ -500,9 +500,13 @@ class WidgetHandlers:
         return self._watch_items(mix["kind"], mix["picks"]) or None
 
     @property
-    def _watch_scope(self) -> tuple[list[dict[str, Any]], int | None]:
-        """What a tonight or mixes row draws from: its folders' rules and its age."""
-        return self.filter_folders, to_int(self.params.get("max_age"), None)
+    def _watch_scope(self) -> tuple[list[dict[str, Any]], int | None, str]:
+        """What a tonight or mixes row draws from: its folders' rules, age and system."""
+        return (
+            self.filter_folders,
+            to_int(self.params.get("max_age"), None),
+            self.params.get("rating_system", ""),
+        )
 
     def _watch_rows(
         self, kind: str, picks: list[list], properties: list[str], begun: bool = False

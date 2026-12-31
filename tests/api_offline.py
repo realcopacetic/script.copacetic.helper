@@ -1944,6 +1944,17 @@ class AudienceTest(unittest.TestCase):
         }.items():
             self.assertEqual(audience.rated_age(mpaa), age, mpaa)
 
+    def test_own_rating(self):
+        for system, own in {
+            "BBFC": "UK:15",
+            "MPAA": "US:R",
+            "FSK": "UK:15 / US:R",
+            "": "UK:15 / US:R",
+        }.items():
+            self.assertEqual(audience.own_rating("UK:15 / US:R", system), own)
+        for mpaa in ("Rated PG-13", "UK:Exempt / US:R"):
+            self.assertEqual(audience.own_rating(mpaa, "BBFC"), mpaa)
+
     def test_same_audience(self):
         titles = {
             name: {"genre": genres, "mpaa": mpaa}
