@@ -172,9 +172,10 @@ returned.
 
 For someone coming back to a TV show after a while, `metadata` can remind them where
 they left it: the plots of the last episodes they watched, how long ago that was, and the
-episode they stopped part-way through. Only watched episodes are read, so nothing
-unwatched is given away. Pass `recap_after` with `type=tvshow`, `season` or `episode`
-and its `id`, then `recap=true` (the params are in the table above):
+episode they stopped part-way through. Only watched episodes' plots are shown, and the
+part-way one is only named, so nothing unwatched is given away. Pass `recap_after` with
+`type=tvshow`, `season` or `episode` and its `id`, then `recap=true` (the params are in
+the table above):
 
 ```xml
 <content>plugin://script.copacetic.helper/?info=metadata&amp;target=50&amp;type=$INFO[Container(50).ListItem.DBType]&amp;id=$INFO[Container(50).ListItem.DBID]&amp;recap_after=14&amp;recap=true&amp;recap_weeks=Last%20watched%20{}%20weeks%20ago&amp;recap_months=Last%20watched%20{}%20months%20ago&amp;recap_resume={minutes}%20min%20into%20{episode}</content>
