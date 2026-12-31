@@ -628,8 +628,8 @@ items](#the-items); the container's content is `movies` or `tvshows`.
 - Any other title's list leaves out children's *Family* and *Kids* titles, and nothing
   else, whatever the ratings.
 
-A rating is read from its first part that names an age (`UK:12A`, `Rated PG-13`, `U`,
-`TV-MA`, `FSK-16`); one it can't read counts as none. India's `U/A 7+`, `U/A 13+` and
+A rating is read as the age it names (`UK:12A`, `Rated PG-13`, `U`, `TV-MA`, `FSK-16`),
+the oldest where it names several (`UK:15 / US:R`); one it can't read counts as none. India's `U/A 7+`, `U/A 13+` and
 `U/A 16+` read as 7, 13 and 16; a plain `U/A` names no age, so it counts as none.
 
 The recommendations need the TMDB token (see [TMDB
