@@ -28,6 +28,8 @@ from resources.lib.shared.music_queue import EDGE, stretch_start  # noqa: E402
 from resources.lib.shared.utilities import QUEUE_STRETCH  # noqa: E402
 
 FIRST = "Container(7).ListItemAbsolute(0).Property(playlistposition)"
+LISTED = "Container(7).NumItems"
+CURRENT = "Container(7).CurrentItem"
 
 
 class Queue:
@@ -125,13 +127,61 @@ class Follow(unittest.TestCase):
     def test_the_playing_song_is_selected_once_the_list_lands(self):
         self.home["queue_start"] = "950"
         self.true.add("Window.IsVisible(10120)")
-        self.labels[FIRST] = "300"
+        self.labels |= {FIRST: "300", LISTED: str(QUEUE_STRETCH)}
         self.waits.side_effect = lambda secs: self.labels.update({FIRST: "950"})
         music_queue.select_playing("7", 10120)
         self.assertEqual((self.selected(), self.waits.call_count), ([50], 1))
 
-    def test_no_selection_in_a_list_still_fetching_or_a_window_that_closed(self):
-        self.home["queue_start"] = self.labels[FIRST] = "950"
+    def test_a_short_queue_waits_for_its_own_list(self):
+        self.queue = Queue(["song"] * 150, 120)
+        self.home["queue_start"] = "50"
+        self.true.add("Window.IsVisible(10120)")
+        self.labels |= {FIRST: "0", LISTED: "12"}
+        self.waits.side_effect = lambda secs: self.labels.update({LISTED: "150"})
+        music_queue.select_playing("7", 10120)
+        self.assertEqual((self.selected(), self.waits.call_count), ([120], 1))
+
+    def test_a_list_read_again_is_selected_at_once_and_again_as_it_lands(self):
+        self.queue = Queue(["song"] * 12, 5)
+        self.true |= {"Window.IsVisible(10120)", "Container(7).IsUpdating"}
+        self.labels |= {FIRST: "0", LISTED: "12", CURRENT: "1"}
+
+        def land(secs):
+            self.true.discard("Container(7).IsUpdating")
+            self.labels[CURRENT] = "9"
+
+        self.waits.side_effect = land
+        # The cursor in the list or not: Kodi moved it, not the user.
+        for focus in (set(), {"Control.HasFocus(7)"}):
+            self.true |= {"Container(7).IsUpdating"} | focus
+            self.labels[CURRENT] = "1"
+            self.window.reset_mock()
+            music_queue.select_playing("7", 10120)
+            self.assertEqual(self.selected(), [5, 5])
+
+    def test_a_list_landing_between_two_reads_is_still_put_right(self):
+        self.queue = Queue(["song"] * 12, 5)
+        self.true |= {"Window.IsVisible(10120)", "Control.HasFocus(7)"}
+        self.labels |= {FIRST: "0", LISTED: "12", CURRENT: "6"}
+        music_queue.select_playing("7", 10120)
+        self.assertEqual(self.selected(), [5])
+
+    def test_a_user_moving_along_the_list_ends_it(self):
+        self.queue = Queue(["song"] * 12, 5)
+        self.true |= {"Window.IsVisible(10120)", "Container(7).IsUpdating"}
+        self.labels |= {FIRST: "0", LISTED: "12", CURRENT: "6"}
+
+        def move(secs):
+            self.true.add("Control.HasFocus(7)")
+            self.labels[CURRENT] = "8"
+
+        self.waits.side_effect = move
+        music_queue.select_playing("7", 10120)
+        self.assertEqual((self.selected(), self.waits.call_count), ([], 1))
+
+    def test_no_selection_in_another_stretch_or_a_window_that_closed(self):
+        self.home["queue_start"] = "950"
+        self.labels |= {FIRST: "300", LISTED: str(QUEUE_STRETCH)}
         music_queue.select_playing("7", 10120)
         self.true |= {"Window.IsVisible(10120)", "Container(7).IsUpdating"}
         music_queue.select_playing("7", 10120)
