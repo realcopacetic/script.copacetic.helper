@@ -1399,8 +1399,8 @@ def playlist_goto(position: str = "", index: str = "", **kwargs: str) -> None:
 @action
 def queue_select(id: str, **kwargs: str) -> None:
     """
-    Selects the playing song in a list of the queue's stretch (info=queue) in the
-    topmost window, moving the stretch to it first if it has fallen behind.
+    Selects the playing song in the topmost window's list of the music queue, as it
+    lands too: Kodi's own, or the stretch (info=queue), moved first if it fell behind.
 
     :param id: Container id of the list.
     """

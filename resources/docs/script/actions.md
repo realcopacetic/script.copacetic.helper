@@ -103,7 +103,7 @@ custom](../builders/06-controls.md#runtime_script-vs-custom).
 | [`player_stream`](#player_stream) | Steps the playing video's subtitle, audio or video stream, with no notification |
 | [`player_stream_refresh`](#player_stream_refresh) | Updates `player_subtitle_kind` after Kodi changed the subtitle itself |
 | [`playlist_goto`](#playlist_goto) | Plays the music queue from one of its songs |
-| [`queue_select`](#queue_select) | Puts a list of a long music queue's stretch on the playing song |
+| [`queue_select`](#queue_select) | Puts a list of the music queue, or of a long one's stretch, on the playing song |
 | [`pvr_manager_back`](#pvr_manager_back) | Kodi's channel manager save question, for Back with unsaved edits |
 | [`pvr_smart_select`](#pvr_smart_select) | Kodi's guide "Smart select" for a later programme: record or switch |
 | [`rails_reset`](#rails_reset) | Puts an info dialog's rails back at their first item, or one rail on a named item, as their items land |
@@ -1875,8 +1875,10 @@ Example from Copacetic, the music OSD's Playlist rail:
 
 For a window that opens on a list of [`info=queue`](../plugins/library.md#queue): moves
 the stretch to the playing song if it has fallen behind, then selects that song in the
-list, once Kodi has listed the stretch (up to 10 seconds). It looks in the topmost
-window. For a list of the whole queue use [`container_reset`](#container_reset).
+list. While Kodi is still listing the stretch it waits up to 10 seconds and selects the
+song again as the list lands, unless the user has moved along it. It looks in the
+topmost window. It does the same for Kodi's own list of the whole queue (`playlistmusic://`),
+where [`container_reset`](#container_reset) doesn't wait for a new queue's songs.
 
 | Param | Accepted values | Default | What it does |
 |---|---|---|---|

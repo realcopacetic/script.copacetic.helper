@@ -13,6 +13,7 @@ from resources.lib.shared.utilities import (
     condition,
     home,
     infolabel,
+    to_int,
     window_property,
 )
 
@@ -56,7 +57,8 @@ def follow() -> None:
 
 def select_playing(id: str, window_id: int) -> None:
     """
-    Select the playing song in an open window's list of the stretch, once Kodi lists it.
+    Select the playing song in an open window's list of the stretch, or of the whole
+    queue, until Kodi has listed it or the user moves along it.
 
     :param id: The list's container id.
     :param window_id: Its window.
@@ -64,14 +66,26 @@ def select_playing(id: str, window_id: int) -> None:
     # Held, as Kodi crashes on a control whose Window has gone.
     window, monitor = Window(window_id), xbmc.Monitor()
     first = f"Container({id}).ListItemAbsolute(0).Property(playlistposition)"
+    chosen = None
     for _ in range(LAND_SECS * 10):
         if not condition(f"Window.IsVisible({window_id})"):
             return
-        start = home().getProperty(START)
-        if not condition(f"Container({id}).IsUpdating") and infolabel(first) == start:
-            position = xbmc.PlayList(xbmc.PLAYLIST_MUSIC).getposition()
-            item = max(position - int(start), 0)
-            window.getControl(int(id)).selectItem(item)
-            return
+        playlist = xbmc.PlayList(xbmc.PLAYLIST_MUSIC)
+        listed, size = to_int(infolabel(f"Container({id}).NumItems")), playlist.size()
+        # Any other length is the last queue's list, still up until this one lands.
+        start = "0" if listed == size else home().getProperty(START)
+        if listed in (size, QUEUE_STRETCH) and infolabel(first) == start:
+            # Read first: a list landing in between has moved the selection itself.
+            at = to_int(infolabel(f"Container({id}).CurrentItem")) - 1
+            updating = condition(f"Container({id}).IsUpdating")
+            moved = updating and chosen not in (None, at)
+            if moved and condition(f"Control.HasFocus({id})"):
+                return
+            chosen = max(playlist.getposition() - int(start), 0)
+            # Kodi follows the old selection into a list that lands.
+            if at != chosen or not updating:
+                window.getControl(int(id)).selectItem(chosen)
+            if not updating:
+                return
         if monitor.waitForAbort(0.1):
             return
