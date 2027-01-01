@@ -61,9 +61,9 @@ What each Python file is for, from its docstring. Everything but the entry point
 - [`credits.py`](resources/lib/plugin/areas/credits.py) — Credits rails: an item's cast and the actor, artist, creator, director, genre, studio and writer credits lists.
 - [`labels.py`](resources/lib/plugin/areas/labels.py) — On-screen label serves: clean names, a folder's trail, the TV guide's time left, repositioned controls, measured text and the typewriter.
 - [`metadata.py`](resources/lib/plugin/areas/metadata.py) — Info text: an item's metadata, its Wikidata band and story, and the art gallery's details, artist and search rails.
-- [`music.py`](resources/lib/plugin/areas/music.py) — Music rails: genre and similar music, top songs, discography, popularity words, lyrics and a film's soundtracks.
+- [`music.py`](resources/lib/plugin/areas/music.py) — Music rails: genre and similar music, top songs, discography, popularity words, lyrics, a film's soundtracks and a stretch of the music queue.
 - [`progress.py`](resources/lib/plugin/areas/progress.py) — TV progress: info=progressbar's bar, next episode, rewatch and airing rows for a show, season or episode.
-- [`widgets.py`](resources/lib/plugin/areas/widgets.py) — Widget lists: in progress, next up, seasons, random and rediscover rails, daily mixes, speed dial and PVR broadcasts.
+- [`widgets.py`](resources/lib/plugin/areas/widgets.py) — Widget lists: in progress, next up, seasons, random and rediscover rails, tonight's picks, film, TV and daily mixes, speed dial, search's best matches and PVR broadcasts.
 
 **`library/`**
 

@@ -2,8 +2,8 @@
 
 """
 What to watch, from the library and what was watched in it: mixes ("Because you
-watched …", a director's others, forgotten gems) and tonight's shortlist, each pick
-with its reason in a few words, kept until the day turns. Nothing is sent anywhere.
+watched …", forgotten gems) and tonight's shortlist, each pick with its reason in a few
+words, kept until the day turns. Nothing is sent anywhere.
 Used by plugin/areas/widgets.py.
 """
 

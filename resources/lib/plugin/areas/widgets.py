@@ -1,8 +1,9 @@
 # author: realcopacetic
 
 """
-Widget lists: in progress, next up, seasons, random and rediscover rails,
-daily mixes, speed dial and PVR broadcasts. Mixed into PluginHandlers.
+Widget lists: in progress, next up, seasons, random and rediscover rails, tonight's
+picks, film, TV and daily mixes, speed dial, search's best matches and PVR broadcasts.
+Mixed into PluginHandlers.
 """
 
 from __future__ import annotations
