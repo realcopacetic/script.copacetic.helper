@@ -14,6 +14,7 @@ import secrets
 import socket
 import time
 from contextlib import suppress
+from functools import partial
 from itertools import chain, count, cycle, islice, takewhile
 from queue import SimpleQueue
 from threading import Event, Lock, RLock, Thread, Timer
@@ -1064,9 +1065,9 @@ class Server:
 
     def _rest(self, window_id: int, rest: int, over: Callable[[], bool]) -> None:
         """
-        Once a list has rested (REST) with nothing playing, make the images of the rest
-        of it, nearest first, then of the window's other lists served before, cold art
-        fetched first. A ring, playback or a dialog ends it between images.
+        Once a list has rested (REST) with nothing playing, fetch its item's still, make
+        the images of its rest, nearest first, then of the window's other lists served
+        before, then fetch their stills. A ring, playback or a dialog ends it between.
 
         :param window_id: The rested list's window.
         :param rest: The items to make each way.
@@ -1088,7 +1089,7 @@ class Server:
             write_recipes(self.recipes)
             self.unkept = False
         lists = [kv for kv in reversed(self.recipes.items()) if kv[0][0] == window_id]
-        landings, steps = [], []
+        own, landings, steps, stills = [], [], [], []
         for other, (place, (query, recipe, window)) in enumerate(lists):
             params = parse_plugin_argv(["", "", query], raw=ART_URLS)
             handler = PluginHandlers(params, busy, window=window)
@@ -1101,37 +1102,36 @@ class Server:
             folder = infolabel(f"{container}.FolderPath")
             reads = total, first, folder, recipe.shape(), sorted(recipe.keys.items())
             if self.rested.get(place, (None,))[0] != reads:
-                self.rested[place] = reads, set()
-            made = self.rested[place][1]
+                self.rested[place] = reads, set(), set()
+            _, made, fetched = self.rested[place]
             # The rested list's own item was served.
             if not other:
                 made.add(at % total)
             near = chain.from_iterable((n, -n) for n in count(1))
             # Another list is landed on at its own item, which may be new since.
-            offsets = (
-                islice(chain((0,), near), min(rest, total))
-                if other
-                else islice(near, min(2 * rest, total - 1))
-            )
-            todo = [
-                (handler, recipe, made, spot, offset)
-                for offset in offsets
-                if (spot := (at + offset) % total) not in made
-            ]
-            landing = todo[:1] if other and todo and not todo[0][4] else []
-            landings += landing
-            steps += todo[len(landing) :]
+            reach = min(rest if other else 2 * rest + 1, total)
+            for offset in islice(chain((0,), near), reach):
+                spot = (at + offset) % total
+                if spot not in made:
+                    make = partial(
+                        handler._prepare_items, recipe, (offset,), fetch=True
+                    )
+                    (steps if offset else landings).append((make, made, spot))
+                if spot not in fetched:
+                    make = partial(handler._fetch_still, offset)
+                    (stills if other or offset else own).append((make, fetched, spot))
         # Each other list's own item first: where a move to it lands.
-        if not (work := landings + steps) or get_total_size(IMAGES) >= REST_ROOM:
-            return
-        for handler, recipe, made, spot, offset in work:
+        images = landings + steps
+        if images and get_total_size(IMAGES) >= REST_ROOM:
+            images = []
+        for make, done, spot in own + images + stills:
             began = time.monotonic()
-            whole = handler._prepare_items(recipe, (offset,), fetch=True)
+            whole = make()
             if whole is None:
                 return
             # One whose fetch failed is tried again at the next rest.
             if whole:
-                made.add(spot)
+                done.add(spot)
             # Kodi gets as long again.
             if self.noted.wait(time.monotonic() - began):
                 return

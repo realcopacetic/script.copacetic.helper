@@ -3761,7 +3761,7 @@ class RestTest(unittest.TestCase):
         from resources.lib.plugin.handlers import PluginHandlers
 
         self.server, self.made, self.playing, self.size = _server(), [], False, 0
-        self.failing = None
+        self.failing, self.order, self.still = None, [], True
         self.labels = {
             "Container(3200).NumItems": "9",
             "Container(3200).CurrentItem": "4",
@@ -3779,19 +3779,26 @@ class RestTest(unittest.TestCase):
 
         def prepare(handler: PluginHandlers, recipe, offsets, fetch) -> bool:
             self.made.append((handler.target, *offsets))
+            self.order.append("image")
             return None if handler.superseded() else offsets != self.failing
+
+        def fetch(handler: PluginHandlers, offset: int) -> bool | None:
+            self.order.append((handler.target, offset))
+            return None if handler.superseded() else self.still
 
         for target, name, new in (
             (serve, "infolabel", lambda label: self.labels.get(label, "")),
             (serve, "condition", lambda text: self.playing),
             (serve, "get_total_size", lambda path: self.size),
             (PluginHandlers, "_prepare_items", prepare),
+            (PluginHandlers, "_fetch_still", fetch),
         ):
             self.enterContext(patch.object(target, name, new))
 
     def rest(self) -> list:
         """One rest in window 10025; the items made, as (list, offset)."""
         self.made.clear()
+        self.order.clear()
         self.server._rest(10025, 2, lambda: False)
         return self.made
 
@@ -3818,6 +3825,22 @@ class RestTest(unittest.TestCase):
         self.assertEqual(len(self.rest()), 6)
         self.assertEqual(self.rest(), [(3200, 2)])
 
+    def test_its_own_still_goes_first_and_the_others_last(self) -> None:
+        others = [(3200, n) for n in (1, -1, 2, -2)] + [(3201, 0), (3201, 1)]
+        self.still = False
+        self.rest()
+        self.assertEqual(self.order, [(3200, 0), *["image"] * 6, *others])
+        self.still = True  # a failed one is tried at the next rest, then no more
+        self.rest()
+        self.assertEqual(self.order, [(3200, 0), *others])
+        self.rest()
+        self.assertEqual(self.order, [])
+
+    def test_a_full_image_folder_still_gets_stills(self) -> None:
+        self.size = serve.REST_ROOM
+        self.assertEqual(self.rest(), [])
+        self.assertEqual(len(self.order), 7)
+
     def test_nothing_is_made_while_playing_or_over_its_room(self) -> None:
         self.playing = True
         self.assertEqual(self.rest(), [])
@@ -3825,7 +3848,7 @@ class RestTest(unittest.TestCase):
         self.assertEqual(self.rest(), [])
 
     def test_a_ring_ends_it_and_the_rest_is_made_next_time(self) -> None:
-        rings = iter((False, False, True))
+        rings = iter((False, False, False, True))
         self.server.noted.wait = lambda timeout=None: next(rings, False)
         self.assertEqual(self.rest(), [(3201, 0), (3200, 1)])
         self.assertEqual(self.rest()[0], (3200, -1))

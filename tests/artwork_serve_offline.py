@@ -886,15 +886,14 @@ class CoverSize(unittest.TestCase):
             (color, False, True, tinted, 0),
             ({}, True, True, small, 1),
         ):
-            with self.subTest(
-                extra=extra, changed=changed, on_screen=on_screen
-            ), mock.patch(
-                "resources.lib.shared.shader.write_shader", return_value=changed
-            ) as write, patch_areas(
-                condition=lambda expr: on_screen
-            ), mock.patch.object(
-                areas_artwork.log, "execute"
-            ) as execute:
+            with (
+                self.subTest(extra=extra, changed=changed, on_screen=on_screen),
+                mock.patch(
+                    "resources.lib.shared.shader.write_shader", return_value=changed
+                ) as write,
+                patch_areas(condition=lambda expr: on_screen),
+                mock.patch.object(areas_artwork.log, "execute") as execute,
+            ):
                 self.publish(art | extra, params)
                 write.assert_called_once_with("glow.glsl", defines, "")
                 self.assertEqual(
@@ -909,9 +908,12 @@ class CoverSize(unittest.TestCase):
             ({"background": "blur.png", "background_darken": "35"}, "0.35"),
             ({"background": "blur.png"}, "0.00"),
         ):
-            with self.subTest(art=art), mock.patch(
-                "resources.lib.shared.shader.write_shader", return_value=False
-            ) as write:
+            with (
+                self.subTest(art=art),
+                mock.patch(
+                    "resources.lib.shared.shader.write_shader", return_value=False
+                ) as write,
+            ):
                 self.publish(art, params)
                 write.assert_called_once_with(
                     "aurora.glsl", {"COVER_SMALL": "1.0", "DARKEN": darken}, "blur.png"
@@ -1089,6 +1091,33 @@ class Neighbours(unittest.TestCase):
     def test_a_server_that_keeps_a_fetch_waiting_ends_the_rest(self):
         runs = self.made(self.NEAR, cached=("p1.jpg",), fetched={"f1.jpg": None})
         self.assertEqual((runs, self.went_on), ([], None))
+
+    def test_only_an_episodes_still_kodi_lacks_is_fetched(self):
+        video = "image://video@%2fa.mkv/"
+        for thumb, dbtype, fetched, asked in (
+            ("image://http%3a%2f%2fs%2f1.jpg/", "episode", True, ["http://s/1.jpg"]),
+            ("s1.jpg", "episode", False, ["s1.jpg"]),
+            ("s1.jpg", "episode", None, ["s1.jpg"]),  # a silent server: tried again
+            ("p1.jpg", "episode", True, []),  # Kodi has it
+            ("DefaultVideo.png", "episode", True, []),
+            (video, "episode", True, []),
+            ("", "episode", True, []),
+            ("s1.jpg", "movie", True, []),
+        ):
+            with self.subTest(thumb=thumb, dbtype=dbtype, fetched=fetched):
+                item = "Container(50).ListItem(1)"
+                labels = {f"{item}.DBType": dbtype, f"{item}.Art(thumb)": thumb}
+                handler = handlers.PluginHandlers(self.PARAMS)
+                handler.superseded = lambda: False
+                with (
+                    patch_areas(infolabel=lambda label: labels.get(label, "")),
+                    mock.patch.object(cache, "kodi_cached_file", "p1.jpg".__eq__),
+                    mock.patch.object(
+                        cache, "fetch_ahead", return_value=fetched
+                    ) as ask,
+                ):
+                    self.assertIs(handler._fetch_still(1), bool(fetched))
+                self.assertEqual([call.args[0] for call in ask.mock_calls], asked)
 
     def test_a_recipe_makes_the_same_of_any_item(self):
         recipe = areas_artwork.Recipe(

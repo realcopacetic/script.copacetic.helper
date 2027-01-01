@@ -605,6 +605,27 @@ class ArtworkHandlers:
             )
         return None if self.superseded() else whole
 
+    def _fetch_still(self, offset: int) -> bool | None:
+        """
+        Have Kodi cache an episode's still, which its info screen waits for, where the
+        list's own images leave it out.
+
+        :param offset: The item, as an offset from the list's own.
+        :return: False when it should be tried again; None once superseded.
+        """
+        from resources.lib.art.cache import fetch_ahead, kodi_cached_file
+
+        item = f"{self.target_container}.ListItem({offset})"
+        if infolabel(f"{item}.DBType") != "episode":
+            return True
+        still = url_decode_path(infolabel(f"{item}.Art(thumb)"))
+        # Not a Default icon, nor a frame Kodi would decode the video for.
+        if not still or still.startswith(("Default", "image://")):
+            return True
+        if self.superseded():
+            return None
+        return bool(kodi_cached_file(still) or fetch_ahead(still))
+
     def _clean_label(self) -> dict[str, str]:
         """
         clean_label's text, marked up; read here, not passed in the URL, as a "|" in
