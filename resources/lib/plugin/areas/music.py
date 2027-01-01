@@ -1,8 +1,8 @@
 # author: realcopacetic
 
 """
-Music rails: genre and similar music, top songs, discography, popularity
-words, lyrics and a film's soundtracks. Mixed into PluginHandlers.
+Music rails: genre and similar music, top songs, discography, popularity words, lyrics,
+a film's soundtracks and a stretch of the music queue. Mixed into PluginHandlers.
 """
 
 from __future__ import annotations
