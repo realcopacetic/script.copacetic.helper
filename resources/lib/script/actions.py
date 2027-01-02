@@ -568,12 +568,14 @@ def clear_api_cache(source: str, **kwargs: str) -> None:
 
     :param source: tmdb, listenbrainz, deezer, theintrodb, lrclib or wikidata.
     """
-    from resources.lib.shared.sqlite import ApiCacheHandler
+    from resources.lib.shared.sqlite import ApiCacheHandler, StoryLinksHandler
 
     name, label = API_SOURCES[source]
     heading = ADDON.getLocalizedString(label)
     if xbmcgui.Dialog().yesno(heading, ADDON.getLocalizedString(32035) % name):
         ApiCacheHandler().clear(f"{source}:%")
+        if source == "wikidata":
+            StoryLinksHandler().clear_all()
         xbmcgui.Dialog().notification(heading, ADDON.getLocalizedString(32230))
 
 

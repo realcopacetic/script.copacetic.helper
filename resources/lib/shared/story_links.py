@@ -29,13 +29,10 @@ from resources.lib.shared.wikidata_details import (
 
 # Fresh while the links match the library, a day at most as another device can share it
 # (TTL_DOWN after a refusal). Raise the version when a look covers more.
-CHECKED = "wikidata:linked:3"
-# api_cache row: each media's library titles, {dbid: [id, title]}, and when each id was
-# last asked about, under ASKED.
-TITLES = "wikidata:linked:titles"
-# Raise the version when a title is asked for more: all are asked again, their links
-# kept until answered.
-ASKED = "asked:2"
+CHECKED = "wikidata:linked:4"
+# Raise it when a title is asked for more: all are asked again, their links kept until
+# answered.
+ASKED = 2
 METHODS = {
     "movie": "VideoLibrary.GetMovies",
     "tvshow": "VideoLibrary.GetTVShows",
@@ -113,14 +110,9 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
     :param landed: Called after each change to the links.
     """
     cache, links = ApiCacheHandler(), StoryLinksHandler()
-    kept = (cache.get(TITLES) or (None,))[0] or {}
-    if not kept:
-        # The first look, or the answers were cleared.
-        links.clear_all()
-        cache.put(TITLES, kept, wikidata.TTL_HIT)
     # The service drops it if the library changes meanwhile: then it stays unchecked.
     cache.put(CHECKED, None, 0)
-    due, stale = {}, time.time() - wikidata.TTL_HIT
+    due, stale = {}, int(time.time()) - wikidata.TTL_HIT
     for media, method in METHODS.items():
         rows = fetch_raw(
             method, media, [], None, "story_links", properties=FIELDS[media]
@@ -128,30 +120,17 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
         # A library out of reach reads as empty too, so keep what there is.
         if not rows:
             continue
-        # The cache was cleared meanwhile, here or below: the next look starts again.
-        if not cache.get(TITLES):
-            return
         rows = [(row, ids) for row in rows if any(ids := _ids(row))]
-        titles = {tmdb or imdb: (tmdb, imdb) for _, (tmdb, imdb) in rows}
-        old = kept.get(media, {"titles": {}})
-        gone = {uid for uid, _ in old["titles"].values()} - titles.keys()
-        asked = {u: when for u, when in old.get(ASKED, {}).items() if u in titles}
-        kept[media] = {
-            "titles": {
-                str(row[f"{media}id"]): [
-                    tmdb or imdb,
-                    row.get("title", row.get("artist")),
-                ]
-                for row, (tmdb, imdb) in rows
-            },
-            ASKED: asked,
-        }
-        for batch in _batches(gone):
-            links.put(media, dict.fromkeys(batch, ()))
+        titles = [
+            (tmdb or imdb, row[f"{media}id"], row.get("title", row.get("artist")))
+            for row, (tmdb, imdb) in rows
+        ]
+        if links.match(media, titles):
             landed()
-        # Kept before any refusal, or each look would find the same ones gone.
-        cache.put(TITLES, kept, wikidata.TTL_HIT)
-        due[media] = {u: titles[u] for u in titles if asked.get(u, 0) < stale}
+        asked = links.asked(media, ASKED, stale)
+        due[media] = {
+            uid: ids for _, ids in rows if (uid := ids[0] or ids[1]) not in asked
+        }
     for n, props in ASKS:
         for media, prop in props.items():
             left = due.get(media, {})
@@ -162,23 +141,21 @@ def sync(live: Callable[[], bool], landed: Callable[[], None]) -> None:
                     if cache.get(CHECKED):
                         cache.put(CHECKED, None, TTL_DOWN)
                     return
-                if not cache.get(TITLES):
-                    return
                 # The rest have an IMDb id still to try.
                 done = [u for u in batch if u in found or n or not left[u][1]]
-                links.put(media, {uid: found.get(uid, ()) for uid in done})
+                # Cleared meanwhile: the next look starts again.
+                if not links.put(media, {u: found.get(u, ()) for u in done}, ASKED):
+                    return
                 for uid in done:
                     del left[uid]
-                    kept[media][ASKED][uid] = int(time.time())
-                cache.put(TITLES, kept, wikidata.TTL_HIT)
                 landed()
     if cache.get(CHECKED):
         # One read as empty that had titles, or all: likely out of reach, not emptied.
-        read = due and due.keys() == kept.keys()
+        read = due and links.media() <= due.keys()
         cache.put(CHECKED, True, DAY if read else TTL_DOWN)
 
 
-def _batches(uids: Iterable[str], prop: str = "") -> Iterator[list[str]]:
+def _batches(uids: Iterable[str], prop: str) -> Iterator[list[str]]:
     """Ids in lots a query by a property takes."""
     uids, size = iter(uids), wikidata.STORY_IDS
     if prop == "P434":
@@ -296,16 +273,10 @@ def titles(kind: str, value: str) -> dict[str, dict[int, str]]:
     :param value: Its Q-id, an award family's key, or an artist's MusicBrainz id.
     :return: By media (movie, tvshow, artist), each title by its library id.
     """
-    kept = (ApiCacheHandler().get(TITLES) or (None,))[0] or {}
-    shared = StoryLinksHandler().titles(kind, value)
-    return {
-        media: {
-            int(dbid): title
-            for dbid, (uid, title) in rows["titles"].items()
-            if (media, uid) in shared
-        }
-        for media, rows in kept.items()
-    }
+    found = defaultdict(dict)
+    for media, dbid, title in StoryLinksHandler().titles(kind, value):
+        found[media][dbid] = title
+    return dict(found)
 
 
 def artists(mbids: list[str]) -> dict[int, str]:
@@ -315,8 +286,6 @@ def artists(mbids: list[str]) -> dict[int, str]:
     :param mbids: The ids, such as a film's kept composers.
     :return: Each one's name by its library id, in the ids' order; none before a look.
     """
-    kept = (ApiCacheHandler().get(TITLES) or (None,))[0] or {}
-    rows = kept.get("artist", {"titles": {}})["titles"].items()
-    return {
-        int(dbid): name for mbid in mbids for dbid, (uid, name) in rows if uid == mbid
-    }
+    rows = StoryLinksHandler().by_id("artist", mbids)
+    rows.sort(key=lambda row: mbids.index(row[0]))
+    return {dbid: name for _, dbid, name in rows}
