@@ -56,7 +56,7 @@ class LandTest(unittest.TestCase):
             (player.log, "execute", did.append),
             (player, "start_flight", lambda waiting: did.append(f"start {waiting}")),
             (player, "enter_fullscreen", lambda: did.append("fullscreen")),
-            (monitor, "_trailer_is_stale", lambda: stale),
+            (player, "request_is_stale", lambda: stale),
             (monitor, "_pause_session", lambda: did.append("pause")),
         ):
             self.enterContext(mock.patch.object(target, name, value, create=True))
@@ -211,7 +211,7 @@ class ReapTest(unittest.TestCase):
                     lambda label: props.get(label[len(PROPERTY) : -1], ""),
                 ),
                 mock.patch.object(monitor, "_watch_flight", lambda state: None),
-                mock.patch.object(monitor, "_trailer_is_stale", lambda: True),
+                mock.patch.object(player, "request_is_stale", lambda: True),
                 mock.patch.object(
                     monitor, "_orphan_trailer", lambda: orphaned.append(1)
                 ),

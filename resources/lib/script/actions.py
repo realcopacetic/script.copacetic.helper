@@ -27,6 +27,7 @@ from resources.lib.service.trailer import (
     TrailerZoomController,
     enter_fullscreen,
     is_stale,
+    stamp_request,
     start_flight,
 )
 from resources.lib.shared import logger as log
@@ -1471,6 +1472,8 @@ def play_trailer(trailer: str = "", **kwargs: str) -> None:
             window_property("trailer_played_item")
         return
 
+    # First: the service retires a pending request by its age.
+    stamp_request(trailer)
     window_property("trailer_state", value="pending")
     window_property("trailer_request", value=trailer)
     window_property("trailer_viewport", value=kwargs.get("viewport", ""))

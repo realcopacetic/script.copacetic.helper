@@ -1725,7 +1725,7 @@ watches it:
 | `trailer_focus_ids`, `trailer_source`, `trailer_viewport`, `trailer_window`, `trailer_fullscreen`, `trailer_zoom` | The values passed (`trailer_zoom` from `zoom`) |
 | `trailer_request` | What `trailer_info` read, else the `trailer` param |
 | `trailer_source_ar`, `trailer_matte_ar`, `trailer_content_ar`, `trailer_zoom_coarse`, `trailer_zoom_fine` | Cleared; see [Zoom](../service/trailers.md#zoom) |
-| `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 10 seconds count from the new request |
+| `trailer_flight`, `trailer_pending_since` | The trailer and the time it was handed to Kodi; only when no earlier trailer is still resolving or opening, else it waits for the service to start it. A YouTube trailer that is [looked up first](../service/trailers.md#youtube-lookups) sets only `trailer_pending_since` until it is found. A request for the trailer still resolving sets only `trailer_pending_since` again, so its 10 seconds count from the new request |
 
 For example, show your `videowindow` only while
 `String.IsEqual(Window(home).Property(trailer_state),playing)`.

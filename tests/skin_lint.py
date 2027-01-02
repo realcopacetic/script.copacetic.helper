@@ -131,6 +131,7 @@ PROPERTIES = {  # names written or read where the lint cannot see: where
     "leaderboards.title": "Kodi's leaderboard entries dialog"
     " (DialogGameLeaderboardEntries.cpp:235; gamedialogs.xml:591)",
     "plugin.video.youtube-busy": "YouTube's own; trailer.py clears one it stranded",
+    "youtube.port": "YouTube's own; trailer.py plays the manifests it serves",
     "pvrosd_guide_timers": "pvr_smart_select writes the stamp= name pvrosd.xml gives",
     "random_seed": "roll_seed writes the prop= name loads.xml gives",
 }

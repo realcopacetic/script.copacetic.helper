@@ -27,7 +27,8 @@ from resources.lib.service.trailer import (
     TRAILER_PENDING,
     TrailerZoomController,
     enter_fullscreen,
-    is_stale,
+    miss,
+    request_is_stale,
     start_flight,
 )
 from resources.lib.shared import logger as log
@@ -373,6 +374,9 @@ class PlayerMonitor(Player):
         if (source := take_source()) is not False:
             self._dial_source = (_queue_key(PlayList(PLAYLIST_MUSIC)), source)
         if not (flight := infolabel("Window(home).Property(trailer_flight)")):
+            if condition(TRAILER_PENDING):
+                # Else its lookup ends as this opens and plays the trailer over it.
+                self._clear_trailer_props()
             return
         if (path := infolabel("Player.Filenameandpath")) == flight:
             self._landed = path
@@ -528,6 +532,9 @@ class PlayerMonitor(Player):
         """
         request = infolabel("Window(home).Property(trailer_request)")
         own = self._landed in (None, request)
+        if self._landed:
+            # Its manifest may have gone bad.
+            miss(self._landed)
         self._cleanup()
         if own:
             window_property("trailer_played_item")
@@ -971,15 +978,6 @@ class PlayerMonitor(Player):
             window_property(PUBLISHED_PROPERTY, value=",".join(props))
         self._published = set(props)
 
-    def _trailer_is_stale(self) -> bool:
-        """True when focus or a modal has left the live request behind (is_stale)."""
-        return is_stale(
-            *(
-                infolabel(f"Window(home).Property(trailer_{key})")
-                for key in ("item", "source", "focus_ids")
-            )
-        )
-
     def _land(self, path: str) -> None:
         """
         The flight has started: show it, park it or stop it, and start the
@@ -1000,7 +998,7 @@ class PlayerMonitor(Player):
                 log.execute("PlayerControl(Stop)")
             return
         waiting = infolabel("Window(home).Property(trailer_request)")
-        if self._trailer_is_stale():
+        if request_is_stale():
             self._orphan_trailer()
         elif waiting != path:
             self._pause_session()
@@ -1077,7 +1075,7 @@ class PlayerMonitor(Player):
                     return
                 log.execute("PlayerControl(Stop)")
             return
-        if state == "playing" and self._trailer_is_stale():
+        if state == "playing" and request_is_stale():
             # The skin's own pause may be a frame away: a second would undo it.
             if self._monitor.waitForAbort(SKIN_PAUSE):
                 return
@@ -1124,14 +1122,20 @@ class PlayerMonitor(Player):
         """
         flight = infolabel("Window(home).Property(trailer_flight)")
         resume, self._resume_waiting = self._resume_waiting, False
+        since = to_float(infolabel("Window(home).Property(trailer_pending_since)"))
+        age = time.time() - since
+        if not flight and (
+            state == "cancelled" or state == "pending" and age >= retire
+        ):
+            # Its lookup is late, failed or no longer wanted.
+            self._retire()
+            return
         if not flight or self._landed:
             return
         # Held a poll, so nothing starts inside the hung wait.
         if resume:
             self._next_request(flight)
             return
-        since = to_float(infolabel("Window(home).Property(trailer_pending_since)"))
-        age = time.time() - since
         if age >= cancel:
             log.debug("PlayerMonitor: Cancelling a hung trailer resolve")
             log.execute("Action(Back,busydialog)")
@@ -1160,7 +1164,7 @@ class PlayerMonitor(Player):
         self._dropped_flight = True
         state = infolabel("Window(home).Property(trailer_state)")
         request = infolabel("Window(home).Property(trailer_request)")
-        if state == "pending" and request != gone and not self._trailer_is_stale():
+        if state == "pending" and request != gone and not request_is_stale():
             start_flight(request)
         elif state in ("pending", "cancelled"):
             self._retire()

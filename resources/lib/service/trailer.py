@@ -5,9 +5,16 @@ Trailer playback for service/player.py and script/actions.py: starts a trailer
 flight, goes full screen, and zooms the frame to fit the content's aspect ratio.
 """
 
+import json
 import time
+from pathlib import Path
+from threading import Thread
+from urllib.parse import quote
 
-from xbmcgui import getCurrentWindowDialogId
+from xbmc import Player
+from xbmcaddon import Addon
+from xbmcgui import ListItem, getCurrentWindowDialogId
+from xbmcvfs import translatePath
 
 from resources.lib.shared import logger as log
 from resources.lib.shared.utilities import (
@@ -36,6 +43,17 @@ TRAILER_PARKED = (
 )
 # A request on its way: from play_trailer until its trailer plays, fails or is reaped.
 TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
+YOUTUBE = "plugin.video.youtube"
+# Seconds a YouTube manifest plays again with no new lookup: its addresses last hours.
+MANIFEST_AGE = 3600
+MAX_LOOKUPS = 2
+ISA = "inputstream.adaptive"
+# The add-on's max_quality setting, as it hands it to ISA.
+ISA_HEIGHTS = {480: "480p", 720: "720p", 1080: "1080p", 1440: "1440p", 2160: "4K"}
+# Trailers with no manifest, or one that failed, are Kodi's to resolve; all are, after
+# this many with no lookup finding one in between.
+MAX_MISSES = 3
+_lookups, _misses = set(), set()
 
 
 def enter_fullscreen() -> None:
@@ -54,26 +72,161 @@ def enter_fullscreen() -> None:
     log.execute("Action(FullScreen)")
 
 
+def stamp_request(trailer: str) -> None:
+    """
+    Restart the clock the service retires a request by, unless another trailer flies:
+    that one's resolve is timed by it.
+
+    :param trailer: The request's trailer.
+    """
+    if infolabel("Window(home).Property(trailer_flight)") in ("", trailer):
+        window_property("trailer_pending_since", value=str(time.time()))
+
+
 def start_flight(trailer: str) -> None:
     """
-    Hand a trailer to Kodi unless one is still resolving: Kodi resolves a plugin
-    path inside a main-thread wait, and a second PlayMedia would run inside it.
+    Play a trailer once it's looked up, in the background where that works. Else Kodi
+    resolves it in a main-thread wait, where a second PlayMedia would run: one flies
+    at a time, and the service starts the request that waited when it lands.
 
     :param trailer: Player path or plugin URL to play.
     """
-    if flight := infolabel("Window(home).Property(trailer_flight)"):
-        if flight == trailer:
-            window_property("trailer_pending_since", value=str(time.time()))
-        # The service starts the waiting request when that one lands.
+    stamp_request(trailer)
+    item = manifest_item(trailer)
+    if not item and can_look_up(trailer):
+        if trailer not in _lookups and len(_lookups) < MAX_LOOKUPS:
+            _lookups.add(trailer)
+            Thread(target=look_up, args=(trailer,)).start()
+        return
+    if infolabel("Window(home).Property(trailer_flight)"):
         return
     window_property("trailer_flight", value=trailer)
-    window_property("trailer_pending_since", value=str(time.time()))
     # Kodi < 22: YouTube sets this before a resolve, and a cancelled one strands it.
     window_property("plugin.video.youtube-busy")
     # Kodi unpauses the old video just before it opens the next, so it would be heard.
     if condition(TRAILER_PARKED):
         log.execute("PlayerControl(Stop)")
-    log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
+    if item:
+        Player().play(item.getPath(), item, True)
+    else:
+        log.execute(f"PlayMedia({paramify(trailer)},1,noresume)")
+
+
+def can_look_up(trailer: str) -> bool:
+    """
+    True for a YouTube trailer while the add-on (8 on) serves its manifests, unless
+    this one, or several, came to nothing.
+
+    :param trailer: Player path or plugin URL.
+    :return: Whether look_up can fetch it.
+    """
+    from resources.lib.service.matte import video_id
+
+    return (
+        bool(video_id(trailer))
+        and condition("!String.IsEmpty(Window(home).Property(youtube.port))")
+        and trailer not in _misses
+        and len(_misses) < MAX_MISSES
+    )
+
+
+def miss(trailer: str) -> None:
+    """
+    Leave a YouTube trailer to Kodi's own resolve until a lookup finds a manifest.
+
+    :param trailer: The trailer's path or plugin URL.
+    """
+    from resources.lib.service.matte import video_id
+
+    if video_id(trailer):
+        _misses.add(trailer)
+
+
+def look_up(trailer: str) -> None:
+    """
+    Run the YouTube add-on for a trailer off Kodi's main thread, for the manifest it
+    leaves, then start the live request if it is still wanted.
+
+    :param trailer: The trailer's plugin URL.
+    """
+    idle = condition(f"!Player.HasMedia | [{TRAILER_PARKED}]")
+    reply = json_call(
+        "Files.GetDirectory", params={"directory": trailer}, parent="trailer_look_up"
+    )
+    _lookups.discard(trailer)
+    found = manifest_item(trailer)
+    if found:
+        _misses.clear()
+    elif "error" not in reply:
+        miss(trailer)
+    if not condition(TRAILER_PENDING):
+        return
+    request = infolabel("Window(home).Property(trailer_request)")
+    # The service's next poll retires it; a failed lookup isn't tried again.
+    failed = request == trailer and not found and "error" in reply
+    if failed or request_is_stale():
+        # A newer item may have asked while this read the old one's focus.
+        if infolabel("Window(home).Property(trailer_request)") == request:
+            window_property("trailer_state", value="cancelled")
+        return
+    # A film may be opening, whose start is yet to drop the request.
+    if idle and condition(f"Player.HasMedia + ![{TRAILER_PARKED}]"):
+        return
+    start_flight(request)
+
+
+def manifest_item(trailer: str) -> ListItem | None:
+    """
+    The item the YouTube add-on would resolve a trailer to, from a manifest it wrote
+    in the last hour. It keeps the trailer's own path as Player.Filenameandpath.
+
+    :param trailer: Player path or plugin URL.
+    :return: The item to play, or None with no manifest to play from.
+    """
+    from resources.lib.service.matte import video_id
+
+    port = infolabel("Window(home).Property(youtube.port)")
+    if not (port and (video := video_id(trailer))) or trailer in _lookups | _misses:
+        return None
+    folder = Path(translatePath(f"special://temp/{YOUTUBE}"))
+    try:
+        if time.time() - (folder / f"{video}.mpd").stat().st_mtime > MANIFEST_AGE:
+            return None
+        agent = json.loads((folder / f"{video}.subs.json").read_text("utf-8"))["ua"]
+        height = Addon(YOUTUBE).getSettings().getInt("max_quality")
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+        # No manifest yet, or an update to the add-on changed what this reads.
+        return None
+    item = ListItem(path=f"http://127.0.0.1:{port}/mpd/{video}.mpd", offscreen=True)
+    item.setMimeType("application/dash+xml")
+    item.setContentLookup(False)
+    tag = item.getVideoInfoTag()
+    tag.setMediaType("video")
+    tag.setTitle(infolabel("Window(home).Property(trailer_item)"))
+    tag.setFilenameAndPath(trailer)
+    headers = f"User-Agent={quote(agent)}"
+    properties = {
+        # Kodi saves its watched state under this, but any changed video settings
+        # under the address.
+        "original_listitem_url": trailer,
+        "inputstream": ISA,
+        f"{ISA}.manifest_headers": headers,
+        f"{ISA}.stream_headers": headers,
+    }
+    if height in ISA_HEIGHTS:
+        properties[f"{ISA}.chooser_resolution_max"] = ISA_HEIGHTS[height]
+    item.setProperties(properties)
+    return item
+
+
+def request_is_stale() -> bool:
+    """True when focus or a modal has left the live request behind (is_stale)."""
+    return is_stale(
+        *(
+            infolabel(f"Window(home).Property(trailer_{key})")
+            for key in ("item", "source", "focus_ids")
+        )
+    )
 
 
 def ladder_steps(zoom: float) -> tuple[int, int]:

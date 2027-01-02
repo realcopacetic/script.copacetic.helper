@@ -58,7 +58,7 @@ _SERVE_DIALOGS = (*INFO_DIALOGS, 10120, 10600, 10601)
 _SLIDESHOW = 12007
 # The slide index never holds "|" or "&", so a plugin URL carries it intact.
 SLIDESHOW_PICTURE = ("Slideshow.SlideIndex",)
-_TRAILER_PENDING = "String.IsEqual(Window(home).Property(trailer_state),pending)"
+_TRAILER_FLYING = "!String.IsEmpty(Window(home).Property(trailer_flight))"
 
 
 def _info_open() -> bool:
@@ -369,7 +369,7 @@ class BaseHandlers:
             # Information swaps the item behind the busy dialog; a trailer doesn't.
             if top == BUSY_DIALOG:
                 busy_left -= 1
-                swap |= not condition(_TRAILER_PENDING)
+                swap |= not condition(_TRAILER_FLYING)
             else:
                 left -= 1
             if (

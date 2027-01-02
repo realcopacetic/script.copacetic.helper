@@ -23,7 +23,10 @@ A trailer session moves through these states, stored in
 | `fullscreen` | `action=trailer_fullscreen`, or the service when a request made with `fullscreen=true` starts | The trailer left its window for full screen and keeps playing. The service only stops it near its end. |
 
 1. Your skin runs `action=play_trailer`. The action sets `trailer_state` to `pending`
-   and stores the request properties below. A paused trailer still in the player is
+   and stores the request properties below. A YouTube trailer is
+   [looked up in the background](#youtube-lookups) first, where that works; the rest
+   of this step is for its start once found, and for every other trailer.
+   A paused trailer still in the player is
    stopped first: Kodi unpauses it just before opening the next, so a sliver of its
    sound would be heard. Then the action hands the trailer to Kodi, unless
    an earlier trailer is still resolving: Kodi resolves a plugin path on its main
@@ -64,6 +67,8 @@ A trailer session moves through these states, stored in
    - Still wanted otherwise: the zoom is applied, then `trailer_state` becomes
      `playing`, so a skin that shows the video on `playing` never shows it unzoomed.
 3. Once a second, the poll loop checks the session:
+   - No trailer is flying and the request is `cancelled`, or `pending` for 10 seconds:
+     its lookup is unwanted, late or failed, so the request is retired as below.
    - The flight is 10 seconds old and hasn't started, and it is the request's own
      trailer, still `pending` or `cancelled`: the request is retired, so a trailer
      slower than 10 seconds doesn't play (a YouTube resolve on a Shield can take 5). The resolve is left to finish and is parked
@@ -112,6 +117,27 @@ first, so Kodi does not mark the trailer as watched.
 
 The service only pauses, rewinds or stops a video whose path matches `trailer_file`.
 It never acts on a film the user started.
+
+## YouTube lookups
+
+Kodi stops drawing and answers to nothing else while it resolves a plugin path (3 to 5
+seconds for YouTube on a Shield), and can't drop one that is no longer wanted. So with
+version 8 or later of the YouTube add-on, which serves its own manifests on this device
+(`Window(home).Property(youtube.port)`), the helper looks a trailer up in the background:
+
+- It runs the add-on for the trailer with JSON-RPC's `Files.GetDirectory`, off Kodi's main
+  thread. No busy dialog opens. Two lookups run at most, so a new item's needn't wait for
+  the last one's; a third waits for either.
+- The add-on leaves a manifest in `special://temp/plugin.video.youtube/`. If the request
+  is still wanted, the trailer plays from it, with the add-on's own quality settings.
+  `Player.Filenameandpath` is still the trailer's plugin path, and `Player.Title` is the
+  request's `item`. If the item has lost focus, nothing opens.
+- A manifest under an hour old plays again with no new lookup.
+- A trailer whose lookup ends without a manifest, or whose manifest fails to play, is
+  handed to Kodi as others are until a later lookup finds one. After three such trailers
+  in a row, all are until the service restarts (some of the add-on's settings play
+  without manifests). When a lookup fails, the request is retired.
+- Other media started during a lookup clears the session, so the trailer never replaces it.
 
 ## Starting a trailer
 
@@ -314,7 +340,7 @@ The flight has two properties of its own:
 | Property | Value | Set when | Cleared when |
 |---|---|---|---|
 | `trailer_flight` | The trailer Kodi is resolving or opening | A request is handed to Kodi | Its audio and video are up, its stream fails to open, other media starts during its resolve, or the poll after it is cancelled as hung |
-| `trailer_pending_since` | Time the flight was handed over (seconds since the epoch), restarted when its trailer is requested again | As `trailer_flight` | Never; read only while `trailer_flight` is set |
+| `trailer_pending_since` | Time of the request, then of its lookup or flight's start (seconds since the epoch), restarted when its trailer is requested again | Each `play_trailer` request, and as its lookup or flight starts, unless another trailer is flying | Never |
 
 Both outlive a change of skin or a service restart, so the next session can still stop
 a flight that lands late, or cancel it as hung.
@@ -379,8 +405,8 @@ these to `DialogBusy.xml` (from Copacetic), one for each of the two busy dialogs
 that file:
 
 ```xml
-<onload condition="String.IsEqual(Window(home).Property(trailer_state),pending) | String.IsEqual(Window(home).Property(trailer_state),cancelled)">Dialog.Close(busydialog,true)</onload>
-<onload condition="String.IsEqual(Window(home).Property(trailer_state),pending) | String.IsEqual(Window(home).Property(trailer_state),cancelled)">Dialog.Close(busydialognocancel,true)</onload>
+<onload condition="!String.IsEmpty(Window(home).Property(trailer_flight))">Dialog.Close(busydialog,true)</onload>
+<onload condition="!String.IsEmpty(Window(home).Property(trailer_flight))">Dialog.Close(busydialognocancel,true)</onload>
 ```
 
 Don't use a window-level `<visible>` for this. Kodi can read one that is true while the
