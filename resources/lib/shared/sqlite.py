@@ -650,6 +650,11 @@ class StoryLinksHandler(SQLiteHandler):
         :param titles: Each one's id, library id and title.
         :return: Whether any links went.
         """
+        # Omega sends bytes that aren't UTF-8 as lone surrogates, which SQLite refuses.
+        titles = [
+            (uid, dbid, title.encode("utf-8", "replace").decode())
+            for uid, dbid, title in titles
+        ]
         with self._conn as conn:
             # Before the read, or a clear after it would be undone.
             conn.execute("BEGIN IMMEDIATE")

@@ -385,6 +385,12 @@ class SyncTest(LinksCase):
         self.sync()
         self.assertEqual(self.asked[0], ("P4947", ["438631", "841", "1", "2"]))
 
+    def test_a_title_that_isnt_utf8_holds_up_no_others(self):
+        self.library["movie"][0]["title"] = "D\udcfcne"  # as Omega sends it
+        self.sync()
+        self.assertTrue(links.checked())
+        self.assertEqual(links.titles("set", ARRAKIS)["movie"], {1: "D?ne", 2: "Dune"})
+
     def test_a_title_added_to_the_library_again_isnt_asked_again(self):
         self.sync()
         self.asked.clear()
