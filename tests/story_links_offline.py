@@ -45,6 +45,7 @@ from resources.lib.apis.http import HttpError  # noqa: E402
 from resources.lib.plugin import handlers  # noqa: E402
 
 from areas import patch_areas  # noqa: E402
+from resources.lib.script import actions  # noqa: E402
 from resources.lib.shared import story_links as links  # noqa: E402
 from resources.lib.shared import wikidata_details  # noqa: E402
 from resources.lib.shared.parser import parse_plugin_argv  # noqa: E402
@@ -202,9 +203,7 @@ class SyncTest(LinksCase):
         self.assertFalse(links.checked())
         self.sync()
         self.assertEqual(self.asked, [("P4947", ["3"])])
-        self.assertEqual(
-            StoryLinksHandler().titles("award", "academy award"), {("movie", "438631")}
-        )
+        self.assertEqual(links.titles("award", "academy award"), {"movie": {1: "Dune"}})
         # a month on, all are asked again
         self.asked.clear()
         with mock.patch.object(wikidata, "TTL_HIT", -1):
@@ -314,24 +313,30 @@ class SyncTest(LinksCase):
         self.sync()
         chips, won = self.shared(), self.shared(BECK, WON)
         self.assertTrue(chips and won)
-        # as the release before kept them: no artists, and "asked" with no version
-        cache = ApiCacheHandler()
-        kept = cache.get(links.TITLES)[0]
-        for rows in kept.values():
-            rows["asked"] = rows.pop(links.ASKED)
-        cache.put(links.TITLES, kept, wikidata.TTL_HIT)
+        # as the release before asked them: no artists
+        cache, table = ApiCacheHandler(), StoryLinksHandler()
         cache.drop(links.CHECKED)
-        table = StoryLinksHandler()
-        table.put("movie", {"438631": STORY[("P4947", "438631")][:2] + [AWARD]})
+        for media, uids in (
+            ("movie", ("841", "1", "2", "tt5")),
+            ("tvshow", ("10",)),
+            ("artist", ("beck", "adele")),
+        ):
+            marks = ", ".join("?" * len(uids))
+            kept = {uid: [] for uid in uids}
+            for row in table._get_many(f"uid IN ({marks})", uids):
+                kept[row["uid"]].append((row["kind"], row["value"]))
+            table.put(media, kept, links.ASKED - 1)
+        dune = STORY[("P4947", "438631")][:2] + [AWARD]
+        table.put("movie", {"438631": dune}, links.ASKED - 1)
         self.library["movie"].pop(2)  # Evita went with the update
         self.refuse = HttpError(None)
         self.asked.clear()
         self.sync()
         self.assertEqual(self.shared(), {"set": chips["set"]})  # Evita's award went
         self.assertEqual(self.shared(BECK, WON), won)
-        self.assertEqual(table.titles("filmed", HUNGARY), set())
+        self.assertEqual(table.titles("filmed", HUNGARY), [])
         self.assertEqual(links.artists(["beck"]), {1: "Beck"})
-        self.assertEqual(links.titles(links.ARTIST, "zimmer")["movie"], {})
+        self.assertNotIn("movie", links.titles(links.ARTIST, "zimmer"))
         self.sync()
         self.landed.assert_not_called()  # gone is news once
         # answered: every title is asked again, once
@@ -346,10 +351,47 @@ class SyncTest(LinksCase):
 
     def test_cleared_answers_start_again(self):
         self.sync()
-        ApiCacheHandler().clear("wikidata:%")  # Clear Wikidata's answers
+        dialog = mock.Mock(**{"return_value.yesno.return_value": True})
+        with (
+            mock.patch.object(actions.xbmcgui, "Dialog", dialog),
+            mock.patch.object(actions.ADDON, "getLocalizedString", lambda id: "%s"),
+        ):
+            actions.clear_api_cache(source="wikidata")
+        self.assertFalse(links.checked())
+        self.assertEqual(links.titles("award", "academy award"), {})
         self.library["movie"].pop(2)
+        self.asked.clear()
         self.sync()
+        self.assertEqual(self.asked[0], ("P4947", ["438631", "841", "2"]))
         self.assertEqual(links.titles("award", "academy award")["movie"], {1: "Dune"})
+
+    def test_links_from_before_the_titles_table_are_kept(self):
+        self.sync()
+        chips = self.shared()
+        with StoryLinksHandler()._conn as conn:
+            conn.execute(f"DELETE FROM {StoryLinksHandler.TITLES}")
+        ApiCacheHandler().drop(links.CHECKED)
+        self.refuse = HttpError(None)
+        self.sync()
+        self.assertEqual(self.shared(), chips)
+        self.assertEqual(
+            links.titles("set", ARRAKIS),
+            {"movie": {1: "Dune", 2: "Dune"}, "tvshow": {1: "Dune"}},
+        )
+        # every title is asked again once Wikidata answers
+        self.refuse = None
+        ApiCacheHandler().clear("wikidata:story:%")
+        self.asked.clear()
+        self.sync()
+        self.assertEqual(self.asked[0], ("P4947", ["438631", "841", "1", "2"]))
+
+    def test_a_title_added_to_the_library_again_isnt_asked_again(self):
+        self.sync()
+        self.asked.clear()
+        self.library["movie"][0]["movieid"] = 20  # Refresh gives a new library id
+        self.sync()
+        self.assertEqual(self.asked, [])
+        self.assertEqual(links.titles("set", ARRAKIS)["movie"], {20: "Dune", 2: "Dune"})
 
 
 class PathsTest(LinksCase):
@@ -597,8 +639,9 @@ class StoryTest(LinksCase):
 
     def test_a_place_that_is_a_subject_too_opens_the_place(self):
         self.sync()
-        StoryLinksHandler().put("movie", {"841": [("set", ARRAKIS), ("about", "Q5")]})
-        StoryLinksHandler().put("movie", {"1": [("about", "Q5")]})
+        table, both = StoryLinksHandler(), [("set", ARRAKIS), ("about", "Q5")]
+        subject = {"1": [("about", "Q5")]}
+        table.put("movie", {"841": both} | subject, links.ASKED)
         found = FOUND | {
             "links": {"set": {"Arrakis": ARRAKIS}, "about": {"Arrakis": "Q5"}}
         }
@@ -606,8 +649,9 @@ class StoryTest(LinksCase):
             band = self.band(story_paths="true")
         self.assertIn("kind=set", band["wikidata_set_in_1_path"])
         # shared as a subject alone, the place leads nowhere
-        StoryLinksHandler().clear_all()
-        StoryLinksHandler().put("movie", {"1": [("about", "Q5")]})
+        table.clear_all()
+        table.match("movie", [("1", 3, "Evita")])
+        table.put("movie", subject, links.ASKED)
         with mock.patch.dict(FOUND, found):
             self.assertNotIn("wikidata_set_in_1_path", self.band(story_paths="true"))
         # but a period there is a subject

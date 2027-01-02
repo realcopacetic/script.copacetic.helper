@@ -2,8 +2,8 @@
 
 """
 The add-on's SQLite caches, all in the one LOOKUPS file: artwork, clamped
-text and API answers, a handler per table, one connection per thread. A damaged file
-is deleted and made again.
+text, API answers and story links, a handler each, one connection per thread. A
+damaged file is deleted and made again.
 """
 
 import json
@@ -604,13 +604,16 @@ class ApiCacheHandler(SQLiteHandler):
 class StoryLinksHandler(SQLiteHandler):
     """
     What the library's films and shows are set in, about, filmed in, part of and won,
-    their artists, and what its artists won, a row per value, keyed value first.
+    their artists, and what its artists won, a row per value, keyed value first; and the
+    library titles these are of, a row each in TITLES.
     """
 
     TABLE_NAME = "story_links"
+    # Keyed by uid first, for the join; dbid, as a film added twice has two rows.
+    TITLES = "library_titles"
 
     def _initialize_database(self) -> None:
-        """Create the links table."""
+        """Create the links and titles tables."""
         with self._conn as conn:
             conn.execute(f"""
                 CREATE TABLE IF NOT EXISTS {self.TABLE_NAME} (
@@ -621,16 +624,98 @@ class StoryLinksHandler(SQLiteHandler):
                     PRIMARY KEY (kind, value, media, uid)
                 ) WITHOUT ROWID
                 """)
+            conn.execute(f"""
+                CREATE TABLE IF NOT EXISTS {self.TITLES} (
+                    media TEXT NOT NULL,
+                    uid TEXT NOT NULL,
+                    dbid INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    asked INTEGER NOT NULL,
+                    version INTEGER NOT NULL,
+                    PRIMARY KEY (media, uid, dbid)
+                ) WITHOUT ROWID
+                """)
 
-    def put(self, media: str, found: Mapping[str, Collection[tuple[str, str]]]) -> None:
+    def clear_all(self) -> None:
+        """Remove the links and the titles at once, so a look under way finds neither."""
+        with self._conn as conn:
+            conn.execute(f"DELETE FROM {self.TABLE_NAME}")
+            conn.execute(f"DELETE FROM {self.TITLES}")
+
+    def match(self, media: str, titles: Collection[tuple[str, int, str]]) -> bool:
         """
-        Replace titles' links.
+        Match the titles to the library's, and drop the links of those gone.
 
         :param media: movie, tvshow or artist.
-        :param found: Each title's (kind, value) pairs by its id; empty to drop them.
+        :param titles: Each one's id, library id and title.
+        :return: Whether any links went.
         """
         with self._conn as conn:
-            marks = ", ".join("?" * len(found))
+            # Before the read, or a clear after it would be undone.
+            conn.execute("BEGIN IMMEDIATE")
+            asked = {
+                row["uid"]: (row["asked"], row["version"])
+                for row in conn.rows(
+                    f"SELECT * FROM {self.TITLES} WHERE media = ?", (media,)
+                )
+            }
+            conn.execute(f"DELETE FROM {self.TITLES} WHERE media = ?", (media,))
+            conn.executemany(
+                f"INSERT INTO {self.TITLES} VALUES (?, ?, ?, ?, ?, ?)",
+                [(media, *title, *asked.get(title[0], (0, 0))) for title in titles],
+            )
+            return bool(
+                conn.execute(
+                    f"DELETE FROM {self.TABLE_NAME} WHERE media = ? AND uid NOT IN "
+                    f"(SELECT uid FROM {self.TITLES} WHERE media = ?)",
+                    (media, media),
+                ).rowcount
+            )
+
+    def asked(self, media: str, version: int, since: int) -> set[str]:
+        """
+        The titles asked about lately.
+
+        :param media: movie, tvshow or artist.
+        :param version: What they are asked for now (put).
+        :param since: The earliest time that counts.
+        :return: Their ids.
+        """
+        rows = self._conn.rows(
+            f"SELECT uid FROM {self.TITLES} "
+            "WHERE media = ? AND version = ? AND asked >= ?",
+            (media, version, since),
+        )
+        return {row["uid"] for row in rows}
+
+    def media(self) -> set[str]:
+        """The media that have titles."""
+        rows = self._conn.rows(f"SELECT DISTINCT media FROM {self.TITLES}")
+        return {row["media"] for row in rows}
+
+    def put(
+        self,
+        media: str,
+        found: Mapping[str, Collection[tuple[str, str]]],
+        version: int,
+    ) -> bool:
+        """
+        Replace titles' links, and mark them asked about now.
+
+        :param media: movie, tvshow or artist.
+        :param found: Each title's (kind, value) pairs by its id; empty for none.
+        :param version: What they were asked for.
+        :return: False if none of the titles is kept: cleared since match.
+        """
+        marks = ", ".join("?" * len(found))
+        with self._conn as conn:
+            kept = conn.execute(
+                f"UPDATE {self.TITLES} SET asked = ?, version = ? "
+                f"WHERE media = ? AND uid IN ({marks})",
+                (int(time.time()), version, media, *found),
+            ).rowcount
+            if found and not kept:
+                return False
             conn.execute(
                 f"DELETE FROM {self.TABLE_NAME} WHERE media = ? AND uid IN ({marks})",
                 (media, *found),
@@ -639,6 +724,7 @@ class StoryLinksHandler(SQLiteHandler):
                 f"INSERT OR IGNORE INTO {self.TABLE_NAME} VALUES (?, ?, ?, ?)",
                 [(*pair, media, uid) for uid, pairs in found.items() for pair in pairs],
             )
+        return True
 
     def shared(
         self, media: str, uid: str, pairs: Collection[tuple[str, str]]
@@ -666,13 +752,33 @@ class StoryLinksHandler(SQLiteHandler):
         )
         return {(row["kind"], row["value"]) for row in rows}
 
-    def titles(self, kind: str, value: str) -> set[tuple[str, str]]:
+    def titles(self, kind: str, value: str) -> list[tuple[str, int, str]]:
         """
-        The titles that share a value.
+        The library titles that share a value.
 
         :param kind: set, about, filmed, universe, award, artist_award or artist.
         :param value: Its Q-id, an award family's key, or an artist's MusicBrainz id.
-        :return: Their (media, id) pairs.
+        :return: Each one's media, library id and title, by media.
         """
-        rows = self._get_many("kind = ? AND value = ?", (kind, value))
-        return {(row["media"], row["uid"]) for row in rows}
+        rows = self._conn.rows(
+            f"SELECT media, dbid, title FROM {self.TABLE_NAME} "
+            f"JOIN {self.TITLES} USING (media, uid) "
+            "WHERE kind = ? AND value = ? ORDER BY media",
+            (kind, value),
+        )
+        return [tuple(row) for row in rows]
+
+    def by_id(self, media: str, uids: Collection[str]) -> list[tuple[str, int, str]]:
+        """
+        The library titles of these ids.
+
+        :param media: movie, tvshow or artist.
+        :param uids: The ids.
+        :return: Each one's id, library id and title.
+        """
+        rows = self._conn.rows(
+            f"SELECT uid, dbid, title FROM {self.TITLES} "
+            f"WHERE media = ? AND uid IN ({', '.join('?' * len(uids))})",
+            (media, *uids),
+        )
+        return [tuple(row) for row in rows]
