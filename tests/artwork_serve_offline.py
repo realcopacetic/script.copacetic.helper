@@ -1031,7 +1031,7 @@ class Neighbours(unittest.TestCase):
             ),
         ):
             if fetched is None:
-                handler._prepare_neighbours((1,))
+                self.whole = handler._prepare_items(handler._recipe(), (1,))
             else:
                 with mock.patch.object(cache, "fetch_ahead", fetched.get):
                     self.went_on = handler._prepare_items(
@@ -1070,6 +1070,11 @@ class Neighbours(unittest.TestCase):
     def test_art_kodi_lacks_is_left(self):
         ((jobs, *_),) = self.made(self.NEAR, cached=("p1.jpg", "l1.png"))
         self.assertEqual(set(jobs), {"clearlogo", "icon"})
+        self.assertIs(self.whole, False)  # not to be taken as made
+
+    def test_an_item_whose_art_kodi_has_not_read_is_not_whole(self):
+        self.made({"Label": "Ronin", "Year": "1998"})
+        self.assertIs(self.whole, False)
 
     def test_a_year_on_one_side_only_leaves_the_band(self):
         ((jobs, _, label),) = self.made(self.NEAR | {"Year": ""})

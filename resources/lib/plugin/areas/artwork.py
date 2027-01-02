@@ -536,17 +536,6 @@ class ArtworkHandlers:
         return Recipe(params, keys, [*get_infolabels(item, LABEL_FIELDS).values()])
 
     @log.duration
-    def _prepare_neighbours(self, offsets: Iterable[int]) -> Recipe | None:
-        """
-        The served item's neighbours' images, made ahead (_prepare_items).
-
-        :param offsets: The neighbours, as offsets from the focused item, in order.
-        :return: The recipe they were made by, for the list's other items.
-        """
-        if recipe := self._recipe():
-            self._prepare_items(recipe, offsets)
-        return recipe
-
     def _prepare_items(
         self, recipe: Recipe, offsets: Iterable[int], fetch: bool = False
     ) -> bool | None:
@@ -558,7 +547,7 @@ class ArtworkHandlers:
         :param recipe: How the list's served item was made (_recipe).
         :param offsets: The items, as offsets from the list's own, in order.
         :param fetch: Have Kodi cache the art it has no copy of first.
-        :return: Whether no fetch failed; None once superseded or kept waiting.
+        :return: Whether Kodi has all their art; None once superseded or kept waiting.
         """
         from resources.lib.art.cache import fetch_ahead, kodi_cached_file
         from resources.lib.art.editor import ImageEditor
@@ -584,6 +573,8 @@ class ArtworkHandlers:
                 | {f"{art}_url": theirs.get(key, "") for art, key in keys.items()}
                 | {"icon_darken_label": label}
             )
+            # Kodi fills a long list's art in from the top, after it shows.
+            whole = whole and any(theirs.values())
             copies = {}
             for url in {url_decode_path(art_opts[art].url) for art in jobs}:
                 copies[url] = kodi_cached_file(url)
@@ -594,7 +585,7 @@ class ArtworkHandlers:
                     copies[url] = fetch_ahead(url)
                     if copies[url] is None:
                         return None
-                    whole = whole and copies[url]
+                whole = whole and bool(copies[url])
             jobs = {
                 art: [p for p in run if label or art != "icon" or p != "darken"]
                 for art, run in jobs.items()
